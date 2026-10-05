@@ -16,6 +16,8 @@ import * as segment from "./segments/[id]/route";
 import * as settings from "./settings/route";
 import * as state from "./state/route";
 import * as faceswap from "./tools/faceswap/route";
+import * as jobPreview from "./jobs/[id]/preview/route";
+import { handleMessage } from "@/lib/comfy/tracker";
 import * as videoId from "./videos/[id]/route";
 import * as videoSegs from "./videos/[id]/segments/route";
 import * as videos from "./videos/route";
@@ -128,5 +130,31 @@ describe("API — video Motion / Refine", () => {
     expect(bad.body.error).toContain("audio_context_length");
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, scale: 3, steps: 4, denoise: 0.3 } } })).status).toBe(400);
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: {} })).status).toBe(200);
+  });
+});
+
+describe("API — 人脸修复 flag", () => {
+  it("segments start without face fix and PATCH can turn it on", async () => {
+    const { segment: s } = (await call(videos.POST, { body: {} })).body;
+    expect(s.faceFix).toBe(false);
+    const r = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { faceFix: true } });
+    expect(r.body.segment.faceFix).toBe(true);
+  });
+});
+
+describe("API — live preview", () => {
+  it("serves the running job's latest preview and lists its step in /api/state", async () => {
+    const { video: v, segment: s } = (await call(videos.POST, { body: {} })).body;
+    const job = repo.createJob({ kind: "segment", targetId: s.id, promptId: "pp", status: "running", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: v.name, remoteInputs: [], meta: {} });
+    expect((await call(jobPreview.GET, { method: "GET", params: { id: job.id } })).status).toBe(404);
+    handleMessage({ type: "execution_start", data: { prompt_id: "pp" } });
+    handleMessage({ type: "kj_preview_override", data: { image: Buffer.from("webp-bytes").toString("base64"), mime: "image/webp", w: 256, h: 144, step: 3, total: 4 } });
+    const res = await jobPreview.GET(new Request("http://x/api"), { params: Promise.resolve({ id: job.id }) });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/webp");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("webp-bytes");
+    const st = (await call(state.GET, { method: "GET" })).body;
+    expect(st.jobs.find((j: { id: string }) => j.id === job.id).preview).toMatchObject({ mime: "image/webp", w: 256, h: 144, step: 3, total: 4 });
   });
 });

@@ -1,0 +1,1 @@
+ALTER TABLE `segments` ADD `face_fix` integer DEFAULT false NOT NULL;

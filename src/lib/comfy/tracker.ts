@@ -7,9 +7,11 @@ type State = {
   ws: WebSocket | null; wsUrl: string | null; connected: boolean; error?: string; retry: number;
   timer: ReturnType<typeof setInterval> | null; positions: Map<string, number>; samplerDone: Set<string>;
   busy: Set<string>; lastWrite: Map<string, number>; downloadRetries: Map<string, number>;
+  /** Prompt ComfyUI is executing for us (preview events carry no prompt id; ComfyUI runs one prompt at a time). */
+  current: string | null; previews: Map<string, LivePreview>;
 };
 const g = globalThis as unknown as { __h3vTracker?: State };
-const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map() });
+const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map(), current: null, previews: new Map() });
 const LOST_MS = 30_000;
 const MAX_DOWNLOAD_RETRIES = 5;
 
@@ -66,13 +68,39 @@ function writeProgress(job: Job, pct: number): void {
   repo.updateJob(job.id, { status: "running", startedAt: job.startedAt ?? now, progress: Math.max(job.progress, Math.round(pct * 10) / 10) });
 }
 
+/** Latest live preview of a running job (KJNodes ModelPreviewOverrideKJ: animated mp4 / webp, or a jpeg). */
+export type LivePreview = { data: Buffer; mime: string; w: number; h: number; step: number; total: number; at: number };
+
+/** The job's latest preview while it is still active; finished jobs drop theirs. */
+export function livePreview(jobId: string): LivePreview | null {
+  const s = S();
+  const p = s.previews.get(jobId);
+  if (!p) return null;
+  const job = repo.getJob(jobId);
+  if (job && repo.isActive(job)) return p;
+  s.previews.delete(jobId);
+  return null;
+}
+
+function storePreview(data: Record<string, unknown>): void {
+  const s = S();
+  const job = s.current ? repo.getJobByPromptId(s.current) : undefined;
+  if (!job || !repo.isActive(job) || typeof data.image !== "string" || !data.image) return;
+  s.previews.set(job.id, {
+    data: Buffer.from(data.image, "base64"), mime: typeof data.mime === "string" ? data.mime : "image/jpeg",
+    w: Number(data.w) || 0, h: Number(data.h) || 0, step: Number(data.step) || 0, total: Number(data.total) || 0, at: Date.now(),
+  });
+}
+
 /** Sampler node ids in run order ("sample,refineSample" when Refine adds a second pass). */
 const samplerNodes = (job: Job): string[] => (job.samplerNode ? job.samplerNode.split(",") : []);
 
 type Msg = { type: string; data?: Record<string, unknown> };
 export function handleMessage(msg: Msg): void {
+  if (msg.type === "kj_preview_override") return storePreview(msg.data ?? {});
   const pid = msg.data?.prompt_id;
   if (typeof pid !== "string") return;
+  trackCurrent(msg.type, pid, msg.data?.node);
   const job = repo.getJobByPromptId(pid);
   if (!job || !repo.isActive(job)) return;
   const s = S();
@@ -111,6 +139,12 @@ export function handleMessage(msg: Msg): void {
       void cancelTargets(job, comfyClient());
       break;
   }
+}
+
+function trackCurrent(type: string, pid: string, node: unknown): void {
+  const s = S();
+  if (type === "execution_start") s.current = pid;
+  else if (s.current === pid && (type === "execution_success" || type === "execution_error" || type === "execution_interrupted" || (type === "executing" && node == null))) s.current = null;
 }
 
 /** Fetch history for a job and finish it; network errors leave it for the next reconcile. */

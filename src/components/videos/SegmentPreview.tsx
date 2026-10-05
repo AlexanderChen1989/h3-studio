@@ -4,7 +4,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
-import { outputLabel, segStatus, staleReason, TONE_VISUAL } from "../vm";
+import { liveLabels, outputLabel, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
 export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
   const vis = TONE_VISUAL[segStatus(seg).tone];
@@ -21,14 +21,16 @@ export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry 
         )}
         {seg.status === "running" && (
           <>
-            <Spinner size={28} />
-            {pos !== null && pos > 0 && <span>ComfyUI 排队中 · 第 {pos} 位</span>}
-            {progress > 0 && <span>H3 生成中 · {progress}%</span>}
-            {pos === null && progress === 0 && <span>已提交到 ComfyUI</span>}
-            <span style={{ width: "60%", height: 2, background: "var(--color-accent-200)", position: "relative" }}>
-              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: "var(--color-accent)" }} />
-            </span>
-            <button className="btn btn-secondary" onClick={onCancel} style={{ fontSize: 12, padding: "4px 10px", marginTop: 4 }}><Icon name="stop" size={12} />终止生成</button>
+            <button className="btn btn-secondary" onClick={onCancel} style={{ position: "absolute", left: 10, top: 10, zIndex: 2, fontSize: 12, padding: "4px 10px", minHeight: 28 }}><Icon name="stop" size={12} />终止生成</button>
+            {progress === 0 ? (
+              <>
+                <Spinner size={28} />
+                {pos !== null && pos > 0 && <span>ComfyUI 排队中 · 第 {pos} 位</span>}
+                <span>等待首帧…</span>
+              </>
+            ) : (
+              <LiveView seg={seg} job={job} progress={progress} />
+            )}
           </>
         )}
         {seg.status === "draft" && (<><Icon name="film" /><span>{seg.stopped ? "已终止" : "尚未生成"}</span></>)}
@@ -57,5 +59,35 @@ export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry 
         </div>
       )}
     </div>
+  );
+}
+
+/** Design v8 LIVE view: the sampler's latest preview (TAEH3 frames), LIVE badge, step / frame / time bar. */
+function LiveView({ seg, job, progress }: { seg: Segment; job?: ActiveJob; progress: number }) {
+  const p = job?.preview;
+  const src = p && job ? `/api/jobs/${job.id}/preview?at=${p.at}` : null;
+  const l = liveLabels(progress, seg.durationSec, p);
+  return (
+    <>
+      <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "var(--color-accent-900)", color: "var(--color-accent-200)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        {src && p?.mime.startsWith("video/") && <video key={src} src={src} autoPlay loop muted playsInline style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
+        {src && !p?.mime.startsWith("video/") && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
+        {!src && (
+          <>
+            <div style={{ position: "absolute", left: "18%", right: "18%", top: "20%", bottom: "28%", background: "var(--color-accent-700)", filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
+            <div style={{ position: "relative", transform: "scale(2.2)", filter: l.blur, opacity: l.opacity, transition: "filter .35s" }}><Icon name="film" /></div>
+          </>
+        )}
+      </div>
+      <span style={{ position: "absolute", right: 10, top: 10, zIndex: 2, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: "color-mix(in srgb,var(--color-neutral-900) 70%,transparent)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>
+        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--color-accent-300)" }} />LIVE · {progress}%
+      </span>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 2, display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 10px", background: "color-mix(in srgb,var(--color-neutral-900) 72%,transparent)", color: "#fff", fontSize: 11 }}>
+        <div style={{ display: "flex", gap: 10 }}><span>{l.step}</span><span>{l.frame}</span><span style={{ marginLeft: "auto" }}>{l.time}</span></div>
+        <span style={{ height: 2, background: "color-mix(in srgb,#fff 35%,transparent)", position: "relative" }}>
+          <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: "var(--color-accent-300)" }} />
+        </span>
+      </div>
+    </>
   );
 }

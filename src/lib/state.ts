@@ -1,4 +1,4 @@
-import { ensureTracker, queuePosition, trackerStatus } from "./comfy/tracker";
+import { ensureTracker, livePreview, queuePosition, trackerStatus } from "./comfy/tracker";
 import * as repo from "./repo";
 import type { AppState } from "./types";
 
@@ -10,7 +10,10 @@ export function getAppState(): AppState {
     settings: repo.maskSettings(settings),
     packs: repo.listPacks(), resources: repo.listResources(), voices: repo.listVoices(),
     videos: repo.listVideos(), segments: repo.listSegments(),
-    jobs: repo.listActiveJobs().map((j) => ({ ...j, queuePos: queuePosition(j.id) })),
+    jobs: repo.listActiveJobs().map((j) => {
+      const p = livePreview(j.id);
+      return { ...j, queuePos: queuePosition(j.id), preview: p && { mime: p.mime, w: p.w, h: p.h, step: p.step, total: p.total, at: p.at } };
+    }),
     exports: repo.listRecentExports(),
   };
 }

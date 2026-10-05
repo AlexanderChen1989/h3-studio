@@ -7,7 +7,7 @@ import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { dataPath } from "../files";
 import * as repo from "../repo";
 import { setComfyClientFactory } from "./client";
-import { cancelJob, handleMessage, queuePosition, reconcile, resetTrackerForTests, settle } from "./tracker";
+import { cancelJob, handleMessage, livePreview, queuePosition, reconcile, resetTrackerForTests, settle } from "./tracker";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -64,6 +64,23 @@ describe("tracker", () => {
     fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fs.mp4"), { size: "1920x1080" }));
     await settle(job.id);
     expect(repo.getSegment(s.id)).toMatchObject({ status: "done", genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" });
+  });
+
+  it("keeps the latest live preview (KJ preview override) of the prompt that is executing", async () => {
+    const { job } = segmentJob();
+    const img = Buffer.from("fake-mp4").toString("base64");
+    handleMessage({ type: "kj_preview_override", data: { node_id: "preview", image: img, mime: "video/mp4", w: 512, h: 288, step: 1, total: 4 } });
+    expect(livePreview(job.id)).toBeNull();
+    handleMessage({ type: "execution_start", data: { prompt_id: "p1" } });
+    handleMessage({ type: "kj_preview_override", data: { node_id: "preview", step: 0, total: 4, sigmas: [1, 0.5, 0] } });
+    expect(livePreview(job.id)).toBeNull();
+    handleMessage({ type: "kj_preview_override", data: { node_id: "preview", image: img, mime: "video/mp4", w: 512, h: 288, step: 2, total: 4 } });
+    const p = livePreview(job.id)!;
+    expect(p).toMatchObject({ mime: "video/mp4", w: 512, h: 288, step: 2, total: 4 });
+    expect(p.data.toString()).toBe("fake-mp4");
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fp.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    expect(livePreview(job.id)).toBeNull();
   });
 
   it("records ComfyUI execution errors on the segment", async () => {

@@ -319,3 +319,19 @@ describe("submitSegment — Motion / Refine", () => {
     expect(j).toMatchObject({ samplerNode: "sample,refineSample", meta: { genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" } });
   });
 });
+
+describe("submitSegment — live preview / 人脸修复", () => {
+  it("always attaches the live preview; face refine only when the segment asks for it", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "x" });
+    const j1 = await submitSegment(s.id);
+    expect(fake.queued[0].workflow.preview.class_type).toBe("ModelPreviewOverrideKJ");
+    expect(fake.queued[0].workflow.faceFix).toBeUndefined();
+    expect(j1.samplerNode).toBe("sample");
+    repo.updateSegment(s.id, { status: "done", faceFix: true });
+    const j2 = await submitSegment(s.id);
+    expect(fake.queued[1].workflow.faceFix.class_type).toBe("H3VFaceRefine");
+    expect(j2.samplerNode).toBe("sample,faceFix");
+  });
+});

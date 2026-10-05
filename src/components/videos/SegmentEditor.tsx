@@ -163,6 +163,9 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                 {(["standard", "turbo", "fast"] as const).map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}
               </select>
             </div>
+            <label title="生成后对画面中的人脸做修复增强" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+              <input type="checkbox" checked={seg.faceFix} onChange={(e) => void patchRun({ faceFix: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />人脸修复
+            </label>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>

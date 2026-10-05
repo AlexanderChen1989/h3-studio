@@ -59,6 +59,13 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 - Refine · 精修放大（默认关，1.5× · 4 步 · denoise 0.3）：`MMH3LatentUpscaleWithModelParams` + `MMH3UltimateUpscale` 用 video-pc 上的
   `minimax_h3_latent_upscaler_3d_conv_v1_bf16` 在 latent 里放大到 32 对齐的精修画布，再用同一模型按精修尺寸重建的条件做一遍低噪采样；
   声音保留第一遍的结果。交付尺寸 = 输出尺寸 × Scale（取 8 的倍数，居中裁剪）。
+- 实时预览：采样模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，每步 16 帧、512px 动画 mp4/webp），
+  ComfyUI 通过 `kj_preview_override` 事件发给本应用的 client_id；tracker 按当前执行的 prompt 记下最新一帧，
+  `/api/jobs/[id]/preview` 提供给片段预览区的 LIVE 视图（Step / 帧 / 时间进度）。taeh3 在 video-pc 的 `models/vae_approx/`。
+- 人脸修复（片段勾选）：生成、Refine、Motion 剪头之后，用 video-pc 上的 `h3v_face_refine` 节点（`H3VFaceRefine`）调用
+  MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 768² 裁剪 → 按提示词与参考图做 r2v 条件 →
+  同一模型 8 步 denoise 0.4 重采样 → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
+  节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
 - 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
 - AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。

@@ -130,7 +130,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
     outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention } : undefined,
-    motion, refine,
+    motion, refine, preview: true, faceFix: seg.faceFix,
   }));
   const promptId = await queue(client, up, graph);
   const idx = index + 1;

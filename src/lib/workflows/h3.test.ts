@@ -207,3 +207,42 @@ describe("buildSegmentGraph — Refine · 精修放大", () => {
     expect(() => buildSegmentGraph({ ...at720, refine: { ...refine, height: 1080 } })).toThrow("32");
   });
 });
+
+describe("buildSegmentGraph — live preview", () => {
+  it("patches the sampling model with KJ preview override (animated TAEH3 frames) for both passes", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, preview: true, refine: { width: 1920, height: 1088, steps: 4, denoise: 0.3 }, width: 1280, height: 736 });
+    expect(wf.preview).toEqual({
+      class_type: "ModelPreviewOverrideKJ",
+      inputs: { model: ["lora", 0], max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 16, preview_fps: 12, tiny_vae: "taeh3.safetensors" },
+    });
+    expect(wf.guider.inputs.model).toEqual(["preview", 0]);
+    expect(wf.sigmas.inputs.model).toEqual(["preview", 0]);
+    expect(wf.refineSample.inputs.model).toEqual(["preview", 0]);
+    const fast = buildSegmentGraph({ ...base, model: "fast", preview: true }).workflow;
+    expect(fast.preview.inputs.model).toEqual(["shift", 0]);
+    expect(fast.guider.inputs.model).toEqual(["preview", 0]);
+    expect(buildSegmentGraph(base).workflow.preview).toBeUndefined();
+  });
+});
+
+describe("buildSegmentGraph — 人脸修复", () => {
+  it("runs the Director face refine on the delivered frames with the base model, before the crop", () => {
+    const g = buildSegmentGraph({ ...base, width: 1280, height: 736, outputSize: { width: 1280, height: 720 }, preview: true, faceFix: true });
+    const wf = g.workflow;
+    expect(g.samplerNode).toBe("sample,faceFix");
+    expect(wf.faceFix).toMatchObject({
+      class_type: "H3VFaceRefine",
+      inputs: {
+        images: ["decode", 0], model: ["lora", 0], clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: "雨夜城市航拍", seed: 7,
+        detector: "face_yolov8m.pt", denoise: 0.4, steps: 8, canvas_mode: "manual", canvas_width: 768, paste_region: "face_only", fade_head: 0,
+      },
+    });
+    expect(wf.outFit.inputs.image).toEqual(["faceFix", 0]);
+  });
+  it("with Motion: refines after the trim and fades the head back at the seam; refs feed the face pass", () => {
+    const refs = { images: ["a.png", "b.png"], videos: [], audios: [] };
+    const wf = buildSegmentGraph({ ...base, mode: "ref", refs, motion: { video: "p.mp4", ctx: 22, actx: 22 }, faceFix: true }).workflow;
+    expect(wf.faceFix.inputs).toMatchObject({ images: ["trim", 0], fade_head: 12, ref_image_1: ["ri0", 0], ref_image_2: ["ri1", 0] });
+    expect(wf.video.inputs.images).toEqual(["faceFix", 0]);
+  });
+});

@@ -503,6 +503,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <div class="field" style="flex:1 1 140px;min-width:130px;max-width:200px"><label>模型</label>
                     <select class="input" value="{{ cur.model }}" onChange="{{ onModel }}" style="min-height:30px;padding:3px 8px;font-size:13px"><option value="MiniMax H3">MiniMax H3</option><option value="MiniMax H3 Fast">MiniMax H3 Fast</option></select>
                   </div>
+                  <label title="生成后对画面中的人脸做修复增强" style="display:flex;align-items:center;gap:6px;align-self:flex-end;min-height:30px;font-size:13px;cursor:pointer;white-space:nowrap"><input type="checkbox" checked="{{ faceFix }}" onChange="{{ toggleFaceFix }}" style="width:16px;height:16px;accent-color:var(--color-accent)">人脸修复</label>
                 </div>
 
                 <div style="display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;padding-top:var(--space-2)">
@@ -519,7 +520,21 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                     <div style="width:52px;height:52px;border:1px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center">{{ icons.play }}</div>
                     <div style="position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:8px;font-size:11px"><span>0:00</span><span style="flex:1;height:2px;background:color-mix(in srgb,currentColor 35%,transparent)"></span><span>{{ cur.durClock }}</span></div>
                   </sc-if>
-                  <sc-if value="{{ cur.running }}">{{ spinnerLg }}<sc-if value="{{ curQueued }}"><span>ComfyUI 排队中 · 第 {{ curQueuePos }} 位</span></sc-if><sc-if value="{{ cur.progress }}"><span>H3 生成中 · {{ cur.progress }}%</span></sc-if><span style="width:60%;height:2px;background:var(--color-accent-200);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ cur.progress }}%;background:var(--color-accent)"></span></span><button class="btn btn-secondary" onClick="{{ cancelCur }}" style="font-size:12px;padding:4px 10px;margin-top:4px">{{ icons.stopSm }}终止生成</button></sc-if>
+                  <sc-if value="{{ cur.running }}">
+                    <button class="btn btn-secondary" onClick="{{ cancelCur }}" style="position:absolute;left:10px;top:10px;z-index:2;font-size:12px;padding:4px 10px;min-height:28px">{{ icons.stopSm }}终止生成</button>
+                    <sc-if value="{{ cur.liveWait }}">{{ spinnerLg }}<sc-if value="{{ curQueued }}"><span>ComfyUI 排队中 · 第 {{ curQueuePos }} 位</span></sc-if><span>等待首帧…</span></sc-if>
+                    <sc-if value="{{ cur.liveOn }}">
+                      <div style="position:absolute;inset:0;overflow:hidden;background:var(--color-accent-900);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">
+                        <div style="position:absolute;left:18%;right:18%;top:20%;bottom:28%;background:var(--color-accent-700);filter:{{ cur.liveBlur }};opacity:{{ cur.liveOp }};transition:filter .35s,opacity .35s"></div>
+                        <div style="position:relative;transform:scale(2.2);filter:{{ cur.liveBlur }};opacity:{{ cur.liveOp }};transition:filter .35s">{{ icons.film }}</div>
+                      </div>
+                      <span style="position:absolute;right:10px;top:10px;z-index:2;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--color-neutral-900) 70%,transparent);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent-300)"></span>LIVE · {{ cur.progress }}%</span>
+                      <div style="position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:#fff;font-size:11px">
+                        <div style="display:flex;gap:10px"><span>{{ cur.liveStep }}</span><span>{{ cur.liveFrame }}</span><span style="margin-left:auto">{{ cur.liveTime }}</span></div>
+                        <span style="height:2px;background:color-mix(in srgb,#fff 35%,transparent);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ cur.progress }}%;background:var(--color-accent-300)"></span></span>
+                      </div>
+                    </sc-if>
+                  </sc-if>
                   <sc-if value="{{ cur.draft }}">{{ icons.film }}<span>尚未生成</span></sc-if>
                   <sc-if value="{{ cur.failed }}">{{ icons.x }}<span>生成失败：ComfyUI 节点超时</span><button class="btn btn-secondary" onClick="{{ generate }}" style="font-size:12px">重试</button></sc-if>
                 </div>
@@ -1211,7 +1226,7 @@ class Component extends DCLogic {
     const st={done:{l:'已完成',c:'tag tag-accent',bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',bs:'solid'},running:{l:'生成中',c:'tag tag-outline',bg:'var(--color-accent-100)',fg:'var(--color-accent-700)',bs:'solid'},draft:{l:g.stopped?'已终止':'草稿',c:'tag tag-neutral',bg:'transparent',fg:'var(--color-neutral-600)',bs:'dashed'},failed:{l:'失败',c:'tag tag-neutral',bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',bs:'solid'}}[g.status];
     const sel=g.id===selId;
     return {...g,idx:String(i+1).padStart(2,'0'),statusLabel:st.l,tagClass:st.c,bg:st.bg,fg:st.fg,bs:st.bs,running:g.status==='running',done:g.status==='done',draft:g.status==='draft',failed:g.status==='failed',progress:Math.round(g.progress||0),
-      thumbIcon:g.status==='done'?ic('play',16):g.status==='running'?spin(14):g.status==='failed'?ic('x',16):ic(g.mode,16),modeIcon:ic(g.mode,12),modeLabel:MODES[g.mode].label,durLabel:g.dur+'s',durClock:clock(g.dur),
+      thumbIcon:g.status==='done'?ic('play',16):g.status==='running'?spin(14):g.status==='failed'?ic('x',16):ic(g.mode,16),modeIcon:ic(g.mode,12),modeLabel:MODES[g.mode].label,durLabel:g.dur+'s',...(()=>{const p=Math.round(g.progress||0),tot=g.dur*24,st=8;return {liveOn:g.status==='running'&&p>0,liveWait:g.status==='running'&&!p,liveBlur:'blur('+Math.max(0,Math.round((100-p)/7))+'px)',liveOp:(0.3+0.7*p/100).toFixed(2),liveStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,liveFrame:'帧 '+Math.floor(p/100*tot)+'/'+tot,liveTime:clock(Math.floor(p/100*g.dur))+' / '+clock(g.dur)};})(),durClock:clock(g.dur),
       border:sel?'var(--color-accent)':'var(--color-divider)',ring:sel?'inset 0 0 0 1px var(--color-accent)':'none',cardBg:sel?'color-mix(in srgb,var(--color-accent) 8%,transparent)':'transparent',
       genDims:dims(g.ratio,g.res),outMeta:(g.status==='done'?dims(g.ratio,g.res):dims(this.video().ratio,this.video().res))+' · '+g.dur+'s',
       stale:g.status==='done'&&(dims(g.ratio,g.res)!==dims(this.video().ratio,this.video().res)||(g.sig||DEF_SIG)!==vidSig(this.video())),select:()=>this.setState({segId:g.id,slot:null})};
@@ -1474,6 +1489,7 @@ class Component extends DCLogic {
           durIsCustom:custom,durCustomVal:g?(g.durDraft??g.dur):'',
           onDurCustom:e=>{const raw=e.target.value;const n=parseInt(raw);this.patchSeg(()=>(n>=5&&n<=15?{dur:n,durDraft:undefined}:{durDraft:raw}));},
           onDurBlur:e=>this.patchSeg(()=>({dur:clamp(e.target.value),durDraft:undefined}))};})(),
+      faceFix:!!(g&&g.faceFix),toggleFaceFix:()=>this.patchSeg(x=>({faceFix:!x.faceFix})),
       generate:()=>{const useRw=!!(g&&g.rw&&g.useRw!==false);this.patchSeg(x=>({status:'running',progress:0,stopped:false,qAt:Date.now(),genPrompt:useRw?x.rw:x.prompt}));this.toast('已提交至 ComfyUI · '+MODES[mode].wf+' · 使用'+(useRw?'改写':'原始')+'提示词');},cantGen,genLabel:g&&g.status==='done'?'重新生成':'生成片段',workflowName:MODES[mode].wf,
       stop:e=>e.stopPropagation(),closeModal:close,
       mPreview:s.modal==='preview'&&!!pr,mComfy:s.modal==='comfy',mTts:s.modal==='tts',mUpload:s.modal==='upload',mVoice:s.modal==='voice',mLink:s.modal==='link',mExport:s.modal==='export',pv,

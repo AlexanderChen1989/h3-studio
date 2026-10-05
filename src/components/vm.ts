@@ -156,3 +156,15 @@ export function fsPick(s: FsPicks, id: string): FsPicks {
   if (s[other] === id) return { ...s, [s.slot]: id, [other]: null };
   return { ...s, [s.slot]: id, slot: s[other] ? s.slot : other };
 }
+
+/** Text and placeholder styling of the LIVE view: real sampler step from the preview, frame / time follow progress. */
+export function liveLabels(progress: number, durationSec: number, preview?: { step: number; total: number } | null) {
+  const frames = durationSec * 24;
+  return {
+    step: preview?.total ? `Step ${preview.step}/${preview.total}` : "等待预览",
+    frame: `帧 ${Math.floor((progress / 100) * frames)}/${frames}`,
+    time: `${clock(Math.floor((progress / 100) * durationSec))} / ${clock(durationSec)}`,
+    blur: `blur(${Math.max(0, Math.round((100 - progress) / 7))}px)`,
+    opacity: (0.3 + (0.7 * progress) / 100).toFixed(2),
+  };
+}

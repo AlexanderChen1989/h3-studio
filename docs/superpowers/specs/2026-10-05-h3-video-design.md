@@ -197,6 +197,13 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **Live preview / 人脸修复** (design v8): every sampling model is wrapped in KJNodes `ModelPreviewOverrideKJ`
+  (taeh3 tiny VAE, 16 frames, 512 px, 12 fps; emits `kj_preview_override` to our client_id with no prompt id, so the
+  tracker attributes it to the prompt it saw `execution_start` for). `GET /api/jobs/[id]/preview` serves the latest
+  bytes; `/api/state` jobs carry `preview {mime,w,h,step,total,at}`. `segments.face_fix` adds `H3VFaceRefine`
+  (custom node `h3v_face_refine` on video-pc wrapping ComfyUI_MiniMaxH3_Director/director/face_refine with Director
+  defaults; detector `models/ultralytics/bbox/face_yolov8m.pt`) on the delivered frames after trim, with the base
+  model, ref images, seam fade 12 when Motion pinned a context; no-face clips pass through.
 - **Fast base model** (run-mode row `vid_fast`, shared by text / frames / ref): the fused model above, or
   `h3ErosMax_beta4` (REF2VA-based few-step LoRA merge, same tensor layout as the fused model) via
   `UNETLoader → ModelAttentionBackend {attention:"pytorch attention"} → BasicGuider`, `BasicScheduler`

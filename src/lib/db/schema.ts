@@ -77,6 +77,8 @@ export const segments = sqliteTable("segments", {
   genRatio: text("gen_ratio"),
   genRes: text("gen_res"),
   genDims: text("gen_dims"),
+  /** 人脸修复: run the Director-style face refine after generation. */
+  faceFix: integer("face_fix", { mode: "boolean" }).notNull().default(false),
   /** genSig() of the video's Motion / Refine settings this take was generated with. */
   genSig: text("gen_sig"),
   error: text("error"),

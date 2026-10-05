@@ -29,7 +29,7 @@ export type Segment = {
   durationSec: number; prompt: string; rewrite: SegmentRewrite | null;
   firstRes: string | null; lastRes: string | null; refs: string[];
   status: SegmentStatus; stopped: boolean; outputFile: string | null; thumb: string | null;
-  genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
+  faceFix: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
 };
 export type JobKind = "segment" | "image" | "tts";
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
@@ -47,7 +47,9 @@ export type Settings = RunModeConfig & {
   defRatio: Ratio; defRes: Res; defMode: SegmentMode; defDur: number; defVideoModel: VideoModel;
   rwModel: string; autoUseRw: boolean; ttsSpeed: number; comfyUrl: string; models: LlmModel[];
 };
-export type ActiveJob = Job & { queuePos: number | null };
+/** Metadata of the latest live preview; the bytes are served by /api/jobs/[id]/preview. */
+export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };
+export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo | null };
 export type AppState = {
   comfy: { url: string; connected: boolean; error?: string };
   settings: Settings; packs: Pack[]; resources: Resource[]; voices: Voice[];

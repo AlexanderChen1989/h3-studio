@@ -22,6 +22,10 @@ export type SegmentGraphArgs = {
   motion?: MotionArgs;
   /** Refine · 精修放大: learned latent upscale to width×height (see refineCanvas) + a low-denoise second pass. */
   refine?: RefineArgs;
+  /** Live preview: animated TAEH3 frames each step (KJNodes ModelPreviewOverrideKJ → `kj_preview_override` events). */
+  preview?: boolean;
+  /** 人脸修复: Director-style face refine on the delivered frames (h3v_face_refine custom node on video-pc). */
+  faceFix?: boolean;
 };
 export type MotionArgs = { video: string; ctx: number; actx: number };
 export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
@@ -163,10 +167,40 @@ function buildMergedFast(m: FastModel): Built {
   return { wf, model, withRefPrefix: false };
 }
 
+/** Frames faded back to the unrefined clip after the Motion seam (MiniMax H3 Director FACE_REFINE_SEAM_FADE_FRAMES). */
+const FACE_SEAM_FADE = 12;
+
+/** Director face-refine defaults (MiniMaxH3DirectorFaceRefine), applied by the H3VFaceRefine wrapper node. */
+function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link): Link {
+  const refs = a.mode === "ref" ? (a.refs?.images ?? []).slice(0, 3) : [];
+  wf.faceFix = {
+    class_type: "H3VFaceRefine",
+    inputs: {
+      images, model, clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: a.prompt, seed: a.seed,
+      detector: "face_yolov8m.pt", confidence: 0.35, crop_factor: 2.5, canvas_mode: "manual", canvas_width: 768, canvas_height: 768,
+      select: "largest_face", denoise: 0.4, steps: 8, sampler: "euler", scheduler: "simple", shift_video: 12, shift_audio: 3,
+      paste_region: "face_only", mask_dilation: 16, feather: 24, colour_match: 1, blend: 1,
+      fade_head: a.motion ? FACE_SEAM_FADE : 0, fade_tail: 0,
+      ...Object.fromEntries(refs.map((_, i) => [`ref_image_${i + 1}`, [`ri${i}`, 0]])),
+    },
+  };
+  return ["faceFix", 0];
+}
+
 export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   validate(a);
   const fm = a.fastModel;
-  const { wf, model, withRefPrefix } = a.model !== "fast" ? buildStandardOrTurbo(a) : fm && fm.unet !== H3.fast ? buildMergedFast(fm) : buildFast();
+  const { wf, model: baseModel, withRefPrefix } = a.model !== "fast" ? buildStandardOrTurbo(a) : fm && fm.unet !== H3.fast ? buildMergedFast(fm) : buildFast();
+  let model = baseModel;
+  if (a.preview) {
+    wf.preview = {
+      class_type: "ModelPreviewOverrideKJ",
+      inputs: { model: baseModel, max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 16, preview_fps: 12, tiny_vae: "taeh3.safetensors" },
+    };
+    model = ["preview", 0];
+    wf.guider.inputs.model = model;
+    if (wf.sigmas.class_type === "BasicScheduler") wf.sigmas.inputs.model = model;
+  }
   commonTail(wf, a);
   addCondition(wf, a, "condition", a.width, a.height, withRefPrefix);
   wf.guider.inputs.conditioning = addMotion(wf, a, "condition", ["condition", 1], { shift: "shiftGuides", motion: "motion" });
@@ -178,6 +212,7 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
     images = ["trim", 0];
     wf.video.inputs.audio = ["trim", 1];
   }
+  if (a.faceFix) images = addFaceFix(wf, a, images, baseModel);
   const canvas = a.refine ?? a;
   const out = a.outputSize;
   if (out && (out.width !== canvas.width || out.height !== canvas.height)) {
@@ -185,5 +220,6 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
     images = ["outFit", 0];
   }
   wf.video.inputs.images = images;
-  return { workflow: wf, samplerNode: a.refine ? "sample,refineSample" : "sample" };
+  const samplers = ["sample", ...(a.refine ? ["refineSample"] : []), ...(a.faceFix ? ["faceFix"] : [])];
+  return { workflow: wf, samplerNode: samplers.join(",") };
 }
