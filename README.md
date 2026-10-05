@@ -63,8 +63,9 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   ComfyUI 通过 `kj_preview_override` 事件发给本应用的 client_id；tracker 按当前执行的 prompt 记下最新一帧，
   `/api/jobs/[id]/preview` 提供给片段预览区的 LIVE 视图（Step / 帧 / 时间进度）。taeh3 在 video-pc 的 `models/vae_approx/`。
 - 人脸修复（片段勾选）：生成、Refine、Motion 剪头之后，用 video-pc 上的 `h3v_face_refine` 节点（`H3VFaceRefine`）调用
-  MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 768² 裁剪 → 按提示词与参考图做 r2v 条件 →
-  同一模型 8 步 denoise 0.4 重采样 → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
+  MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 按脸裁剪（`auto_capped_768`：脸 × 2.5 取 32 的倍数，
+  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（Fast 档 4 步，标准 / 加速 8 步）
+  → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
   节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
 - 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。

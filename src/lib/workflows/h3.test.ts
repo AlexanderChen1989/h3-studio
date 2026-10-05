@@ -234,10 +234,16 @@ describe("buildSegmentGraph — 人脸修复", () => {
       class_type: "H3VFaceRefine",
       inputs: {
         images: ["decode", 0], model: ["lora", 0], clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: "雨夜城市航拍", seed: 7,
-        detector: "face_yolov8m.pt", denoise: 0.4, steps: 8, canvas_mode: "manual", canvas_width: 768, paste_region: "face_only", fade_head: 0,
+        detector: "face_yolov8m.pt", denoise: 0.4, steps: 8, canvas_mode: "auto_capped_768", paste_region: "face_only", fade_head: 0,
       },
     });
     expect(wf.outFit.inputs.image).toEqual(["faceFix", 0]);
+  });
+  it("Fast tier (fused or ErosMax, both 4-step distilled) refines the face in 4 steps; Standard keeps 8", () => {
+    const steps = (a: Partial<SegmentGraphArgs>) => buildSegmentGraph({ ...base, ...a, faceFix: true }).workflow.faceFix.inputs.steps;
+    expect(steps({ model: "fast" })).toBe(4);
+    expect(steps({ model: "fast", fastModel: { unet: H3.erosMax, attention: "pytorch attention" } })).toBe(4);
+    expect(steps({ model: "standard" })).toBe(8);
   });
   it("with Motion: refines after the trim and fades the head back at the seam; refs feed the face pass", () => {
     const refs = { images: ["a.png", "b.png"], videos: [], audios: [] };

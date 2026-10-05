@@ -170,15 +170,19 @@ function buildMergedFast(m: FastModel): Built {
 /** Frames faded back to the unrefined clip after the Motion seam (MiniMax H3 Director FACE_REFINE_SEAM_FADE_FRAMES). */
 const FACE_SEAM_FADE = 12;
 
-/** Director face-refine defaults (MiniMaxH3DirectorFaceRefine), applied by the H3VFaceRefine wrapper node. */
+/**
+ * Director face-refine defaults (MiniMaxH3DirectorFaceRefine), applied by the H3VFaceRefine wrapper node, except two
+ * speedups: the canvas follows the face (auto_capped_768: face × crop_factor on the 32 grid, 512–768) instead of a fixed
+ * 768², and the 4-step distilled Fast models refine in 4 steps instead of 8.
+ */
 function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link): Link {
   const refs = a.mode === "ref" ? (a.refs?.images ?? []).slice(0, 3) : [];
   wf.faceFix = {
     class_type: "H3VFaceRefine",
     inputs: {
       images, model, clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: a.prompt, seed: a.seed,
-      detector: "face_yolov8m.pt", confidence: 0.35, crop_factor: 2.5, canvas_mode: "manual", canvas_width: 768, canvas_height: 768,
-      select: "largest_face", denoise: 0.4, steps: 8, sampler: "euler", scheduler: "simple", shift_video: 12, shift_audio: 3,
+      detector: "face_yolov8m.pt", confidence: 0.35, crop_factor: 2.5, canvas_mode: "auto_capped_768", canvas_width: 768, canvas_height: 768,
+      select: "largest_face", denoise: 0.4, steps: a.model === "fast" ? 4 : 8, sampler: "euler", scheduler: "simple", shift_video: 12, shift_audio: 3,
       paste_region: "face_only", mask_dilation: 16, feather: 24, colour_match: 1, blend: 1,
       fade_head: a.motion ? FACE_SEAM_FADE : 0, fade_tail: 0,
       ...Object.fromEntries(refs.map((_, i) => [`ref_image_${i + 1}`, [`ri${i}`, 0]])),

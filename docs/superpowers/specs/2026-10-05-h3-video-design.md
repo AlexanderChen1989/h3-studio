@@ -203,7 +203,8 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   tracker attributes it to the prompt it saw `execution_start` for). `GET /api/jobs/[id]/preview` serves the latest
   bytes; `/api/state` jobs carry `preview {mime,w,h,step,total,at}`. `segments.face_fix` adds `H3VFaceRefine`
   (custom node `h3v_face_refine` on video-pc wrapping ComfyUI_MiniMaxH3_Director/director/face_refine with Director
-  defaults; detector `models/ultralytics/bbox/face_yolov8m.pt`) on the delivered frames after trim, with the base
+  defaults except canvas `auto_capped_768` (face-sized, 512–768, instead of a fixed 768²) and 4 steps on the Fast tier
+  (480×480 × 124 frames on ErosMax: face pass 52 s → 16 s); detector `models/ultralytics/bbox/face_yolov8m.pt`) on the delivered frames after trim, with the base
   model, ref images, seam fade 12 when Motion pinned a context; no-face clips pass through.
 - **Fast base model** (run-mode row `vid_fast`, shared by text / frames / ref): the fused model above, or
   `h3ErosMax_beta4` (REF2VA-based few-step LoRA merge, same tensor layout as the fused model) via
