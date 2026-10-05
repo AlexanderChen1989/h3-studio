@@ -130,16 +130,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <div class="card-title">{{ p.name }}</div>
                   <p class="card-body" style="margin-top:2px">{{ p.desc }}</p>
                 </div>
-                <sc-if value="{{ p.idle }}" hint-placeholder-val="{{ true }}">
-                  <div class="card-meta" style="justify-content:space-between;align-items:center;gap:8px"><span>{{ p.counts }}</span><span style="display:flex;align-items:center;gap:6px">关联 {{ p.videoCount }} 个视频<button class="btn btn-ghost btn-icon" title="删除资源包" onClick="{{ p.askDel }}" style="width:26px;height:26px;color:var(--color-neutral-600)">{{ icons.trash }}</button></span></div>
-                </sc-if>
-                <sc-if value="{{ p.confirming }}">
-                  <div onClick="{{ p.stop }}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--color-neutral-100);cursor:default">
-                    <span style="flex:1;min-width:140px;font-size:12px;line-height:1.5;color:var(--color-neutral-800)">{{ p.delMsg }}</span>
-                    <button class="btn btn-ghost" onClick="{{ p.cancelDel }}" style="font-size:12px;padding:4px 10px">取消</button>
-                    <button class="btn btn-primary" onClick="{{ p.doDel }}" style="font-size:12px;padding:4px 10px">{{ icons.trash }}删除</button>
-                  </div>
-                </sc-if>
+                <div class="card-meta" style="justify-content:space-between"><span>{{ p.counts }}</span><span>关联 {{ p.videoCount }} 个视频</span></div>
               </div>
             </sc-for>
           </div>
@@ -1006,7 +997,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">上传音色</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
         <div class="field"><label>音色名称</label><input class="input" value="{{ vu.name }}" onChange="{{ onVuName }}" placeholder="例如：阿离 · 清冷女声"></div>
-        <div class="field"><label>参考语音（5–30 秒清晰对话）</label>
+        <div class="field"><label>参考语音（清晰对话）</label>
           <button onClick="{{ vuPickFile }}" style="width:100%;border:1.5px dashed var(--color-neutral-400);border-radius:8px;background:var(--color-neutral-100);padding:var(--space-4);display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:13px;color:var(--color-neutral-700);cursor:pointer">{{ icons.mic }}{{ vuFileLabel }}</button>
         </div>
         <div class="field"><label>语音对应文字（需与音频逐字一致）</label><textarea class="input" value="{{ vu.text }}" onChange="{{ onVuText }}" placeholder="逐字填写参考语音中说的内容"></textarea></div>

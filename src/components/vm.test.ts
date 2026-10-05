@@ -109,15 +109,6 @@ describe("moveItem", () => {
   });
 });
 
-import { packDeleteMessage } from "./vm";
-
-describe("pack delete confirm", () => {
-  it("mentions resources and unlinked videos like the design", () => {
-    expect(packDeleteMessage("城市夜景", 7, 2)).toBe("删除「城市夜景」及其 7 个资源，2 个视频将解除关联？");
-    expect(packDeleteMessage("道具", 3, 0)).toBe("删除「道具」及其 3 个资源？");
-  });
-});
-
 describe("FaceSwap picker", () => {
   const empty = { face: null, body: null, slot: "face" as const };
   it("fills the focused slot and moves focus to the other one while it is empty", () => {

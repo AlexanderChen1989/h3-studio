@@ -39,7 +39,7 @@ export function VoiceUploadDialog() {
         <button className="btn btn-ghost btn-icon" onClick={close}><Icon name="x" /></button>
       </div>
       <div className="field"><label>音色名称</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：阿离 · 清冷女声" /></div>
-      <div className="field"><label>参考语音（建议 5–30 秒清晰对话）</label>
+      <div className="field"><label>参考语音（清晰对话）</label>
         <input ref={input} type="file" accept=".wav,.mp3,.m4a,.flac" hidden onChange={(e) => choose(e.target.files?.[0])} />
         <button onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choose(e.dataTransfer.files[0]); }}
           style={{ width: "100%", border: "1.5px dashed var(--color-neutral-400)", borderRadius: 8, background: "var(--color-neutral-100)", padding: "var(--space-4)", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, font: "inherit", fontSize: 13, color: "var(--color-neutral-700)", cursor: "pointer" }}>

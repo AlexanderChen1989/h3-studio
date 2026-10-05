@@ -156,8 +156,6 @@ export function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
   return out;
 }
 
-export const packDeleteMessage = (name: string, resourceCount: number, videoCount: number): string =>
-  `删除「${name}」及其 ${resourceCount} 个资源${videoCount ? `，${videoCount} 个视频将解除关联` : ""}？`;
 
 export type FsSlot = "face" | "body";
 export type FsPicks = { face: string | null; body: string | null; slot: FsSlot };
