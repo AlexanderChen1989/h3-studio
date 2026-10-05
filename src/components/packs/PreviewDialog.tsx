@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { clock } from "@/lib/dims";
 import { TYPE_LABEL } from "@/lib/labels";
 import type { ActiveJob, ResourceType } from "@/lib/types";
@@ -6,6 +7,7 @@ import { downloadUrl, fileUrl } from "@/lib/urls";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { AudioBars } from "../ui/AudioBars";
+import { copyText } from "../ui/clipboard";
 import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { TYPE_VISUAL } from "../ui/Thumb";
@@ -59,7 +61,10 @@ export function PreviewDialog({ resId }: { resId: string }) {
           {previewFacts(r, pack?.name ?? "—").map((k) => (
             <div key={k.k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={KV_LABEL}>{k.k}</span>
-              <span style={{ fontSize: 13, wordBreak: "break-word", whiteSpace: "pre-wrap", ...(k.scroll ? KV_SCROLL : null) }}>{k.v}</span>
+              <div style={{ position: "relative" }}>
+                <span style={{ display: "block", fontSize: 13, wordBreak: "break-word", whiteSpace: "pre-wrap", ...(k.scroll ? KV_SCROLL : null), ...(k.copy ? { paddingRight: 34 } : null) }}>{k.v}</span>
+                {k.copy && <CopyButton text={k.v} what={k.k} />}
+              </div>
             </div>
           ))}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -77,6 +82,22 @@ export function PreviewDialog({ resId }: { resId: string }) {
         {canAdd && <button className="btn btn-primary" onClick={() => { pickResource!(r.id); close(); }}><Icon name="plus" />加入当前片段</button>}
       </div>
     </Dialog>
+  );
+}
+
+/** Copies a fact (the prompt) and shows a check for a moment; a failed copy is reported with a toast. */
+function CopyButton({ text, what }: { text: string; what: string }) {
+  const { toast } = useWb();
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    if (!(await copyText(text))) return toast(`复制${what}失败`);
+    setDone(true);
+    setTimeout(() => setDone(false), 1500);
+  };
+  return (
+    <button className="btn btn-ghost btn-icon" onClick={copy} title={done ? "已复制" : `复制${what}`} aria-label={`复制${what}`} style={{ position: "absolute", top: 3, right: 3, width: 28, height: 28, minHeight: 0 }}>
+      <Icon name={done ? "check" : "copy"} size={15} />
+    </button>
   );
 }
 

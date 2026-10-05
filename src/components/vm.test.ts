@@ -71,6 +71,7 @@ describe("preview helpers", () => {
   it("marks free text (prompt / TTS text / error) as scrollable so a long prompt cannot stretch the dialog", () => {
     const r = { id: "r", packId: "p", type: "image", source: "comfy", name: "生成_01.png", file: "f", thumb: null, width: 1344, height: 736, durationSec: null, status: "failed", jobId: null, createdAt: 0, meta: { workflow: "Krea", prompt: "雨夜".repeat(200), error: "OOM" } } as Resource;
     expect(previewFacts(r, "p").filter((f) => f.scroll).map((f) => f.k)).toEqual(["提示词", "错误"]);
+    expect(previewFacts(r, "p").filter((f) => f.copy).map((f) => f.k)).toEqual(["提示词"]);
   });
 });
 

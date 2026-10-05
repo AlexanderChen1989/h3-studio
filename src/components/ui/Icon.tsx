@@ -34,6 +34,7 @@ const IC = {
   down: ["m6 9 6 6 6-6"],
   arrow: ["M5 12h14", "m12 5 7 7-7 7"],
   sparkle: ["M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z"],
+  copy: ["r:9,9,13,13", "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"],
 } as const;
 export type IconName = keyof typeof IC;
 
