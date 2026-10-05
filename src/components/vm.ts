@@ -1,5 +1,7 @@
 import { clock, dimsLabel, videoDims } from "@/lib/dims";
 import { SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
+import type { ImageSizeSpec } from "@/lib/image-size";
+import type { ScriptLine } from "@/lib/tts-script";
 import type { ActiveJob, Resource, Segment, Video } from "@/lib/types";
 
 /** What an editable field shows: the user's draft while focused, the in-flight value until the server catches up. */
@@ -104,4 +106,16 @@ export function previewFacts(r: Resource, packName: string): { k: string; v: str
   if (r.meta.error) facts.push({ k: "错误", v: r.meta.error });
   facts.push({ k: "所属资源包", v: packName });
   return facts;
+}
+
+export function ttsSummary(lines: ScriptLine[], unmatched: string[]): string {
+  if (unmatched.length) return `${unmatched.length} 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）`;
+  const speakers = [...new Set(lines.map((l) => l.who))];
+  const kind = speakers.length > 1 ? `对话 · ${speakers.join(" / ")}` : `独白 · ${speakers[0] ?? ""}`;
+  return `${lines.length} 句 · ${kind} · 约 ${lines.reduce((a, l) => a + l.estSec, 0)}s`;
+}
+
+export function sizeLabel(spec: ImageSizeSpec): string {
+  if (spec.mode === "preset" && spec.ratio === "src") return "跟随原图";
+  return spec.mode === "custom" ? `${spec.cw}:${spec.ch} · ${spec.cmp}MP` : `${spec.ratio} · ${spec.mp}MP`;
 }

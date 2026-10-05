@@ -1,6 +1,8 @@
 "use client";
 import { useWb } from "./ctx";
+import { ImageGenDialog } from "./packs/ImageGenDialog";
 import { PreviewDialog } from "./packs/PreviewDialog";
+import { TtsDialog } from "./packs/TtsDialog";
 import { UploadDialog } from "./packs/UploadDialog";
 
 export function Modals() {
@@ -9,6 +11,8 @@ export function Modals() {
   switch (modal.kind) {
     case "preview": return <PreviewDialog resId={modal.resId} />;
     case "upload": return <UploadDialog packId={modal.packId} />;
+    case "imageGen": return <ImageGenDialog packId={modal.packId} />;
+    case "tts": return <TtsDialog packId={modal.packId} voiceIds={modal.voiceIds} />;
     default: return null;
   }
 }

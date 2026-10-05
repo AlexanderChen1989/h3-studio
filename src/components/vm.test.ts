@@ -62,3 +62,19 @@ describe("preview helpers", () => {
     ]);
   });
 });
+
+import { sizeLabel, ttsSummary } from "./vm";
+
+describe("dialog helpers", () => {
+  it("summarises TTS scripts like the design", () => {
+    const l = (who: string, estSec: number) => ({ voiceId: who, who, text: "x", estSec });
+    expect(ttsSummary([l("旁白", 3), l("阿离", 2)], [])).toBe("2 句 · 对话 · 旁白 / 阿离 · 约 5s");
+    expect(ttsSummary([l("旁白", 3)], [])).toBe("1 句 · 独白 · 旁白 · 约 3s");
+    expect(ttsSummary([l("旁白", 3)], ["[老陈] 你好"])).toBe("1 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）");
+  });
+  it("labels image sizes", () => {
+    expect(sizeLabel({ mode: "preset", ratio: "src", mp: 2 })).toBe("跟随原图");
+    expect(sizeLabel({ mode: "preset", ratio: "16:9", mp: 1 })).toBe("16:9 · 1MP");
+    expect(sizeLabel({ mode: "custom", cw: 2, ch: 1, cmp: 1.5 })).toBe("2:1 · 1.5MP");
+  });
+});
