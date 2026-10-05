@@ -166,3 +166,17 @@ describe("submit — hidden rewrite module", () => {
     expect(fake.queued[0].workflow.condition.inputs.prompt).toBe("原始");
   });
 });
+
+describe("submitImages — Krea 2 Turbo Free", () => {
+  it("uses the Free base model and its single LoRA; hidden in prod falls back to Qwen", async () => {
+    const p = repo.createPack();
+    repo.saveSettings({ ...repo.getSettings(), runMode: "dev" });
+    const r = await submitImages({ packId: p.id, workflow: "t2i", model: "krea_free", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(r[0].meta.workflow).toBe("Krea 2 Turbo Free · 文生图 · Free");
+    expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("krea2/fineV5INT8FP8_v5FP8.safetensors");
+    expect(fake.queued[0].workflow.lora.inputs.lora_name).toBe("krea2/krea2_better_p_poses_v4.2.1.safetensors");
+    repo.saveSettings({ ...repo.getSettings(), runMode: "prod" });
+    const q = await submitImages({ packId: p.id, workflow: "t2i", model: "krea_free", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(q[0].meta.workflow).toMatch(/^Qwen Image 2.1/);
+  });
+});

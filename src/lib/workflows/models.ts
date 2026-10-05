@@ -15,6 +15,11 @@ export const QWEN = {
   clip: "qwenimg21/qwen3vl_8b_int8_convrot.safetensors",
   vae: "qwenimg21/qwen_image_2.1_vae_bf16.safetensors",
 } as const;
+/** "Krea 2 Turbo Free": alternate base model with its single LoRA (same encoder and sampler). */
+export const KREA2_FREE = {
+  unet: "krea2/fineV5INT8FP8_v5FP8.safetensors",
+  lora: "krea2/krea2_better_p_poses_v4.2.1.safetensors",
+} as const;
 export const S2_MODEL = "s2-pro-fp8 (auto download)";
 export const KREA2 = {
   unet: "krea2/krea2_turbo_int8_convrot.safetensors",

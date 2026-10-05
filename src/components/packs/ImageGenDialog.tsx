@@ -32,8 +32,8 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isEdit = wf === "edit";
-  const kreaOn = featureOn(state.settings, "krea");
-  const model: ImageModel = isEdit || (t2iModel === "krea" && !kreaOn) ? "qwen" : t2iModel;
+  const visible = IMAGE_MODELS.filter((m) => m.v === "qwen" || featureOn(state.settings, m.v === "krea" ? "krea" : "kreaFree"));
+  const model: ImageModel = isEdit || !visible.some((m) => m.v === t2iModel) ? "qwen" : t2iModel;
   const pool = useMemo(() => {
     const imgs = state.resources.filter((r) => r.type === "image" && r.status === "ready");
     return [...imgs.filter((r) => r.packId === packId), ...imgs.filter((r) => r.packId !== packId)];
@@ -81,9 +81,9 @@ export function ImageGenDialog({ packId }: { packId: string }) {
           );
         })}
       </div>
-      {!isEdit && kreaOn && (
+      {!isEdit && visible.length > 1 && (
         <div className="field"><label>生图模型</label>
-          <Seg<ImageModel> value={t2iModel} onChange={setT2iModel} options={IMAGE_MODELS.map((m) => ({ value: m.v, label: m.label, title: m.hint }))} />
+          <Seg<ImageModel> value={t2iModel} onChange={setT2iModel} options={visible.map((m) => ({ value: m.v, label: m.label, title: m.hint }))} />
         </div>
       )}
       {isEdit && (

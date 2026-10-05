@@ -1,7 +1,7 @@
 import { KREA2 } from "./models";
 import type { Graph, Workflow } from "./types";
 
-export type Krea2ImageArgs = { prompt: string; width: number; height: number; seed: number; outputPrefix: string; steps?: number; lora?: string };
+export type Krea2ImageArgs = { prompt: string; width: number; height: number; seed: number; outputPrefix: string; steps?: number; unet?: string; lora?: string };
 
 /**
  * Krea 2 Turbo text-to-image, mirroring new-workflows/image_krea2_turbo_t2i_simple.json:
@@ -14,7 +14,7 @@ export function buildKrea2Image(a: Krea2ImageArgs): Graph {
   if (![a.width, a.height].every((n) => Number.isInteger(n) && n >= 256 && n % 32 === 0) || a.width * a.height > 2_400_000)
     throw new Error("图片宽高须为不小于 256 的 32 倍数，且不超过 2.4 MP");
   const wf: Workflow = {
-    unet: { class_type: "UNETLoader", inputs: { unet_name: KREA2.unet, weight_dtype: "default" } },
+    unet: { class_type: "UNETLoader", inputs: { unet_name: a.unet ?? KREA2.unet, weight_dtype: "default" } },
     sage: { class_type: "PathchSageAttentionKJ", inputs: { model: ["unet", 0], sage_attention: "sageattn3", allow_compile: false } },
     lora: { class_type: "LoraLoaderModelOnly", inputs: { model: ["sage", 0], lora_name: a.lora ?? KREA2.lora, strength_model: 1 } },
     clip: { class_type: "CLIPLoader", inputs: { clip_name: KREA2.clip, type: "krea2", device: "default" } },

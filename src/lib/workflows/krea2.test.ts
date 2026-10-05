@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildKrea2Image } from "./krea2";
-import { KREA2 } from "./models";
+import { KREA2, KREA2_FREE } from "./models";
 
 describe("buildKrea2Image", () => {
   it("mirrors the Krea 2 Turbo t2i recipe: sage patch, realism LoRA, 12-step exp_heun_2_x0_sde, zeroed negative", () => {
@@ -27,5 +27,16 @@ describe("buildKrea2Image — LoRA variant", () => {
   it("can swap the realism LoRA for TextFusion", () => {
     const { workflow: wf } = buildKrea2Image({ prompt: "x", width: 1024, height: 1024, seed: 1, outputPrefix: "p", lora: "krea2/Krea2_TextFusion_Refusal_Reduction.safetensors" });
     expect(wf.lora.inputs.lora_name).toBe("krea2/Krea2_TextFusion_Refusal_Reduction.safetensors");
+  });
+});
+
+describe("buildKrea2Image — Free variant", () => {
+  it("swaps base model and LoRA, keeping the heretic encoder and sampler", () => {
+    const { workflow: wf } = buildKrea2Image({ prompt: "x", width: 1024, height: 1024, seed: 1, outputPrefix: "p", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora });
+    expect(wf.unet.inputs.unet_name).toBe("krea2/fineV5INT8FP8_v5FP8.safetensors");
+    expect(wf.lora.inputs).toMatchObject({ lora_name: "krea2/krea2_better_p_poses_v4.2.1.safetensors", strength_model: 1 });
+    expect(Object.values(wf).filter((n) => n.class_type === "LoraLoaderModelOnly")).toHaveLength(1);
+    expect(wf.clip.inputs.clip_name).toBe("krea2/qwen3-vl-4b-heretic_mxfp8.safetensors");
+    expect(wf.sample.inputs).toMatchObject({ steps: 12, sampler_name: "exp_heun_2_x0_sde" });
   });
 });

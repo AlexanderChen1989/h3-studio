@@ -1,15 +1,16 @@
-import { KREA2, S2_MODEL } from "./workflows/models";
+import { KREA2, KREA2_FREE, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
-export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref";
-export type FeatKey = "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
-export type Recipe = { id: string; label: string; short: string; steps?: number; lora?: string; weights?: "int8" | "w6a8"; ttsModel?: string };
+export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_t2i_krea_free" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref";
+export type FeatKey = "queue" | "rewrite" | "krea" | "kreaFree" | "wfHint" | "comfyStatus";
+export type Recipe = { id: string; label: string; short: string; steps?: number; unet?: string; lora?: string; weights?: "int8" | "w6a8"; ttsModel?: string };
 export type ModeMap<T> = { dev: T; prod: T };
 export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
 
 export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "img_t2i_qwen", g: "图片", l: "文生图 · Qwen Image 2.1" },
   { k: "img_t2i_krea", g: "图片", l: "文生图 · Krea 2 Turbo" },
+  { k: "img_t2i_krea_free", g: "图片", l: "文生图 · Krea 2 Turbo Free" },
   { k: "img_edit", g: "图片", l: "引用编辑 · Qwen Image 2.1" },
   { k: "tts", g: "TTS", l: "语音合成（独白 / 对话）" },
   { k: "vid_text", g: "视频", l: "H3 · 文生视频" },
@@ -31,6 +32,7 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
     { id: "krea-realism", label: "Krea2 Turbo · Realism LoRA", short: "Realism", lora: KREA2.lora },
     { id: "krea-textfusion", label: "Krea2 Turbo · TextFusion LoRA", short: "TextFusion", lora: KREA2.loraTextFusion },
   ],
+  img_t2i_krea_free: [{ id: "krea-free", label: "fineV5 · Better Poses LoRA", short: "Free", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora }],
   img_edit: [
     { id: "qwen-edit-25", label: "Qwen 2.1 编辑 · 25 步", short: "25 步", steps: 25 },
     { id: "qwen-edit-12", label: "Qwen 2.1 编辑 · 12 步（快速）", short: "12 步", steps: 12 },
@@ -45,6 +47,7 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
   { k: "queue", l: "任务队列", d: "顶栏队列入口与终止任务" },
   { k: "rewrite", l: "提示词 AI 改写", d: "片段编辑器中的改写入口" },
   { k: "krea", l: "Krea 2 Turbo 生图", d: "文生图模型可选项" },
+  { k: "kreaFree", l: "Krea 2 Turbo Free 生图", d: "文生图模型可选项" },
   { k: "wfHint", l: "工作流名称提示", d: "生成按钮旁显示所用工作流" },
   { k: "comfyStatus", l: "ComfyUI 连接状态", d: "顶栏服务状态与模型标签" },
 ];
@@ -52,6 +55,7 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
 export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
   img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" },
   img_t2i_krea: { dev: "krea-realism", prod: "krea-realism" },
+  img_t2i_krea_free: { dev: "krea-free", prod: "krea-free" },
   img_edit: { dev: "qwen-edit-12", prod: "qwen-edit-25" },
   tts: { dev: "s2-pro-fp8", prod: "s2-pro-fp8" },
   vid_text: { dev: "h3-w6a8", prod: "h3-int8" },
@@ -62,6 +66,7 @@ export const DEFAULT_FEATURES: Record<FeatKey, ModeMap<boolean>> = {
   queue: { dev: true, prod: true },
   rewrite: { dev: true, prod: true },
   krea: { dev: true, prod: false },
+  kreaFree: { dev: true, prod: false },
   wfHint: { dev: true, prod: false },
   comfyStatus: { dev: true, prod: false },
 };

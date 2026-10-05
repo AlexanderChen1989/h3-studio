@@ -4,7 +4,7 @@ import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMo
 describe("run mode", () => {
   it("every capability defaults to a real recipe in both modes", () => {
     for (const c of CAPS) for (const m of ["dev", "prod"] as const) expect(RECIPES[c.k].map((r) => r.id)).toContain(DEFAULT_WORKFLOWS[c.k][m]);
-    expect(FEATS.map((f) => f.k)).toEqual(["queue", "rewrite", "krea", "wfHint", "comfyStatus"]);
+    expect(FEATS.map((f) => f.k)).toEqual(["queue", "rewrite", "krea", "kreaFree", "wfHint", "comfyStatus"]);
   });
   it("dev uses the lighter variants, prod the standard ones", () => {
     const dev = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
