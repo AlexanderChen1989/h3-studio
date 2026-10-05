@@ -68,7 +68,7 @@ export async function removeSegment(id: string): Promise<void> {
   if (!s) throw new UserError("片段不存在", 404);
   if (s.status === "running" && s.jobId) await cancelJob(s.jobId);
   const now = repo.getSegment(id);
-  removeFiles([now?.outputFile, now?.thumb]);
+  removeFiles([now?.outputFile, now?.thumb, ...repo.listTakesForSegment(id).flatMap((t) => [t.file, t.thumb])]);
   repo.deleteSegment(id);
 }
 

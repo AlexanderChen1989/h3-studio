@@ -36,6 +36,13 @@
       "when": 1791217055087,
       "tag": "0004_segment_motion",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1791222218264,
+      "tag": "0005_segment_takes",
+      "breakpoints": true
     }
   ]
 }

@@ -71,6 +71,9 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
   节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
 - 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
+- 历史片段（设计 v11）：每次生成成功都存为一个版本（`segment_takes`，旧版本文件不再删除），新版本自动选为「拼接使用」；
+  片段标题旁「历史 n · 使用 vk」打开历史列表，可查看任一版本或改选导出拼接用的版本。片段上的成片字段（`output_file` / `gen_*`）
+  始终是所选版本的副本，所以导出、Motion 衔接和过期判断都用所选版本。删除片段时删除全部版本文件。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
 - AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
   Krea 2 Turbo 照 `new-workflows/image_krea2_turbo_t2i_simple.json`（不打 SageAttention 补丁）：realism LoRA → 12 步 `exp_heun_2_x0_sde`，

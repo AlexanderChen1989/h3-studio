@@ -69,3 +69,33 @@ describe("videos — Motion / Refine", () => {
     expect(repo.updateSegment(s.id, { genSig: "m0|r2/6/0.4" })!.genSig).toBe("m0|r2/6/0.4");
   });
 });
+
+describe("segment takes (历史片段, design v11)", () => {
+  const take = (segmentId: string, n: number, extra: Partial<Parameters<typeof repo.createTake>[0]> = {}) => repo.createTake({
+    segmentId, jobId: `jb_${n}`, file: `files/segments/t${n}.mp4`, thumb: `thumbs/t${n}.jpg`, prompt: `雨夜 ${n}`, mode: "text", model: "fast",
+    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: n, createdAt: n * 1000, ...extra,
+  });
+  it("keeps every take in order and picks one by copying its output onto the segment", () => {
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const seg = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 5 });
+    const t1 = take(seg.id, 1, { genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" });
+    const t2 = take(seg.id, 2);
+    expect(repo.listTakesForSegment(seg.id).map((t) => t.id)).toEqual([t1.id, t2.id]);
+    repo.updateSegment(seg.id, { status: "done", error: "上次重新生成失败" });
+    expect(repo.pickTake(seg.id, t1.id)).toMatchObject({
+      takeId: t1.id, status: "done", outputFile: "files/segments/t1.mp4", thumb: "thumbs/t1.jpg", genRatio: "16:9", genRes: "720P",
+      genDims: "1920×1080", genSig: "m0|r1.5/4/0.3", error: null,
+    });
+    const other = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 5 });
+    expect(repo.pickTake(other.id, t1.id)).toBeUndefined();
+    expect(repo.getSegment(other.id)!.takeId).toBeNull();
+  });
+  it("drops a segment's takes with it", () => {
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const seg = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 5 });
+    take(seg.id, 1);
+    repo.deleteSegment(seg.id);
+    expect(repo.listTakesForSegment(seg.id)).toEqual([]);
+    expect(repo.listTakes()).toEqual([]);
+  });
+});

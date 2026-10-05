@@ -20,6 +20,7 @@ export type Modal =
   | { kind: "output"; videoId: string }
   | { kind: "export"; videoId: string }
   | { kind: "faceswap" }
+  | { kind: "hist"; segId: string }
   | { kind: "settings"; tab?: "defaults" | "mode" | "models" | "comfy" };
 
 export type Wb = {

@@ -47,8 +47,10 @@ describe("submitSegment", () => {
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 8 });
     await expect(submitSegment(s.id)).rejects.toThrow("提示词");
     repo.updateSegment(s.id, { prompt: "原始", rewrite: { text: "改写后的提示词", model: "m", meta: "", warnings: [], use: "rw" } });
-    await submitSegment(s.id);
+    const job = await submitSegment(s.id);
     expect(fake.queued[0].workflow.condition.inputs).toMatchObject({ prompt: "改写后的提示词", width: 736, height: 1280, length: 192 });
+    // 历史片段: the take records what it was generated with, even if the segment is edited before it finishes.
+    expect(job.meta).toMatchObject({ prompt: "改写后的提示词", seed: repo.getSegment(s.id)!.seed, mode: "text", model: "standard", durationSec: 8 });
     const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
     await expect(submitSegment(f.id)).rejects.toThrow("首帧");
   });

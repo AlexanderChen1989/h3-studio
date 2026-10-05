@@ -10,7 +10,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { segIndex, segStatus } from "../vm";
+import { segIndex, segStatus, takeHistory } from "../vm";
 import { cantGenerate } from "./pick";
 import { RewriteBlock } from "./RewriteBlock";
 import { SegmentPreview } from "./SegmentPreview";
@@ -22,7 +22,7 @@ const DURS = [5, 8, 10, 15];
 type Props = { video: Video; seg: Segment; index: number; slot: "first" | "last" | null; setSlot: (s: "first" | "last" | null) => void; onDeleted: () => void };
 
 export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: Props) {
-  const { state, run, toast } = useWb();
+  const { state, run, toast, open } = useWb();
   const models = state.settings.models.map((m) => m.name);
   const [rwModel, setRwModel] = useState(state.settings.rwModel || models[0] || "");
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const [durDraft, setDurDraft] = useState(String(seg.durationSec));
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
   const st = segStatus(seg);
+  const hist = takeHistory(state.takes.filter((t) => t.segmentId === seg.id), seg);
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
@@ -69,6 +70,11 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
         <EditableText key={seg.id} value={seg.name} onCommit={(name) => patch({ name })} emptyFallback={`片段 ${index + 1}`} className="input hov-border"
           style={{ width: 220, fontFamily: "var(--font-heading)", fontSize: 18, fontWeight: 600, background: "transparent", borderColor: "transparent" }} />
         <span className={st.tagClass}>{st.label}</span>
+        {hist.count > 0 && (
+          <button className="btn btn-ghost" onClick={() => open({ kind: "hist", segId: seg.id })} title="查看并选择拼接使用的版本" style={{ fontSize: 12, padding: "3px 8px", minHeight: 28, gap: 6 }}>
+            <Icon name="film" />历史 {hist.count} · 使用 {hist.pickLabel}
+          </button>
+        )}
         <Seg<SegmentMode> value={seg.mode} onChange={(mode) => { setSlot(null); void patchRun({ mode }); }} style={{ marginLeft: "auto" }}
           options={(["text", "frames", "ref"] as const).map((m) => ({ value: m, label: <><Icon name={m} size={14} />{MODE_LABEL[m]}</> }))} />
       </div>

@@ -137,7 +137,11 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const job = repo.createJob({
     id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
     workflowName: segmentWorkflowName(settings, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
-    whereLabel: video.name, remoteInputs: up.names, meta: { genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}) },
+    whereLabel: video.name, remoteInputs: up.names,
+    meta: {
+      genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
+      prompt, seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
+    },
   });
   repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
   ensureTracker();

@@ -139,6 +139,28 @@ describe("tracker", () => {
     expect(queuePosition(job.id)).toBe(2);
   });
 
+  it("每次生成 becomes a take (历史片段): the newest is picked and older takes stay on disk", async () => {
+    const { s, job } = segmentJob();
+    repo.updateJob(job.id, { meta: { ...job.meta, prompt: "雨夜追踪", seed: 42, mode: "text", model: "turbo", durationSec: 5 } });
+    repo.updateSegment(s.id, { prompt: "已改成别的" });
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "t1.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    const first = repo.getSegment(s.id)!;
+    const [t1] = repo.listTakesForSegment(s.id);
+    expect(t1).toMatchObject({ jobId: job.id, file: first.outputFile, thumb: first.thumb, prompt: "雨夜追踪", seed: 42, mode: "text", model: "turbo", durationSec: 5, genDims: "1280×720" });
+    expect(first.takeId).toBe(t1.id);
+    const job2 = repo.createJob({ ...job, id: undefined, promptId: "p2", status: "running", meta: { ...job.meta } });
+    repo.updateSegment(s.id, { status: "running", jobId: job2.id });
+    fake.finish("p2", "jb_00002_.mp4", makeVideo(path.join(dir(), "t2.mp4"), { size: "1280x720" }));
+    await settle(job2.id);
+    const takes = repo.listTakesForSegment(s.id);
+    expect(takes.map((t) => t.jobId)).toEqual([job.id, job2.id]);
+    expect(takes[1].prompt).toBe("已改成别的"); // no prompt in the job meta (submitted before takes existed): the segment's
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", takeId: takes[1].id, outputFile: takes[1].file });
+    expect(fs.existsSync(dataPath(takes[0].file))).toBe(true);
+    expect(fs.existsSync(dataPath(takes[1].file))).toBe(true);
+  });
+
   it("cancel keeps a previous take, stale finalize does not overwrite", async () => {
     const { s, job } = segmentJob();
     repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1280×720" });

@@ -1,9 +1,9 @@
 import { clock, dimsLabel } from "@/lib/dims";
 import { finalDims, segSig } from "@/lib/video-settings";
-import { SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
+import { MODE_LABEL, MODEL_LABEL, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import type { ImageSizeSpec } from "@/lib/image-size";
 import type { ScriptLine } from "@/lib/tts-script";
-import type { ActiveJob, Resource, Segment, Video } from "@/lib/types";
+import type { ActiveJob, Resource, Segment, Take, Video } from "@/lib/types";
 
 /** What an editable field shows: the user's draft while focused, the in-flight value until the server catches up. */
 export function syncDraft(s: { focused: boolean; draft: string; incoming: string; pending: string | null }): string {
@@ -192,3 +192,30 @@ export function liveLabels(progress: number, durationSec: number, preview?: { st
     opacity: (0.3 + (0.7 * progress) / 100).toFixed(2),
   };
 }
+
+export type TakeRow = { take: Take; label: string; latest: boolean; picked: boolean };
+/**
+ * 历史片段 (design v11): takes numbered v1…vn oldest first, listed newest first. The one used for export is the
+ * segment's picked take, else the latest.
+ */
+export function takeHistory(takes: Take[], seg: Segment): { count: number; pickLabel: string; rows: TakeRow[] } {
+  const ordered = [...takes].sort((a, b) => a.createdAt - b.createdAt);
+  const n = ordered.length;
+  const pickId = ordered.some((t) => t.id === seg.takeId) ? seg.takeId : ordered[n - 1]?.id;
+  const rows = ordered.map((take, i) => ({ take, label: `v${i + 1}`, latest: i === n - 1, picked: take.id === pickId }));
+  return { count: n, pickLabel: rows.find((r) => r.picked)?.label ?? "", rows: rows.reverse() };
+}
+
+/** When a take was made, as the design shows it: 今天 / 昨天 HH:MM, else the date (with the year when not this year). */
+export function takeTime(at: number, now = Date.now()): string {
+  const d = new Date(at), today = new Date(now);
+  const hm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(today) - day(d)) / 86_400_000);
+  if (diff === 0) return `今天 ${hm}`;
+  if (diff === 1) return `昨天 ${hm}`;
+  const md = `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+  return d.getFullYear() === today.getFullYear() ? md : `${d.getFullYear()}年${md}`;
+}
+
+export const takeMeta = (t: Take): string => [MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims, `${t.durationSec}s`].filter(Boolean).join(" · ");

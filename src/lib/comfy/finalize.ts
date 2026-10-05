@@ -53,14 +53,17 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
       commit: () => {
         const now = repo.getSegment(job.targetId);
         if (!now || now.jobId !== job.id) return void removeFiles([rel, thumbRel]);
-        const old = [now.outputFile, now.thumb].filter((f) => f && f !== rel && f !== thumbRel);
-        repo.updateSegment(now.id, {
-          status: "done", outputFile: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
-          genRatio: job.meta.genRatio ?? null, genRes: job.meta.genRes ?? null,
-          genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: job.meta.genSig ?? null,
-          error: null, stopped: false,
+        // 历史片段: every success is kept as a take (older takes stay on disk) and becomes the one used for export.
+        const m = job.meta;
+        const take = repo.createTake({
+          segmentId: now.id, jobId: job.id, file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
+          prompt: m.prompt ?? now.prompt, mode: m.mode ?? now.mode, model: m.model ?? now.model, durationSec: m.durationSec ?? now.durationSec,
+          genRatio: m.genRatio ?? null, genRes: m.genRes ?? null,
+          genDims: info.width && info.height ? `${info.width}×${info.height}` : m.genDims ?? null, genSig: m.genSig ?? null,
+          seed: m.seed ?? now.seed, createdAt: Date.now(),
         });
-        removeFiles(old);
+        repo.pickTake(now.id, take.id);
+        repo.updateSegment(now.id, { status: "done", stopped: false });
       },
     };
   } catch (e) {

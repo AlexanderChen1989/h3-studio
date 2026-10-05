@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setComfyClientFactory } from "@/lib/comfy/client";
@@ -6,6 +7,7 @@ import * as repo from "@/lib/repo";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage } from "@/test/media-fixtures";
+import { dataPath } from "@/lib/files";
 import { call, uploadFixture } from "@/test/routes";
 import * as packId from "./packs/[id]/route";
 import * as packRes from "./packs/[id]/resources/route";
@@ -13,6 +15,7 @@ import * as packs from "./packs/route";
 import * as cancel from "./queue/cancel/route";
 import * as resource from "./resources/[id]/route";
 import * as segment from "./segments/[id]/route";
+import * as segTake from "./segments/[id]/take/route";
 import * as settings from "./settings/route";
 import * as state from "./state/route";
 import * as faceswap from "./tools/faceswap/route";
@@ -158,5 +161,27 @@ describe("API — live preview", () => {
     expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("webp-bytes");
     const st = (await call(state.GET, { method: "GET" })).body;
     expect(st.jobs.find((j: { id: string }) => j.id === job.id).preview).toMatchObject({ mime: "image/webp", w: 256, h: 144, step: 3, total: 4 });
+  });
+});
+
+describe("API — 历史片段 (design v11)", () => {
+  it("lists takes in state, picks one for export, and deletes every take's files with the segment", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    const mk = (n: number) => {
+      const file = `files/segments/${s.id}_jb_${n}.mp4`, thumb = `thumbs/${s.id}_jb_${n}.jpg`;
+      for (const f of [file, thumb]) { fs.mkdirSync(path.dirname(dataPath(f)), { recursive: true }); fs.writeFileSync(dataPath(f), "x"); }
+      return repo.createTake({ segmentId: s.id, jobId: `jb_${n}`, file, thumb, prompt: `雨夜 ${n}`, mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: n, createdAt: n });
+    };
+    const t1 = mk(1), t2 = mk(2);
+    repo.pickTake(s.id, t2.id);
+    repo.updateSegment(s.id, { status: "done" });
+    const st = (await call(state.GET, { method: "GET" })).body;
+    expect(st.takes.map((t: { id: string }) => t.id)).toEqual([t1.id, t2.id]);
+    const r = await call(segTake.POST, { params: { id: s.id }, body: { takeId: t1.id } });
+    expect(r.body.segment).toMatchObject({ takeId: t1.id, outputFile: t1.file, thumb: t1.thumb });
+    expect((await call(segTake.POST, { params: { id: s.id }, body: { takeId: "tk_nope" } })).status).toBe(404);
+    await call(segment.DELETE, { method: "DELETE", params: { id: s.id } });
+    for (const f of [t1.file, t1.thumb!, t2.file, t2.thumb!]) expect(fs.existsSync(dataPath(f))).toBe(false);
   });
 });

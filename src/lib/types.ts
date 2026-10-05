@@ -30,10 +30,22 @@ export type Segment = {
   firstRes: string | null; lastRes: string | null; refs: string[];
   status: SegmentStatus; stopped: boolean; outputFile: string | null; thumb: string | null;
   faceFix: boolean; motion: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
+  /** 历史片段: the picked take; outputFile … genSig are a copy of it. */
+  takeId: string | null;
+};
+/** One successful generation of a segment (历史片段, design v11). */
+export type Take = {
+  id: string; segmentId: string; jobId: string | null; file: string; thumb: string | null; prompt: string;
+  mode: SegmentMode; model: VideoModel; durationSec: number;
+  genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; seed: number | null; createdAt: number;
 };
 export type JobKind = "segment" | "image" | "tts";
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
-export type JobMeta = { genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number };
+export type JobMeta = {
+  genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number;
+  /** Segment jobs: what the take is generated with (the prompt is the AI 改写 text when that is used). */
+  prompt?: string; seed?: number; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
+};
 export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;
   samplerNode: string | null; workflowName: string; label: string; whereLabel: string;
@@ -53,5 +65,5 @@ export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo |
 export type AppState = {
   comfy: { url: string; connected: boolean; error?: string };
   settings: Settings; packs: Pack[]; resources: Resource[]; voices: Voice[];
-  videos: Video[]; segments: Segment[]; jobs: ActiveJob[]; exports: ExportRun[];
+  videos: Video[]; segments: Segment[]; takes: Take[]; jobs: ActiveJob[]; exports: ExportRun[];
 };

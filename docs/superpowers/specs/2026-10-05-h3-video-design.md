@@ -198,6 +198,12 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **历史片段 / takes** (design v11): `segment_takes` keeps every successful generation (file, thumb, the prompt
+  actually used, mode, model, duration, gen ratio/res/dims/sig, seed, time; job meta carries prompt/seed/mode/model/
+  duration from submit so later edits don't leak in). Finalize appends a take and picks it instead of deleting the
+  previous output. `segments.take_id` is the picked take and the segment's output columns are its copy, so export,
+  Motion chaining and stale checks are unchanged; `POST /api/segments/[id]/take {takeId}` picks another one (clears a
+  re-roll error). Migration 0005 turns each existing output into v1. Deleting a segment removes every take's files.
 - **Live preview / 人脸修复** (design v8): every sampling model is wrapped in KJNodes `ModelPreviewOverrideKJ`
   (taeh3 tiny VAE, 16 frames, 512 px, 12 fps; emits `kj_preview_override` to our client_id with no prompt id, so the
   tracker attributes it to the prompt it saw `execution_start` for). `GET /api/jobs/[id]/preview` serves the latest

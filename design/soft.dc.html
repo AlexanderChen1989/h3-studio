@@ -408,6 +408,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
               <span style="font-family:var(--font-heading);font-weight:600;font-size:28px;color:var(--color-accent-700)">{{ cur.idx }}</span>
               <input class="input" value="{{ cur.name }}" onChange="{{ onName }}" style="width:220px;font-family:var(--font-heading);font-size:18px;font-weight:600;background:transparent;border-color:transparent" style-hover="border-color:var(--color-divider)">
               <span class="{{ cur.tagClass }}">{{ cur.statusLabel }}</span>
+              <sc-if value="{{ histHas }}"><button class="btn btn-ghost" onClick="{{ openHist }}" title="查看并选择拼接使用的版本" style="font-size:12px;padding:3px 8px;min-height:28px;gap:6px">{{ icons.film }}历史 {{ histCount }} · 使用 {{ histPickLabel }}</button></sc-if>
               <div class="seg" style="margin-left:auto">
                 <sc-for list="{{ modeOpts }}" as="m" hint-placeholder-count="3">
                   <label class="seg-opt"><input type="radio" checked="{{ m.checked }}" onChange="{{ m.on }}">{{ m.icon }}{{ m.label }}</label>
@@ -767,6 +768,45 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             <div style="margin-top:auto;display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitFs }}" disabled="{{ fsInvalid }}">{{ icons.sparkle }}FaceSwap</button></div>
           </div>
         </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mHist }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(760px,100%);max-height:88vh;background:var(--color-bg);padding:0;gap:0;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--color-divider)"><span class="dialog-title" style="flex:1">历史片段 · {{ histSegLabel }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="padding:10px 18px;font-size:12px;color:var(--color-neutral-700);border-bottom:1px solid var(--color-divider)">选择一个版本用于导出拼接。每次生成新版本后会自动选中最新版本，点击缩略图可查看。</div>
+        <div style="flex:1 1 auto;min-height:0;overflow:auto;padding:12px 18px;display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ histRows }}" as="h" hint-placeholder-count="3">
+            <div style="display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px;border:1px solid {{ h.border }};background:{{ h.bg }}">
+              <button onClick="{{ h.view }}" title="查看 {{ h.label }}" style="position:relative;flex:none;width:136px;aspect-ratio:16/9;border:0;border-radius:6px;padding:0;background:var(--color-accent-800);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center;cursor:pointer">
+                <span style="width:30px;height:30px;border:1px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center">{{ icons.play }}</span>
+                <span style="position:absolute;right:5px;bottom:4px;font-size:10px">{{ h.durLabel }}</span>
+              </button>
+              <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-weight:700;font-size:15px">{{ h.label }}</span><sc-if value="{{ h.latest }}"><span class="tag tag-neutral" style="font-size:10px;padding:0 6px">最新</span></sc-if><sc-if value="{{ h.picked }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">拼接使用</span></sc-if><span style="font-size:12px;color:var(--color-neutral-600)">{{ h.at }}</span></div>
+                <span style="font-size:12px;color:var(--color-neutral-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ h.prompt }}</span>
+                <span style="font-size:11px;color:var(--color-neutral-600)">{{ h.modeLabel }} · {{ h.model }} · {{ h.dims }} · {{ h.durLabel }}</span>
+              </div>
+              <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;white-space:nowrap;padding:0 6px"><input type="radio" checked="{{ h.picked }}" onChange="{{ h.pick }}" style="width:16px;height:16px;accent-color:var(--color-accent)">用于拼接</label>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--color-divider)"><button class="btn btn-primary" onClick="{{ closeModal }}">完成</button></div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ mHistView }}">
+    <div class="dialog-backdrop" onClick="{{ closeHistView }}" style="z-index:56">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(880px,100%);background:var(--color-bg)">
+        <div style="display:flex;align-items:center;gap:8px"><span class="dialog-title" style="flex:1">{{ histSegLabel }} · {{ hv.label }}</span><sc-if value="{{ hv.picked }}"><span class="tag tag-accent">拼接使用</span></sc-if><button class="btn btn-ghost btn-icon" onClick="{{ closeHistView }}">{{ icons.x }}</button></div>
+        <div style="position:relative;aspect-ratio:16/9;background:var(--color-accent-800);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">
+          <div style="width:64px;height:64px;border:1px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center">{{ icons.play }}</div>
+          <div style="position:absolute;left:14px;right:14px;bottom:12px;display:flex;align-items:center;gap:10px;font-size:12px"><span>0:00</span><span style="flex:1;height:2px;background:color-mix(in srgb,currentColor 35%,transparent)"></span><span>{{ hv.durClock }}</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:13px"><span style="color:var(--color-neutral-800)">{{ hv.prompt }}</span><span style="font-size:12px;color:var(--color-neutral-600)">{{ hv.at }} · {{ hv.modeLabel }} · {{ hv.model }} · {{ hv.dims }}</span></div>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeHistView }}">返回列表</button><sc-if value="{{ hv.notPicked }}"><button class="btn btn-primary" onClick="{{ hv.pick }}">设为拼接版本</button></sc-if></div>
       </div>
     </div>
   </sc-if>
@@ -1185,6 +1225,10 @@ const DEF_SETTINGS={runMode:'dev',
   models:[{id:'m1',name:'Qwen3-Max',provider:'阿里云百炼',endpoint:'https://dashscope.aliyuncs.com/compatible-mode/v1',key:'sk-xxxx8f2a'},{id:'m2',name:'DeepSeek-V3',provider:'DeepSeek',endpoint:'https://api.deepseek.com/v1',key:'sk-xxxx91c0'},{id:'m3',name:'MiniMax-M2',provider:'MiniMax',endpoint:'https://api.minimaxi.com/v1',key:''},{id:'m4',name:'Kimi-K2',provider:'Moonshot',endpoint:'https://api.moonshot.cn/v1',key:''}]};
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 let uid=100;
+const MODE_L={text:'文字',frames:'首尾帧',ref:'引用'};
+const histOf=(g,i)=>{if(g.hist)return g.hist;if(g.status!=='done')return [];const n=(i%3)+1;const T=['昨天 16:42','今天 09:15','今天 11:08'];return Array.from({length:n},(_,k)=>({id:g.id+'-h'+(k+1),at:T[3-n+k],prompt:g.prompt,mode:g.mode,model:g.model,dims:dims(g.ratio,g.res),dur:g.dur}));};
+const pickOf=(g,i)=>{const h=histOf(g,i);return h.find(x=>x.id===g.pick)||h[h.length-1]||null;};
+const nowHM=()=>{const d=new Date();return '今天 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
 
 class Component extends DCLogic {
   state={view:null,packId:'p2',videoId:'v1',segId:'s4',typeF:'all',srcF:'all',panelTab:'p1',panelType:'all',modal:null,previewId:null,packs:DATA.packs,videos:DATA.videos,voices:DATA.voices,layout:null,playing:null,toast:null,
@@ -1197,7 +1241,7 @@ class Component extends DCLogic {
   tick(){
     const s=this.state;let ch=false;const head=(this.tasks()[0]||{}).key;
     const packs=s.packs.map(p=>{if(!p.res.some(r=>r.status==='generating'))return p;ch=true;return {...p,res:p.res.map(r=>{if(r.status!=='generating'||'r:'+r.id!==head)return r;const pr=(r.progress||0)+3+Math.random()*6;return pr>=100?{...r,status:'ready',progress:100}:{...r,progress:pr};})};});
-    const videos=s.videos.map(v=>{if(!v.segs.some(g=>g.status==='running'))return v;ch=true;return {...v,segs:v.segs.map((g,gi)=>{if(g.status!=='running'||'s:'+v.id+':'+g.id!==head)return g;const pr=(g.progress||0)+2+Math.random()*3;return pr>=100?{...g,status:'done',progress:100,ratio:v.ratio||'16:9',res:v.res||'720P',sig:segSig(v,g,gi)}:{...g,progress:pr};})};});
+    const videos=s.videos.map(v=>{if(!v.segs.some(g=>g.status==='running'))return v;ch=true;return {...v,segs:v.segs.map((g,gi)=>{if(g.status!=='running'||'s:'+v.id+':'+g.id!==head)return g;const pr=(g.progress||0)+2+Math.random()*3;if(pr>=100){const h={id:'h'+(++uid),at:nowHM(),prompt:g.genPrompt||g.prompt,mode:g.mode,model:g.model,dims:dims(v.ratio,v.res),dur:g.dur};return {...g,status:'done',progress:100,ratio:v.ratio||'16:9',res:v.res||'720P',sig:segSig(v,g,gi),hist:[...(g.hist||[]),h],pick:h.id};}return pr>=100?{...g,status:'done',progress:100,ratio:v.ratio||'16:9',res:v.res||'720P',sig:segSig(v,g,gi)}:{...g,progress:pr};})};});
     let exp=s.exp;if(exp.phase==='running'){ch=true;const pr=exp.progress+4+Math.random()*5;exp=pr>=100?{...exp,phase:'done',progress:100}:{...exp,progress:pr};}
     if(ch)this.setState({packs,videos,exp});
   }
@@ -1323,6 +1367,21 @@ class Component extends DCLogic {
       swapFs:()=>setF({face:fs.body,body:fs.face}),
       submitFs:()=>{if(!face||!body)return;const outId=(fs.outPack&&s.packs.some(p=>p.id===fs.outPack))?fs.outPack:body.packId;const outName=(s.packs.find(p=>p.id===outId)||{}).name;const base=body.name.replace(/\.[^.]+$/,'');this.addRes(outId,R('r'+(++uid),'image','FaceSwap_'+base+'.png','comfy',{wf:'FaceSwap · '+this.wf('faceswap'),prompt:'Face：'+face.name+' → Body：'+body.name,size:fsSz._sizeLabel||body.size,status:'generating',progress:0}));
         this.setState({modal:null,fs:null});this.toast('FaceSwap 已加入队列 · 存入「'+outName+'」');}
+    };
+  }
+  histVals(g,vd){
+    const s=this.state;const gi=g?vd.segs.findIndex(x=>x.id===g.id):-1;const H=g?histOf(g,gi):[];const pk=g?(H.find(x=>x.id===g.pick)||H[H.length-1]||null):null;const n=H.length;
+    const lab=h=>'v'+(H.findIndex(x=>x.id===h.id)+1);
+    const setPick=id=>this.patchSeg(x=>({hist:histOf(x,gi),pick:id}));
+    const vh=s.histView&&H.find(h=>h.id===s.histView);
+    return {
+      histHas:n>0,histCount:n,histPickLabel:pk?lab(pk):'',mHist:s.modal==='hist'&&!!g,openHist:()=>this.setState({modal:'hist',histView:null}),
+      histSegLabel:g?String(gi+1).padStart(2,'0')+' '+g.name:'',
+      histRows:H.map((h,k)=>({...h,label:'v'+(k+1),latest:k===n-1,picked:pk&&pk.id===h.id,modeLabel:MODE_L[h.mode]||h.mode,durLabel:h.dur+'s',
+        border:pk&&pk.id===h.id?'var(--color-accent)':'var(--color-divider)',bg:pk&&pk.id===h.id?'var(--color-accent-100)':'var(--color-surface)',
+        pick:()=>setPick(h.id),view:()=>this.setState({histView:h.id})})).reverse(),
+      mHistView:s.modal==='hist'&&!!vh,hv:vh?{...vh,label:lab(vh),modeLabel:MODE_L[vh.mode]||vh.mode,durClock:clock(vh.dur),picked:pk&&pk.id===vh.id,notPicked:!(pk&&pk.id===vh.id),pick:()=>setPick(vh.id)}:{},
+      closeHistView:()=>this.setState({histView:null})
     };
   }
   settingsVals(){
@@ -1498,9 +1557,10 @@ class Component extends DCLogic {
           durIsCustom:custom,durCustomVal:g?(g.durDraft??g.dur):'',
           onDurCustom:e=>{const raw=e.target.value;const n=parseInt(raw);this.patchSeg(()=>(n>=5&&n<=15?{dur:n,durDraft:undefined}:{durDraft:raw}));},
           onDurBlur:e=>this.patchSeg(()=>({dur:clamp(e.target.value),durDraft:undefined}))};})(),
+      ...this.histVals(g,vd),
       faceFix:!!(g&&g.faceFix),toggleFaceFix:()=>this.patchSeg(x=>({faceFix:!x.faceFix})),
       ...(()=>{const gi=g?vd.segs.findIndex(x=>x.id===g.id):-1;const first=gi<=0;return {segMotion:!first&&g.motion!==false,segMotionDisabled:first,segMotionTitle:first?'第一个片段没有前序片段，无需衔接':'引用前一片段的尾部帧与音频上下文',segMotionOp:first?0.45:1,toggleSegMotion:()=>{if(!first)this.patchSeg(x=>({motion:x.motion===false}));}};})(),
-      generate:()=>{const useRw=!!(g&&g.rw&&g.useRw!==false);this.patchSeg(x=>({status:'running',progress:0,stopped:false,qAt:Date.now(),genPrompt:useRw?x.rw:x.prompt}));this.toast('已提交至 ComfyUI · '+MODES[mode].wf+' · 使用'+(useRw?'改写':'原始')+'提示词');},cantGen,genLabel:g&&g.status==='done'?'重新生成':'生成片段',workflowName:MODES[mode].wf,
+      generate:()=>{const useRw=!!(g&&g.rw&&g.useRw!==false);const gi0=g?vd.segs.findIndex(x=>x.id===g.id):0;this.patchSeg(x=>({hist:histOf(x,gi0),status:'running',progress:0,stopped:false,qAt:Date.now(),genPrompt:useRw?x.rw:x.prompt}));this.toast('已提交至 ComfyUI · '+MODES[mode].wf+' · 使用'+(useRw?'改写':'原始')+'提示词');},cantGen,genLabel:g&&g.status==='done'?'重新生成':'生成片段',workflowName:MODES[mode].wf,
       stop:e=>e.stopPropagation(),closeModal:close,
       mPreview:s.modal==='preview'&&!!pr,mComfy:s.modal==='comfy',mTts:s.modal==='tts',mUpload:s.modal==='upload',mVoice:s.modal==='voice',mLink:s.modal==='link',mExport:s.modal==='export',pv,
       openUpload:()=>this.setState({modal:'upload'}),openTts:()=>this.setState({modal:'tts'}),openComfy:()=>this.setState({modal:'comfy'}),openVoiceUpload:()=>this.setState({modal:'voice',vu:{name:'',text:'',file:false}}),openLink:()=>this.setState({modal:'link'}),

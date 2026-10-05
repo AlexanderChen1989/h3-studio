@@ -86,6 +86,27 @@ export const segments = sqliteTable("segments", {
   error: text("error"),
   jobId: text("job_id"),
   seed: integer("seed"),
+  /** 历史片段 (design v11): the take used for export; the output columns above are a copy of it. */
+  takeId: text("take_id"),
+});
+/** 历史片段: every successful generation of a segment, newest last. */
+export const segmentTakes = sqliteTable("segment_takes", {
+  id: text("id").primaryKey(),
+  segmentId: text("segment_id").notNull().references(() => segments.id, { onDelete: "cascade" }),
+  jobId: text("job_id"),
+  file: text("file").notNull(),
+  thumb: text("thumb"),
+  /** The prompt the take was generated with (the AI 改写 text when that was used). */
+  prompt: text("prompt").notNull(),
+  mode: text("mode", { enum: ["text", "frames", "ref"] }).notNull(),
+  model: text("model", { enum: ["standard", "turbo", "fast"] }).notNull(),
+  durationSec: integer("duration_sec").notNull(),
+  genRatio: text("gen_ratio"),
+  genRes: text("gen_res"),
+  genDims: text("gen_dims"),
+  genSig: text("gen_sig"),
+  seed: integer("seed"),
+  createdAt: integer("created_at").notNull(),
 });
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),

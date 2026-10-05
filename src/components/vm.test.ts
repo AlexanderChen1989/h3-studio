@@ -3,7 +3,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
@@ -154,5 +154,32 @@ describe("LIVE preview labels (design v8)", () => {
   it("shows the sampler step from the preview and frame / time progress of the take", () => {
     expect(liveLabels(50, 5, { step: 2, total: 4 })).toEqual({ step: "Step 2/4", frame: "帧 60/120", time: "0:02 / 0:05", blur: "blur(7px)", opacity: "0.65" });
     expect(liveLabels(10, 8, null)).toMatchObject({ step: "等待预览", frame: "帧 19/192", time: "0:00 / 0:08" });
+  });
+});
+
+import { takeHistory, takeMeta, takeTime } from "./vm";
+import type { Take } from "@/lib/types";
+
+describe("历史片段 helpers (design v11)", () => {
+  const tk = (id: string, createdAt: number, p: Partial<Take> = {}): Take => ({
+    id, segmentId: "s", jobId: null, file: `files/segments/${id}.mp4`, thumb: null, prompt: "雨夜", mode: "text", model: "turbo",
+    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, ...p,
+  });
+  it("numbers takes v1…vn oldest first, lists them newest first, and marks the latest and the one used for export", () => {
+    const h = takeHistory([tk("c", 3), tk("a", 1), tk("b", 2)], seg({ takeId: "a" }));
+    expect(h).toMatchObject({ count: 3, pickLabel: "v1" });
+    expect(h.rows.map((r) => [r.take.id, r.label, r.latest, r.picked])).toEqual([["c", "v3", true, false], ["b", "v2", false, false], ["a", "v1", false, true]]);
+    expect(takeHistory([tk("a", 1), tk("b", 2)], seg({ takeId: null })).pickLabel).toBe("v2");
+    expect(takeHistory([], seg({}))).toMatchObject({ count: 0, pickLabel: "", rows: [] });
+  });
+  it("times a take like the design: 今天 / 昨天 HH:MM, else the date", () => {
+    const now = new Date(2026, 9, 6, 12, 0).getTime();
+    expect(takeTime(new Date(2026, 9, 6, 9, 5).getTime(), now)).toBe("今天 09:05");
+    expect(takeTime(new Date(2026, 9, 5, 16, 42).getTime(), now)).toBe("昨天 16:42");
+    expect(takeTime(new Date(2026, 9, 1, 8, 0).getTime(), now)).toBe("10月1日 08:00");
+    expect(takeTime(new Date(2025, 11, 31, 23, 59).getTime(), now)).toBe("2025年12月31日 23:59");
+  });
+  it("describes a take as mode · model · size · duration", () => {
+    expect(takeMeta(tk("a", 1, { mode: "frames", model: "fast", genDims: "1920×1080", durationSec: 8 }))).toBe("首尾帧 · MiniMax H3 Fast · 1920×1080 · 8s");
   });
 });
