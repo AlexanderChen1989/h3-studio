@@ -1,0 +1,170 @@
+"use client";
+import { useEffect, useState } from "react";
+import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, MODEL_SHORT, type SegmentMode, type VideoModel } from "@/lib/labels";
+import type { Segment, Video } from "@/lib/types";
+import { api } from "../api";
+import { useWb } from "../ctx";
+import { EditableText } from "../ui/EditableText";
+import { Icon } from "../ui/Icon";
+import { PrimaryButton } from "../ui/PrimaryButton";
+import { Seg } from "../ui/Seg";
+import { Thumb } from "../ui/Thumb";
+import { segIndex, segStatus } from "../vm";
+import { cantGenerate } from "./pick";
+import { RewriteBlock } from "./RewriteBlock";
+import { SegmentPreview } from "./SegmentPreview";
+
+const PROMPT_LABEL: Record<SegmentMode, string> = { text: "提示词", frames: "运动 / 镜头描述", ref: "提示词" };
+const PROMPT_PH: Record<SegmentMode, string> = { text: "描述画面、主体、动作与镜头运动…", frames: "描述首帧到尾帧之间的运动与镜头变化…", ref: "用 @1 @2 指代引用素材，例如：@1 在 @2 的场景中奔跑" };
+const DURS = [5, 8, 10, 15];
+
+type Props = { video: Video; seg: Segment; index: number; slot: "first" | "last" | null; setSlot: (s: "first" | "last" | null) => void; onDeleted: () => void };
+
+export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: Props) {
+  const { state, run, toast } = useWb();
+  const models = state.settings.models.map((m) => m.name);
+  const [rwModel, setRwModel] = useState(state.settings.rwModel || models[0] || "");
+  const [busy, setBusy] = useState(false);
+  const [custom, setCustom] = useState(!DURS.includes(seg.durationSec));
+  const [durDraft, setDurDraft] = useState(String(seg.durationSec));
+  useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
+  const st = segStatus(seg);
+  const job = state.jobs.find((j) => j.id === seg.jobId);
+  const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
+  const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
+  const patchRun = (p: Partial<Segment>) => run(api.patch(`/api/segments/${seg.id}`, p));
+  const rw = seg.rewrite;
+  const useRw = rw?.use === "rw";
+  const generate = () => run(api.post(`/api/segments/${seg.id}/generate`), `已提交至 ComfyUI · ${MODE_WORKFLOW[seg.mode]} · 使用${useRw ? "改写" : "原始"}提示词`);
+  const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
+  const rewrite = async () => {
+    if (!seg.prompt.trim()) return toast("请先填写原始提示词");
+    if (!rwModel) return toast("请先在「全局设置 → 模型管理」中添加改写模型");
+    setBusy(true);
+    await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel }), "改写完成");
+    setBusy(false);
+  };
+  const remove = async () => {
+    if (!confirm(`删除片段「${seg.name}」？${seg.status === "running" ? "正在进行的生成会被终止。" : ""}`)) return;
+    if (await run(api.del(`/api/segments/${seg.id}`), "已删除片段")) onDeleted();
+  };
+  const commitDur = (raw: string) => {
+    const n = Math.min(15, Math.max(5, Math.round(Number(raw) || 5)));
+    setDurDraft(String(n));
+    if (n !== seg.durationSec) void patchRun({ durationSec: n });
+  };
+  return (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", marginBottom: "var(--space-4)", flexWrap: "wrap" }}>
+        <span style={{ fontFamily: "var(--font-heading)", fontWeight: 600, fontSize: 28, color: "var(--color-accent-700)" }}>{segIndex(index)}</span>
+        <EditableText key={seg.id} value={seg.name} onCommit={(name) => patch({ name })} emptyFallback={`片段 ${index + 1}`} className="input hov-border"
+          style={{ width: 220, fontFamily: "var(--font-heading)", fontSize: 18, fontWeight: 600, background: "transparent", borderColor: "transparent" }} />
+        <span className={st.tagClass}>{st.label}</span>
+        <Seg<SegmentMode> value={seg.mode} onChange={(mode) => { setSlot(null); void patchRun({ mode }); }} style={{ marginLeft: "auto" }}
+          options={(["text", "frames", "ref"] as const).map((m) => ({ value: m, label: <><Icon name={m} size={14} />{MODE_LABEL[m]}</> }))} />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: "var(--space-6)", alignItems: "start" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)", minWidth: 0 }}>
+          {seg.mode === "frames" && (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: "var(--space-2)", alignItems: "center" }}>
+              {(["first", "last"] as const).map((k, i) => {
+                const r = res(k === "first" ? seg.firstRes : seg.lastRes);
+                const focused = slot === k;
+                const label = k === "first" ? "首帧" : "尾帧";
+                return (
+                  <div key={k} style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: i === 0 ? 1 : 3, gridRow: 1 }}>
+                    <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>{label}{k === "last" ? "（可选）" : ""}</span>
+                    {r ? (
+                      <Thumb res={r} size="pick" aspect="16/9" bare style={{ border: "1px solid var(--color-divider)" }}>
+                        <span style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, padding: "1px 5px", background: "var(--color-bg)", color: "var(--color-text)", maxWidth: "80%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
+                        <button onClick={() => void patchRun(k === "first" ? { firstRes: null } : { lastRes: null })} style={{ position: "absolute", right: 4, top: 4, width: 22, height: 22, padding: 0, border: 0, background: "var(--color-bg)", color: "var(--color-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={13} /></button>
+                      </Thumb>
+                    ) : (
+                      <button onClick={() => { setSlot(k); toast(`从资源面板点选一张图片作为${label}`); }} style={{ aspectRatio: "16/9", border: `1px dashed ${focused ? "var(--color-accent)" : "var(--color-neutral-400)"}`, background: focused ? "var(--color-accent-100)" : "transparent", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, font: "inherit", fontSize: 12, color: "var(--color-neutral-700)", cursor: "pointer" }}>
+                        <Icon name="image" /><span>从资源面板选择图片</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              <div style={{ gridColumn: 2, gridRow: 1, paddingTop: 18, color: "var(--color-neutral-500)" }}><Icon name="arrow" /></div>
+            </div>
+          )}
+
+          {seg.mode === "ref" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>引用素材 · 图片 / 视频 / 音频（最多 6 个）</span>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: "var(--space-2)" }}>
+                {seg.refs.map((id, i) => {
+                  const r = res(id);
+                  if (!r) return null;
+                  return (
+                    <div key={id} style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
+                      <Thumb res={r} size="pick" aspect="4/3" bare style={{ border: "1px solid var(--color-divider)" }}>
+                        <span style={{ position: "absolute", left: 4, top: 4, fontFamily: "var(--font-heading)", fontWeight: 600, fontSize: 12, padding: "0 5px", background: "var(--color-accent)", color: "var(--color-bg)" }}>@{i + 1}</span>
+                        <button onClick={() => void patchRun({ refs: seg.refs.filter((x) => x !== id) })} style={{ position: "absolute", right: 4, top: 4, width: 20, height: 20, padding: 0, border: 0, background: "var(--color-bg)", color: "var(--color-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={12} /></button>
+                      </Thumb>
+                      <span style={{ fontSize: 11, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
+                    </div>
+                  );
+                })}
+                {seg.refs.length < 6 && (
+                  <div style={{ aspectRatio: "4/3", border: "1px dashed var(--color-neutral-400)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, fontSize: 11, color: "var(--color-neutral-600)", textAlign: "center", padding: 4 }}>
+                    <Icon name="plus" /><span>点选资源面板中的素材</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="field">
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 5 }}>
+              <label style={{ margin: 0, flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+                原始{PROMPT_LABEL[seg.mode]}{rw && !useRw && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 6px" }}>生成使用</span>}
+              </label>
+              <select className="input" value={rwModel} onChange={(e) => setRwModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 28, padding: "2px 8px", fontSize: 12 }}>
+                {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}
+              </select>
+              <button className="btn btn-secondary" onClick={rewrite} disabled={busy || !models.length} title={models.length ? "" : "在全局设置 → 模型管理中添加改写模型"} style={{ fontSize: 12, padding: "4px 10px", minHeight: 28 }}>
+                <Icon name="sparkle" size={13} />{busy ? "改写中…" : rw ? "重新改写" : "AI 改写"}
+              </button>
+            </div>
+            <EditableText key={seg.id} multiline value={seg.prompt} onCommit={(prompt) => patch({ prompt })} delayMs={700} placeholder={PROMPT_PH[seg.mode]} className="input"
+              style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
+          </div>
+          {(rw || busy) && <RewriteBlock seg={seg} busy={busy} model={rwModel} patch={patch} />}
+
+          <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "flex-end" }}>
+            <div className="field" style={{ flex: "none" }}><label>时长（5–15 秒）</label>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Seg<number> small value={custom ? -1 : seg.durationSec}
+                  onChange={(v) => { if (v === -1) { setCustom(true); if (DURS.includes(seg.durationSec)) { setDurDraft("12"); void patchRun({ durationSec: 12 }); } } else { setCustom(false); void patchRun({ durationSec: v }); } }}
+                  options={[...DURS.map((d) => ({ value: d, label: `${d}s`, title: `${d} 秒` })), { value: -1, label: <Icon name="slider" size={14} />, title: "自定义时长" }]} />
+                {custom && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <input className="input" type="number" min={5} max={15} step={1} value={durDraft} onChange={(e) => setDurDraft(e.target.value)} onBlur={(e) => commitDur(e.target.value)} onKeyDown={(e) => e.key === "Enter" && commitDur((e.target as HTMLInputElement).value)} style={{ width: 56, minHeight: 30, padding: "3px 6px", fontSize: 13, textAlign: "center" }} />
+                    <span style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>秒</span>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="field" style={{ flex: "1 1 160px", minWidth: 150, maxWidth: 220 }}><label>模型</label>
+              <select className="input" value={seg.model} onChange={(e) => void patchRun({ model: e.target.value as VideoModel })} style={{ minHeight: 30, padding: "3px 8px", fontSize: 13 }}>
+                {(["standard", "turbo", "fast"] as const).map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
+            <PrimaryButton onClick={generate} disabled={cantGenerate(seg)}><Icon name="sparkle" />{seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {MODE_WORKFLOW[seg.mode]} · {MODEL_SHORT[seg.model]}</span>
+            <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
+          </div>
+        </div>
+
+        <SegmentPreview seg={seg} video={video} job={job} onCancel={() => void cancel()} onRetry={() => void generate()} />
+      </div>
+    </>
+  );
+}

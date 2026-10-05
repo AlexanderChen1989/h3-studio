@@ -1,0 +1,54 @@
+"use client";
+import { dimsLabel, videoDims } from "@/lib/dims";
+import { MODEL_LABEL } from "@/lib/labels";
+import type { ActiveJob, Segment, Video } from "@/lib/types";
+import { fileUrl } from "@/lib/urls";
+import { Corners } from "../ui/Dialog";
+import { Icon, Spinner } from "../ui/Icon";
+import { isStale, segStatus, TONE_VISUAL } from "../vm";
+
+export function SegmentPreview({ seg, video, job, onCancel, onRetry }: { seg: Segment; video: Video; job?: ActiveJob; onCancel: () => void; onRetry: () => void }) {
+  const vis = TONE_VISUAL[segStatus(seg).tone];
+  const target = dimsLabel(videoDims(video.ratio, video.res));
+  const progress = Math.round(job?.progress ?? 0);
+  const pos = job?.queuePos ?? null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", minWidth: 0 }}>
+      <div className="blueprint" style={{ aspectRatio: video.ratio.replace(":", "/"), maxHeight: "60vh", background: seg.status === "done" ? "#000" : vis.bg, color: vis.fg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, borderStyle: vis.bs, overflow: "hidden" }}>
+        <Corners />
+        {seg.status === "done" && seg.outputFile && (
+          <video key={seg.outputFile} src={fileUrl(seg.outputFile)!} poster={fileUrl(seg.thumb) ?? undefined} controls style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+        )}
+        {seg.status === "running" && (
+          <>
+            <Spinner size={28} />
+            {pos !== null && pos > 0 && <span>ComfyUI 排队中 · 第 {pos} 位</span>}
+            {progress > 0 && <span>H3 生成中 · {progress}%</span>}
+            {pos === null && progress === 0 && <span>已提交到 ComfyUI</span>}
+            <span style={{ width: "60%", height: 2, background: "var(--color-accent-200)", position: "relative" }}>
+              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: "var(--color-accent)" }} />
+            </span>
+            <button className="btn btn-secondary" onClick={onCancel} style={{ fontSize: 12, padding: "4px 10px", marginTop: 4 }}><Icon name="stop" size={12} />终止生成</button>
+          </>
+        )}
+        {seg.status === "draft" && (<><Icon name="film" /><span>{seg.stopped ? "已终止" : "尚未生成"}</span></>)}
+        {seg.status === "failed" && (
+          <>
+            <Icon name="x" />
+            <span style={{ maxWidth: "86%", textAlign: "center", wordBreak: "break-word" }}>生成失败：{seg.error ?? "未知错误"}</span>
+            <button className="btn btn-secondary" onClick={onRetry} style={{ fontSize: 12 }}>重试</button>
+          </>
+        )}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--color-neutral-600)" }}>
+        <span>{seg.status === "done" && seg.genDims ? seg.genDims : target} · {seg.durationSec}s</span>
+        <span>{MODEL_LABEL[seg.model]}</span>
+      </div>
+      {isStale(seg, video) && (
+        <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>
+          该片段按 {seg.genDims} 生成，与视频全局设置 {target} 不一致，需重新生成后才能导出。
+        </div>
+      )}
+    </div>
+  );
+}

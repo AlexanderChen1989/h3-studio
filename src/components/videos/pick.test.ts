@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import type { Resource, Segment } from "@/lib/types";
+import { cantGenerate, effectivePrompt, pickPatch } from "./pick";
+
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "frames", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, genRatio: null, genRes: null, genDims: null, error: null, jobId: null, seed: null, ...p });
+const res = (id: string, type: Resource["type"], status: Resource["status"] = "ready") => ({ id, type, status, name: `${id}.x` }) as Resource;
+
+describe("pickPatch", () => {
+  it("fills first then last frame, honouring a focused slot", () => {
+    expect(pickPatch(seg({}), res("a", "image"), null)).toMatchObject({ patch: { firstRes: "a" }, toast: "已设为首帧：a.x" });
+    expect(pickPatch(seg({ firstRes: "a" }), res("b", "image"), null)).toMatchObject({ patch: { lastRes: "b" }, toast: "已设为尾帧：b.x" });
+    expect(pickPatch(seg({ firstRes: "a", lastRes: "b" }), res("c", "image"), "first")).toMatchObject({ patch: { firstRes: "c" } });
+    expect(pickPatch(seg({}), res("v", "video"), null)).toEqual({ toast: "首尾帧仅支持图片" });
+  });
+  it("toggles refs with limits", () => {
+    const r = seg({ mode: "ref", refs: ["a"] });
+    expect(pickPatch(r, res("a", "image"), null)).toEqual({ patch: { refs: [] } });
+    expect(pickPatch(r, res("b", "audio"), null)).toEqual({ patch: { refs: ["a", "b"] } });
+    expect(pickPatch(seg({ mode: "ref", refs: ["1", "2", "3", "4", "5", "6"] }), res("x", "image"), null)).toEqual({ toast: "最多引用 6 个素材" });
+    const three = (id: string) => res(id, "video");
+    expect(pickPatch(seg({ mode: "ref", refs: ["v1", "v2", "v3"] }), three("v4"), null, (id) => three(id))).toEqual({ toast: "最多引用 3 段视频、3 段音频" });
+  });
+  it("previews in text mode and refuses unfinished resources", () => {
+    expect(pickPatch(seg({ mode: "text" }), res("a", "image"), null)).toEqual({ preview: true });
+    expect(pickPatch(seg({ mode: "ref" }), res("a", "image", "generating"), null)).toEqual({ toast: "资源仍在生成中" });
+  });
+  it("decides when generation is possible", () => {
+    expect(cantGenerate(seg({ mode: "text" }))).toBe(true);
+    expect(cantGenerate(seg({ mode: "text", prompt: "x" }))).toBe(false);
+    expect(cantGenerate(seg({ mode: "frames" }))).toBe(true);
+    expect(cantGenerate(seg({ mode: "frames", firstRes: "a" }))).toBe(false);
+    expect(cantGenerate(seg({ mode: "ref", refs: ["a"], status: "running" }))).toBe(true);
+    expect(effectivePrompt(seg({ prompt: "orig", rewrite: { text: "rw", model: "m", meta: "", warnings: [], use: "rw" } }))).toBe("rw");
+  });
+});
