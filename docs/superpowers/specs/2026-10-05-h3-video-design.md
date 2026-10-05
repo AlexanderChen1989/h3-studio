@@ -1,0 +1,272 @@
+# H3 视频工坊 — Design Spec
+
+Date: 2026-10-05 · Status: approved in chat, pending written-spec review
+
+## 1. Goal
+
+A standalone, single-user Next.js app in `~/ws/h3-video` that implements the Claude Design
+prototype **「视频生成平台 柔和版」** (project `0cf9eecf-ee47-4071-a6a0-4a4837425f38`) with real
+generation on the ComfyUI instance at `http://100.64.0.16:8288` (host `video-pc`, tenant `alex`,
+RTX 5090 32 GB, ComfyUI 0.38). Workflows are ported from
+`~/Downloads/video-pipeline/web` (newest working-tree code; H3 templates only exist in git `HEAD`).
+
+Success: every screen and dialog of the design works end-to-end against video-pc — packs with
+upload / AI image / TTS, voices, videos composed of H3 segments (文字 / 首尾帧 / 引用) with AI prompt
+rewrite, a live ComfyUI queue with cancel, and stitched MP4 export.
+
+### Decisions made with the user
+
+| Topic | Decision |
+|---|---|
+| Scope | Everything in the design, delivered in one go |
+| Where it runs | Local Mac (`pnpm dev` / `pnpm start`), ComfyUI reached over Tailscale |
+| Video models | Three options: **MiniMax H3**（标准 20 步）/ **MiniMax H3 Turbo**（8 步 LoRA）/ **MiniMax H3 Fast**（4 步融合模型） |
+| 2K output | Generate at 768P dims, then `RTXVideoSuperResolution` (target dimensions) inside the same graph |
+| Architecture | Next.js App Router monolith + SQLite + in-process ComfyUI job tracker |
+
+### Out of scope
+
+Auth / multi-user; H3 advanced modes (audio-drive, keyframes>2, extend, chain, mask, charsheet,
+standalone upscalers); continuity motion context; live preview images (design shows % only);
+migrating data from `web`'s `pipeline.sqlite`.
+
+## 2. Stack & layout
+
+- Node 22 (mise), pnpm, latest stable Next.js (App Router) + React 19, TypeScript strict,
+  better-sqlite3 + drizzle-orm, zod, vitest. Network installs use the `proxy` shell function
+  (`http://127.0.0.1:1080`). `ffmpeg`/`ffprobe` from Homebrew run locally.
+- No UI kit dependency. Icons: the design's Lucide path set ported to a local `<Icon name>` component.
+
+```
+src/
+  app/
+    layout.tsx, page.tsx            # mounts <Workbench/> (client)
+    globals.css                     # DS tokens (light + dark) + component classes from _ds/styles.css + 柔和版 overrides
+    api/...                         # Route Handlers (section 6)
+  components/                       # Workbench shell, views, dialogs (CSS Modules per area)
+  lib/
+    db/ (schema.ts, index.ts, migrate)
+    comfy/ (client.ts, tracker.ts, finalize.ts)
+    workflows/ (h3.ts, fast.ts, reference-inputs.ts, rtx.ts, qwen-image.ts, tts.ts)
+    dims.ts, prompt-tags.ts, tts-script.ts, rewrite.ts, llm.ts, export.ts, media.ts, files.ts
+data/                               # gitignored: app.sqlite, files/, thumbs/, exports/
+```
+
+## 3. UI (fidelity to the design)
+
+The design file is the source of truth for layout, copy, and states. Views are client state
+mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
+
+- **Header**: brand「H3 视频工坊」, nav 资源包 / 视频 / 音色管理 with counts, 全局设置, theme toggle
+  (persisted in `localStorage` key `h3studio-theme`, `data-theme` on `<html>`), real ComfyUI
+  status (已连接 / 未连接 from `/system_stats`), tag「MiniMax H3」, **queue popover** listing this
+  app's tasks (state tag, name, kind · where, workflow · promptId, progress bar for the head task,
+  终止 per task, 全部终止).
+- **资源包 list**: cards with a 4-tile mosaic (real thumbnails), counts per type, linked video count;
+  新建资源包 creates「未命名资源包」 and opens it with the name input focused.
+- **资源包 detail**: inline-editable name/description, 关联视频 tags, type filter (全部/图片/视频/音频 +
+  counts), source filter (全部/上传/ComfyUI/TTS), thumbnail grid (generating overlay with % and 终止),
+  actions 上传 / TTS 合成 / ComfyUI 生成.
+- **音色管理**: table (name + language, play button + waveform bars from real peaks + duration,
+  reference text, 已合成 count, 用于合成 / delete); 上传音色 dialog.
+- **视频 list**: cards with a segment status strip, summary, linked packs; 新建视频 uses settings
+  defaults and creates segment「片段 1」.
+- **视频 editor**: top bar (back, editable name + summary, 资源包 button → 关联资源包 dialog, output
+  button `ratio · res` → 视频输出设置 dialog, layout seg A/B/C, 导出拼接). Three layouts exactly as
+  the design's `LAYOUTS` table, collapsible 片段 and 资源 panels (rail mode). Resource panel: tabs for
+  linked packs + 「其他资源包」, type tabs, pick hint per mode. Segment editor: index, name, status tag,
+  mode seg (文字/首尾帧/引用), first/last slots or ref grid (max 6, `@n` badges), 原始提示词 + rewrite
+  model select + AI 改写, rewrite textarea + 生成使用 (原始/改写), 时长 seg (5/8/10/15s + custom 5–15),
+  模型 select (3 options), 生成 button + workflow name, 删除片段; preview pane (video player when done,
+  queue position / progress / 终止生成 when running, 尚未生成, failure with real error + 重试),
+  stale-resolution notice.
+- **Dialogs**: 预览 (image / video / audio player, kv metadata, 被引用于, 删除, 下载, 加入当前片段),
+  AI 生成图片 (文生图 / 引用编辑, ref pool picker ≤3 with `@n` order, prompt, 数量 1/2/4, 比例与分辨率
+  sub-dialog, 种子), 比例与分辨率, 全局设置 (默认值 / 模型管理 / ComfyUI tabs), TTS 合成语音, 上传,
+  上传音色, 关联资源包, 导出拼接, 视频输出设置; toast at bottom center.
+- Copy changes vs. design: 首尾帧 hint becomes「首尾帧图片会按画幅居中裁剪」; image MP options become
+  1MP / 2MP / 2.4MP and custom range 0.5–2.4 MP (Qwen cap); sizes align to 32 px.
+- Empty states (no packs / no videos / no voices / empty pack) use the design's empty-segment style.
+
+## 4. Data model (SQLite, `data/app.sqlite`)
+
+IDs are short random strings with a type prefix (`pk_`, `rs_`, `vo_`, `vd_`, `sg_`, `jb_`, `ex_`).
+Timestamps are epoch ms.
+
+- `settings(key TEXT PK, value JSON)` — one row `app`:
+  `{defRatio, defRes, defMode, defDur, defVideoModel, rwModel, autoUseRw, ttsSpeed, comfyUrl, models:[{id,name,provider,endpoint,key}]}`.
+  Defaults from the design (`comfyUrl` default `process.env.COMFY_URL ?? "http://100.64.0.16:8288"`).
+  The models list starts empty; if `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` are set in `.env.local`,
+  the first load seeds one entry from them. With no model configured, AI 改写 is disabled with a hint.
+  API responses mask keys (`••••last4`); a PUT that sends a masked key keeps the stored key.
+- `packs(id, name, description, created_at)`.
+- `resources(id, pack_id, type image|video|audio, source upload|comfy|tts, name, file, thumb,
+  width, height, duration_sec, status ready|generating|failed, meta JSON, job_id, created_at)`.
+  `meta`: `{workflow, prompt, seed, size, voiceIds, text, speed, error}`.
+- `voices(id, name, lang, ref_file, ref_text, duration_sec, peaks JSON, uses INT, created_at)`;
+  alias = `name.split(' · ')[0].trim()`.
+- `videos(id, name, ratio, res 768P|2K, created_at)`; `video_packs(video_id, pack_id)`.
+- `segments(id, video_id, position, name, mode text|frames|ref, model standard|turbo|fast,
+  duration_sec, prompt, rewrite JSON {text, model, meta, use: orig|rw}, first_res, last_res,
+  refs JSON [resId], status draft|running|done|failed, stopped INT, output_file, thumb,
+  gen_ratio, gen_res, gen_dims, error, job_id, seed)`.
+- `jobs(id, kind segment|image|tts, target_id, prompt_id, status queued|running|success|error|cancelled,
+  progress REAL, workflow_name, label, where_label, remote_inputs JSON, error, created_at,
+  started_at, finished_at)`.
+- `exports(id, video_id, status running|done|failed, progress, file, error, created_at)`.
+
+Deleting a resource clears it from segment slots/refs (confirm dialog lists 被引用于). Deleting a
+pack deletes its resources (and files) and unlinks videos. Deleting a video deletes its segments.
+
+## 5. ComfyUI integration
+
+### Client (`lib/comfy/client.ts`)
+Base URL from settings. Functions: `systemStats()`, `upload(localPath, remoteName)` via
+`POST /upload/image` (multipart, `type=input`, `overwrite=true`, field `image` — used for images,
+audio and video), `queuePrompt(graph)` → `POST /prompt {prompt, client_id: APP_CLIENT_ID}`,
+`interrupt(promptId)` → `POST /interrupt {prompt_id}`, `deletePending(ids)` → `POST /queue {delete}`,
+`getQueue()`, `getHistory(id)`, `view(filename, subfolder, type)`, `free()`,
+`cleanup(files)` → `POST /vp/stateless/cleanup`, `deleteHistory(id)`.
+Remote input names are stable: `h3v_<resourceId or voiceId>.<ext>` so re-uploads overwrite.
+
+### Tracker (`lib/comfy/tracker.ts`, singleton on `globalThis`)
+- One WebSocket `ws://<host>/ws?clientId=APP_CLIENT_ID` (reconnect with backoff). Handles
+  `progress {value,max,prompt_id}`, `executing {node,prompt_id}`, `execution_start`,
+  `execution_error`, `execution_success`/`executing node=null`.
+- Progress: sampler node progress `value/max` mapped to 5–90 %; decode/upscale/save stages 90–99 %;
+  100 % on finalize. Stored on the `jobs` row (throttled DB writes, ≤ 2/s).
+- Reconciler every 2 s while any job is queued/running: `/queue` (running/pending + queue position
+  including foreign tasks) and `/history/<id>` for completion — covers missed WS events and app
+  restarts. A job missing from both queue and history for > 30 s after start → error
+  「ComfyUI 丢失了该任务」.
+- Started lazily by the first API call (`ensureTracker()`), resumes active jobs from the DB.
+
+### Finalize (`lib/comfy/finalize.ts`)
+On success: download each output (`type:"output"`) via `/view` into `data/files/<kind>/…`, remux
+MP4 with `ffmpeg -c copy -movflags +faststart`, probe dims/duration with `ffprobe`, make a thumbnail
+(`ffmpeg` frame grab → `data/thumbs/<id>.jpg`, images scaled to 480 px), update the target
+(segment → `done` + `output_file` + `gen_*`; resource → `ready`; TTS → apply speed, then `ready`),
+then `cleanup` uploaded inputs + outputs on the server and delete the history entry.
+On error: target → `failed` with ComfyUI's error text (≤ 500 chars).
+
+### Cancel
+Running → `interrupt(promptId)`; queued → `deletePending([promptId])`; job → `cancelled`.
+Segment → `draft` + `stopped=1` (label「已终止」). Generating resource → row and files removed
+(matches design). 全部终止 applies to every active job of this app.
+
+## 6. Workflows (`lib/workflows/`)
+
+Ported from `web` working tree: `buildClip` family in `src/lib/comfy/workflows.ts`, `fast.ts`,
+`video-upscale.ts` (not used — see 2K), `reference-inputs.ts`, `qwen-image.ts`, `buildDialogueTts`.
+Native attention (no `PatchFlashAttentionKJ`), as in the newest working-tree decision.
+
+Model files (on video-pc under `models/…/minimaxh3/`):
+`minimax_h3_fl2va_pruned_int8_convrot`, `minimax_h3_ref2va_pruned_int8_convrot`,
+`qwen3vl_32b_minimax_h3_nvfp4_awq` (CLIPLoader type `minimax`), `minimax_h3_video_vae_fp16`,
+`minimax_h3_audio_vae_fp32`, LoRAs `minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16`,
+`minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16`, Fast model
+`minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot` (DiffusionModelLoaderKJ).
+
+| Segment mode | standard / turbo | fast |
+|---|---|---|
+| 文字 text | FL2VA + `MiniMaxH3ImageToVideo` (prompt only) | `buildFastVideo t2v` |
+| 首尾帧 frames | FL2VA + `MiniMaxH3ImageToVideo` with `first_frame` (required) / `last_frame` (optional) | `buildFastVideo i2v` |
+| 引用 ref | REF2VA + `MiniMaxH3ReferenceToVideo` (`ref_image_size:"match"`) + reference inputs | `buildFastVideo r2v` |
+
+- standard: 20 steps, no LoRA; turbo: LoRA + 8 steps; both `res_multistep`, `simple` scheduler.
+  Audio decoded from the sample (`VAEDecodeAudio`) and muxed by `CreateVideo` (24 fps).
+- Frame count: `miniMaxH3Length(d) = raw + ((5 - raw % 17 + 17) % 17)`, `raw = max(5, round(d·24))`.
+- **Dimensions** (`lib/dims.ts`, from the design's `H3_DIMS`):
+  768P — 21:9 1792×768, 16:9 1344×768, 4:3 1024×768, 1:1 768×768, 3:4 768×1024, 9:16 768×1344;
+  2K — 21:9 2976×1248, 16:9 2560×1440, 4:3 1920×1440, 1:1 1440×1440, 3:4 1440×1920, 9:16 1440×2560.
+  Generation always runs at the 768P dims of the video's ratio.
+- **2K** (`rtx.ts`): insert `RTXVideoSuperResolution {images: decode, resize_type:"target dimensions",
+  resize_type.width/height: 2K dims, quality:"ULTRA"}` between `VAEDecode` and `CreateVideo`.
+- **First/last frames**: every variant routes `LoadImage → ImageScale {width,height,
+  upscale_method:"bilinear", crop:"center"}` so outputs exactly match the video dims.
+- **References**: ≤ 6 total, ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
+  videos → `LoadVideo → GetVideoComponents → ref_videos.ref_video_i`, audios → `LoadAudio →
+  ref_audios.ref_audio_i`. Prompt mapping (`lib/prompt-tags.ts`): the design's `@n` (1-based over the
+  ordered refs list) → `<Picture k>` / `<Video k>` / `<Audio k>` numbered per type; the standard/turbo
+  graph keeps the `使用 … 作为引用素材` prefix from `referenceConditioning`.
+- **Qwen Image 2.1** (`qwen-image.ts`, unchanged recipe: 25 steps, cfg 1, euler/simple,
+  `QwenImage21Cache` with refs): t2i (0 refs) and 引用编辑 (1–3 refs, `@n` → `<imagen>`). Count N →
+  N jobs with seeds `seed, seed+1, …` (random if empty). Size: preset ratio × MP (1 / 2 / 2.4) or custom
+  ratio × MP (0.5–2.4), `w = round(sqrt(px·a/b)/32)·32`; 跟随原图 uses @1's aspect at 2.4 MP max.
+- **TTS** (`tts.ts`, FishS2 `FishS2MultiSpeakerTTS`, model `s2-pro-fp8 (auto download)`):
+  script lines `[alias] 台词` (`lib/tts-script.ts`; untagged lines → first selected voice) → speaker
+  slots, each role's reference audio uploaded + reference text; single speaker duplicated into
+  `speaker_2` (node requires ≥ 2). Speed 0.8× / 1.2× applied locally with `ffmpeg -af atempo` after
+  download. Language hint: `zh` if the voice lang starts with 中文, `en` for English, else `auto`.
+
+## 7. Prompt rewrite (`lib/rewrite.ts`, `lib/llm.ts`)
+
+Port `VIDEO_REWRITE_SYSTEM`, the section schema and validation from `web/src/lib/video-prompt-rewrite.ts`.
+Mode mapping text→`t2v`, frames→`keyframes`, ref→`reference`; references listed with names and types
+so tags match section 6. The LLM call is OpenAI-compatible `POST {endpoint}/chat/completions` with the
+selected settings model (`response_format: json_object`, 90 s timeout). Runtime fetches are
+direct (no proxy) — the `proxy` wrapper is only for package installs. Sections are joined into the final prompt text in field
+order with blank lines. Result stored in `segments.rewrite`; if `autoUseRw`, `use` flips to `rw`.
+
+## 8. Export (`lib/export.ts`)
+
+Selected `done` segments in user order, all with `gen_dims` = video dims (else blocked).
+- 无: `concat` filter (video + audio), always re-encoded so output params are uniform.
+- 淡入淡出 / 闪白: filtergraph chain of `xfade=transition=fade|fadewhite:duration=0.5:offset=…` for
+  video and `acrossfade=d=0.5` for audio (silent track synthesized with `anullsrc` for clips without
+  audio); libx264 crf 18, aac, `+faststart`.
+- Progress from `-progress pipe:1` (`out_time_ms` / expected total). Output
+  `data/exports/<video name>_<timestamp>.mp4`, downloadable via `/api/files`.
+
+## 9. API (Route Handlers, JSON unless noted)
+
+- `GET /api/state` — everything the UI renders: settings (masked), packs, resources, voices, videos
+  (+ links), segments, active jobs with queue positions, exports in progress, comfy status.
+  Client polls every 1 s while any job/export is active, else every 5 s.
+- `PUT /api/settings`, `POST /api/settings/test-comfy {url}` → `{ok, latencyMs, error}`.
+- Packs: `POST /api/packs`, `PATCH|DELETE /api/packs/[id]`, `POST /api/packs/[id]/upload`
+  (multipart, ≤ 500 MB, png/jpg/jpeg/webp, mp4/mov, wav/mp3/m4a/flac).
+- Resources: `DELETE /api/resources/[id]`.
+- Files: `GET|HEAD /api/files/[...path]` under `data/` only (path-escape guard, Range support,
+  `?dl=1` download with the resource's display name).
+- Generation: `POST /api/generate/image {packId, workflow t2i|edit, refs, prompt, count, size, seed}`,
+  `POST /api/generate/tts {packId, voiceIds, script, speed}`,
+  `POST /api/segments/[id]/generate`.
+- Voices: `POST /api/voices` (multipart: name, text, audio 5–30 s checked with ffprobe),
+  `DELETE /api/voices/[id]`.
+- Videos/segments: `POST /api/videos`, `PATCH|DELETE /api/videos/[id]`
+  (name, ratio, res, packIds), `POST /api/videos/[id]/segments`, `PATCH|DELETE /api/segments/[id]`,
+  `POST /api/segments/[id]/rewrite {model}`.
+- Queue: `POST /api/queue/cancel {jobId | all:true}`.
+- Export: `POST /api/videos/[id]/export {segmentIds, transition}` → `{exportId}`; progress via
+  `/api/state`.
+
+All inputs validated with zod; errors return `{error}` with 400/404/409/503 and surface as toasts.
+
+## 10. Error handling
+
+- ComfyUI unreachable: header 未连接; generate endpoints return 503「ComfyUI 未连接」; tracker keeps
+  retrying the WebSocket.
+- Generation failure: job + target store ComfyUI's message; segment preview shows it with 重试.
+- Upload validation (type, size, voice duration) returns readable Chinese messages.
+- LLM failure (no model configured, key missing, timeout, invalid JSON after one repair attempt):
+  toast with the reason; original prompt untouched.
+- Export failure: ffmpeg stderr tail stored on the export row and shown in the dialog.
+
+## 11. Testing
+
+- Unit (vitest): graph builders for every mode × model × 768P/2K (node wiring, model files, steps,
+  frame count, ImageScale, RTX insertion, ref limits); `dims`, image-size math, `@n` tag mapping, TTS
+  script parsing; rewrite validation; ffmpeg export argument builder; settings key masking.
+- API: route handlers against a temp SQLite + temp data dir, ComfyUI client mocked.
+- Live smoke (`scripts/smoke.mjs`, run once against video-pc): 1 s Fast t2v at 768P, 1 s Turbo
+  frames at 2K (RTX), Qwen t2i 1 MP, 1-line TTS — each downloaded and probed.
+- Browser pass of the main flow (create pack → upload → AI image → video → segment → generate →
+  export) with screenshots.
+
+## 12. Risks
+
+- RTX VSR at 2K with 362 frames may be heavy on VRAM; validated in the live smoke at short length,
+  long clips surface errors to the user rather than silently failing.
+- Next.js dev HMR can re-instantiate modules; the tracker lives on `globalThis` to stay singleton.
+- FishS2 first run may auto-download the model on video-pc (slow first TTS).
