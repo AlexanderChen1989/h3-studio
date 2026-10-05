@@ -1,0 +1,86 @@
+"use client";
+import { useState } from "react";
+import { SOURCE_LABEL } from "@/lib/labels";
+import { api } from "../api";
+import { useWb } from "../ctx";
+import { EditableText } from "../ui/EditableText";
+import { Icon } from "../ui/Icon";
+import { PrimaryButton } from "../ui/PrimaryButton";
+import { Seg } from "../ui/Seg";
+import { Thumb } from "../ui/Thumb";
+
+type TypeF = "all" | "image" | "video" | "audio";
+type SrcF = "all" | "upload" | "comfy" | "tts";
+
+export function PackView({ id }: { id: string }) {
+  const { state, go, open, run } = useWb();
+  const [typeF, setTypeF] = useState<TypeF>("all");
+  const [srcF, setSrcF] = useState<SrcF>("all");
+  const pack = state.packs.find((p) => p.id === id);
+  if (!pack) return <div style={{ padding: 32, color: "var(--color-neutral-600)" }}>资源包不存在。<button className="btn btn-ghost" onClick={() => go({ v: "packs" })}>返回资源包</button></div>;
+  const res = state.resources.filter((r) => r.packId === id);
+  const shown = res.filter((r) => (typeF === "all" || r.type === typeF) && (srcF === "all" || r.source === srcF));
+  const videos = state.videos.filter((v) => v.packIds.includes(id));
+  const patch = (body: Record<string, string>) => api.patch(`/api/packs/${id}`, body).then(() => run(Promise.resolve()));
+  const remove = async () => {
+    if (!confirm(`删除资源包「${pack.name}」及其全部 ${res.length} 个资源？`)) return;
+    if (await run(api.del(`/api/packs/${id}`), "已删除资源包")) go({ v: "packs" });
+  };
+  const jobOf = (rid: string) => state.jobs.find((j) => j.targetId === rid);
+  const count = (t: TypeF) => (t === "all" ? res.length : res.filter((r) => r.type === t).length);
+  return (
+    <div style={{ flex: 1, overflow: "auto", padding: "var(--space-6) var(--space-8) var(--space-8)" }}>
+      <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+        <button className="btn btn-ghost" onClick={() => go({ v: "packs" })} style={{ marginBottom: "var(--space-3)" }}><Icon name="back" />资源包</button>
+        <div style={{ display: "flex", alignItems: "flex-end", gap: "var(--space-4)", flexWrap: "wrap", marginBottom: "var(--space-3)" }}>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: -10 }}>
+              <EditableText value={pack.name} onCommit={(v) => patch({ name: v })} emptyFallback="未命名资源包" placeholder="资源包名称" title="点击修改名称" autoFocus={pack.name === "未命名资源包"} className="hov-border focus-edit"
+                style={{ flex: 1, minWidth: 0, maxWidth: 520, font: "inherit", fontFamily: "var(--font-heading)", fontWeight: 700, fontSize: 32, lineHeight: 1.15, color: "var(--color-text)", background: "transparent", border: "1px solid transparent", borderRadius: 7, padding: "2px 10px" }} />
+              <span style={{ color: "var(--color-neutral-500)" }}><Icon name="edit" size={13} /></span>
+            </div>
+            <EditableText value={pack.description} onCommit={(v) => patch({ description: v })} placeholder="添加描述…" className="hov-border focus-edit"
+              style={{ width: "100%", maxWidth: 520, margin: "2px 0 0 -10px", font: "inherit", fontSize: 14, color: "var(--color-neutral-700)", background: "transparent", border: "1px solid transparent", borderRadius: 6, padding: "3px 10px" }} />
+          </div>
+          <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+            <button className="btn btn-ghost btn-icon" onClick={remove} title="删除资源包" style={{ width: 36, height: 36, color: "var(--color-neutral-700)" }}><Icon name="trash" /></button>
+            <button className="btn btn-secondary" onClick={() => open({ kind: "upload", packId: id })}><Icon name="upload" />上传</button>
+            <button className="btn btn-secondary" onClick={() => open({ kind: "tts", packId: id })}><Icon name="mic" />TTS 合成</button>
+            <PrimaryButton onClick={() => open({ kind: "imageGen", packId: id })}><Icon name="workflow" />ComfyUI 生成</PrimaryButton>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--color-neutral-700)", marginBottom: "var(--space-6)" }}>
+          <Icon name="link" /><span>关联视频</span>
+          {videos.map((v) => (
+            <button key={v.id} className="tag tag-accent" onClick={() => go({ v: "video", id: v.id })} style={{ border: 0, cursor: "pointer", fontFamily: "inherit" }}>{v.name}</button>
+          ))}
+          {!videos.length && <span>暂无</span>}
+        </div>
+        <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap", alignItems: "center", paddingBottom: "var(--space-3)", marginBottom: "var(--space-4)", borderBottom: "1px solid var(--color-divider)" }}>
+          <Seg<TypeF> value={typeF} onChange={setTypeF} options={(["all", "image", "video", "audio"] as const).map((t) => ({ value: t, label: { all: "全部", image: "图片", video: "视频", audio: "音频" }[t], count: count(t) }))} />
+          <Seg<SrcF> value={srcF} onChange={setSrcF} options={[{ value: "all", label: "全部来源" }, { value: "upload", label: "上传" }, { value: "comfy", label: "ComfyUI" }, { value: "tts", label: "TTS" }]} />
+          <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--color-neutral-600)" }}>点击缩略图预览</span>
+        </div>
+        {res.length === 0 && (
+          <div style={{ padding: "48px 16px", border: "1.5px dashed var(--color-neutral-400)", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, color: "var(--color-neutral-600)", fontSize: 13 }}>
+            <Icon name="pkg" size={24} />这个资源包还没有资源，上传素材或用 ComfyUI / TTS 生成
+          </div>
+        )}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(132px,1fr))", gap: "var(--space-4)" }}>
+          {shown.map((r) => {
+            const job = jobOf(r.id);
+            return (
+              <button key={r.id} className="hov-accent" onClick={() => open({ kind: "preview", resId: r.id })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 0, border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0 }}>
+                <Thumb res={r} size="grid" progress={job?.progress} onCancel={job ? () => run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求") : undefined} />
+                <div style={{ minWidth: 0, width: "100%" }}>
+                  <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
+                  <div style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{SOURCE_LABEL[r.source]}{r.meta.workflow ? ` · ${r.meta.workflow}` : r.meta.size ? ` · ${r.meta.size}` : ""}</div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

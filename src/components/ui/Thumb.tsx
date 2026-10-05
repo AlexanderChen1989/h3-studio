@@ -21,11 +21,13 @@ type Props = {
   onCancel?: () => void;
   used?: boolean;
   aspect?: string;
+  /** Picture only: no badges or overlays (pack-card mosaic). */
+  bare?: boolean;
   style?: React.CSSProperties;
   children?: React.ReactNode;
 };
 
-export function Thumb({ res, size, progress, onCancel, used, aspect, style, children }: Props) {
+export function Thumb({ res, size, progress, onCancel, used, aspect, bare, style, children }: Props) {
   const v = TYPE_VISUAL[res.type];
   const iconSize = size === "grid" ? 26 : size === "preview" ? 56 : 16;
   const img = res.thumb ?? (res.type === "image" && res.status === "ready" ? res.file : null);
@@ -39,17 +41,17 @@ export function Thumb({ res, size, progress, onCancel, used, aspect, style, chil
       }}
     >
       {img ? <img className="thumb-img" src={fileUrl(img)!} alt="" loading="lazy" /> : <Icon name={res.type} size={iconSize} />}
-      {size === "grid" && res.source !== "upload" && (
+      {!bare && size === "grid" && res.source !== "upload" && (
         <span style={{ position: "absolute", left: 4, top: 4, fontSize: 9, letterSpacing: ".06em", padding: "1px 5px", background: "var(--color-bg)", color: "var(--color-accent-800)" }}>{res.source === "comfy" ? "AI" : "TTS"}</span>
       )}
-      {size !== "preview" && (
+      {!bare && size !== "preview" && (
         <span style={size === "grid"
           ? { position: "absolute", right: 4, bottom: 4, fontSize: 10, padding: "1px 5px", background: "color-mix(in srgb,var(--color-neutral-900) 72%,transparent)", color: "var(--color-bg)" }
           : { position: "absolute", left: 2, bottom: 2, fontSize: 9, padding: "0 3px", background: "color-mix(in srgb,var(--color-neutral-900) 72%,transparent)", color: "var(--color-bg)" }}>
           {resBadge(res)}
         </span>
       )}
-      {res.status === "generating" && (size === "grid" || size === "preview" ? (
+      {!bare && res.status === "generating" && (size === "grid" || size === "preview" ? (
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, background: "color-mix(in srgb,var(--color-bg) 84%,transparent)", color: "var(--color-accent-700)", fontSize: 11 }}>
           <Spinner size={16} />
           <span>生成中 {Math.round(progress ?? 0)}%</span>
@@ -64,7 +66,7 @@ export function Thumb({ res, size, progress, onCancel, used, aspect, style, chil
           <Spinner size={16} />
         </div>
       ))}
-      {res.status === "failed" && (
+      {!bare && res.status === "failed" && (
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, background: "color-mix(in srgb,var(--color-neutral-200) 88%,transparent)", color: "var(--color-neutral-700)", fontSize: 11 }}>
           <Icon name="x" size={size === "grid" ? 18 : 14} />
           {size === "grid" && <span>失败</span>}

@@ -1,5 +1,5 @@
 import { clock, dimsLabel, videoDims } from "@/lib/dims";
-import { TYPE_LABEL } from "@/lib/labels";
+import { SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import type { ActiveJob, Resource, Segment, Video } from "@/lib/types";
 
 /** What an editable field shows: the user's draft while focused, the in-flight value until the server catches up. */
@@ -86,3 +86,22 @@ export function editorLayout(key: LayoutKey, resCollapsed: boolean, tlCollapsed:
   return { ...L0, cols: resCollapsed || (tlCollapsed && key === "B") ? cols : (L0.cols as string), tlRail: tlCollapsed && key === "B", resLeft: key === "A" };
 }
 export const layoutMeta = (key: LayoutKey) => ({ label: LAYOUTS[key].label, title: LAYOUTS[key].title });
+
+export function pseudoBars(seed: string, n: number): number[] {
+  const s = [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 9973, 7);
+  return Array.from({ length: n }, (_, i) => Math.round((0.2 + 0.72 * Math.abs(Math.sin(s * 1.7 + i * 0.83) * Math.cos(i * 0.37 + s))) * 100) / 100);
+}
+
+export function previewFacts(r: Resource, packName: string): { k: string; v: string }[] {
+  const facts: { k: string; v: string }[] = [{ k: "来源", v: SOURCE_LABEL[r.source] }];
+  if (r.meta.workflow) facts.push({ k: "ComfyUI 工作流", v: r.meta.workflow });
+  if (r.meta.prompt) facts.push({ k: "提示词", v: r.meta.prompt });
+  if (r.meta.voiceNames) facts.push({ k: "音色", v: r.meta.voiceNames });
+  if (r.meta.text) facts.push({ k: "合成文本", v: r.meta.text });
+  if (r.meta.size || (r.width && r.height)) facts.push({ k: "尺寸", v: r.meta.size ?? `${r.width}×${r.height}` });
+  else if (r.durationSec) facts.push({ k: "时长", v: clock(r.durationSec) });
+  if (r.meta.seed) facts.push({ k: "种子", v: String(r.meta.seed) });
+  if (r.meta.error) facts.push({ k: "错误", v: r.meta.error });
+  facts.push({ k: "所属资源包", v: packName });
+  return facts;
+}

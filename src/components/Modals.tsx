@@ -1,6 +1,14 @@
 "use client";
+import { useWb } from "./ctx";
+import { PreviewDialog } from "./packs/PreviewDialog";
+import { UploadDialog } from "./packs/UploadDialog";
 
-/** Renders the active modal; filled in by later tasks. */
 export function Modals() {
-  return null;
+  const { modal } = useWb();
+  if (!modal) return null;
+  switch (modal.kind) {
+    case "preview": return <PreviewDialog resId={modal.resId} />;
+    case "upload": return <UploadDialog packId={modal.packId} />;
+    default: return null;
+  }
 }

@@ -42,3 +42,23 @@ describe("view models", () => {
     expect(nameWidth("未命名视频")).toBe(12);
   });
 });
+
+import { previewFacts, pseudoBars } from "./vm";
+import type { Resource } from "@/lib/types";
+
+describe("preview helpers", () => {
+  it("makes deterministic waveform bars in 0.2–0.92", () => {
+    const a = pseudoBars("rs_abc", 48);
+    expect(a).toHaveLength(48);
+    expect(pseudoBars("rs_abc", 48)).toEqual(a);
+    expect(Math.min(...a)).toBeGreaterThanOrEqual(0.2);
+    expect(Math.max(...a)).toBeLessThanOrEqual(0.92);
+  });
+  it("lists preview metadata in design order", () => {
+    const r = { id: "r", packId: "p", type: "audio", source: "tts", name: "对话_夜色.flac", file: "f", thumb: null, width: null, height: null, durationSec: 4.2, status: "ready", jobId: null, createdAt: 0, meta: { workflow: "FishAudio S2 · TTS", voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声", text: "[旁白] 夜色" } } as Resource;
+    expect(previewFacts(r, "配乐与音效")).toEqual([
+      { k: "来源", v: "TTS" }, { k: "ComfyUI 工作流", v: "FishAudio S2 · TTS" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
+      { k: "合成文本", v: "[旁白] 夜色" }, { k: "时长", v: "0:04" }, { k: "所属资源包", v: "配乐与音效" },
+    ]);
+  });
+});
