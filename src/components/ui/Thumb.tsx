@@ -31,10 +31,12 @@ export function Thumb({ res, size, progress, onCancel, used, aspect, bare, style
   const v = TYPE_VISUAL[res.type];
   const iconSize = size === "grid" ? 26 : size === "preview" ? 56 : 16;
   const img = res.thumb ?? (res.type === "image" && res.status === "ready" ? res.file : null);
+  // Whole picture is shown (contain); letterbox bars get a plain tone instead of the placeholder pattern.
+  const bg = img ? (res.type === "video" ? "var(--color-neutral-900)" : "var(--color-neutral-200)") : v.bg;
   return (
     <div
       style={{
-        position: "relative", width: "100%", aspectRatio: aspect ?? (size === "grid" ? "4/3" : "1"), background: v.bg, color: v.fg,
+        position: "relative", width: "100%", aspectRatio: aspect ?? (size === "grid" ? "4/3" : "1"), background: bg, color: v.fg,
         display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
         ...(size === "grid" ? { border: "1px solid var(--color-divider)" } : {}),
         outline: used ? "2px solid var(--color-accent)" : "none", outlineOffset: 1, ...style,

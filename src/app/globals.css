@@ -312,5 +312,5 @@ body { background: var(--color-bg); }
 .hov-border:hover { border-color: var(--color-divider); background: var(--color-surface); }
 .focus-edit:focus { border-color: var(--color-accent); background: var(--color-surface); outline: none; }
 .hov-stop:hover { border-color: var(--color-accent); color: var(--color-accent-800); }
-.thumb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.thumb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .spin { display: inline-flex; animation: spin 1s linear infinite; }
