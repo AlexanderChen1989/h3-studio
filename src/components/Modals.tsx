@@ -4,6 +4,7 @@ import { ImageGenDialog } from "./packs/ImageGenDialog";
 import { PreviewDialog } from "./packs/PreviewDialog";
 import { TtsDialog } from "./packs/TtsDialog";
 import { UploadDialog } from "./packs/UploadDialog";
+import { VoiceUploadDialog } from "./voices/VoiceUploadDialog";
 
 export function Modals() {
   const { modal } = useWb();
@@ -12,6 +13,7 @@ export function Modals() {
     case "preview": return <PreviewDialog resId={modal.resId} />;
     case "upload": return <UploadDialog packId={modal.packId} />;
     case "imageGen": return <ImageGenDialog packId={modal.packId} />;
+    case "voiceUpload": return <VoiceUploadDialog />;
     case "tts": return <TtsDialog packId={modal.packId} voiceIds={modal.voiceIds} />;
     default: return null;
   }

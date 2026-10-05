@@ -119,3 +119,12 @@ export function sizeLabel(spec: ImageSizeSpec): string {
   if (spec.mode === "preset" && spec.ratio === "src") return "跟随原图";
   return spec.mode === "custom" ? `${spec.cw}:${spec.ch} · ${spec.cmp}MP` : `${spec.ratio} · ${spec.mp}MP`;
 }
+
+export function downsample(peaks: number[], n: number): number[] {
+  if (!peaks.length) return Array(n).fill(0);
+  const per = peaks.length / n;
+  return Array.from({ length: n }, (_, i) => {
+    const a = Math.floor(i * per);
+    return Math.max(...peaks.slice(a, Math.max(a + 1, Math.floor((i + 1) * per))));
+  });
+}

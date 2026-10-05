@@ -78,3 +78,12 @@ describe("dialog helpers", () => {
     expect(sizeLabel({ mode: "custom", cw: 2, ch: 1, cmp: 1.5 })).toBe("2:1 · 1.5MP");
   });
 });
+
+import { downsample } from "./vm";
+
+describe("downsample", () => {
+  it("keeps bucket maxima", () => {
+    expect(downsample([0.1, 0.5, 0.2, 1, 0.3, 0.3], 3)).toEqual([0.5, 1, 0.3]);
+    expect(downsample([], 4)).toEqual([0, 0, 0, 0]);
+  });
+});
