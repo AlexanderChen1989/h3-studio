@@ -122,3 +122,88 @@ describe("buildSegmentGraph — reference image size", () => {
     ]) expect(g.workflow.condition.inputs.ref_image_size).toBe("max");
   });
 });
+
+describe("buildSegmentGraph — Motion · 运动连贯", () => {
+  const motion = { video: "h3v_jb_9_prev.mp4", ctx: 22, actx: 22 };
+  it("pins the previous segment's tail (frames + audio) at the head and trims it off picture and sound", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, motion });
+    expect(wf.prev).toMatchObject({ class_type: "LoadVideo", inputs: { file: "h3v_jb_9_prev.mp4" } });
+    expect(wf.prevParts).toMatchObject({ class_type: "GetVideoComponents", inputs: { video: ["prev", 0] } });
+    expect(wf.motion).toMatchObject({
+      class_type: "MiniMaxH3MotionContext",
+      inputs: {
+        conditioning: ["condition", 0], vae: ["vae", 0], latent: ["condition", 1], context_frames: ["prevParts", 0],
+        context_length: 22, encode_mode: "video", anchor_mode: "head", crop: "center",
+        audio_context_length: 22, audio_mode: "timeline", target_start: 0, audio_vae: ["audioVae", 0], context_audio: ["prevParts", 1],
+      },
+    });
+    expect(wf.guider.inputs.conditioning).toEqual(["motion", 0]);
+    expect(wf.trim).toMatchObject({ class_type: "MiniMaxH3MotionContextTrim", inputs: { images: ["decode", 0], trim_frames: ["motion", 1], audio: ["audio", 0], fps: 24, match_tail: true } });
+    expect(wf.video.inputs).toMatchObject({ images: ["trim", 0], audio: ["trim", 1] });
+  });
+  it("首尾帧: shifts the first-frame guide past the pinned context, last frame stays on the final frame", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "frames", first: "f.png", last: "l.png", motion });
+    expect(wf.shiftGuides).toMatchObject({ class_type: "VideoPipelineShiftH3Guides", inputs: { positive: ["condition", 0], first_frame_index: 22, last_frame_index: 123 } });
+    expect(wf.motion.inputs.conditioning).toEqual(["shiftGuides", 0]);
+  });
+  it("works for references and every model tier, and the crop still runs after the trim", () => {
+    const refs = { images: ["a.png"], videos: [], audios: [] };
+    for (const g of [
+      buildSegmentGraph({ ...base, mode: "ref", refs, motion, model: "standard" }),
+      buildSegmentGraph({ ...base, mode: "ref", refs, motion, model: "fast" }),
+      buildSegmentGraph({ ...base, motion, model: "fast", fastModel: { unet: H3.erosMax, attention: "pytorch attention" } }),
+    ]) expect(g.workflow.guider.inputs.conditioning).toEqual(["motion", 0]);
+    const { workflow: wf } = buildSegmentGraph({ ...base, width: 1280, height: 736, outputSize: { width: 1280, height: 720 }, motion });
+    expect(wf.outFit.inputs.image).toEqual(["trim", 0]);
+    expect(wf.video.inputs).toMatchObject({ images: ["outFit", 0], audio: ["trim", 1] });
+  });
+  it("without a previous take there is no context and nothing to trim", () => {
+    const { workflow: wf } = buildSegmentGraph(base);
+    expect(wf.motion).toBeUndefined();
+    expect(wf.trim).toBeUndefined();
+    expect(wf.guider.inputs.conditioning).toEqual(["condition", 0]);
+  });
+});
+
+describe("buildSegmentGraph — Refine · 精修放大", () => {
+  const refine = { width: 1920, height: 1088, steps: 4, denoise: 0.3 };
+  const at720 = { ...base, width: 1280, height: 736, outputSize: { width: 1920, height: 1080 }, refine };
+  it("upscales the video latent with the learned H3 upscaler and re-samples it at low denoise", () => {
+    const { workflow: wf, samplerNode } = buildSegmentGraph(at720);
+    expect(samplerNode).toBe("sample,refineSample");
+    expect(wf.upParams).toMatchObject({ class_type: "MMH3LatentUpscaleWithModelParams", inputs: { model_name: H3.latentUpscaler, width: 1920, height: 1088, device: "cuda", precision: "bf16" } });
+    expect(wf.refineCond).toMatchObject({ class_type: "MiniMaxH3ImageToVideo", inputs: { prompt: "雨夜城市航拍", width: 1920, height: 1088, length: 124 } });
+    expect(wf.refineSigmas).toMatchObject({ class_type: "BasicScheduler", inputs: { model: ["lora", 0], scheduler: "simple", steps: 4, denoise: 0.3 } });
+    expect(wf.refineSample).toEqual({
+      class_type: "MMH3UltimateUpscale",
+      inputs: { model: ["lora", 0], conditioning: ["refineCond", 0], latent: ["sample", 0], noise: ["noise", 0], sampler: ["sampler", 0], sigmas: ["refineSigmas", 0], cfg: 1, latent_upscale_param: ["upParams", 0] },
+    });
+    expect(wf.decode.inputs.samples).toEqual(["refineSample", 0]);
+    expect(wf.audio.inputs.samples).toEqual(["sample", 0]);
+    expect(wf.outFit.inputs).toMatchObject({ image: ["decode", 0], width: 1920, height: 1080, crop: "center" });
+  });
+  it("re-conditions references and keyframes at the refine size", () => {
+    const refs = { images: ["a.png"], videos: [], audios: [] };
+    const r = buildSegmentGraph({ ...at720, mode: "ref", refs }).workflow;
+    expect(r.refineCond).toMatchObject({ class_type: "MiniMaxH3ReferenceToVideo", inputs: { width: 1920, height: 1088, ref_image_size: "max", "ref_images.ref_image_0": ["ri0", 0] } });
+    const f = buildSegmentGraph({ ...at720, mode: "frames", first: "f.png" }).workflow;
+    expect(f.first_rfit.inputs).toMatchObject({ image: ["first", 0], width: 1920, height: 1088, crop: "center" });
+    expect(f.refineCond.inputs.first_frame).toEqual(["first_rfit", 0]);
+  });
+  it("uses each tier's own model for the second pass", () => {
+    expect(buildSegmentGraph({ ...at720, model: "standard" }).workflow.refineSigmas.inputs.model).toEqual(["unet", 0]);
+    expect(buildSegmentGraph({ ...at720, model: "fast" }).workflow.refineSigmas.inputs.model).toEqual(["shift", 0]);
+    expect(buildSegmentGraph({ ...at720, model: "fast", fastModel: { unet: H3.erosMax, attention: "pytorch attention" } }).workflow.refineSample.inputs.model).toEqual(["attention", 0]);
+  });
+  it("with Motion: pins the context at the refine size too, trims refined picture with first-pass audio", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...at720, mode: "frames", first: "f.png", motion: { video: "p.mp4", ctx: 22, actx: 22 } });
+    expect(wf.refineShiftGuides.inputs).toMatchObject({ positive: ["refineCond", 0], first_frame_index: 22 });
+    expect(wf.refineMotion.inputs).toMatchObject({ conditioning: ["refineShiftGuides", 0], latent: ["refineCond", 1], context_frames: ["prevParts", 0] });
+    expect(wf.refineSample.inputs.conditioning).toEqual(["refineMotion", 0]);
+    expect(wf.trim.inputs).toMatchObject({ images: ["decode", 0], trim_frames: ["motion", 1], audio: ["audio", 0] });
+    expect(wf.outFit.inputs.image).toEqual(["trim", 0]);
+  });
+  it("rejects a refine canvas H3 cannot patch", () => {
+    expect(() => buildSegmentGraph({ ...at720, refine: { ...refine, height: 1080 } })).toThrow("32");
+  });
+});

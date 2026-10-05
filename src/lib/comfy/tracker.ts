@@ -66,6 +66,9 @@ function writeProgress(job: Job, pct: number): void {
   repo.updateJob(job.id, { status: "running", startedAt: job.startedAt ?? now, progress: Math.max(job.progress, Math.round(pct * 10) / 10) });
 }
 
+/** Sampler node ids in run order ("sample,refineSample" when Refine adds a second pass). */
+const samplerNodes = (job: Job): string[] => (job.samplerNode ? job.samplerNode.split(",") : []);
+
 type Msg = { type: string; data?: Record<string, unknown> };
 export function handleMessage(msg: Msg): void {
   const pid = msg.data?.prompt_id;
@@ -80,17 +83,22 @@ export function handleMessage(msg: Msg): void {
     case "executing": {
       const node = msg.data?.node;
       if (node == null) void settle(job.id);
-      else if (s.samplerDone.has(job.id) && node !== job.samplerNode) writeProgress(job, 92);
+      else if (s.samplerDone.has(job.id) && !samplerNodes(job).includes(String(node))) {
+        s.lastWrite.delete(job.id); // one-off milestone: never throttled away right after the last sampler step
+        writeProgress(job, 92);
+      }
       else if (job.status === "queued") repo.updateJob(job.id, { status: "running", startedAt: Date.now() });
       break;
     }
     case "progress": {
       const value = Number(msg.data?.value);
       const max = Number(msg.data?.max);
-      if (!(max > 0) || (job.samplerNode && msg.data?.node !== job.samplerNode)) break;
+      const nodes = samplerNodes(job);
+      const pass = nodes.length ? nodes.indexOf(String(msg.data?.node)) : 0;
+      if (!(max > 0) || pass < 0) break;
       s.lastWrite.delete(job.id);
-      writeProgress(job, 5 + 85 * Math.min(1, value / max));
-      if (value >= max) s.samplerDone.add(job.id);
+      writeProgress(job, 5 + (85 * (pass + Math.min(1, value / max))) / Math.max(1, nodes.length));
+      if (value >= max && pass === Math.max(0, nodes.length - 1)) s.samplerDone.add(job.id);
       break;
     }
     case "execution_success":

@@ -1,4 +1,5 @@
-import { clock, dimsLabel, videoDims } from "@/lib/dims";
+import { clock, dimsLabel } from "@/lib/dims";
+import { DEF_SIG, finalDims, genSig } from "@/lib/video-settings";
 import { SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import type { ImageSizeSpec } from "@/lib/image-size";
 import type { ScriptLine } from "@/lib/tts-script";
@@ -30,8 +31,15 @@ export const videoSummary = (segs: Segment[]): string =>
   `${segs.length} 个片段 · 已完成 ${segs.filter((s) => s.status === "done").length} · ${clock(segs.reduce((a, s) => a + s.durationSec, 0))}`;
 export const packCounts = (res: Resource[]): string =>
   (["image", "video", "audio"] as const).map((t) => `${TYPE_LABEL[t]} ${res.filter((r) => r.type === t).length}`).join(" · ");
-export const isStale = (seg: Segment, video: Video): boolean =>
-  seg.status === "done" && !!seg.genDims && seg.genDims !== dimsLabel(videoDims(video.ratio, video.res));
+/** What a take is delivered at: the output size, or output × scale with Refine on. */
+export const outputLabel = (video: Video): string => dimsLabel(finalDims(video.ratio, video.res, video.refine));
+/** Why a finished take no longer matches the video: other final size, or other Motion / Refine settings. */
+export function staleReason(seg: Segment, video: Video): "dims" | "sig" | null {
+  if (seg.status !== "done") return null;
+  if (seg.genDims && seg.genDims !== outputLabel(video)) return "dims";
+  return (seg.genSig ?? DEF_SIG) !== genSig(video) ? "sig" : null;
+}
+export const isStale = (seg: Segment, video: Video): boolean => staleReason(seg, video) !== null;
 
 export function exportCheck(segs: Segment[], video: Video, selected: string[]) {
   const chosen = selected.map((id) => segs.find((s) => s.id === id)).filter((s): s is Segment => !!s && s.status === "done");

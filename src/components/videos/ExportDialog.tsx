@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { clock, dimsLabel, videoDims } from "@/lib/dims";
+import { clock } from "@/lib/dims";
 import type { ExportRun } from "@/lib/types";
 import { downloadUrl, fileUrl } from "@/lib/urls";
 import { api } from "../api";
@@ -9,7 +9,7 @@ import { Corners, Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
-import { exportCheck, isStale, moveItem, segIndex, segStatus, TONE_VISUAL } from "../vm";
+import { exportCheck, isStale, moveItem, outputLabel, segIndex, segStatus, TONE_VISUAL } from "../vm";
 
 type Transition = "none" | "fade" | "fadewhite";
 
@@ -27,7 +27,7 @@ export function ExportDialog({ videoId }: { videoId: string }) {
   const check = exportCheck(segs, video, ordered.filter((id) => selected.includes(id)));
   const T = transition === "none" ? 0 : 0.5;
   const total = Math.max(0, check.totalSec - T * Math.max(0, check.chosen.length - 1));
-  const dims = dimsLabel(videoDims(video.ratio, video.res));
+  const dims = outputLabel(video);
   const run_ = state.exports.find((e) => e.id === exportId);
   const start = async () => {
     const out = await run(api.post<{ export: ExportRun }>(`/api/videos/${videoId}/export`, { segmentIds: check.chosen.map((s) => s.id), transition }));

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
-import { makeAudio, makeImage } from "@/test/media-fixtures";
+import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
@@ -262,5 +262,60 @@ describe("submitSegment — H3 Fast base model", () => {
     repo.updateSegment(f.id, { prompt: "x" });
     expect((await submitSegment(f.id)).workflowName).toBe("H3 · 文生视频 · Fast · 融合");
     expect(fake.queued[3].workflow.model.inputs.model_name).toMatch(/fused_refdelta/);
+  });
+});
+
+describe("submitSegment — Motion / Refine", () => {
+  function doneTake(videoId: string, name: string) {
+    const s = repo.createSegment({ videoId, mode: "text", model: "turbo", durationSec: 5 });
+    const rel = `files/segments/${s.id}_take.mp4`;
+    makeVideo(dataPath(rel), { size: "1280x720" });
+    return repo.updateSegment(s.id, { status: "done", outputFile: rel, prompt: name })!;
+  }
+  it("Motion (default on): the next segment pins the previous take; the first one has nothing to continue", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = doneTake(v.id, "开场");
+    repo.updateSegment(a.id, { status: "draft" });
+    const ja = await submitSegment(a.id);
+    expect(fake.queued[0].workflow.motion).toBeUndefined();
+    expect(ja.meta).toMatchObject({ genSig: "m22/22|r0" });
+    const b0 = doneTake(v.id, "x");
+    repo.updateSegment(a.id, { status: "done", jobId: null });
+    repo.updateSegment(b0.id, { status: "draft", outputFile: null });
+    const jb = await submitSegment(b0.id);
+    expect(jb.remoteInputs).toEqual([`h3v_${jb.id}_prev.mp4`]);
+    expect(jb.meta).toMatchObject({ genSig: "m22/22|r0", motionFrom: a.id });
+    expect(fake.queued[1].workflow.prev.inputs.file).toBe(`h3v_${jb.id}_prev.mp4`);
+    expect(fake.queued[1].workflow.motion.inputs).toMatchObject({ context_length: 22, audio_context_length: 22 });
+  });
+  it("skips the context while the previous segment has no finished take, and when Motion is off", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(b.id, { prompt: "x" });
+    const j = await submitSegment(b.id);
+    expect(fake.queued[0].workflow.motion).toBeUndefined();
+    expect(j.meta.motionFrom).toBeUndefined();
+    const w = repo.createVideo({ name: "w", ratio: "16:9", res: "720P" });
+    repo.updateVideo(w.id, { motion: { on: false, ctx: 22, actx: 22 } });
+    doneTake(w.id, "a");
+    const c = repo.createSegment({ videoId: w.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(c.id, { prompt: "x" });
+    const jc = await submitSegment(c.id);
+    expect(fake.queued[1].workflow.motion).toBeUndefined();
+    expect(jc.meta.genSig).toBe("m0|r0");
+  });
+  it("Refine: upscales to the planned canvas and delivers output size × scale", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    repo.updateVideo(v.id, { motion: { on: false, ctx: 22, actx: 22 }, refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "x" });
+    const j = await submitSegment(s.id);
+    const wf = fake.queued[0].workflow;
+    expect(wf.refineCond.inputs).toMatchObject({ width: 1920, height: 1088 });
+    expect(wf.upParams.inputs).toMatchObject({ width: 1920, height: 1088 });
+    expect(wf.refineSigmas.inputs).toMatchObject({ steps: 4, denoise: 0.3 });
+    expect(wf.outFit.inputs).toMatchObject({ width: 1920, height: 1080 });
+    expect(j).toMatchObject({ samplerNode: "sample,refineSample", meta: { genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" } });
   });
 });

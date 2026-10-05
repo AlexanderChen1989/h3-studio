@@ -8,12 +8,11 @@ import { EditableText } from "../ui/EditableText";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
-import { editorLayout, LAYOUT_KEYS, layoutMeta, nameWidth, videoSummary, type LayoutKey } from "../vm";
+import { editorLayout, LAYOUT_KEYS, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
 import { pickPatch } from "./pick";
 import { ResourcePanel } from "./ResourcePanel";
 import { SegmentEditor } from "./SegmentEditor";
 import { SegmentTimeline } from "./SegmentTimeline";
-import { dimsLabel, videoDims } from "@/lib/dims";
 
 export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
   const { state, go, open, run, toast, setPickResource } = useWb();
@@ -58,7 +57,7 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
     if (await run(api.del(`/api/videos/${id}`), "已删除视频")) go({ v: "videos" });
   };
   const packNames = video.packIds.map((p) => state.packs.find((x) => x.id === p)?.name).filter(Boolean).join("、") || "未关联";
-  const dims = dimsLabel(videoDims(video.ratio, video.res));
+  const dims = outputLabel(video);
   const toggleRes = () => { setResCollapsed(!resCollapsed); writePref("resCollapsed", !resCollapsed); };
   const toggleTl = () => { setTlCollapsed(!tlCollapsed); writePref("tlCollapsed", !tlCollapsed); };
   return (
@@ -78,7 +77,10 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: "var(--color-neutral-600)" }}>{packNames}</span>
         </button>
         <button className="btn btn-secondary" onClick={() => open({ kind: "output", videoId: id })} title={`视频输出 ${video.ratio} · ${video.res} · ${dims}（点击修改）`} style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
-          <span>{video.ratio}</span><span style={{ color: "var(--color-neutral-400)" }}>·</span><span>{video.res}</span><Icon name="edit" size={13} />
+          <span>{video.ratio}</span><span style={{ color: "var(--color-neutral-400)" }}>·</span><span>{video.res}</span>
+          {video.motion.on && <span className="tag tag-neutral" style={{ fontSize: 10, padding: "0 5px" }}>MOTION</span>}
+          {video.refine.on && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 5px" }}>REFINE</span>}
+          <Icon name="edit" size={13} />
         </button>
         <Seg<LayoutKey> small title="编辑器布局" value={layout} onChange={(k) => { setLayout(k); writePref("layout", k); }} style={{ flex: "none" }}
           options={LAYOUT_KEYS.map((k) => ({ value: k, label: layoutMeta(k).label, title: layoutMeta(k).title }))} />

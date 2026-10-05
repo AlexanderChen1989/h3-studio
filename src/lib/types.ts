@@ -1,6 +1,7 @@
 import type { Ratio, Res } from "./dims";
 import type { SegmentMode, VideoModel } from "./labels";
 import type { RunModeConfig } from "./run-mode";
+import type { MotionCfg, RefineCfg } from "./video-settings";
 export type { SegmentMode, VideoModel };
 
 export type ResourceType = "image" | "video" | "audio";
@@ -20,7 +21,7 @@ export type Voice = {
   id: string; name: string; lang: string; refFile: string; refText: string;
   durationSec: number; peaks: number[]; uses: number; createdAt: number;
 };
-export type Video = { id: string; name: string; ratio: Ratio; res: Res; createdAt: number; packIds: string[] };
+export type Video = { id: string; name: string; ratio: Ratio; res: Res; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
 export type SegmentRewrite = { text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw" };
 export type Segment = {
@@ -28,11 +29,11 @@ export type Segment = {
   durationSec: number; prompt: string; rewrite: SegmentRewrite | null;
   firstRes: string | null; lastRes: string | null; refs: string[];
   status: SegmentStatus; stopped: boolean; outputFile: string | null; thumb: string | null;
-  genRatio: Ratio | null; genRes: Res | null; genDims: string | null; error: string | null; jobId: string | null; seed: number | null;
+  genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
 };
 export type JobKind = "segment" | "image" | "tts";
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
-export type JobMeta = { genRatio?: Ratio; genRes?: Res; genDims?: string; voiceIds?: string[]; speed?: number };
+export type JobMeta = { genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number };
 export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;
   samplerNode: string | null; workflowName: string; label: string; whereLabel: string;

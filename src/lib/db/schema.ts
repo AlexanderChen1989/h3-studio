@@ -1,5 +1,6 @@
 import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { JobMeta, ResourceMeta, SegmentRewrite } from "../types";
+import type { MotionCfg, RefineCfg } from "../video-settings";
 
 export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
@@ -44,6 +45,9 @@ export const videos = sqliteTable("videos", {
   ratio: text("ratio").notNull(),
   res: text("res").notNull(),
   createdAt: integer("created_at").notNull(),
+  /** Motion · 运动连贯 / Refine · 精修放大; null = defaults (lib/video-settings). */
+  motion: text("motion", { mode: "json" }).$type<MotionCfg | null>(),
+  refine: text("refine", { mode: "json" }).$type<RefineCfg | null>(),
 });
 export const videoPacks = sqliteTable(
   "video_packs",
@@ -73,6 +77,8 @@ export const segments = sqliteTable("segments", {
   genRatio: text("gen_ratio"),
   genRes: text("gen_res"),
   genDims: text("gen_dims"),
+  /** genSig() of the video's Motion / Refine settings this take was generated with. */
+  genSig: text("gen_sig"),
   error: text("error"),
   jobId: text("job_id"),
   seed: integer("seed"),

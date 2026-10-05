@@ -52,6 +52,14 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频最多 6 个（参考图用 `ref_image_size: max` 原尺寸送入，短边最长 2048，人物还原更好但更慢），`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>` | 同上（不加引用前缀） |
 
 - 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
+- Motion · 运动连贯（视频输出设置，默认开，22 / 22）：生成第 n 个片段时，把第 n−1 个片段已完成成片的最后 context_length 帧和尾部音频，
+  经 `MiniMaxH3MotionContext` 固定在开头作为不去噪的引导，生成后用 `MiniMaxH3MotionContextTrim` 把这段重复的开头从画面和声音里一起剪掉
+  （与 MiniMax H3 Extender 一致：片段时长不变，第 2 个起每段交付少 context_length 帧）。首尾帧模式先用 `VideoPipelineShiftH3Guides`
+  把首帧引导挪到 context 之后。前一片段还没有成片时这一段不带 context。
+- Refine · 精修放大（默认关，1.5× · 4 步 · denoise 0.3）：`MMH3LatentUpscaleWithModelParams` + `MMH3UltimateUpscale` 用 video-pc 上的
+  `minimax_h3_latent_upscaler_3d_conv_v1_bf16` 在 latent 里放大到 32 对齐的精修画布，再用同一模型按精修尺寸重建的条件做一遍低噪采样；
+  声音保留第一遍的结果。交付尺寸 = 输出尺寸 × Scale（取 8 的倍数，居中裁剪）。
+- 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
 - AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
   Krea 2 Turbo 照 `new-workflows/image_krea2_turbo_t2i_simple.json`：SageAttention 3 → realism LoRA → 12 步 `exp_heun_2_x0_sde`，

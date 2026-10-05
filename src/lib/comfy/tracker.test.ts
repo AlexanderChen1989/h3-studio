@@ -42,6 +42,30 @@ describe("tracker", () => {
     expect(fake.calls.some((c) => c.method === "deleteHistory")).toBe(true);
   });
 
+  it("spreads progress over both sampler passes when Refine runs a second one", () => {
+    const { job } = segmentJob();
+    repo.updateJob(job.id, { samplerNode: "sample,refineSample" });
+    handleMessage({ type: "execution_start", data: { prompt_id: "p1" } });
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 4, max: 8 } });
+    expect(repo.getJob(job.id)!.progress).toBe(26.3);
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 8, max: 8 } });
+    handleMessage({ type: "executing", data: { prompt_id: "p1", node: "upscale" } });
+    expect(repo.getJob(job.id)!.progress).toBe(47.5);
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "refineSample", value: 2, max: 4 } });
+    expect(repo.getJob(job.id)!.progress).toBe(68.8);
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "refineSample", value: 4, max: 4 } });
+    handleMessage({ type: "executing", data: { prompt_id: "p1", node: "decode" } });
+    expect(repo.getJob(job.id)!.progress).toBe(92);
+  });
+
+  it("stamps the finished take with the Motion / Refine settings it was generated with", async () => {
+    const { s, job } = segmentJob();
+    repo.updateJob(job.id, { meta: { ...job.meta, genSig: "m0|r1.5/4/0.3" } });
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fs.mp4"), { size: "1920x1080" }));
+    await settle(job.id);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" });
+  });
+
   it("records ComfyUI execution errors on the segment", async () => {
     const { s, job } = segmentJob();
     handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });

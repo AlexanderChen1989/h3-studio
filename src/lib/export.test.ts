@@ -61,6 +61,24 @@ describe("startExport", () => {
   });
 });
 
+describe("startExport — Motion / Refine", () => {
+  it("refuses takes generated with other Motion / Refine settings and exports refined takes at their size", async () => {
+    const v = repo.createVideo({ name: "精修", ratio: "16:9", res: "720P" });
+    repo.updateVideo(v.id, { refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });
+    const mk = (name: string, genSig: string) => {
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const rel = `files/segments/${s.id}.mp4`;
+      makeVideo(dataPath(rel), { seconds: 1, size: "1920x1080" });
+      return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, genDims: "1920×1080", genSig })!;
+    };
+    const ok = mk("精修片段", "m22/22|r1.5/4/0.3"), old = mk("旧设置", "m22/22|r0");
+    await expect(startExport(v.id, [ok.id, old.id], "none")).rejects.toThrow("Motion / Refine");
+    const run = await startExport(v.id, [ok.id], "none");
+    await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });
+    expect(await probe(dataPath(run.file!))).toMatchObject({ width: 1920, height: 1080 });
+  });
+});
+
 describe("export — review fixes", () => {
   it("I4: exports left running by a restart are marked failed and no longer block", async () => {
     const { recoverInterruptedExports } = await import("./export");

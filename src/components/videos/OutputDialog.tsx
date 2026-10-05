@@ -1,12 +1,45 @@
 "use client";
 import { useState } from "react";
 import { customRes, dimsLabel, isPresetRes, MP_MAX, MP_MIN, mpOf, RATIOS, RES_PRESETS, videoDims, type Ratio, type Res } from "@/lib/dims";
+import { finalDims, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { staleReason } from "../vm";
 
 const clampMp = (v: number) => Math.min(MP_MAX, Math.max(MP_MIN, Math.round((Number.isFinite(v) ? v : MP_MIN) * 100) / 100));
+
+/** Number field that keeps the raw text while typing and clamps to [min, max] on blur (design numH). */
+function NumField({ label, value, min, max, step, dec, onChange }: { label: string; value: number; min: number; max: number; step: number; dec?: boolean; onChange: (v: number) => void }) {
+  const [raw, setRaw] = useState<string | null>(null);
+  const norm = (n: number) => (dec ? Math.round(n * 100) / 100 : Math.round(n));
+  return (
+    <div className="field"><label>{label}</label>
+      <input className="input" type="number" min={min} max={max} step={step} value={raw ?? value}
+        onChange={(e) => { setRaw(e.target.value); const n = parseFloat(e.target.value); if (n >= min && n <= max) onChange(norm(n)); }}
+        onBlur={(e) => { const n = parseFloat(e.target.value); onChange(norm(Number.isNaN(n) ? min : Math.min(max, Math.max(min, n)))); setRaw(null); }} />
+    </div>
+  );
+}
+
+/** Motion / Refine card: title, hint, switch, and the parameters while on. */
+function ToggleCard({ title, hint, on, onToggle, children }: { title: string; hint: string; on: boolean; onToggle: () => void; children: React.ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
+      <button onClick={onToggle} role="switch" aria-checked={on} style={{ display: "flex", alignItems: "center", gap: 10, padding: 0, border: 0, background: "none", font: "inherit", color: "inherit", cursor: "pointer", textAlign: "left" }}>
+        <span style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+          <span style={{ fontWeight: 700, fontSize: 14 }}>{title}</span>
+          <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>{hint}</span>
+        </span>
+        <span style={{ position: "relative", width: 38, height: 22, borderRadius: 11, background: on ? "var(--color-accent)" : "var(--color-neutral-300)", transition: "background .15s", flex: "none" }}>
+          <span style={{ position: "absolute", top: 2, left: on ? 18 : 2, width: 18, height: 18, borderRadius: "50%", background: "#fff", boxShadow: "var(--shadow-sm)", transition: "left .15s" }} />
+        </span>
+      </button>
+      {on && children}
+    </div>
+  );
+}
 
 export function OutputDialog({ videoId }: { videoId: string }) {
   const { state, close, run } = useWb();
@@ -15,13 +48,20 @@ export function OutputDialog({ videoId }: { videoId: string }) {
   const [res, setRes] = useState<Res>(video?.res ?? "720P");
   const [lastCustom, setLastCustom] = useState(() => (video && !isPresetRes(video.res) ? mpOf(video.res) : 0.6));
   const [draft, setDraft] = useState<string | null>(null);
+  const [motion, setMotion] = useState<MotionCfg>(() => video?.motion ?? { on: true, ctx: 22, actx: 22 });
+  const [refine, setRefine] = useState<RefineCfg>(() => video?.refine ?? { on: false, scale: 1.5, steps: 4, denoise: 0.3 });
   if (!video) return null;
   const isCustom = !isPresetRes(res);
   const cmp = isCustom ? mpOf(res) : lastCustom;
   const out = videoDims(ratio, res);
   const target = dimsLabel(out);
+  const fin = finalDims(ratio, res, refine);
   const segs = state.segments.filter((s) => s.videoId === videoId);
-  const stale = segs.filter((s) => s.status === "done" && s.genDims && s.genDims !== target).length;
+  const next = { ...video, ratio, res, motion, refine };
+  const stale = segs.filter((s) => staleReason(s, next) !== null).length;
+  const motionErr = motion.on ? MotionSchema.safeParse(motion).error?.issues[0]?.message : undefined;
+  const setM = (x: Partial<MotionCfg>) => setMotion((m) => ({ ...m, ...x }));
+  const setR = (x: Partial<RefineCfg>) => setRefine((r) => ({ ...r, ...x }));
   const hasFrames = segs.some((s) => s.mode === "frames");
   const card = (on: boolean): React.CSSProperties => ({ position: "relative", display: "flex", flexDirection: "column", gap: 2, padding: "8px 10px", borderRadius: 8, cursor: "pointer", border: `1px solid ${on ? "var(--color-accent)" : "var(--color-divider)"}`, background: on ? "var(--color-accent-100)" : "var(--color-surface)" });
   const setCustom = (raw: string, commit: boolean) => {
@@ -34,15 +74,15 @@ export function OutputDialog({ videoId }: { videoId: string }) {
     } else setDraft(raw);
   };
   const save = async () => {
-    if (await run(api.patch(`/api/videos/${videoId}`, { ratio, res }), `输出设置已更新 · ${ratio} · ${target}`)) close();
+    if (await run(api.patch(`/api/videos/${videoId}`, { ratio, res, motion, refine }), `输出设置已更新 · ${ratio} · ${dimsLabel(fin)}`)) close();
   };
   return (
-    <Dialog width={600} onClose={close}>
+    <Dialog width={680} onClose={close} style={{ maxHeight: "92vh", overflow: "auto" }}>
       <div style={{ display: "flex", alignItems: "center" }}>
         <span className="dialog-title" style={{ flex: 1 }}>视频输出设置</span>
         <button className="btn btn-ghost btn-icon" onClick={close}><Icon name="x" /></button>
       </div>
-      <div style={{ fontSize: 13, color: "var(--color-neutral-700)", marginTop: -6 }}>对整个视频生效，所有片段按此画幅与分辨率由 MiniMax H3 生成。</div>
+      <div style={{ fontSize: 13, color: "var(--color-neutral-700)", marginTop: -6 }}>对整个视频生效，所有片段按此画幅、分辨率及 Motion / Refine 设置由 MiniMax H3 生成。</div>
       <div className="field"><label>画幅</label>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(84px,1fr))", gap: "var(--space-2)" }}>
           {RATIOS.map((o) => {
@@ -85,19 +125,41 @@ export function OutputDialog({ videoId }: { videoId: string }) {
           )}
         </div>
       </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: "var(--space-3)" }}>
+        <ToggleCard title="Motion · 运动连贯" hint="引用前一片段的尾部帧与音频上下文，保持动作与口型衔接" on={motion.on} onToggle={() => setM({ on: !motion.on })}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <NumField label="context_length" value={motion.ctx} min={1} max={64} step={1} onChange={(ctx) => setM({ ctx })} />
+            <NumField label="audio_context_length" value={motion.actx} min={1} max={64} step={1} onChange={(actx) => setM({ actx })} />
+          </div>
+          {motionErr && <span style={{ fontSize: 11, color: "var(--color-accent-800)" }}>{motionErr}</span>}
+        </ToggleCard>
+        <ToggleCard title="Refine · 精修放大" hint="生成后直接在 latent 中放大并精修，输出更高分辨率" on={refine.on} onToggle={() => setR({ on: !refine.on })}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
+            <NumField label="Scale" value={refine.scale} min={1} max={2} step={0.05} dec onChange={(scale) => setR({ scale })} />
+            <NumField label="Steps" value={refine.steps} min={1} max={20} step={1} onChange={(steps) => setR({ steps })} />
+            <NumField label="Denoise" value={refine.denoise} min={0.05} max={1} step={0.05} dec onChange={(denoise) => setR({ denoise })} />
+          </div>
+        </ToggleCard>
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "12px 14px", borderRadius: 8, background: "var(--color-neutral-100)" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
-          <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>输出尺寸</span>
+          <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>生成尺寸</span>
           <span style={{ fontSize: 20, fontWeight: 700 }}>{target}</span>
           <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>实际 {((out.width * out.height) / 1e6).toFixed(2)} MP · 宽高均为 8 的倍数</span>
         </div>
+        {refine.on && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}>
+            <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>Refine 后最终尺寸</span>
+            <span style={{ fontSize: 20, fontWeight: 700, color: "var(--color-accent-800)" }}>{dimsLabel(fin)}</span>
+          </div>
+        )}
         <span style={{ fontSize: 12, color: "var(--color-neutral-700)", textAlign: "right" }}>24 fps · 片段 5–15s</span>
       </div>
       {hasFrames && <div style={{ fontSize: 12, lineHeight: 1.5, color: "var(--color-neutral-700)" }}>提示：首尾帧图片会按画幅居中裁剪，请确保首帧构图与所选画幅一致。</div>}
-      {stale > 0 && <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>更改后，{stale} 个已完成片段需要按新设置重新生成才能导出。</div>}
+      {stale > 0 && <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>更改后，{stale} 个已完成片段需要按新设置（分辨率 / Motion / Refine）重新生成才能导出。</div>}
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={close}>取消</button>
-        <button className="btn btn-primary" onClick={save}>保存</button>
+        <button className="btn btn-primary" onClick={save} disabled={!!motionErr}>保存</button>
       </div>
     </Dialog>
   );

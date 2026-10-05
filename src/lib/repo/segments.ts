@@ -19,7 +19,7 @@ export function createSegment(input: { videoId: string; mode: SegmentMode; model
   const row: Segment = {
     id: newId("sg"), ...input, position, name: `片段 ${existing.length + 1}`, prompt: "", rewrite: null,
     firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null,
-    genRatio: null, genRes: null, genDims: null, error: null, jobId: null, seed: null,
+    genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null,
   };
   getDb().insert(segments).values(row).run();
   return row;

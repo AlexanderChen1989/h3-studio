@@ -188,6 +188,15 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   trims back to the exact output size.
 - **First/last frames**: every variant routes `LoadImage → ImageScale {width,height,
   upscale_method:"bilinear", crop:"center"}` so outputs exactly match the video dims.
+- **Motion / Refine** (per video, design v7; `videos.motion` / `videos.refine`, `segments.gen_sig`):
+  Motion (default on, context 22 / audio 22, 1–64, audio ≤ context) pins the previous segment's finished take
+  (`LoadVideo → GetVideoComponents`) with `MiniMaxH3MotionContext` (video encode, head, crop center, timeline audio)
+  and trims the head off picture + sound with `MiniMaxH3MotionContextTrim` (Extender parity: delivered length shrinks by
+  the context); frames mode shifts the first-frame guide to index = context (`VideoPipelineShiftH3Guides`). Refine
+  (default off, scale 1–2, steps 1–20, denoise 0.05–1): `MMH3LatentUpscaleWithModelParams` (conv_v1 bf16 upscaler) +
+  `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
+  audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
+  (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
 - **Fast base model** (run-mode row `vid_fast`, shared by text / frames / ref): the fused model above, or
   `h3ErosMax_beta4` (REF2VA-based few-step LoRA merge, same tensor layout as the fused model) via
   `UNETLoader → ModelAttentionBackend {attention:"pytorch attention"} → BasicGuider`, `BasicScheduler`

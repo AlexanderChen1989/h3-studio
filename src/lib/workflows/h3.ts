@@ -18,7 +18,13 @@ export type SegmentGraphArgs = {
   fastModel?: FastModel;
   /** Exact delivery size (multiples of 8); the 32-aligned canvas is center-cropped to it after decode. */
   outputSize?: { width: number; height: number };
+  /** Motion · 运动连贯: the previous segment's take (uploaded input) whose tail is pinned at the head. */
+  motion?: MotionArgs;
+  /** Refine · 精修放大: learned latent upscale to width×height (see refineCanvas) + a low-denoise second pass. */
+  refine?: RefineArgs;
 };
+export type MotionArgs = { video: string; ctx: number; actx: number };
+export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
 
 function validate(a: SegmentGraphArgs): void {
   if (!Number.isInteger(a.durationSec) || a.durationSec < 5 || a.durationSec > 15) throw new Error("时长须为 5–15 秒的整数");
@@ -26,12 +32,13 @@ function validate(a: SegmentGraphArgs): void {
   if (a.mode === "text" && !a.prompt.trim()) throw new Error("请先填写提示词");
   if (a.mode === "frames" && !a.first) throw new Error("首尾帧模式需要首帧图片");
   if (a.mode === "ref") checkRefs(a.refs ?? { images: [], videos: [], audios: [] });
+  if (a.refine && (a.refine.width % 32 || a.refine.height % 32)) throw new Error("Refine 尺寸须为 32 的倍数");
 }
 
-function fitFrame(wf: Workflow, id: string, image: string, width: number, height: number): Link {
+function fitFrame(wf: Workflow, id: string, image: string, width: number, height: number, fit = `${id}_fit`): Link {
   wf[id] = { class_type: "LoadImage", inputs: { image } };
-  wf[`${id}_fit`] = { class_type: "ImageScale", inputs: { image: [id, 0], width, height, upscale_method: "bilinear", crop: "center" } };
-  return [`${id}_fit`, 0];
+  wf[fit] = { class_type: "ImageScale", inputs: { image: [id, 0], width, height, upscale_method: "bilinear", crop: "center" } };
+  return [fit, 0];
 }
 
 function commonTail(wf: Workflow, a: SegmentGraphArgs): void {
@@ -46,26 +53,75 @@ function commonTail(wf: Workflow, a: SegmentGraphArgs): void {
   wf.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } };
 }
 
-function addCondition(wf: Workflow, a: SegmentGraphArgs, withRefPrefix: boolean): void {
+/** Conditioning node `id` at a given canvas; the refine pass builds a second one at its larger size. */
+function addCondition(wf: Workflow, a: SegmentGraphArgs, id: string, width: number, height: number, withRefPrefix: boolean): void {
   const length = h3Length(a.durationSec);
   if (a.mode === "ref") {
     const refs = a.refs!;
     // "max" keeps refs up to a 2048 short edge (best identity fidelity, slower) instead of shrinking them to the canvas area.
-    wf.condition = {
+    wf[id] = {
       class_type: "MiniMaxH3ReferenceToVideo",
-      inputs: { clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: (withRefPrefix ? refPrefix(refs) : "") + a.prompt, width: a.width, height: a.height, length, ref_image_size: "max" },
+      inputs: { clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: (withRefPrefix ? refPrefix(refs) : "") + a.prompt, width, height, length, ref_image_size: "max" },
     };
-    addReferenceInputs(wf, "condition", refs);
+    addReferenceInputs(wf, id, refs);
     return;
   }
-  wf.condition = { class_type: "MiniMaxH3ImageToVideo", inputs: { clip: ["clip", 0], vae: ["vae", 0], prompt: a.prompt, width: a.width, height: a.height, length } };
+  wf[id] = { class_type: "MiniMaxH3ImageToVideo", inputs: { clip: ["clip", 0], vae: ["vae", 0], prompt: a.prompt, width, height, length } };
   if (a.mode === "frames") {
-    wf.condition.inputs.first_frame = fitFrame(wf, "first", a.first!, a.width, a.height);
-    if (a.last) wf.condition.inputs.last_frame = fitFrame(wf, "last", a.last, a.width, a.height);
+    const suffix = id === "condition" ? "fit" : "rfit";
+    wf[id].inputs.first_frame = fitFrame(wf, "first", a.first!, width, height, `first_${suffix}`);
+    if (a.last) wf[id].inputs.last_frame = fitFrame(wf, "last", a.last, width, height, `last_${suffix}`);
   }
 }
 
-function buildStandardOrTurbo(a: SegmentGraphArgs): Workflow {
+/**
+ * Motion context (ComfyUI-H3-Motion-Context-MultiRef): the previous take's last `ctx` frames and its tail audio
+ * become never-denoised guides at the head of this clip. In 首尾帧 mode the first-frame guide moves to the first
+ * frame after the context (video_pipeline_context's shift node). Returns the conditioning to sample with.
+ */
+function addMotion(wf: Workflow, a: SegmentGraphArgs, condId: string, latent: Link, ids: { shift: string; motion: string }): Link {
+  const m = a.motion;
+  if (!m) return [condId, 0];
+  wf.prev = { class_type: "LoadVideo", inputs: { file: m.video } };
+  wf.prevParts = { class_type: "GetVideoComponents", inputs: { video: ["prev", 0] } };
+  let positive: Link = [condId, 0];
+  if (a.mode === "frames") {
+    wf[ids.shift] = { class_type: "VideoPipelineShiftH3Guides", inputs: { positive, first_frame_index: m.ctx, last_frame_index: h3Length(a.durationSec) - 1 } };
+    positive = [ids.shift, 0];
+  }
+  wf[ids.motion] = {
+    class_type: "MiniMaxH3MotionContext",
+    inputs: {
+      conditioning: positive, vae: ["vae", 0], latent, context_frames: ["prevParts", 0], context_length: m.ctx,
+      encode_mode: "video", anchor_mode: "head", crop: "center", audio_context_length: m.actx, audio_mode: "timeline", target_start: 0,
+      audio_vae: ["audioVae", 0], context_audio: ["prevParts", 1],
+    },
+  };
+  return [ids.motion, 0];
+}
+
+/**
+ * Refine (as in MiniMax H3 Extender v3.0.5) via Comfyui-MMH3-UltimateUpscale: the learned H3 3D latent upscaler
+ * resizes the video stream to the refine canvas, then one low-denoise pass re-samples it with conditioning built
+ * at that size (no temporal / spatial split).
+ */
+function addRefine(wf: Workflow, a: SegmentGraphArgs, model: Link, withRefPrefix: boolean): void {
+  const r = a.refine!;
+  wf.upParams = { class_type: "MMH3LatentUpscaleWithModelParams", inputs: { model_name: H3.latentUpscaler, width: r.width, height: r.height, device: "cuda", precision: "bf16" } };
+  addCondition(wf, a, "refineCond", r.width, r.height, withRefPrefix);
+  const positive = addMotion(wf, a, "refineCond", ["refineCond", 1], { shift: "refineShiftGuides", motion: "refineMotion" });
+  wf.refineSigmas = { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: r.steps, denoise: r.denoise } };
+  wf.refineSample = {
+    class_type: "MMH3UltimateUpscale",
+    inputs: { model, conditioning: positive, latent: ["sample", 0], noise: ["noise", 0], sampler: ["sampler", 0], sigmas: ["refineSigmas", 0], cfg: 1, latent_upscale_param: ["upParams", 0] },
+  };
+  // Picture from the refined latent; sound stays the first pass's, as the Extender does.
+  wf.decode.inputs.samples = ["refineSample", 0];
+}
+
+type Built = { wf: Workflow; model: Link; withRefPrefix: boolean };
+
+function buildStandardOrTurbo(a: SegmentGraphArgs): Built {
   const turbo = a.model === "turbo";
   const ref = a.mode === "ref";
   const model: Link = turbo ? ["lora", 0] : ["unet", 0];
@@ -76,13 +132,11 @@ function buildStandardOrTurbo(a: SegmentGraphArgs): Workflow {
     sigmas: { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: turbo ? 8 : 20, denoise: 1 } },
   };
   if (turbo) wf.lora = { class_type: "LoraLoaderModelOnly", inputs: { model: ["unet", 0], lora_name: ref ? H3.r2vTurboLora : H3.i2vTurboLora, strength_model: 1 } };
-  commonTail(wf, a);
-  addCondition(wf, a, true);
-  return wf;
+  return { wf, model, withRefPrefix: true };
 }
 
 /** Mirrors web's fastMinimaxH3 recipe: fused model, shift 12/3, Euler, four manual sigmas. */
-function buildFast(a: SegmentGraphArgs): Workflow {
+function buildFast(): Built {
   const wf: Workflow = {
     model: { class_type: "DiffusionModelLoaderKJ", inputs: { model_name: H3.fast, weight_dtype: "default", compute_dtype: "default", patch_cublaslinear: false, sage_attention: "disabled", enable_fp16_accumulation: true } },
     shift: { class_type: "MiniMaxH3SigmaShift", inputs: { model: ["model", 0], shift_video: 12, shift_audio: 3 } },
@@ -90,16 +144,14 @@ function buildFast(a: SegmentGraphArgs): Workflow {
     sampler: { class_type: "KSamplerSelect", inputs: { sampler_name: "euler" } },
     sigmas: { class_type: "ManualSigmas", inputs: { sigmas: "0.9999166, 0.9728326, 0.9230769, 0.8, 0.0" } },
   };
-  commonTail(wf, a);
-  addCondition(wf, a, false);
-  return wf;
+  return { wf, model: ["shift", 0], withRefPrefix: false };
 }
 
 /**
  * Fast tier on another merged few-step model (ErosMax), mirroring video-pc MiniMax_Extender.json:
  * UNETLoader → ModelAttentionBackend → 4 steps euler / simple, CFG 1.
  */
-function buildMergedFast(a: SegmentGraphArgs, m: FastModel): Workflow {
+function buildMergedFast(m: FastModel): Built {
   const model: Link = m.attention ? ["attention", 0] : ["model", 0];
   const wf: Workflow = {
     model: { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } },
@@ -108,19 +160,30 @@ function buildMergedFast(a: SegmentGraphArgs, m: FastModel): Workflow {
     sigmas: { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: 4, denoise: 1 } },
   };
   if (m.attention) wf.attention = { class_type: "ModelAttentionBackend", inputs: { model: ["model", 0], attention: m.attention } };
-  commonTail(wf, a);
-  addCondition(wf, a, false);
-  return wf;
+  return { wf, model, withRefPrefix: false };
 }
 
 export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   validate(a);
   const fm = a.fastModel;
-  const workflow = a.model !== "fast" ? buildStandardOrTurbo(a) : fm && fm.unet !== H3.fast ? buildMergedFast(a, fm) : buildFast(a);
-  const out = a.outputSize;
-  if (out && (out.width !== a.width || out.height !== a.height)) {
-    workflow.outFit = { class_type: "ImageScale", inputs: { image: ["decode", 0], width: out.width, height: out.height, upscale_method: "bilinear", crop: "center" } };
-    workflow.video.inputs.images = ["outFit", 0];
+  const { wf, model, withRefPrefix } = a.model !== "fast" ? buildStandardOrTurbo(a) : fm && fm.unet !== H3.fast ? buildMergedFast(fm) : buildFast();
+  commonTail(wf, a);
+  addCondition(wf, a, "condition", a.width, a.height, withRefPrefix);
+  wf.guider.inputs.conditioning = addMotion(wf, a, "condition", ["condition", 1], { shift: "shiftGuides", motion: "motion" });
+  if (a.refine) addRefine(wf, a, model, withRefPrefix);
+  let images: Link = ["decode", 0];
+  if (a.motion) {
+    // Drop the pinned head (the previous take's tail) from picture and sound alike.
+    wf.trim = { class_type: "MiniMaxH3MotionContextTrim", inputs: { images, trim_frames: ["motion", 1], audio: ["audio", 0], fps: 24, match_tail: true, video_crossfade_frames: a.motion.ctx } };
+    images = ["trim", 0];
+    wf.video.inputs.audio = ["trim", 1];
   }
-  return { workflow, samplerNode: "sample" };
+  const canvas = a.refine ?? a;
+  const out = a.outputSize;
+  if (out && (out.width !== canvas.width || out.height !== canvas.height)) {
+    wf.outFit = { class_type: "ImageScale", inputs: { image: images, width: out.width, height: out.height, upscale_method: "bilinear", crop: "center" } };
+    images = ["outFit", 0];
+  }
+  wf.video.inputs.images = images;
+  return { workflow: wf, samplerNode: a.refine ? "sample,refineSample" : "sample" };
 }

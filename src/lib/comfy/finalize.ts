@@ -57,7 +57,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
         repo.updateSegment(now.id, {
           status: "done", outputFile: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
           genRatio: job.meta.genRatio ?? null, genRes: job.meta.genRes ?? null,
-          genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null,
+          genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: job.meta.genSig ?? null,
           error: null, stopped: false,
         });
         removeFiles(old);

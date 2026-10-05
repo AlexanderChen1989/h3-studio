@@ -314,7 +314,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--color-neutral-600)">{{ video.packNames }}</span>
         </button>
         <button class="btn btn-secondary" onClick="{{ openOutput }}" title="视频输出 {{ video.ratio }} · {{ video.res }} · {{ videoDims }}（点击修改）" style="flex:none;white-space:nowrap;gap:6px;font-weight:500;font-size:13px;padding:6px 10px">
-          <span>{{ video.ratio }}</span><span style="color:var(--color-neutral-400)">·</span><span>{{ video.res }}</span>{{ icons.editSm }}
+          <span>{{ video.ratio }}</span><span style="color:var(--color-neutral-400)">·</span><span>{{ video.res }}</span><sc-if value="{{ video.motionOn }}"><span class="tag tag-neutral" style="font-size:10px;padding:0 5px">MOTION</span></sc-if><sc-if value="{{ video.refineOn }}"><span class="tag tag-accent" style="font-size:10px;padding:0 5px">REFINE</span></sc-if>{{ icons.editSm }}
         </button>
         <div class="seg" title="编辑器布局" style="flex:none;padding:2px">
           <sc-for list="{{ layoutOpts }}" as="o" hint-placeholder-count="3">
@@ -1017,10 +1017,10 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
 
   <sc-if value="{{ mOutput }}">
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
-      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(600px,100%);background:var(--color-bg)">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(680px,100%);max-height:92vh;overflow:auto;background:var(--color-bg)">
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">视频输出设置</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
-        <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">对整个视频生效，所有片段按此画幅与分辨率由 MiniMax H3 生成。</div>
+        <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">对整个视频生效，所有片段按此画幅、分辨率及 Motion / Refine 设置由 MiniMax H3 生成。</div>
         <div class="field"><label>画幅</label>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:var(--space-2)">
             <sc-for list="{{ outRatios }}" as="o" hint-placeholder-count="6">
@@ -1042,15 +1042,43 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             </div></sc-if>
           </div>
         </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:var(--space-3)">
+          <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider)">
+            <button onClick="{{ outMotion.toggle }}" style="display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
+              <span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:700;font-size:14px">Motion · 运动连贯</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">引用前一片段的尾部帧与音频上下文，保持动作与口型衔接</span></span>
+              <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ outMotion.swbg }};transition:background .15s;flex:none"><span style="position:absolute;top:2px;left:{{ outMotion.swx }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm);transition:left .15s"></span></span>
+            </button>
+            <sc-if value="{{ outMotion.on }}">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div class="field"><label>context_length</label><input class="input" type="number" min="1" max="64" step="1" value="{{ outMotion.ctxV }}" onChange="{{ outMotion.onCtx }}" onBlur="{{ outMotion.onCtxBlur }}"></div>
+                <div class="field"><label>audio_context_length</label><input class="input" type="number" min="1" max="64" step="1" value="{{ outMotion.actxV }}" onChange="{{ outMotion.onActx }}" onBlur="{{ outMotion.onActxBlur }}"></div>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider)">
+            <button onClick="{{ outRefine.toggle }}" style="display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
+              <span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:700;font-size:14px">Refine · 精修放大</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">生成后直接在 latent 中放大并精修，输出更高分辨率</span></span>
+              <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ outRefine.swbg }};transition:background .15s;flex:none"><span style="position:absolute;top:2px;left:{{ outRefine.swx }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm);transition:left .15s"></span></span>
+            </button>
+            <sc-if value="{{ outRefine.on }}">
+              <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+                <div class="field"><label>Scale</label><input class="input" type="number" min="1" max="2" step="0.05" value="{{ outRefine.scaleV }}" onChange="{{ outRefine.onScale }}" onBlur="{{ outRefine.onScaleBlur }}"></div>
+                <div class="field"><label>Steps</label><input class="input" type="number" min="1" max="20" step="1" value="{{ outRefine.stepsV }}" onChange="{{ outRefine.onSteps }}" onBlur="{{ outRefine.onStepsBlur }}"></div>
+                <div class="field"><label>Denoise</label><input class="input" type="number" min="0" max="1" step="0.05" value="{{ outRefine.denoiseV }}" onChange="{{ outRefine.onDenoise }}" onBlur="{{ outRefine.onDenoiseBlur }}"></div>
+              </div>
+            </sc-if>
+          </div>
+        </div>
         <div style="display:flex;align-items:center;gap:var(--space-3);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
           <div style="display:flex;flex-direction:column;gap:2px;flex:1">
-            <span style="font-size:11px;color:var(--color-neutral-600)">输出尺寸</span>
+            <span style="font-size:11px;color:var(--color-neutral-600)">生成尺寸</span>
             <span style="font-size:20px;font-weight:700">{{ outDims }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ outMpReal }}</span>
           </div>
+          <sc-if value="{{ outRefineOn }}"><div style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size:11px;color:var(--color-neutral-600)">Refine 后最终尺寸</span><span style="font-size:20px;font-weight:700;color:var(--color-accent-800)">{{ outFinal }}</span></div></sc-if>
           <span style="font-size:12px;color:var(--color-neutral-700);text-align:right">24 fps · 片段 5–15s</span>
         </div>
         <sc-if value="{{ outHasFrames }}"><div style="font-size:12px;line-height:1.5;color:var(--color-neutral-700)">提示：H3 首尾帧模式会沿用首帧图片的比例，请确保首帧图片与所选画幅一致。</div></sc-if>
-        <sc-if value="{{ outStale }}"><div style="padding:10px 12px;border-radius:7px;background:var(--color-accent-100);color:var(--color-accent-800);font-size:12px;line-height:1.45">更改后，{{ outStaleCount }} 个已完成片段需要按新设置重新生成才能导出。</div></sc-if>
+        <sc-if value="{{ outStale }}"><div style="padding:10px 12px;border-radius:7px;background:var(--color-accent-100);color:var(--color-accent-800);font-size:12px;line-height:1.45">更改后，{{ outStaleCount }} 个已完成片段需要按新设置（分辨率 / Motion / Refine）重新生成才能导出。</div></sc-if>
         <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ saveOutput }}">保存</button></div>
       </div>
     </div>
@@ -1121,6 +1149,11 @@ const dims=(r,res)=>{const d=dimsWH(r,res);return d.w+'×'+d.h;};
 const CAPS=[{k:'img_t2i_qwen',g:'图片',l:'文生图 · Qwen Image 2.1'},{k:'img_t2i_krea',g:'图片',l:'文生图 · Krea 2 Turbo'},{k:'img_edit',g:'图片',l:'引用编辑 · Qwen Image 2.1'},{k:'tts',g:'TTS',l:'语音合成（独白 / 对话）'},{k:'vid_text',g:'视频',l:'H3 · 文生视频'},{k:'vid_frames',g:'视频',l:'H3 · 首尾帧生视频'},{k:'vid_ref',g:'视频',l:'H3 · 参考生视频'},{k:'faceswap',g:'功能',l:'FaceSwap'}];
 const FEATS=[{k:'tools',l:'功能分页',d:'顶栏「功能」：FaceSwap 等独立工作流'},{k:'queue',l:'任务队列',d:'顶栏队列入口与终止任务'},{k:'rewrite',l:'提示词 AI 改写',d:'片段编辑器中的改写入口'},{k:'krea',l:'Krea 2 Turbo 生图',d:'文生图模型可选项'},{k:'wfHint',l:'工作流名称提示',d:'生成按钮旁显示所用工作流'},{k:'comfyStatus',l:'ComfyUI 连接状态',d:'顶栏服务状态与模型标签'}];
 const TOOLS=[{id:'faceswap',name:'FaceSwap',ic:'image',cap:'faceswap',desc:'把一张图的脸部替换到另一张图的人物身上，结果存回 Body 所在资源包',io:'2 张图片 → 1 张图片'}];
+const DEF_MOTION={on:true,ctx:22,actx:22},DEF_REFINE={on:false,scale:1.5,steps:4,denoise:0.3};
+const vMotion=v=>({...DEF_MOTION,...((v&&v.motion)||{})}),vRefine=v=>({...DEF_REFINE,...((v&&v.refine)||{})});
+const vidSig=v=>{const m=vMotion(v),r=vRefine(v);return (m.on?'m'+m.ctx+'/'+m.actx:'m0')+'|'+(r.on?'r'+r.scale+'/'+r.steps+'/'+r.denoise:'r0');};
+const DEF_SIG=vidSig({});
+const finalWH=(ratio,res,rf)=>{const d=dimsWH(ratio,res);if(!rf||!rf.on)return d;const k=+rf.scale||1;return {w:Math.round(d.w*k/8)*8,h:Math.round(d.h*k/8)*8};};
 const DEF_SETTINGS={runMode:'dev',
   wfMap:{img_t2i_qwen:{dev:'dev/qwen_image_t2i_fp8.json',prod:'prod/qwen_image_t2i_bf16.json'},img_t2i_krea:{dev:'dev/krea2_turbo_t2i.json',prod:'prod/krea2_turbo_t2i.json'},img_edit:{dev:'dev/qwen_image_edit_fp8.json',prod:'prod/qwen_image_edit_bf16.json'},tts:{dev:'dev/tts_indextts2_local.json',prod:'prod/tts_minimax_speech.json'},vid_text:{dev:'dev/h3_t2v_fast.json',prod:'prod/h3_t2v.json'},vid_frames:{dev:'dev/h3_flf2v_fast.json',prod:'prod/h3_flf2v.json'},vid_ref:{dev:'dev/h3_ref2v_fast.json',prod:'prod/h3_ref2v.json'},faceswap:{dev:'dev/faceswap_reactor.json',prod:'prod/faceswap_reactor.json'}},
   features:{tools:{dev:true,prod:false},queue:{dev:true,prod:true},rewrite:{dev:true,prod:true},krea:{dev:true,prod:false},wfHint:{dev:true,prod:false},comfyStatus:{dev:true,prod:false}},
@@ -1140,7 +1173,7 @@ class Component extends DCLogic {
   tick(){
     const s=this.state;let ch=false;const head=(this.tasks()[0]||{}).key;
     const packs=s.packs.map(p=>{if(!p.res.some(r=>r.status==='generating'))return p;ch=true;return {...p,res:p.res.map(r=>{if(r.status!=='generating'||'r:'+r.id!==head)return r;const pr=(r.progress||0)+3+Math.random()*6;return pr>=100?{...r,status:'ready',progress:100}:{...r,progress:pr};})};});
-    const videos=s.videos.map(v=>{if(!v.segs.some(g=>g.status==='running'))return v;ch=true;return {...v,segs:v.segs.map(g=>{if(g.status!=='running'||'s:'+v.id+':'+g.id!==head)return g;const pr=(g.progress||0)+2+Math.random()*3;return pr>=100?{...g,status:'done',progress:100,ratio:v.ratio||'16:9',res:v.res||'720p'}:{...g,progress:pr};})};});
+    const videos=s.videos.map(v=>{if(!v.segs.some(g=>g.status==='running'))return v;ch=true;return {...v,segs:v.segs.map(g=>{if(g.status!=='running'||'s:'+v.id+':'+g.id!==head)return g;const pr=(g.progress||0)+2+Math.random()*3;return pr>=100?{...g,status:'done',progress:100,ratio:v.ratio||'16:9',res:v.res||'720P',sig:vidSig(v)}:{...g,progress:pr};})};});
     let exp=s.exp;if(exp.phase==='running'){ch=true;const pr=exp.progress+4+Math.random()*5;exp=pr>=100?{...exp,phase:'done',progress:100}:{...exp,progress:pr};}
     if(ch)this.setState({packs,videos,exp});
   }
@@ -1181,16 +1214,26 @@ class Component extends DCLogic {
       thumbIcon:g.status==='done'?ic('play',16):g.status==='running'?spin(14):g.status==='failed'?ic('x',16):ic(g.mode,16),modeIcon:ic(g.mode,12),modeLabel:MODES[g.mode].label,durLabel:g.dur+'s',durClock:clock(g.dur),
       border:sel?'var(--color-accent)':'var(--color-divider)',ring:sel?'inset 0 0 0 1px var(--color-accent)':'none',cardBg:sel?'color-mix(in srgb,var(--color-accent) 8%,transparent)':'transparent',
       genDims:dims(g.ratio,g.res),outMeta:(g.status==='done'?dims(g.ratio,g.res):dims(this.video().ratio,this.video().res))+' · '+g.dur+'s',
-      stale:g.status==='done'&&dims(g.ratio,g.res)!==dims(this.video().ratio,this.video().res),select:()=>this.setState({segId:g.id,slot:null})};
+      stale:g.status==='done'&&(dims(g.ratio,g.res)!==dims(this.video().ratio,this.video().res)||(g.sig||DEF_SIG)!==vidSig(this.video())),select:()=>this.setState({segId:g.id,slot:null})};
   }
   outputVals(vd){
-    const s=this.state,d=s.outDraft||{ratio:vd.ratio||'16:9',res:vd.res||'720P'};
+    const s=this.state,d=s.outDraft||{ratio:vd.ratio||'16:9',res:vd.res||'720P',motion:vMotion(vd),refine:vRefine(vd)};
     const setD=x=>this.setState({outDraft:{...d,...x}});
-    const target=dims(d.ratio,d.res);
-    const stale=vd.segs.filter(g=>g.status==='done'&&dims(g.ratio,g.res)!==target);
+    const target=dims(d.ratio,d.res);const mo=d.motion||vMotion(vd),rf=d.refine||vRefine(vd);const dSig=vidSig({motion:mo,refine:rf});
+    const stale=vd.segs.filter(g=>g.status==='done'&&(dims(g.ratio,g.res)!==target||(g.sig||DEF_SIG)!==dSig));
+    const fwh=finalWH(d.ratio,d.res,rf);const nf=(v,min,max,dec)=>{const n=parseFloat(v);if(isNaN(n))return min;const c=Math.min(max,Math.max(min,n));return dec?Math.round(c*100)/100:Math.round(c);};
+    const setM=x=>setD({motion:{...mo,...x}}),setR=x=>setD({refine:{...rf,...x}});
+    const sw=on=>({swbg:on?'var(--color-accent)':'var(--color-neutral-300)',swx:on?'18px':'2px'});
+    const ND=s.outND||{};const numH=(key,obj,setter,min,max,dec)=>({val:ND[key]??obj[key],
+      ch:e=>{const raw=e.target.value,n=parseFloat(raw);const ok=!isNaN(n)&&n>=min&&n<=max;this.setState(st=>({outND:{...(st.outND||{}),[key]:raw}}));if(ok)setter({[key]:dec?Math.round(n*100)/100:Math.round(n)});},
+      bl:e=>{setter({[key]:nf(e.target.value,min,max,dec)});this.setState(st=>{const o={...(st.outND||{})};delete o[key];return {outND:o};});}});
+    const hC=numH('ctx',mo,setM,1,64),hA=numH('actx',mo,setM,1,64),hS=numH('scale',rf,setR,1,2,true),hT=numH('steps',rf,setR,1,20),hD=numH('denoise',rf,setR,0,1,true);
     return {
+      outMotion:{...mo,...sw(mo.on),toggle:()=>setM({on:!mo.on}),ctxV:hC.val,actxV:hA.val,onCtx:hC.ch,onCtxBlur:hC.bl,onActx:hA.ch,onActxBlur:hA.bl},
+      outRefine:{...rf,...sw(rf.on),toggle:()=>setR({on:!rf.on}),scaleV:hS.val,stepsV:hT.val,denoiseV:hD.val,onScale:hS.ch,onScaleBlur:hS.bl,onSteps:hT.ch,onStepsBlur:hT.bl,onDenoise:hD.ch,onDenoiseBlur:hD.bl},
+      outFinal:rf.on?fwh.w+'×'+fwh.h:'',outRefineOn:!!rf.on,
       mOutput:s.modal==='output',
-      openOutput:()=>this.setState({modal:'output',outDraft:{ratio:vd.ratio||'16:9',res:vd.res||'720P'}}),
+      openOutput:()=>this.setState({modal:'output',outND:null,outDraft:{ratio:vd.ratio||'16:9',res:vd.res||'720P',motion:vMotion(vd),refine:vRefine(vd)}}),
       outRatios:H3_RATIOS.map(o=>{const [a,b]=o.r.split(':').map(Number);const on=o.r===d.ratio;return {label:o.r,hint:o.hint,w:Math.round(a>=b?40:40*a/b),h:Math.round(a>=b?40*b/a:40),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>setD({ratio:o.r})};}),
       ...(()=>{const isC=!RES_PRESETS.some(o=>o.v===d.res);const cmp=isC?mpOf(d.res):(d.cmp||0.6);const fix=v=>Math.min(MP_MAX,Math.max(MP_MIN,Math.round((+v||MP_MIN)*100)/100));
         const wh=dimsWH(d.ratio,d.res);const st=on=>({border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)'});
@@ -1200,7 +1243,7 @@ class Component extends DCLogic {
           onOutCmpBlur:e=>{const v=fix(e.target.value);setD({res:v.toFixed(2)+'MP',cmp:v,cmpDraft:undefined});},
           outMpReal:'实际 '+(wh.w*wh.h/1e6).toFixed(2)+' MP · 宽高均为 8 的倍数'};})(),
       outDims:target,outHasFrames:vd.segs.some(g=>g.mode==='frames'),outStale:stale.length>0,outStaleCount:stale.length,
-      saveOutput:()=>{this.patchVideo(()=>({ratio:d.ratio,res:d.res}));this.setState({modal:null,outDraft:null});this.toast('输出设置已更新 · '+d.ratio+' · '+target);}
+      saveOutput:()=>{this.patchVideo(()=>({ratio:d.ratio,res:d.res,motion:mo,refine:rf}));this.setState({modal:null,outDraft:null});this.toast('输出设置已更新 · '+d.ratio+' · '+(rf.on?fwh.w+'×'+fwh.h:target));}
     };
   }
   imgSizeVals(isEdit,tgt){
@@ -1330,7 +1373,7 @@ class Component extends DCLogic {
     const videoCards=s.videos.map(v=>({name:v.name,summary:vsum(v),packs:v.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name})),strip:v.segs.map((g,i)=>{const d=this.segDec(g,i);return {bg:d.bg,bs:d.bs};}),open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}));
     const vd=this.video();const g=this.curSeg();
     const video={packCount:vd.packs.length,packNames:vd.packs.map(id=>(s.packs.find(x=>x.id===id)||{}).name).filter(Boolean).join('、')||'未关联',name:vd.name,isNew:vd.name==='未命名视频',nameW:Math.min(30,Math.max(6,[...(vd.name||'')].reduce((a,c)=>a+(c.charCodeAt(0)>255?2:1),0)+2)),
-      onName:e=>this.patchVideo(()=>({name:e.target.value})),onNameBlur:e=>{if(!e.target.value.trim())this.patchVideo(()=>({name:'未命名视频'}));},ratio:vd.ratio||'16:9',res:vd.res||'720P',summary:vsum(vd),packs:vd.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name}))};
+      onName:e=>this.patchVideo(()=>({name:e.target.value})),onNameBlur:e=>{if(!e.target.value.trim())this.patchVideo(()=>({name:'未命名视频'}));},ratio:vd.ratio||'16:9',res:vd.res||'720P',motionOn:vMotion(vd).on,refineOn:vRefine(vd).on,summary:vsum(vd),packs:vd.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name}))};
     const segCards=vd.segs.map((x,i)=>this.segDec(x,i,g&&g.id));
     const cur=g?segCards.find(x=>x.id===g.id):null;
     const used=!g?[]:g.mode==='frames'?[g.first,g.last].filter(Boolean):g.mode==='ref'?(g.refs||[]):[];
@@ -1385,9 +1428,9 @@ class Component extends DCLogic {
     const expRows=order.map((id,i)=>{const x=segById(id);const d=this.segDec(x,vd.segs.indexOf(x));const on=!!ex.sel[id]&&x.status==='done';return {...d,idx:d.idx,disabled:x.status!=='done',opacity:x.status==='done'?1:0.5,bg:on?'color-mix(in srgb,var(--color-accent) 6%,transparent)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,thumbBg:d.bg,thumbFg:d.fg,thumbIcon:d.thumbIcon,
       toggle:()=>this.setState({exp:{...ex,sel:{...ex.sel,[id]:!ex.sel[id]},phase:'idle'}}),up:()=>move(id,-1),down:()=>move(id,1)};});
     const chosen=order.map(segById).filter(x=>x.status==='done'&&ex.sel[x.id]);
-    const resOf=x=>dims(x.ratio,x.res);const mainRes=dims(vd.ratio,vd.res);
-    const expMismatch=chosen.some(x=>resOf(x)!==mainRes);
-    expRows.forEach((r,i)=>{const x=segById(order[i]);const rs=resOf(x);const bad=expMismatch&&ex.sel[x.id]&&x.status==='done'&&rs!==mainRes;r.resLabel=rs;r.resBorder=bad?'var(--color-accent)':'var(--color-divider)';r.resColor=bad?'var(--color-accent-800)':'var(--color-neutral-700)';if(bad){r.bg='var(--color-neutral-200)';r.statusLabel='需重新生成';r.tagClass='tag tag-outline';}});
+    const resOf=x=>dims(x.ratio,x.res);const mainRes=dims(vd.ratio,vd.res);const vSig=vidSig(vd);const badOf=x=>resOf(x)!==mainRes||(x.sig||DEF_SIG)!==vSig;
+    const expMismatch=chosen.some(badOf);
+    expRows.forEach((r,i)=>{const x=segById(order[i]);const rs=resOf(x);const bad=ex.sel[x.id]&&x.status==='done'&&badOf(x);r.resLabel=rs;r.resBorder=bad?'var(--color-accent)':'var(--color-divider)';r.resColor=bad?'var(--color-accent-800)':'var(--color-neutral-700)';if(bad){r.bg='var(--color-neutral-200)';r.statusLabel='需重新生成';r.tagClass='tag tag-outline';}});
     const linkRows=s.packs.map(x=>{const on=vd.packs.includes(x.id);return {name:x.name,counts:counts(x.res),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,toggle:()=>this.patchVideo(v=>({packs:on?v.packs.filter(y=>y!==x.id):[...v.packs,x.id]}))};});
     const close=()=>this.setState({modal:null,playing:null,imgSizeOpen:false});
     return {

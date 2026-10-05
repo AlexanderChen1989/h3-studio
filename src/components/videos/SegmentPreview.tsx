@@ -1,15 +1,15 @@
 "use client";
-import { dimsLabel, videoDims } from "@/lib/dims";
 import { MODEL_LABEL } from "@/lib/labels";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
-import { isStale, segStatus, TONE_VISUAL } from "../vm";
+import { outputLabel, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
 export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
   const vis = TONE_VISUAL[segStatus(seg).tone];
-  const target = dimsLabel(videoDims(video.ratio, video.res));
+  const target = outputLabel(video);
+  const stale = staleReason(seg, video);
   const progress = Math.round(job?.progress ?? 0);
   const pos = job?.queuePos ?? null;
   return (
@@ -49,9 +49,11 @@ export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry 
           上次重新生成失败：{seg.error}。当前仍是上一版结果，可继续预览和导出。
         </div>
       )}
-      {isStale(seg, video) && (
+      {stale && (
         <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>
-          该片段按 {seg.genDims} 生成，与视频全局设置 {target} 不一致，需重新生成后才能导出。
+          {stale === "dims"
+            ? `该片段按 ${seg.genDims} 生成，与视频全局设置 ${target} 不一致，需重新生成后才能导出。`
+            : "该片段的 Motion / Refine 设置与视频全局设置不一致，需重新生成后才能导出。"}
         </div>
       )}
     </div>
