@@ -1,0 +1,26 @@
+import { z } from "zod";
+import { json, readJson, route, UserError } from "@/lib/http";
+import { removeSegment } from "@/lib/ops";
+import { updateSegment } from "@/lib/repo";
+
+type Ctx = { params: Promise<{ id: string }> };
+const Patch = z.object({
+  name: z.string().trim().min(1, "名称不能为空").max(60).optional(),
+  mode: z.enum(["text", "frames", "ref"]).optional(),
+  model: z.enum(["standard", "turbo", "fast"]).optional(),
+  durationSec: z.number().int().min(5, "时长 5–15 秒").max(15, "时长 5–15 秒").optional(),
+  prompt: z.string().max(16000).optional(),
+  rewrite: z.object({ text: z.string().max(24000), model: z.string(), meta: z.string(), warnings: z.array(z.string()), use: z.enum(["orig", "rw"]) }).nullable().optional(),
+  firstRes: z.string().nullable().optional(),
+  lastRes: z.string().nullable().optional(),
+  refs: z.array(z.string()).max(6, "最多引用 6 个素材").optional(),
+});
+export const PATCH = route(async (req: Request, ctx: Ctx) => {
+  const segment = updateSegment((await ctx.params).id, await readJson(req, Patch));
+  if (!segment) throw new UserError("片段不存在", 404);
+  return json({ segment });
+});
+export const DELETE = route(async (_req: Request, ctx: Ctx) => {
+  await removeSegment((await ctx.params).id);
+  return json({ ok: true });
+});

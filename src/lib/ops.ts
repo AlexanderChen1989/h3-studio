@@ -1,0 +1,104 @@
+import { cancelJob } from "./comfy/tracker";
+import { dataPath, extOf, mediaKind, moveFile, removeFiles, uploadRel } from "./files";
+import { UserError } from "./http";
+import { newId } from "./ids";
+import { audioPeaks, makeThumb, probe } from "./media";
+import * as repo from "./repo";
+import type { Resource, Segment, Video, Voice } from "./types";
+
+export type UploadRef = { uploadId: string; filename: string };
+
+export async function commitUploads(packId: string, uploads: UploadRef[]): Promise<Resource[]> {
+  if (!repo.getPack(packId)) throw new UserError("资源包不存在", 404);
+  const out: Resource[] = [];
+  for (const u of uploads) {
+    const kind = mediaKind(u.filename);
+    if (!kind) throw new UserError(`不支持的文件类型：${u.filename}`);
+    const id = newId("rs");
+    const rel = `files/uploads/${id}${extOf(u.uploadId)}`;
+    moveFile(uploadRel(u.uploadId), rel);
+    const info = await probe(dataPath(rel)).catch(() => null);
+    if (!info || (kind === "audio" ? !info.hasAudio : !info.hasVideo)) {
+      removeFiles([rel]);
+      throw new UserError(`无法读取媒体文件：${u.filename}`);
+    }
+    let thumb: string | null = null;
+    if (kind !== "audio") {
+      thumb = `thumbs/${id}.jpg`;
+      await makeThumb(dataPath(rel), dataPath(thumb), kind).catch(() => { thumb = null; });
+    }
+    out.push(repo.createResource({
+      id, packId, type: kind, source: "upload", name: u.filename, status: "ready", file: rel, thumb,
+      width: info.width, height: info.height, durationSec: kind === "image" ? null : info.durationSec,
+      meta: info.width && info.height ? { size: `${info.width}×${info.height}` } : {},
+    }));
+  }
+  return out;
+}
+
+export async function createVoiceFromUpload(input: UploadRef & { name: string; text: string }): Promise<Voice> {
+  if (mediaKind(input.filename) !== "audio") throw new UserError("参考语音须为 WAV / MP3 / M4A / FLAC 音频");
+  const id = newId("vo");
+  const rel = `files/voices/${id}${extOf(input.uploadId)}`;
+  moveFile(uploadRel(input.uploadId), rel);
+  const info = await probe(dataPath(rel)).catch(() => null);
+  const d = info?.durationSec ?? 0;
+  if (!info?.hasAudio || d < 5 || d > 30) {
+    removeFiles([rel]);
+    throw new UserError(`参考语音需 5–30 秒清晰对话（当前 ${d.toFixed(1)} 秒）`);
+  }
+  return repo.createVoice({
+    id, name: input.name.trim(), lang: /[㐀-鿿]/.test(input.text) ? "中文普通话" : "English",
+    refFile: rel, refText: input.text.trim(), durationSec: d, peaks: await audioPeaks(dataPath(rel), 48),
+  });
+}
+
+export async function removeResource(id: string): Promise<void> {
+  const r = repo.getResource(id);
+  if (!r) throw new UserError("资源不存在", 404);
+  if (r.status === "generating" && r.jobId) await cancelJob(r.jobId);
+  if (repo.getResource(id)) {
+    removeFiles([r.file, r.thumb]);
+    repo.deleteResource(id);
+  }
+}
+
+export async function removeSegment(id: string): Promise<void> {
+  const s = repo.getSegment(id);
+  if (!s) throw new UserError("片段不存在", 404);
+  if (s.status === "running" && s.jobId) await cancelJob(s.jobId);
+  const now = repo.getSegment(id);
+  removeFiles([now?.outputFile, now?.thumb]);
+  repo.deleteSegment(id);
+}
+
+export async function removeVideo(id: string): Promise<void> {
+  if (!repo.getVideo(id)) throw new UserError("视频不存在", 404);
+  for (const s of repo.listSegmentsForVideo(id)) await removeSegment(s.id);
+  repo.deleteVideo(id);
+}
+
+export async function removePack(id: string): Promise<void> {
+  if (!repo.getPack(id)) throw new UserError("资源包不存在", 404);
+  for (const r of repo.listPackResources(id)) await removeResource(r.id);
+  repo.deletePack(id);
+}
+
+export function removeVoice(id: string): void {
+  const v = repo.getVoice(id);
+  if (!v) throw new UserError("音色不存在", 404);
+  removeFiles([v.refFile]);
+  repo.deleteVoice(id);
+}
+
+export function createVideoWithDefaults(): { video: Video; segment: Segment } {
+  const s = repo.getSettings();
+  const video = repo.createVideo({ name: "未命名视频", ratio: s.defRatio, res: s.defRes });
+  return { video, segment: addSegmentWithDefaults(video.id) };
+}
+
+export function addSegmentWithDefaults(videoId: string): Segment {
+  if (!repo.getVideo(videoId)) throw new UserError("视频不存在", 404);
+  const s = repo.getSettings();
+  return repo.createSegment({ videoId, mode: s.defMode, model: s.defVideoModel, durationSec: s.defDur });
+}

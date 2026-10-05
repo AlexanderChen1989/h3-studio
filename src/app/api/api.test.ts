@@ -1,0 +1,101 @@
+import path from "node:path";
+import { beforeEach, describe, expect, it } from "vitest";
+import { setComfyClientFactory } from "@/lib/comfy/client";
+import { resetTrackerForTests } from "@/lib/comfy/tracker";
+import * as repo from "@/lib/repo";
+import { useTempDataDir } from "@/test/env";
+import { FakeComfy } from "@/test/fake-comfy";
+import { makeAudio, makeImage } from "@/test/media-fixtures";
+import { call, uploadFixture } from "@/test/routes";
+import * as packId from "./packs/[id]/route";
+import * as packRes from "./packs/[id]/resources/route";
+import * as packs from "./packs/route";
+import * as cancel from "./queue/cancel/route";
+import * as resource from "./resources/[id]/route";
+import * as segment from "./segments/[id]/route";
+import * as settings from "./settings/route";
+import * as state from "./state/route";
+import * as videoId from "./videos/[id]/route";
+import * as videoSegs from "./videos/[id]/segments/route";
+import * as videos from "./videos/route";
+import * as voices from "./voices/route";
+
+const dir = useTempDataDir();
+let fake: FakeComfy;
+beforeEach(() => { fake = new FakeComfy(); setComfyClientFactory(() => fake.asClient()); resetTrackerForTests(); });
+
+describe("API", () => {
+  it("creates a pack, uploads a Chinese-named image and lists it in state", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    await call(packId.PATCH, { method: "PATCH", params: { id: p.id }, body: { name: "角色 · 阿离", description: "主角" } });
+    const up = await uploadFixture(makeImage(path.join(dir(), "x.png"), "640x360"), "阿离 正面.PNG");
+    const r = await call(packRes.POST, { params: { id: p.id }, body: { uploads: [up] } });
+    expect(r.status).toBe(200);
+    expect(r.body.resources[0]).toMatchObject({ name: "阿离 正面.PNG", type: "image", source: "upload", width: 640, height: 360, status: "ready" });
+    expect(r.body.resources[0].thumb).toMatch(/^thumbs\//);
+    const s = (await call(state.GET, { method: "GET" })).body;
+    expect(s.packs[0]).toMatchObject({ name: "角色 · 阿离", description: "主角" });
+    expect(s.resources).toHaveLength(1);
+    expect(s.comfy).toMatchObject({ connected: false });
+  });
+
+  it("creates videos from settings defaults with a first segment", async () => {
+    const v = (await call(videos.POST, { body: {} })).body.video;
+    expect(v).toMatchObject({ name: "未命名视频", ratio: "16:9", res: "768P", packIds: [] });
+    const segs = repo.listSegmentsForVideo(v.id);
+    expect(segs.map((s) => [s.name, s.mode, s.model, s.durationSec])).toEqual([["片段 1", "text", "turbo", 5]]);
+    const s2 = (await call(videoSegs.POST, { params: { id: v.id } })).body.segment;
+    expect(s2.name).toBe("片段 2");
+    const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { durationSec: 16 } });
+    expect(bad.status).toBe(400);
+    const ok = await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { prompt: "雨夜", mode: "frames", model: "fast" } });
+    expect(ok.body.segment).toMatchObject({ prompt: "雨夜", mode: "frames", model: "fast" });
+    const linked = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { ratio: "9:16", res: "2K", packIds: [] } });
+    expect(linked.body.video).toMatchObject({ ratio: "9:16", res: "2K" });
+  });
+
+  it("deleting a running segment cancels its ComfyUI job", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const job = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p1", status: "queued", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: "v", remoteInputs: [], meta: {} });
+    repo.updateSegment(s.id, { status: "running", jobId: job.id });
+    expect((await call(segment.DELETE, { method: "DELETE", params: { id: s.id } })).status).toBe(200);
+    expect(fake.calls.some((c) => c.method === "deletePending")).toBe(true);
+    expect(repo.getJob(job.id)!.status).toBe("cancelled");
+    expect(repo.getSegment(s.id)).toBeUndefined();
+  });
+
+  it("deleting a generating resource cancels it; cancel-all clears the queue", async () => {
+    const p = repo.createPack();
+    const r = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating" });
+    const j = repo.createJob({ kind: "image", targetId: r.id, promptId: "pi", status: "queued", samplerNode: "sample", workflowName: "Qwen", label: r.name, whereLabel: p.name, remoteInputs: [], meta: {} });
+    repo.updateResource(r.id, { jobId: j.id });
+    await call(resource.DELETE, { method: "DELETE", params: { id: r.id } });
+    expect(repo.getResource(r.id)).toBeUndefined();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const j2 = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p2", status: "running", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: "v", remoteInputs: [], meta: {} });
+    repo.updateSegment(s.id, { status: "running", jobId: j2.id });
+    await call(cancel.POST, { body: { all: true } });
+    expect(repo.listActiveJobs()).toHaveLength(0);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "draft", stopped: true });
+  });
+
+  it("validates voice uploads by duration and stores peaks", async () => {
+    const short = await uploadFixture(makeAudio(path.join(dir(), "s.wav"), 3), "短.wav");
+    const bad = await call(voices.POST, { body: { ...short, name: "阿离 · 清冷女声", text: "别回头" } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toMatch(/5–30/);
+    const ok = await uploadFixture(makeAudio(path.join(dir(), "o.wav"), 6), "ok.wav");
+    const v = (await call(voices.POST, { body: { ...ok, name: "阿离 · 清冷女声", text: "别回头，他们已经跟上来了。" } })).body.voice;
+    expect(v).toMatchObject({ name: "阿离 · 清冷女声", lang: "中文普通话" });
+    expect(v.peaks).toHaveLength(48);
+  });
+
+  it("rejects an invalid ComfyUI URL in settings", async () => {
+    const s = repo.getSettings();
+    const r = await call(settings.PUT, { method: "PUT", body: { ...s, comfyUrl: "not a url" } });
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(/ComfyUI 地址无效/);
+  });
+});
