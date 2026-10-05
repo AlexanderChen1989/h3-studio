@@ -1,0 +1,16 @@
+export const H3 = {
+  fl2va: "minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+  ref2va: "minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+  textEncoder: "minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+  videoVae: "minimaxh3/minimax_h3_video_vae_fp16.safetensors",
+  audioVae: "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
+  i2vTurboLora: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
+  r2vTurboLora: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+  fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
+} as const;
+export const QWEN = {
+  unet: "qwenimg21/qwen_image_2.1_int8_convrot.safetensors",
+  clip: "qwenimg21/qwen3vl_8b_int8_convrot.safetensors",
+  vae: "qwenimg21/qwen_image_2.1_vae_bf16.safetensors",
+} as const;
+export const S2_MODEL = "s2-pro-fp8 (auto download)";

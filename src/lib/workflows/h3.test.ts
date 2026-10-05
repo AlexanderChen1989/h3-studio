@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { buildSegmentGraph, type SegmentGraphArgs } from "./h3";
+import { H3 } from "./models";
+
+const base: SegmentGraphArgs = { mode: "text", model: "turbo", prompt: "雨夜城市航拍", width: 1344, height: 768, durationSec: 5, seed: 7, outputPrefix: "h3v/jb_1" };
+const classes = (wf: Record<string, { class_type: string }>) => Object.values(wf).map((n) => n.class_type);
+
+describe("buildSegmentGraph", () => {
+  it("text × turbo: FL2VA + I2V turbo LoRA, 8 steps, 124 frames, audio muxed", () => {
+    const { workflow: wf, samplerNode } = buildSegmentGraph(base);
+    expect(samplerNode).toBe("sample");
+    expect(wf.unet.inputs.unet_name).toBe(H3.fl2va);
+    expect(wf.lora.inputs.lora_name).toBe(H3.i2vTurboLora);
+    expect(wf.sigmas.inputs).toMatchObject({ steps: 8, scheduler: "simple", model: ["lora", 0] });
+    expect(wf.condition.class_type).toBe("MiniMaxH3ImageToVideo");
+    expect(wf.condition.inputs).toMatchObject({ width: 1344, height: 768, length: 124, prompt: "雨夜城市航拍" });
+    expect(wf.video.inputs).toMatchObject({ images: ["decode", 0], audio: ["audio", 0], fps: 24 });
+    expect(wf.save.inputs).toMatchObject({ filename_prefix: "h3v/jb_1", format: "mp4", codec: "h264" });
+    expect(classes(wf)).not.toContain("PatchFlashAttentionKJ");
+  });
+
+  it("frames × standard: 20 steps, no LoRA, first/last fitted to canvas", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "frames", model: "standard", first: "h3v_jb_1_first.png", last: "h3v_jb_1_last.png" });
+    expect(wf.lora).toBeUndefined();
+    expect(wf.sigmas.inputs.steps).toBe(20);
+    expect(wf.condition.inputs.first_frame).toEqual(["first_fit", 0]);
+    expect(wf.condition.inputs.last_frame).toEqual(["last_fit", 0]);
+    expect(wf.first_fit.inputs).toMatchObject({ image: ["first", 0], width: 1344, height: 768, crop: "center" });
+  });
+
+  it("ref × turbo: REF2VA + R2V LoRA, tag prefix, grouped reference inputs", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", prompt: "<Picture 1> 走进 <Video 1>", refs: { images: ["a.png"], videos: ["b.mp4"], audios: ["c.wav"] } });
+    expect(wf.unet.inputs.unet_name).toBe(H3.ref2va);
+    expect(wf.lora.inputs.lora_name).toBe(H3.r2vTurboLora);
+    expect(wf.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
+    expect(String(wf.condition.inputs.prompt)).toMatch(/^使用 <Picture 1>、<Video 1>、<Audio 1> 作为引用素材/);
+    expect(wf.condition.inputs["ref_images.ref_image_0"]).toEqual(["ri0", 0]);
+    expect(wf.condition.inputs["ref_videos.ref_video_0"]).toEqual(["rv0_c", 0]);
+    expect(wf.condition.inputs["ref_audios.ref_audio_0"]).toEqual(["ra0", 0]);
+    expect(wf.condition.inputs.audio_vae).toEqual(["audioVae", 0]);
+  });
+
+  it("fast: fused KJ loader, sigma shift, 4 manual sigmas", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast" });
+    expect(wf.model.class_type).toBe("DiffusionModelLoaderKJ");
+    expect(wf.model.inputs.model_name).toBe(H3.fast);
+    expect(wf.shift.inputs).toMatchObject({ shift_video: 12, shift_audio: 3 });
+    expect(wf.sigmas.inputs.sigmas).toBe("0.9999166, 0.9728326, 0.9230769, 0.8, 0.0");
+    expect(wf.guider.inputs.model).toEqual(["shift", 0]);
+  });
+
+  it("2K inserts RTX VSR between decode and CreateVideo", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, upscaleTo: { width: 2560, height: 1440 } });
+    expect(wf.rtx.inputs).toMatchObject({ images: ["decode", 0], resize_type: "target dimensions", "resize_type.width": 2560, "resize_type.height": 1440, quality: "ULTRA" });
+    expect(wf.video.inputs.images).toEqual(["rtx", 0]);
+  });
+
+  it("validates inputs", () => {
+    expect(() => buildSegmentGraph({ ...base, prompt: " " })).toThrow("提示词");
+    expect(() => buildSegmentGraph({ ...base, mode: "frames" })).toThrow("首帧");
+    expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: [], videos: [], audios: [] } })).toThrow("至少");
+    expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["1", "2", "3", "4", "5", "6", "7"], videos: [], audios: [] } })).toThrow("6");
+    expect(() => buildSegmentGraph({ ...base, durationSec: 16 })).toThrow("5–15");
+    expect(buildSegmentGraph({ ...base, mode: "ref", prompt: "", refs: { images: ["a.png"], videos: [], audios: [] } }).samplerNode).toBe("sample");
+  });
+});
