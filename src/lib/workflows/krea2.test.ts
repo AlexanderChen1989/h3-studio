@@ -3,12 +3,12 @@ import { buildKrea2Image } from "./krea2";
 import { KREA2, KREA2_FREE } from "./models";
 
 describe("buildKrea2Image", () => {
-  it("mirrors the Krea 2 Turbo t2i recipe: sage patch, realism LoRA, 12-step exp_heun_2_x0_sde, zeroed negative", () => {
+  it("mirrors the Krea 2 Turbo t2i recipe without the SageAttention patch: realism LoRA, 12-step exp_heun_2_x0_sde, zeroed negative", () => {
     const { workflow: wf, samplerNode } = buildKrea2Image({ prompt: "雨夜霓虹街口", width: 1344, height: 736, seed: 9, outputPrefix: "h3v/jb_k" });
     expect(samplerNode).toBe("sample");
     expect(wf.unet.inputs).toMatchObject({ unet_name: KREA2.unet });
-    expect(wf.sage).toMatchObject({ class_type: "PathchSageAttentionKJ", inputs: { model: ["unet", 0], sage_attention: "sageattn3" } });
-    expect(wf.lora.inputs).toMatchObject({ model: ["sage", 0], lora_name: KREA2.lora, strength_model: 1 });
+    expect(Object.values(wf).map((n) => n.class_type)).not.toContain("PathchSageAttentionKJ");
+    expect(wf.lora.inputs).toMatchObject({ model: ["unet", 0], lora_name: KREA2.lora, strength_model: 1 });
     expect(wf.clip.inputs).toMatchObject({ clip_name: KREA2.clip, type: "krea2" });
     expect(wf.negative).toMatchObject({ class_type: "ConditioningZeroOut", inputs: { conditioning: ["positive", 0] } });
     expect(wf.sample.inputs).toMatchObject({ model: ["lora", 0], seed: 9, steps: 12, cfg: 1, sampler_name: "exp_heun_2_x0_sde", scheduler: "simple", denoise: 1 });
