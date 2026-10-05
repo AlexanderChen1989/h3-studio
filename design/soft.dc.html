@@ -207,6 +207,27 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
       </div>
     </sc-if>
 
+    <sc-if value="{{ isTools }}">
+      <div style="flex:1;overflow:auto;padding:var(--space-8)">
+        <div style="max-width:1280px;margin:0 auto">
+          <div style="margin-bottom:var(--space-6)">
+            <h6 style="color:var(--color-accent-700)">Tools · 仅 Dev 模式</h6>
+            <h2 style="margin:0">功能</h2>
+            <p class="text-muted" style="margin:4px 0 0;font-size:14px">独立的 ComfyUI 工作流应用，直接读写资源包。</p>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:var(--space-4)">
+            <sc-for list="{{ toolCards }}" as="t" hint-placeholder-count="1">
+              <button onClick="{{ t.open }}" class="card" style="display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-3);text-align:left;font:inherit;color:inherit;cursor:pointer" style-hover="background:color-mix(in srgb,var(--color-accent) 6%,transparent)">
+                <span style="width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-700)">{{ t.icon }}</span>
+                <span style="display:flex;flex-direction:column;gap:4px"><span style="font-weight:700;font-size:16px">{{ t.name }}</span><span style="font-size:13px;line-height:1.5;color:var(--color-neutral-700)">{{ t.desc }}</span></span>
+                <span style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--color-neutral-600)"><span class="tag tag-neutral" style="font-size:11px">{{ t.io }}</span><span style="font-family:var(--font-mono,monospace);align-self:center">{{ t.wfFile }}</span></span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
     <sc-if value="{{ isVoices }}">
       <div style="flex:1;overflow:auto;padding:var(--space-8)">
         <div style="max-width:1280px;margin:0 auto">
@@ -669,6 +690,57 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     </div>
   </sc-if>
 
+  <sc-if value="{{ mFaceSwap }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(1040px,100%);height:min(680px,92vh);background:var(--color-bg);padding:0;gap:0;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:var(--space-2);padding:14px 18px;border-bottom:1px solid var(--color-divider)"><span class="dialog-title" style="flex:1">FaceSwap</span><span class="tag tag-neutral" style="font-family:var(--font-mono,monospace);font-size:11px">{{ fsWf }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="display:flex;flex-wrap:wrap;flex:1 1 auto;min-height:0;overflow:auto">
+          <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-right:1px solid var(--color-divider);min-height:0">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="flex:1;font-size:13px;font-weight:600">{{ fsSlotHint }}</span>
+              <select class="input" value="{{ fsPackF }}" onChange="{{ onFsPack }}" style="width:auto;min-height:30px;font-size:12px"><sc-for list="{{ fsPackOpts }}" as="o" hint-placeholder-count="5"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;overflow:auto;padding:2px;align-content:start;flex:1;min-height:200px">
+              <sc-for list="{{ fsPool }}" as="r" hint-placeholder-count="12">
+                <button onClick="{{ r.pick }}" title="{{ r.packName }} · {{ r.name }}" style="position:relative;aspect-ratio:1;padding:0;border:0;border-radius:8px;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;cursor:pointer;outline:{{ r.ring }};outline-offset:2px">
+                  {{ r.icon }}
+                  <sc-if value="{{ r.tagged }}"><span style="position:absolute;left:5px;top:5px;padding:1px 7px;border-radius:5px;background:var(--color-accent);color:#fff;font-size:11px;font-weight:700">{{ r.tag }}</span></sc-if>
+                  <span style="position:absolute;left:4px;right:4px;bottom:4px;font-size:10px;padding:2px 5px;border-radius:6px;background:color-mix(in srgb,var(--color-neutral-900) 70%,transparent);color:var(--color-bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                </button>
+              </sc-for>
+            </div>
+            <sc-if value="{{ fsPoolEmpty }}"><div style="font-size:13px;color:var(--color-neutral-600)">该资源包暂无可用图片</div></sc-if>
+          </div>
+          <div style="flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px 18px">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center">
+              <sc-for list="{{ fsSlots }}" as="x" hint-placeholder-count="2">
+                <div onClick="{{ x.focus }}" style="display:flex;flex-direction:column;gap:6px;cursor:pointer;grid-row:1">
+                  <span style="font-size:12px;font-weight:700">{{ x.label }}</span>
+                  <div style="position:relative;aspect-ratio:3/4;border-radius:10px;border:1.5px {{ x.bs }} {{ x.border }};box-shadow:{{ x.ring }};display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--color-surface)">
+                    <sc-if value="{{ x.filled }}"><div style="position:absolute;inset:0;background:{{ x.r.bg }};color:{{ x.r.fg }};display:flex;align-items:center;justify-content:center">{{ x.r.iconLg }}</div>
+                      <button onClick="{{ x.clear }}" title="移除" style="position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:6px;border:0;background:color-mix(in srgb,var(--color-neutral-900) 60%,transparent);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer">{{ icons.x }}</button></sc-if>
+                    <sc-if value="{{ x.empty }}"><span style="font-size:12px;color:var(--color-neutral-600);padding:8px;text-align:center">未选择</span></sc-if>
+                  </div>
+                  <span style="font-size:11px;color:var(--color-neutral-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ x.r.name }}</span>
+                  <span style="font-size:11px;color:var(--color-neutral-600)">{{ x.hint }}</span>
+                </div>
+              </sc-for>
+              <button class="btn btn-ghost btn-icon" onClick="{{ swapFs }}" title="交换 Face / Body" style="grid-row:1;grid-column:2;width:32px;height:32px">{{ icons.swap }}</button>
+            </div>
+            <div class="field"><label>比例与分辨率</label>
+              <button class="btn btn-secondary" onClick="{{ openFsSize }}" style="gap:8px;font-weight:500;min-height:36px;align-self:flex-start">
+                <span style="width:{{ fsSize.sw }}px;height:{{ fsSize.sh }}px;border-radius:3px;border:1.5px solid var(--color-accent)"></span>
+                <span>{{ fsSize.label }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ fsSize.dims }}</span>{{ icons.editSm }}
+              </button>
+            </div>
+            <div style="padding:10px 12px;border-radius:8px;background:var(--color-neutral-100);font-size:12px;line-height:1.6;color:var(--color-neutral-800)">{{ fsTarget }}，作为一张新图片。</div>
+            <div style="margin-top:auto;display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitFs }}" disabled="{{ fsInvalid }}">{{ icons.sparkle }}FaceSwap</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{ mSettings }}">
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(820px,100%);height:min(600px,92vh);background:var(--color-bg);padding:0;gap:0;overflow:hidden">
@@ -1043,11 +1115,12 @@ const MP_MIN=0.1,MP_MAX=0.98;
 const mpOf=res=>{const p=RES_PRESETS.find(o=>o.v===res);if(p)return p.mp;const n=parseFloat(res);return /MP$/.test(res||'')&&n>=MP_MIN&&n<=MP_MAX?n:0.9216;};
 const dimsWH=(r,res)=>{const [a,b]=(r||'16:9').split(':').map(Number);const cap=MP_MAX*1e6;let w=Math.round(Math.sqrt(mpOf(res)*1e6*a/b)/8)*8,h=Math.round(w*b/a/8)*8;while(w*h>cap){if(w>=h)w-=8;else h-=8;}return {w:Math.max(8,w),h:Math.max(8,h)};};
 const dims=(r,res)=>{const d=dimsWH(r,res);return d.w+'×'+d.h;};
-const CAPS=[{k:'img_t2i_qwen',g:'图片',l:'文生图 · Qwen Image 2.1'},{k:'img_t2i_krea',g:'图片',l:'文生图 · Krea 2 Turbo'},{k:'img_edit',g:'图片',l:'引用编辑 · Qwen Image 2.1'},{k:'tts',g:'TTS',l:'语音合成（独白 / 对话）'},{k:'vid_text',g:'视频',l:'H3 · 文生视频'},{k:'vid_frames',g:'视频',l:'H3 · 首尾帧生视频'},{k:'vid_ref',g:'视频',l:'H3 · 参考生视频'}];
-const FEATS=[{k:'queue',l:'任务队列',d:'顶栏队列入口与终止任务'},{k:'rewrite',l:'提示词 AI 改写',d:'片段编辑器中的改写入口'},{k:'krea',l:'Krea 2 Turbo 生图',d:'文生图模型可选项'},{k:'wfHint',l:'工作流名称提示',d:'生成按钮旁显示所用工作流'},{k:'comfyStatus',l:'ComfyUI 连接状态',d:'顶栏服务状态与模型标签'}];
+const CAPS=[{k:'img_t2i_qwen',g:'图片',l:'文生图 · Qwen Image 2.1'},{k:'img_t2i_krea',g:'图片',l:'文生图 · Krea 2 Turbo'},{k:'img_edit',g:'图片',l:'引用编辑 · Qwen Image 2.1'},{k:'tts',g:'TTS',l:'语音合成（独白 / 对话）'},{k:'vid_text',g:'视频',l:'H3 · 文生视频'},{k:'vid_frames',g:'视频',l:'H3 · 首尾帧生视频'},{k:'vid_ref',g:'视频',l:'H3 · 参考生视频'},{k:'faceswap',g:'功能',l:'FaceSwap'}];
+const FEATS=[{k:'tools',l:'功能分页',d:'顶栏「功能」：FaceSwap 等独立工作流'},{k:'queue',l:'任务队列',d:'顶栏队列入口与终止任务'},{k:'rewrite',l:'提示词 AI 改写',d:'片段编辑器中的改写入口'},{k:'krea',l:'Krea 2 Turbo 生图',d:'文生图模型可选项'},{k:'wfHint',l:'工作流名称提示',d:'生成按钮旁显示所用工作流'},{k:'comfyStatus',l:'ComfyUI 连接状态',d:'顶栏服务状态与模型标签'}];
+const TOOLS=[{id:'faceswap',name:'FaceSwap',ic:'image',cap:'faceswap',desc:'把一张图的脸部替换到另一张图的人物身上，结果存回 Body 所在资源包',io:'2 张图片 → 1 张图片'}];
 const DEF_SETTINGS={runMode:'dev',
-  wfMap:{img_t2i_qwen:{dev:'dev/qwen_image_t2i_fp8.json',prod:'prod/qwen_image_t2i_bf16.json'},img_t2i_krea:{dev:'dev/krea2_turbo_t2i.json',prod:'prod/krea2_turbo_t2i.json'},img_edit:{dev:'dev/qwen_image_edit_fp8.json',prod:'prod/qwen_image_edit_bf16.json'},tts:{dev:'dev/tts_indextts2_local.json',prod:'prod/tts_minimax_speech.json'},vid_text:{dev:'dev/h3_t2v_fast.json',prod:'prod/h3_t2v.json'},vid_frames:{dev:'dev/h3_flf2v_fast.json',prod:'prod/h3_flf2v.json'},vid_ref:{dev:'dev/h3_ref2v_fast.json',prod:'prod/h3_ref2v.json'}},
-  features:{queue:{dev:true,prod:true},rewrite:{dev:true,prod:true},krea:{dev:true,prod:false},wfHint:{dev:true,prod:false},comfyStatus:{dev:true,prod:false}},
+  wfMap:{img_t2i_qwen:{dev:'dev/qwen_image_t2i_fp8.json',prod:'prod/qwen_image_t2i_bf16.json'},img_t2i_krea:{dev:'dev/krea2_turbo_t2i.json',prod:'prod/krea2_turbo_t2i.json'},img_edit:{dev:'dev/qwen_image_edit_fp8.json',prod:'prod/qwen_image_edit_bf16.json'},tts:{dev:'dev/tts_indextts2_local.json',prod:'prod/tts_minimax_speech.json'},vid_text:{dev:'dev/h3_t2v_fast.json',prod:'prod/h3_t2v.json'},vid_frames:{dev:'dev/h3_flf2v_fast.json',prod:'prod/h3_flf2v.json'},vid_ref:{dev:'dev/h3_ref2v_fast.json',prod:'prod/h3_ref2v.json'},faceswap:{dev:'dev/faceswap_reactor.json',prod:'prod/faceswap_reactor.json'}},
+  features:{tools:{dev:true,prod:false},queue:{dev:true,prod:true},rewrite:{dev:true,prod:true},krea:{dev:true,prod:false},wfHint:{dev:true,prod:false},comfyStatus:{dev:true,prod:false}},
   defRatio:'16:9',defRes:'720P',defMode:'text',defDur:5,defVideoModel:'MiniMax H3',rwModel:'Qwen3-Max',autoUseRw:true,ttsSpeed:'1.0x',comfyUrl:'http://127.0.0.1:8188',
   models:[{id:'m1',name:'Qwen3-Max',provider:'阿里云百炼',endpoint:'https://dashscope.aliyuncs.com/compatible-mode/v1',key:'sk-xxxx8f2a'},{id:'m2',name:'DeepSeek-V3',provider:'DeepSeek',endpoint:'https://api.deepseek.com/v1',key:'sk-xxxx91c0'},{id:'m3',name:'MiniMax-M2',provider:'MiniMax',endpoint:'https://api.minimaxi.com/v1',key:''},{id:'m4',name:'Kimi-K2',provider:'Moonshot',endpoint:'https://api.moonshot.cn/v1',key:''}]};
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -1127,37 +1200,60 @@ class Component extends DCLogic {
       saveOutput:()=>{this.patchVideo(()=>({ratio:d.ratio,res:d.res}));this.setState({modal:null,outDraft:null});this.toast('输出设置已更新 · '+d.ratio+' · '+target);}
     };
   }
-  imgSizeVals(isEdit){
-    const s=this.state,cf=s.comfy;
+  imgSizeVals(isEdit,tgt){
+    const s=this.state,fsM=tgt==='fs',cf=fsM?(s.fs||{}):s.comfy,SRC_L=fsM?'跟随 Body':'跟随原图';
     const def={mode:'preset',ratio:isEdit?'src':'16:9',mp:1,cw:16,ch:9,cmp:2};
     const cur={...def,...(cf.sz||{})};if(!isEdit&&cur.ratio==='src'&&cur.mode==='preset')cur.ratio='16:9';
     const calc=z=>{if(z.mode==='preset'&&z.ratio==='src')return null;const [a,b]=z.mode==='custom'?[+z.cw||1,+z.ch||1]:z.ratio.split(':').map(Number);const mp=z.mode==='custom'?+z.cmp:z.mp;const px=mp*1e6;const w=Math.round(Math.sqrt(px*a/b)/16)*16,h=Math.round(Math.sqrt(px*b/a)/16)*16;return {a,b,w,h,mp:(w*h/1e6).toFixed(2)};};
     const shape=(a,b,m)=>({w:Math.round(a>=b?m:m*a/b),h:Math.round(a>=b?m*b/a:m)});
-    const lab=z=>{if(z.mode==='preset'&&z.ratio==='src')return '跟随原图';return (z.mode==='custom'?z.cw+':'+z.ch:z.ratio)+' · '+(z.mode==='custom'?z.cmp:z.mp)+'MP';};
+    const lab=z=>{if(z.mode==='preset'&&z.ratio==='src')return SRC_L;return (z.mode==='custom'?z.cw+':'+z.ch:z.ratio)+' · '+(z.mode==='custom'?z.cmp:z.mp)+'MP';};
     const cc=calc(cur),csh=cc?shape(cc.a,cc.b,16):{w:14,h:14};
     const d=s.szDraft?{...cur,...s.szDraft}:cur;const set=x=>this.setState({szDraft:{...d,...x}});
     const dc=calc(d),dsh=dc?shape(dc.a,dc.b,48):{w:40,h:40};
     const ratios=[...(isEdit?['src']:[]),'1:1','16:9','9:16','4:3','3:4','3:2','2:3','21:9'];
     const num=(v,min,max)=>{const n=parseFloat(v);return isNaN(n)?v:n;};
     return {
-      comfySize:{label:lab(cur),dims:cc?cc.w+'×'+cc.h:'按参考图 @1',sw:csh.w,sh:csh.h},
+      comfySize:{label:lab(cur),dims:cc?cc.w+'×'+cc.h:(fsM?'与 Body 一致':'按参考图 @1'),sw:csh.w,sh:csh.h},
       openImgSize:()=>this.setState({imgSizeOpen:true,szDraft:null}),closeImgSize:()=>this.setState({imgSizeOpen:false,szDraft:null}),
-      mImgSize:s.modal==='comfy'&&!!s.imgSizeOpen,isDraft:d,
+      mImgSize:(s.modal==='comfy'||s.modal==='tool:faceswap')&&!!s.imgSizeOpen,isDraft:d,
       isModeOpts:[['preset','预设'],['custom','自定义']].map(([k,l])=>({label:l,checked:d.mode===k,on:()=>set({mode:k})})),
       isPreset:d.mode==='preset',isCustom:d.mode==='custom',isNotFollow:d.ratio!=='src',
-      isRatios:ratios.map(r=>{const on=d.ratio===r;const sh=r==='src'?{w:28,h:28}:shape(...r.split(':').map(Number),32);return {label:r==='src'?'跟随原图':r,w:sh.w,h:sh.h,bs:r==='src'?'dashed':'solid',border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>set({ratio:r})};}),
+      isRatios:ratios.map(r=>{const on=d.ratio===r;const sh=r==='src'?{w:28,h:28}:shape(...r.split(':').map(Number),32);return {label:r==='src'?SRC_L:r,w:sh.w,h:sh.h,bs:r==='src'?'dashed':'solid',border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>set({ratio:r})};}),
       isMpOpts:[1,2,4].map(m=>({label:m+'MP',checked:d.mp===m,on:()=>set({mp:m})})),
       onCw:e=>set({cw:num(e.target.value)}),onCh:e=>set({ch:num(e.target.value)}),onCmp:e=>set({cmp:num(e.target.value)}),
-      isResult:dc?{dims:dc.w+'×'+dc.h,meta:dc.a+':'+dc.b+' · 约 '+dc.mp+' MP',pw:dsh.w,ph:dsh.h}:{dims:'跟随原图',meta:'输出尺寸与参考图 @1 一致',pw:40,ph:40},
+      isResult:dc?{dims:dc.w+'×'+dc.h,meta:dc.a+':'+dc.b+' · 约 '+dc.mp+' MP',pw:dsh.w,ph:dsh.h}:{dims:SRC_L,meta:fsM?'输出尺寸与 Body 图片一致':'输出尺寸与参考图 @1 一致',pw:40,ph:40},
       isInvalid:d.mode==='custom'&&(!(d.cw>0)||!(d.ch>0)||!(d.cmp>=0.5&&d.cmp<=4)),
-      saveImgSize:()=>this.setState({comfy:{...cf,sz:d},imgSizeOpen:false,szDraft:null}),
-      _sizeLabel:cc?cc.w+'×'+cc.h:'跟随原图'
+      saveImgSize:()=>this.setState(fsM?{fs:{...cf,sz:d},imgSizeOpen:false,szDraft:null}:{comfy:{...cf,sz:d},imgSizeOpen:false,szDraft:null}),
+      _sizeLabel:cc?cc.w+'×'+cc.h:null
     };
   }
   S(){const x=this.state.settings||{};return {...DEF_SETTINGS,...x,wfMap:{...DEF_SETTINGS.wfMap,...(x.wfMap||{})},features:{...DEF_SETTINGS.features,...(x.features||{})}};}
   runMode(){return this.S().runMode==='prod'?'prod':'dev';}
   wf(k){const m=this.S().wfMap[k]||{};return m[this.runMode()]||'—';}
   feat(k){const f=this.S().features[k];return !f||f[this.runMode()]!==false;}
+  toolsVals(){
+    const s=this.state,fs=s.fs||{face:null,body:null,slot:'face',packF:'all'};const setF=x=>this.setState({fs:{...fs,...x}});
+    const all=this.allRes().filter(r=>r.type==='image'&&r.status==='ready');
+    const pool=all.filter(r=>fs.packF==='all'||r.packId===fs.packF);
+    const face=fs.face&&all.find(r=>r.id===fs.face),body=fs.body&&all.find(r=>r.id===fs.body);
+    const slotV=(k,l,hint,r)=>{const on=fs.slot===k;return {k,label:l,hint,filled:!!r,empty:!r,r:r?this.dec(r):{},border:on?'var(--color-accent)':'var(--color-divider)',bs:r?'solid':'dashed',ring:on?'0 0 0 3px color-mix(in srgb,var(--color-accent) 22%,transparent)':'none',
+      focus:()=>setF({slot:k}),clear:e=>{e.stopPropagation();setF({[k]:null,slot:k});}};};
+    const fsSz=this.imgSizeVals(true,'fs');
+    return {
+      toolCards:TOOLS.map(t=>({...t,icon:ic(t.ic,22),wfFile:this.wf(t.cap),open:()=>this.setState({modal:'tool:'+t.id,imgSizeOpen:false,fs:{face:null,body:null,slot:'face',packF:'all'}})})),
+      mFaceSwap:s.modal==='tool:faceswap',
+      fsSlots:[slotV('face','Face · 脸部','face'===fs.slot&&!face?'点击下方图片设为脸部':'提供五官与身份特征',face),slotV('body','Body · 身体','body'===fs.slot&&!body?'点击下方图片设为身体':'保留姿态、服装与场景',body)],
+      fsPackOpts:[{v:'all',l:'全部资源包'},...s.packs.map(p=>({v:p.id,l:p.name}))],fsPackF:fs.packF,onFsPack:e=>setF({packF:e.target.value}),
+      fsPool:pool.map(r=>{const isF=r.id===fs.face,isB=r.id===fs.body;return {...this.dec(r),tag:isF?'Face':isB?'Body':'',tagged:isF||isB,ring:isF||isB?'2px solid var(--color-accent)':'none',
+        pick:()=>{const k=fs.slot||'face';const other=k==='face'?'body':'face';const x={[k]:r.id};if(fs[other]===r.id)x[other]=null;if(!fs[other]&&fs[other]!==r.id)x.slot=other;setF(x);}};}),
+      fsPoolEmpty:!pool.length,fsSlotHint:fs.slot==='body'?'正在选择 Body':'正在选择 Face',
+      fsTarget:body?'结果将存入 Body 所在资源包「'+body.packName+'」':'结果将存入 Body 所在的资源包',
+      fsWf:this.wf('faceswap'),fsInvalid:!face||!body,fsSize:fsSz.comfySize,openFsSize:fsSz.openImgSize,
+      swapFs:()=>setF({face:fs.body,body:fs.face}),
+      submitFs:()=>{if(!face||!body)return;const base=body.name.replace(/\.[^.]+$/,'');this.addRes(body.packId,R('r'+(++uid),'image','FaceSwap_'+base+'.png','comfy',{wf:'FaceSwap · '+this.wf('faceswap'),prompt:'Face：'+face.name+' → Body：'+body.name,size:fsSz._sizeLabel||body.size,status:'generating',progress:0}));
+        this.setState({modal:null,fs:null});this.toast('FaceSwap 已加入队列 · 存入「'+body.packName+'」');}
+    };
+  }
   settingsVals(){
     const s=this.state,S=this.S(),d=s.setDraft||S,tab=s.setTab||'defaults';
     const set=x=>this.setState({setDraft:{...d,...x}});
@@ -1196,7 +1292,7 @@ class Component extends DCLogic {
   opts(list,val,set){return list.map(o=>({label:o.label||o,checked:(o.value||o)===val,on:()=>set(o.value||o)}));}
   renderVals(){
     const s=this.state,p=this.props;
-    const view=s.view||p.startView||'video';
+    const view0=s.view||p.startView||'video';const view=view0==='tools'&&!this.feat('tools')?'packs':view0;
     const go=v=>()=>this.setState({view:v,modal:null});
     const lk=LAYOUTS[s.layout||p.editorLayout||'A']?(s.layout||p.editorLayout||'A'):'A';
     const L0=LAYOUTS[lk];
@@ -1207,7 +1303,7 @@ class Component extends DCLogic {
     const resLeft=lk==='A';
     const all=this.allRes();
     const queueCount=all.filter(r=>r.status==='generating').length+s.videos.reduce((a,v)=>a+v.segs.filter(g=>g.status==='running').length,0);
-    const navItems=[{k:'packs',label:'资源包',icon:'pkg',count:s.packs.length,m:['packs','pack']},{k:'videos',label:'视频',icon:'film',count:s.videos.length,m:['videos','video']},{k:'voices',label:'音色管理',icon:'mic',count:s.voices.length,m:['voices']}];
+    const navItems=[{k:'packs',label:'资源包',icon:'pkg',count:s.packs.length,m:['packs','pack']},{k:'videos',label:'视频',icon:'film',count:s.videos.length,m:['videos','video']},{k:'voices',label:'音色管理',icon:'mic',count:s.voices.length,m:['voices']},...(this.feat('tools')?[{k:'tools',label:'功能',icon:'ref',count:TOOLS.length,m:['tools']}]:[])];
     const nav=navItems.map(n=>{const a=n.m.includes(view);return {label:n.label,count:n.count,icon:ic(n.icon,16),go:go(n.k),line:a?'var(--color-accent)':'transparent',color:a?'var(--color-accent-800)':'var(--color-neutral-700)'};});
     const vidsForPack=pid=>s.videos.filter(v=>v.packs.includes(pid));
     const counts=res=>['image','video','audio'].map(t=>TYPES[t].label+' '+res.filter(r=>r.type===t).length).join(' · ');
@@ -1264,7 +1360,7 @@ class Component extends DCLogic {
       comfyPromptLabel:isEdit?'编辑指令':'提示词',comfyPromptPh:isEdit?'例如：把 @1 的人物换上 @2 的黑伞，背景改为雨夜霓虹街口':'例如：雨夜霓虹街口，湿润路面反光，35mm 电影感',
       comfySizeOpts:(isEdit?['跟随原图','16:9','9:16','1:1']:['16:9','9:16','4:3','1:1']).map(v=>({label:v,checked:(cf.size||'16:9')===v||(isEdit&&!cf.size&&v==='跟随原图'),on:()=>this.setState({comfy:{...cf,size:v}})})),
       comfyInvalid:!(cf.prompt||'').trim()||(isEdit&&!cRefs.length)};
-    const imgSz=this.imgSizeVals(isEdit);
+    const imgSz=s.modal==='tool:faceswap'?this.imgSizeVals(true,'fs'):this.imgSizeVals(isEdit);
     const wfOpts=WFS.map(w=>{const a=w.id===s.comfy.wf;return {...w,icon:ic(w.ic||w.out,18),outLabel:'输出'+TYPES[w.out].label,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent-100)':'transparent',on:()=>this.setState({comfy:{...s.comfy,wf:w.id}})};});
     const tv=(s.tts.voices||[]).filter(id=>s.voices.some(v=>v.id===id));
     const aliasOf=v=>v.name.split(' · ')[0].trim();
@@ -1291,7 +1387,7 @@ class Component extends DCLogic {
     const linkRows=s.packs.map(x=>{const on=vd.packs.includes(x.id);return {name:x.name,counts:counts(x.res),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,toggle:()=>this.patchVideo(v=>({packs:on?v.packs.filter(y=>y!==x.id):[...v.packs,x.id]}))};});
     const close=()=>this.setState({modal:null,playing:null,imgSizeOpen:false});
     return {
-      icons:{pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
+      icons:{swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
       spinnerLg:spin(26),nav,queueCount,...(()=>{const T=this.tasks();const curKey=g?'s:'+vd.id+':'+g.id:'';const qi=T.findIndex(t=>t.key===curKey);
         return {featQueue:this.feat('queue'),featRewrite:this.feat('rewrite'),featWfHint:this.feat('wfHint'),featComfyStatus:this.feat('comfyStatus'),wfCurName:g?MODES[g.mode].wf+' · '+this.wf('vid_'+g.mode):'',
           runModeLabel:this.runMode()==='prod'?'PROD':'DEV',runModeBg:this.runMode()==='prod'?'var(--color-neutral-100)':'var(--color-accent-100)',runModeColor:this.runMode()==='prod'?'var(--color-neutral-800)':'var(--color-accent-800)',
@@ -1301,7 +1397,7 @@ class Component extends DCLogic {
           queueTasks:T.map((t,i)=>({...t,isHead:i===0,stateLabel:i===0?'执行中':'排队中 · 第 '+i+' 位',stateClass:i===0?'tag tag-accent':'tag tag-neutral',pid:'#'+(4800+Math.abs([...t.key].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7))%900),barW:i===0?t.progress:0,cancel:()=>this.cancelTask(t.key)})),
           cancelAll:()=>{T.forEach(t=>this.cancelTask(t.key,true));this.toast('已终止全部 '+T.length+' 个任务并清空 ComfyUI 队列');},
           curQueued:qi>0,curQueuePos:qi,cancelCur:()=>curKey&&this.cancelTask(curKey)};})(),thumbSize:p.thumbSize??132,
-      isPacks:view==='packs',isPack:view==='pack',isVoices:view==='voices',isVideos:view==='videos',isVideo:view==='video',
+      isPacks:view==='packs',isPack:view==='pack',isVoices:view==='voices',isVideos:view==='videos',isVideo:view==='video',isTools:view==='tools',...this.toolsVals(),
       goPacks:go('packs'),goVideos:go('videos'),goVoices:go('voices'),
       newPack:()=>{const id='p'+(++uid);this.setState(st=>({packs:[...st.packs,{id,name:'未命名资源包',desc:'',res:[]}],view:'pack',packId:id}));},
       newVideo:()=>{const id='v'+(++uid),sid='s'+(++uid);this.setState(st=>({videos:[...st.videos,{id,name:'未命名视频',ratio:'16:9',res:'720P',packs:[],segs:[{id:sid,name:'片段 1',mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}],view:'video',videoId:id,segId:sid}));},
@@ -1337,7 +1433,7 @@ class Component extends DCLogic {
       openUpload:()=>this.setState({modal:'upload'}),openTts:()=>this.setState({modal:'tts'}),openComfy:()=>this.setState({modal:'comfy'}),openVoiceUpload:()=>this.setState({modal:'voice',vu:{name:'',text:'',file:false}}),openLink:()=>this.setState({modal:'link'}),
       openExport:()=>this.setState({modal:'export',exp:{...ex,order:vd.segs.map(x=>x.id),sel:Object.fromEntries(vd.segs.filter(x=>x.status==='done').map(x=>[x.id,true])),phase:'idle',progress:0}}),
       comfy:s.comfy,wfOpts,...comfyExtra,...imgSz,onComfyPrompt:e=>this.setState({comfy:{...s.comfy,prompt:e.target.value}}),countOpts:this.opts([{label:'1',value:1},{label:'2',value:2},{label:'4',value:4}],s.comfy.count,v=>this.setState({comfy:{...s.comfy,count:v}})),
-      submitComfy:()=>{const refNames=cRefs.map(id=>(this.res(id)||{}).name).filter(Boolean);for(let i=0;i<cf.count;i++)this.addRes(pk.id,R('r'+(++uid),'image',(isEdit?'编辑_':'生成_')+uid+'.png','comfy',{wf:comfyExtra._wfFull,prompt:(cf.prompt||'')+(refNames.length?'（参考：'+refNames.join('、')+'）':''),status:'generating',progress:0,size:imgSz._sizeLabel}));this.setState({modal:null,view:'pack',comfy:{...cf,prompt:'',refs:[]}});this.toast('已加入 ComfyUI 队列 · '+comfyExtra._wfFull);},
+      submitComfy:()=>{const refNames=cRefs.map(id=>(this.res(id)||{}).name).filter(Boolean);for(let i=0;i<cf.count;i++)this.addRes(pk.id,R('r'+(++uid),'image',(isEdit?'编辑_':'生成_')+uid+'.png','comfy',{wf:comfyExtra._wfFull,prompt:(cf.prompt||'')+(refNames.length?'（参考：'+refNames.join('、')+'）':''),status:'generating',progress:0,size:imgSz._sizeLabel||'跟随原图'}));this.setState({modal:null,view:'pack',comfy:{...cf,prompt:'',refs:[]}});this.toast('已加入 ComfyUI 队列 · '+comfyExtra._wfFull);},
       _legacySubmit:()=>{const ext={image:'png',video:'mp4',audio:'mp3'}[wf.out];for(let i=0;i<s.comfy.count;i++)this.addRes(pk.id,R('r'+(++uid),wf.out,wf.name.split(' ')[0]+'_'+uid+'.'+ext,'comfy',{wf:wf.name,prompt:s.comfy.prompt||'（未填写）',status:'generating',progress:0,dur:wf.out==='video'?'0:05':wf.out==='audio'?'0:30':undefined,size:wf.out==='audio'?undefined:'1920×1080'}));this.setState({modal:null,view:'pack'});this.toast('已加入 ComfyUI 队列 · '+wf.name);},
       tts:s.tts,ttsVoices,...ttsExtra,ttsEmpty:ttsExtra.ttsInvalid,onTtsText:e=>this.setState({tts:{...s.tts,text:e.target.value}}),speedOpts:this.opts(['0.8x','1.0x','1.2x'],s.tts.speed,v=>this.setState({tts:{...s.tts,speed:v}})),
       submitTts:()=>{const total=lines.reduce((a,l)=>a+(parseInt(l.dur)||0),0);const multi=speakers.length>1;this.addRes(pk.id,R('r'+(++uid),'audio',(multi?'对话_':'独白_')+lines[0].text.slice(0,6)+'.mp3','tts',{voice:selV.filter(v=>speakers.includes(aliasOf(v))).map(v=>v.name).join(' / '),text:lines.map(l=>'['+l.who+'] '+l.text).join('\n'),wf:'TTS · '+this.wf('tts'),dur:clock(total),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast((multi?'对话':'独白')+'合成中 · '+lines.length+' 句');},
