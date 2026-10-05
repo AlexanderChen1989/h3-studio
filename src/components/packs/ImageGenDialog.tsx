@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { imageSize, type ImageSizeSpec } from "@/lib/image-size";
 import { IMAGE_MODELS, imageModelLabel, type ImageModel } from "@/lib/labels";
+import { featureOn } from "@/lib/run-mode";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
@@ -31,7 +32,8 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isEdit = wf === "edit";
-  const model: ImageModel = isEdit ? "qwen" : t2iModel;
+  const kreaOn = featureOn(state.settings, "krea");
+  const model: ImageModel = isEdit || (t2iModel === "krea" && !kreaOn) ? "qwen" : t2iModel;
   const pool = useMemo(() => {
     const imgs = state.resources.filter((r) => r.type === "image" && r.status === "ready");
     return [...imgs.filter((r) => r.packId === packId), ...imgs.filter((r) => r.packId !== packId)];
@@ -79,7 +81,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
           );
         })}
       </div>
-      {!isEdit && (
+      {!isEdit && kreaOn && (
         <div className="field"><label>生图模型</label>
           <Seg<ImageModel> value={t2iModel} onChange={setT2iModel} options={IMAGE_MODELS.map((m) => ({ value: m.v, label: m.label, title: m.hint }))} />
         </div>

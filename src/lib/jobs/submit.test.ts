@@ -118,12 +118,51 @@ describe("submitImages — model choice", () => {
   it("text-to-image can use Krea 2 Turbo; reference edit always uses Qwen", async () => {
     const p = repo.createPack();
     const k = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "16:9", mp: 1 } });
-    expect(k[0].meta.workflow).toBe("Krea 2 Turbo · 文生图");
+    expect(k[0].meta.workflow).toBe("Krea 2 Turbo · 文生图 · Realism");
     expect(fake.queued[0].workflow.unet.inputs.unet_name).toMatch(/krea2_turbo/);
-    expect(repo.listActiveJobs()[0].workflowName).toBe("Krea 2 Turbo · 文生图");
+    expect(repo.listActiveJobs()[0].workflowName).toBe("Krea 2 Turbo · 文生图 · Realism");
     const a = image(p.id);
     const e = await submitImages({ packId: p.id, workflow: "edit", model: "krea", refIds: [a.id], prompt: "把 @1 改成雨夜", count: 1, size: { mode: "preset", ratio: "src", mp: 2 } });
-    expect(e[0].meta.workflow).toBe("Qwen Image 2.1 · 引用编辑");
+    expect(e[0].meta.workflow).toBe("Qwen Image 2.1 · 引用编辑 · 12 步");
     expect(fake.queued[1].workflow.encode.class_type).toBe("TextEncodeQwenImage21");
+  });
+});
+
+describe("submit — run mode recipes", () => {
+  const setMode = (runMode: "dev" | "prod") => repo.saveSettings({ ...repo.getSettings(), runMode });
+  it("Qwen steps and H3 weights follow the current mode; job names carry the recipe", async () => {
+    const p = repo.createPack();
+    setMode("dev");
+    await submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(fake.queued[0].workflow.sample.inputs.steps).toBe(12);
+    setMode("prod");
+    const r = await submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(fake.queued[1].workflow.sample.inputs.steps).toBe(25);
+    expect(r[0].meta.workflow).toBe("Qwen Image 2.1 · 文生图 · 25 步");
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "x" });
+    setMode("dev");
+    const j = await submitSegment(s.id);
+    expect(fake.queued[2].workflow.unet.inputs.unet_name).toMatch(/w6a8/);
+    expect(j.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
+  });
+  it("Krea falls back to Qwen when the module is hidden in the current mode", async () => {
+    const p = repo.createPack();
+    setMode("prod");
+    const r = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(r[0].meta.workflow).toMatch(/^Qwen Image 2.1/);
+  });
+});
+
+describe("submit — hidden rewrite module", () => {
+  it("uses the original prompt when AI 改写 is hidden in the current mode", async () => {
+    const s0 = repo.getSettings();
+    repo.saveSettings({ ...s0, runMode: "prod", features: { ...s0.features, rewrite: { dev: true, prod: false } } });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "原始", rewrite: { text: "改写", model: "m", meta: "", warnings: [], use: "rw" } });
+    await submitSegment(s.id);
+    expect(fake.queued[0].workflow.condition.inputs.prompt).toBe("原始");
   });
 });

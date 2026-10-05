@@ -24,6 +24,7 @@ rewrite, a live ComfyUI queue with cancel, and stitched MP4 export.
 | Output resolution (design update 2026-10-05) | 360P / 480P / 720P presets (0.2304 / 0.4096 / 0.9216 MP) or custom 0.10–0.98 MP; dims per the design formula (multiples of 8). Replaces 768P/2K; the RTX 2K path was removed |
 | Architecture | Next.js App Router monolith + SQLite + in-process ComfyUI job tracker |
 | Default new-segment model | MiniMax H3 Turbo (changeable in 全局设置) |
+| Run mode (design update 2026-10-05) | Dev/Prod switch. Per-capability recipes chosen from real video-pc variants (Qwen 12/25 steps, Krea LoRA, H3 INT8/W6A8 weights) and per-mode module visibility; hidden modules are disabled server-side too |
 
 ### Out of scope
 

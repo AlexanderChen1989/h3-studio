@@ -1,5 +1,6 @@
 import type { Ratio, Res } from "./dims";
 import type { SegmentMode, VideoModel } from "./labels";
+import type { RunModeConfig } from "./run-mode";
 export type { SegmentMode, VideoModel };
 
 export type ResourceType = "image" | "video" | "audio";
@@ -41,7 +42,7 @@ export type Job = {
 export type ExportStatus = "running" | "done" | "failed";
 export type ExportRun = { id: string; videoId: string; status: ExportStatus; progress: number; file: string | null; error: string | null; createdAt: number };
 export type LlmModel = { id: string; name: string; provider: string; endpoint: string; key: string };
-export type Settings = {
+export type Settings = RunModeConfig & {
   defRatio: Ratio; defRes: Res; defMode: SegmentMode; defDur: number; defVideoModel: VideoModel;
   rwModel: string; autoUseRw: boolean; ttsSpeed: number; comfyUrl: string; models: LlmModel[];
 };

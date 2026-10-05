@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, MODEL_SHORT, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { featureOn, recipeFor, type CapKey } from "@/lib/run-mode";
 import type { Segment, Video } from "@/lib/types";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -34,8 +35,11 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
   const patchRun = (p: Partial<Segment>) => run(api.patch(`/api/segments/${seg.id}`, p));
-  const rw = seg.rewrite;
+  const rewriteOn = featureOn(state.settings, "rewrite");
+  const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
+  const recipe = recipeFor(state.settings, `vid_${seg.mode}` as CapKey);
+  const wfName = `${MODE_WORKFLOW[seg.mode]} · ${MODEL_SHORT[seg.model]}${seg.model === "fast" ? "" : ` · ${recipe.short}`}`;
   const generate = async () => {
     if (submitting) return;
     setSubmitting(true);
@@ -129,17 +133,17 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               <label style={{ margin: 0, flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
                 原始{PROMPT_LABEL[seg.mode]}{rw && !useRw && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 6px" }}>生成使用</span>}
               </label>
-              <select className="input" value={rwModel} onChange={(e) => setRwModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 28, padding: "2px 8px", fontSize: 12 }}>
+              {rewriteOn && <><select className="input" value={rwModel} onChange={(e) => setRwModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 28, padding: "2px 8px", fontSize: 12 }}>
                 {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}
               </select>
               <button className="btn btn-secondary" onClick={rewrite} disabled={busy || !models.length} title={models.length ? "" : "在全局设置 → 模型管理中添加改写模型"} style={{ fontSize: 12, padding: "4px 10px", minHeight: 28 }}>
                 <Icon name="sparkle" size={13} />{busy ? "改写中…" : rw ? "重新改写" : "AI 改写"}
-              </button>
+              </button></>}
             </div>
             <EditableText key={seg.id} multiline value={seg.prompt} onCommit={(prompt) => patch({ prompt })} delayMs={700} placeholder={PROMPT_PH[seg.mode]} className="input"
               style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
           </div>
-          {(rw || busy) && <RewriteBlock seg={seg} busy={busy} model={rwModel} patch={patch} />}
+          {rewriteOn && (rw || busy) && <RewriteBlock seg={seg} busy={busy} model={rwModel} patch={patch} />}
 
           <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "flex-end" }}>
             <div className="field" style={{ flex: "none" }}><label>时长（5–15 秒）</label>
@@ -163,8 +167,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
-            <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {MODE_WORKFLOW[seg.mode]} · {MODEL_SHORT[seg.model]}</span>
+            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            {featureOn(state.settings, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>
         </div>

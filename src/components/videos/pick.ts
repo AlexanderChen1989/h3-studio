@@ -17,11 +17,11 @@ export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | nu
   return { patch: { refs: [...seg.refs, r.id] } };
 }
 
-export const effectivePrompt = (seg: Segment): string => (seg.rewrite?.use === "rw" && seg.rewrite.text.trim() ? seg.rewrite.text : seg.prompt);
+export const effectivePrompt = (seg: Segment, rewriteOn = true): string => (rewriteOn && seg.rewrite?.use === "rw" && seg.rewrite.text.trim() ? seg.rewrite.text : seg.prompt);
 
-export function cantGenerate(seg: Segment): boolean {
+export function cantGenerate(seg: Segment, rewriteOn = true): boolean {
   if (seg.status === "running") return true;
   if (seg.mode === "frames") return !seg.firstRes;
   if (seg.mode === "ref") return !seg.refs.length;
-  return !effectivePrompt(seg).trim();
+  return !effectivePrompt(seg, rewriteOn).trim();
 }

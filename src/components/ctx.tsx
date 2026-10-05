@@ -18,7 +18,7 @@ export type Modal =
   | { kind: "link"; videoId: string }
   | { kind: "output"; videoId: string }
   | { kind: "export"; videoId: string }
-  | { kind: "settings" };
+  | { kind: "settings"; tab?: "defaults" | "mode" | "models" | "comfy" };
 
 export type Wb = {
   state: AppState;

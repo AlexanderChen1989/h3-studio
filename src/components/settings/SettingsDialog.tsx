@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { DEFAULT_RES, isPresetRes, RATIOS, RES_PRESETS, type Ratio } from "@/lib/dims";
 import { MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, RECIPES, runModeLabel, type CapKey, type FeatKey, type RunMode } from "@/lib/run-mode";
 import type { LlmModel, Settings } from "@/lib/types";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -9,13 +10,13 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Seg } from "../ui/Seg";
 
-type Tab = "defaults" | "models" | "comfy";
+type Tab = "defaults" | "mode" | "models" | "comfy";
 const PROVIDERS = ["OpenAI 兼容", "阿里云百炼", "DeepSeek", "MiniMax", "Moonshot", "本地 Ollama"];
 const EMPTY_MODEL = { name: "", provider: "OpenAI 兼容", endpoint: "", key: "" };
 
-export function SettingsDialog() {
+export function SettingsDialog({ tab: initialTab }: { tab?: Tab }) {
   const { state, close, run, toast } = useWb();
-  const [tab, setTab] = useState<Tab>("defaults");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "defaults");
   const [d, setD] = useState<Settings>(() => structuredClone(state.settings));
   const [nm, setNm] = useState(EMPTY_MODEL);
   const [saving, setSaving] = useState(false);
@@ -35,14 +36,19 @@ export function SettingsDialog() {
     const r = await run(api.post<{ ok: boolean; latencyMs?: number; error?: string }>("/api/settings/test-comfy", { url: d.comfyUrl }));
     if (r) toast(r.ok ? `连接成功 · ${d.comfyUrl} · 延迟 ${r.latencyMs}ms` : `连接失败：${r.error}`);
   };
-  const reset = () => set({ defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "turbo", autoUseRw: true, ttsSpeed: 1, comfyUrl: "http://100.64.0.16:8288" });
+  const reset = () => set({ defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "turbo", autoUseRw: true, ttsSpeed: 1, comfyUrl: "http://100.64.0.16:8288", runMode: "dev", workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES });
   const save = async () => {
     setSaving(true);
-    const out = await run(api.put("/api/settings", d), "设置已保存");
+    const switched = d.runMode !== state.settings.runMode;
+    const out = await run(api.put("/api/settings", d), switched ? `设置已保存 · 已切换至 ${runModeLabel(d.runMode)} 模式` : "设置已保存");
     setSaving(false);
     if (out) close();
   };
-  const tabs: [Tab, string][] = [["defaults", "默认值"], ["models", "模型管理"], ["comfy", "ComfyUI"]];
+  const tabs: [Tab, string][] = [["defaults", "默认值"], ["mode", "运行模式"], ["models", "模型管理"], ["comfy", "ComfyUI"]];
+  const rm = d.runMode;
+  const colBg = (m: RunMode) => (rm === m ? "var(--color-accent-100)" : "transparent");
+  const setWf = (cap: CapKey, m: RunMode, v: string) => set({ workflows: { ...d.workflows, [cap]: { ...d.workflows[cap], [m]: v } } });
+  const toggleFeat = (f: FeatKey, m: RunMode) => set({ features: { ...d.features, [f]: { ...d.features[f], [m]: !d.features[f][m] } } });
   const H6 = ({ children }: { children: React.ReactNode }) => <h6 style={{ margin: 0 }}>{children}</h6>;
   return (
     <Dialog width={820} onClose={close} corners={false} style={{ height: "min(600px,92vh)", padding: 0, gap: 0, overflow: "hidden" }}>
@@ -99,6 +105,71 @@ export function SettingsDialog() {
               <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <H6>TTS</H6>
                 <div className="field"><label>默认语速</label><Seg<number> value={d.ttsSpeed} onChange={(ttsSpeed) => set({ ttsSpeed })} options={[0.8, 1, 1.2].map((v) => ({ value: v, label: `${v.toFixed(1)}x` }))} /></div>
+              </section>
+            </>
+          )}
+          {tab === "mode" && (
+            <>
+              <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <H6>当前模式</H6>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 8 }}>
+                  {([["dev", "Dev · 开发", "测试用配方（Qwen 12 步、H3 W6A8 省显存权重），显示调试与实验功能"], ["prod", "Prod · 生产", "正式配方（Qwen 25 步、H3 INT8 权重），仅显示稳定功能"]] as const).map(([k, label, desc]) => {
+                    const on = rm === k;
+                    return (
+                      <button key={k} onClick={() => set({ runMode: k })} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "12px 14px", borderRadius: 8, textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", border: `1px solid ${on ? "var(--color-accent)" : "var(--color-divider)"}`, background: on ? "var(--color-accent-100)" : "var(--color-surface)" }}>
+                        <span style={{ width: 10, height: 10, borderRadius: "50%", marginTop: 5, flex: "none", background: on ? "var(--color-accent)" : "var(--color-neutral-300)" }} />
+                        <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <span style={{ fontWeight: 700, fontSize: 14 }}>{label}</span>
+                          <span style={{ fontSize: 12, color: "var(--color-neutral-700)", lineHeight: 1.5 }}>{desc}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+              <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <H6>生成工作流</H6>
+                <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>同一生成能力在不同模式下提交到不同的 ComfyUI 工作流配方；选项均为 video-pc 上实际可用的模型与参数。</div>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(150px,1.1fr) minmax(0,1fr) minmax(0,1fr)", gap: "6px 8px", alignItems: "center" }}>
+                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>能力</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: colBg("dev") }}>Dev</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: colBg("prod") }}>Prod</span>
+                  {CAPS.map((c) => (
+                    <div key={c.k} style={{ display: "contents" }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, minWidth: 0 }}>
+                        <span className="tag tag-neutral" style={{ fontSize: 10, padding: "0 6px", flex: "none" }}>{c.g}</span>
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.l}</span>
+                      </span>
+                      {(["dev", "prod"] as const).map((m) => (
+                        <select key={m} className="input" value={d.workflows[c.k][m]} onChange={(e) => setWf(c.k, m, e.target.value)} disabled={RECIPES[c.k].length < 2}
+                          style={{ minHeight: 30, padding: "2px 6px", fontSize: 12, borderColor: rm === m ? "var(--color-accent)" : "var(--color-divider)" }}>
+                          {RECIPES[c.k].map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                        </select>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <H6>功能模块可见性</H6>
+                <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 56px 56px", gap: "4px 8px", alignItems: "center" }}>
+                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>模块</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, textAlign: "center", padding: "2px 0", borderRadius: 4, background: colBg("dev") }}>Dev</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, textAlign: "center", padding: "2px 0", borderRadius: 4, background: colBg("prod") }}>Prod</span>
+                  {FEATS.map((f) => (
+                    <div key={f.k} style={{ display: "contents" }}>
+                      <span style={{ display: "flex", flexDirection: "column", gap: 1, padding: "6px 0", borderTop: "1px solid var(--color-divider)" }}>
+                        <span style={{ fontSize: 13, fontWeight: 600 }}>{f.l}</span>
+                        <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{f.d}</span>
+                      </span>
+                      {(["dev", "prod"] as const).map((m) => (
+                        <label key={m} style={{ display: "flex", justifyContent: "center", padding: "6px 0", borderTop: "1px solid var(--color-divider)", cursor: "pointer" }}>
+                          <input type="checkbox" checked={d.features[f.k][m]} onChange={() => toggleFeat(f.k, m)} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />
+                        </label>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </section>
             </>
           )}

@@ -9,6 +9,7 @@ import { imageSize, ImageSizeSpecSchema } from "../image-size";
 import { imageWorkflowLabel, MODE_WORKFLOW, MODEL_SHORT, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import * as repo from "../repo";
+import { featureOn, recipeFor, type CapKey } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
 import { buildSegmentGraph } from "../workflows/h3";
@@ -73,7 +74,9 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   if (!seg) throw new UserError("片段不存在", 404);
   if (seg.status === "running") throw new UserError("片段正在生成中", 409);
   const video = repo.getVideo(seg.videoId)!;
-  const prompt = seg.rewrite?.use === "rw" && seg.rewrite.text.trim() ? seg.rewrite.text : seg.prompt;
+  // A hidden AI 改写 module is a disabled one: generation falls back to the original prompt.
+  const useRewrite = seg.rewrite?.use === "rw" && !!seg.rewrite.text.trim() && featureOn(repo.getSettings(), "rewrite");
+  const prompt = useRewrite ? seg.rewrite!.text : seg.prompt;
   if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
   if (seg.mode === "frames" && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
   const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];
@@ -110,16 +113,17 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const gen = genDims(video.ratio, video.res);
   const final = videoDims(video.ratio, video.res);
   const seed = randomSeed();
+  const recipe = recipeFor(repo.getSettings(), `vid_${seg.mode}` as CapKey);
   const graph = build(() => buildSegmentGraph({
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-    outputSize: final,
+    outputSize: final, weights: recipe.weights,
   }));
   const promptId = await queue(client, up, graph);
   const idx = repo.listSegmentsForVideo(video.id).findIndex((s) => s.id === seg.id) + 1;
   const job = repo.createJob({
     id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
-    workflowName: `${MODE_WORKFLOW[seg.mode]} · ${MODEL_SHORT[seg.model]}`, label: `${String(idx).padStart(2, "0")} ${seg.name}`,
+    workflowName: `${MODE_WORKFLOW[seg.mode]} · ${MODEL_SHORT[seg.model]}${seg.model === "fast" ? "" : ` · ${recipe.short}`}`, label: `${String(idx).padStart(2, "0")} ${seg.name}`,
     whereLabel: video.name, remoteInputs: up.names, meta: { genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final) },
   });
   repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
@@ -150,8 +154,11 @@ export async function submitImages(input: ImageGenInput, client: ComfyClient = c
   const dims = build(() => imageSize(input.size, src));
   const prompt = qwenRefPrompt(input.prompt, refs.length);
   const seed0 = input.seed ?? randomSeed();
-  const model = input.workflow === "edit" ? "qwen" : input.model ?? "qwen";
-  const label = imageWorkflowLabel(input.workflow, model);
+  const settings = repo.getSettings();
+  const asked = input.model ?? "qwen";
+  const model = input.workflow === "edit" || (asked === "krea" && !featureOn(settings, "krea")) ? "qwen" : asked;
+  const recipe = recipeFor(settings, input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : "img_t2i_qwen");
+  const label = `${imageWorkflowLabel(input.workflow, model)} · ${recipe.short}`;
   const out: Resource[] = [];
   for (let i = 0; i < input.count; i++) {
     const jobId = newId("jb");
@@ -165,8 +172,8 @@ export async function submitImages(input: ImageGenInput, client: ComfyClient = c
       const names: string[] = [];
       for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
       const graph = build(() => model === "krea"
-        ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}` })
-        : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names }));
+        ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, lora: recipe.lora })
+        : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names, steps: recipe.steps }));
       const promptId = await queue(client, up, graph);
       repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
       out.push(res);
@@ -201,18 +208,20 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   const roleIds = [...new Set(lines.map((l) => l.voiceId))];
   const roleVoices = roleIds.map((id) => voices.find((v) => v.id === id)!);
   const jobId = newId("jb");
+  const recipe = recipeFor(repo.getSettings(), "tts");
+  const ttsLabel = `${TTS_LABEL} · ${recipe.short}`;
   const name = `${roleIds.length > 1 ? "对话" : "独白"}_${lines[0].text.slice(0, 6)}`;
   const res = repo.createResource({
     packId: pack.id, type: "audio", source: "tts", name, status: "generating", jobId,
-    meta: { workflow: TTS_LABEL, voiceIds: roleIds, voiceNames: roleVoices.map((v) => v.name).join(" / "), text: lines.map((l) => `[${l.who}] ${l.text}`).join("\n"), speed: input.speed },
+    meta: { workflow: ttsLabel, voiceIds: roleIds, voiceNames: roleVoices.map((v) => v.name).join(" / "), text: lines.map((l) => `[${l.who}] ${l.text}`).join("\n"), speed: input.speed },
   });
   const up = new Uploader(client, jobId);
   try {
     const roles: TtsRole[] = [];
     for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.refFile, `v${i}`), refText: v.refText });
-    const graph = build(() => buildDialogueTts({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), language: ttsLanguage(roleVoices[0].lang), seed: 42, outputPrefix: `h3v/${jobId}` }));
+    const graph = build(() => buildDialogueTts({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), language: ttsLanguage(roleVoices[0].lang), seed: 42, outputPrefix: `h3v/${jobId}`, model: recipe.ttsModel }));
     const promptId = await queue(client, up, graph);
-    repo.createJob({ id: jobId, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: TTS_LABEL, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
+    repo.createJob({ id: jobId, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
   } catch (e) {
     repo.deleteResource(res.id);
     throw e;

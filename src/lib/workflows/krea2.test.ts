@@ -22,3 +22,10 @@ describe("buildKrea2Image", () => {
     expect(() => buildKrea2Image({ prompt: " ", width: 1024, height: 1024, seed: 1, outputPrefix: "p" })).toThrow("提示词");
   });
 });
+
+describe("buildKrea2Image — LoRA variant", () => {
+  it("can swap the realism LoRA for TextFusion", () => {
+    const { workflow: wf } = buildKrea2Image({ prompt: "x", width: 1024, height: 1024, seed: 1, outputPrefix: "p", lora: "krea2/Krea2_TextFusion_Refusal_Reduction.safetensors" });
+    expect(wf.lora.inputs.lora_name).toBe("krea2/Krea2_TextFusion_Refusal_Reduction.safetensors");
+  });
+});

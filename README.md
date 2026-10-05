@@ -59,7 +59,21 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 - TTS：FishAudio S2 多说话人，`[角色] 台词` 对应音色；0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
 - 改写：OpenAI 兼容 `/chat/completions`，系统提示词移植自 `video-pipeline/web` 的 H3 改写规则。
 
-## 常见问题
+## 运行模式（全局设置 → 运行模式）
+
+| | Dev · 开发（默认） | Prod · 生产 |
+|---|---|---|
+| Qwen 文生图 / 引用编辑 | 12 步（快速） | 25 步 |
+| Krea 2 Turbo | Realism LoRA（可换 TextFusion） | 同左 |
+| H3 标准 / Turbo 权重 | W6A8（16 GB，省显存） | INT8（21 GB） |
+| TTS | FishS2 S2 Pro FP8 | 同左 |
+| 显示的模块 | 全部 | 隐藏 Krea 选项、工作流名称提示、ComfyUI 状态 |
+
+每项都能在设置里按模式改，选项只列 video-pc 上实际存在的模型和参数（H3 Fast 始终用融合模型，不受权重设置影响）。
+被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词。
+顶栏 DEV / PROD 徽标点击即可切换。
+
+
 
 - 顶部显示「ComfyUI 未连接」：检查 Tailscale，以及 video-pc 上 8288 是否在跑（`ss -ltn | grep 8288`）；地址可在「全局设置 → ComfyUI」测试。
 - 任务从 ComfyUI 队列和历史里消失超过 30 秒（例如服务重启），会标记为「ComfyUI 丢失了该任务」，片段可以直接重试。

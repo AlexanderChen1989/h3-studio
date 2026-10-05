@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useWb, type View } from "./ctx";
+import { featureOn } from "@/lib/run-mode";
 import { QueuePopover } from "./QueuePopover";
 import { Icon, Spinner, type IconName } from "./ui/Icon";
 
@@ -26,6 +27,9 @@ export function Header() {
     { label: "音色管理", icon: "mic", count: state.voices.length, target: { v: "voices" }, active: view.v === "voices" },
   ];
   const n = state.jobs.length;
+  const prod = state.settings.runMode === "prod";
+  const showQueue = featureOn(state.settings, "queue");
+  const showStatus = featureOn(state.settings, "comfyStatus");
   return (
     <header className="nav" style={{ position: "relative", zIndex: 30, gap: "var(--space-6)", borderBottom: "1px solid var(--color-divider)", padding: "0 var(--space-6)", height: 56, flex: "none" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -44,16 +48,21 @@ export function Header() {
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", fontSize: 12, whiteSpace: "nowrap", flex: "none" }}>
         <button className="btn btn-secondary btn-icon" onClick={() => open({ kind: "settings" })} title="全局设置" style={{ width: 30, height: 30 }}><Icon name="gear" size={15} /></button>
         <button className="btn btn-secondary btn-icon" onClick={toggleTheme} title={theme === "dark" ? "切换到白天模式" : "切换到夜间模式"} style={{ width: 30, height: 30 }}><Icon name={theme === "dark" ? "sun" : "moon"} size={15} /></button>
-        <span title={state.comfy.url + (state.comfy.error ? ` · ${state.comfy.error}` : "")} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ width: 7, height: 7, borderRadius: "50%", background: state.comfy.connected ? "var(--color-accent)" : "var(--color-neutral-500)" }} />
-          {state.comfy.connected ? "ComfyUI 已连接" : "ComfyUI 未连接"}
-        </span>
-        <span className="tag tag-accent">MiniMax H3</span>
-        <button onClick={() => setQueueOpen((o) => !o)} title="ComfyUI 任务队列" style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--color-divider)", background: n ? "var(--color-accent-100)" : "transparent", color: n ? "var(--color-accent-800)" : "var(--color-neutral-700)", font: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
+        <button onClick={() => open({ kind: "settings", tab: "mode" })} title="运行模式（点击切换）" style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid var(--color-divider)", background: prod ? "var(--color-neutral-100)" : "var(--color-accent-100)", color: prod ? "var(--color-neutral-800)" : "var(--color-accent-800)", font: "inherit", fontSize: 11, fontWeight: 700, letterSpacing: ".06em", cursor: "pointer" }}>{prod ? "PROD" : "DEV"}</button>
+        {showStatus && (
+          <>
+            <span title={state.comfy.url + (state.comfy.error ? ` · ${state.comfy.error}` : "")} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ width: 7, height: 7, borderRadius: "50%", background: state.comfy.connected ? "var(--color-accent)" : "var(--color-neutral-500)" }} />
+              {state.comfy.connected ? "ComfyUI 已连接" : "ComfyUI 未连接"}
+            </span>
+            <span className="tag tag-accent">MiniMax H3</span>
+          </>
+        )}
+        {showQueue && <button onClick={() => setQueueOpen((o) => !o)} title="ComfyUI 任务队列" style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--color-divider)", background: n ? "var(--color-accent-100)" : "transparent", color: n ? "var(--color-accent-800)" : "var(--color-neutral-700)", font: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
           {n ? <Spinner size={13} /> : <Icon name="check" size={13} />}队列 {n}
-        </button>
+        </button>}
       </div>
-      {queueOpen && <QueuePopover onClose={() => setQueueOpen(false)} />}
+      {queueOpen && showQueue && <QueuePopover onClose={() => setQueueOpen(false)} />}
     </header>
   );
 }

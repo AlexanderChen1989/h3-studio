@@ -8,6 +8,8 @@ export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
   width: number; height: number; durationSec: number; seed: number; outputPrefix: string;
   first?: string; last?: string; refs?: RefInputs;
+  /** Standard/Turbo FL2VA/REF2VA quantization; Fast always uses its fused model. */
+  weights?: "int8" | "w6a8";
   /** Exact delivery size (multiples of 8); the 32-aligned canvas is center-cropped to it after decode. */
   outputSize?: { width: number; height: number };
 };
@@ -61,7 +63,7 @@ function buildStandardOrTurbo(a: SegmentGraphArgs): Workflow {
   const ref = a.mode === "ref";
   const model: Link = turbo ? ["lora", 0] : ["unet", 0];
   const wf: Workflow = {
-    unet: { class_type: "UNETLoader", inputs: { unet_name: ref ? H3.ref2va : H3.fl2va, weight_dtype: "default" } },
+    unet: { class_type: "UNETLoader", inputs: { unet_name: a.weights === "w6a8" ? (ref ? H3.ref2vaW6a8 : H3.fl2vaW6a8) : ref ? H3.ref2va : H3.fl2va, weight_dtype: "default" } },
     guider: { class_type: "BasicGuider", inputs: { model, conditioning: ["condition", 0] } },
     sampler: { class_type: "KSamplerSelect", inputs: { sampler_name: "res_multistep" } },
     sigmas: { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: turbo ? 8 : 20, denoise: 1 } },

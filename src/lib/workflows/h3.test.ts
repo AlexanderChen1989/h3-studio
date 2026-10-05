@@ -73,3 +73,11 @@ describe("buildSegmentGraph", () => {
     expect(buildSegmentGraph({ ...base, mode: "ref", prompt: "", refs: { images: ["a.png"], videos: [], audios: [] } }).samplerNode).toBe("sample");
   });
 });
+
+describe("buildSegmentGraph — weights variant", () => {
+  it("uses the W6A8 FL2VA/REF2VA weights when asked; Fast keeps its fused model", () => {
+    expect(buildSegmentGraph({ ...base, weights: "w6a8" }).workflow.unet.inputs.unet_name).toBe(H3.fl2vaW6a8);
+    expect(buildSegmentGraph({ ...base, mode: "ref", weights: "w6a8", refs: { images: ["a.png"], videos: [], audios: [] } }).workflow.unet.inputs.unet_name).toBe(H3.ref2vaW6a8);
+    expect(buildSegmentGraph({ ...base, model: "fast", weights: "w6a8" }).workflow.model.inputs.model_name).toBe(H3.fast);
+  });
+});

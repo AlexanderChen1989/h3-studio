@@ -18,7 +18,7 @@ export function Modals() {
     case "upload": return <UploadDialog packId={modal.packId} />;
     case "imageGen": return <ImageGenDialog packId={modal.packId} />;
     case "export": return <ExportDialog videoId={modal.videoId} />;
-    case "settings": return <SettingsDialog />;
+    case "settings": return <SettingsDialog tab={modal.tab} />;
     case "link": return <LinkPacksDialog videoId={modal.videoId} />;
     case "output": return <OutputDialog videoId={modal.videoId} />;
     case "voiceUpload": return <VoiceUploadDialog />;

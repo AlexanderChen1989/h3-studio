@@ -1,6 +1,8 @@
 export const H3 = {
   fl2va: "minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
   ref2va: "minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+  fl2vaW6a8: "minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors",
+  ref2vaW6a8: "minimaxh3/minimax_h3_ref2va_pruned_w6a8.safetensors",
   textEncoder: "minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
   videoVae: "minimaxh3/minimax_h3_video_vae_fp16.safetensors",
   audioVae: "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
@@ -19,4 +21,5 @@ export const KREA2 = {
   clip: "krea2/qwen3-vl-4b-heretic_mxfp8.safetensors",
   vae: "krea2/qwen_image_vae.safetensors",
   lora: "krea2/realism_engine_krea2_v3.1.safetensors",
+  loraTextFusion: "krea2/Krea2_TextFusion_Refusal_Reduction.safetensors",
 } as const;
