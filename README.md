@@ -1,0 +1,63 @@
+# H3 视频工坊
+
+单用户 Next.js 应用，实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS）、音色库、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。所有生成都提交到 video-pc 上的 ComfyUI（租户 `alex`，`http://100.64.0.16:8288`）。
+
+设计与实现文档：`docs/superpowers/specs/2026-10-05-h3-video-design.md`、`docs/superpowers/plans/2026-10-05-h3-video.md`。设计稿副本在 `design/`。
+
+## 依赖
+
+- Node 22（`.tool-versions`，用 mise：`mise exec -- …`）和 pnpm
+- Homebrew `ffmpeg` / `ffprobe`（缩略图、变速、导出拼接都在本机做）
+- 能通过 Tailscale 访问 `100.64.0.16`；video-pc 上 alex 租户由 `/data/ComfyUI/start-alex.sh` 启动（端口 8288）
+
+## 安装与运行
+
+```bash
+cp .env.example .env.local          # 可选：COMFY_URL、LLM_*（首次启动时写入一个改写模型）
+proxy mise exec -- pnpm install     # 联网安装走 proxy
+mise exec -- pnpm dev               # http://localhost:3100
+# 或
+mise exec -- pnpm build && mise exec -- pnpm start
+```
+
+运行时访问 ComfyUI 和 LLM 都是直连，不走代理。ComfyUI 地址、改写模型和各项默认值可在「全局设置」里修改。
+
+## 测试
+
+```bash
+mise exec -- pnpm test        # vitest：工作流构建、任务跟踪、接口、导出、视图模型
+mise exec -- pnpm typecheck
+mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可用（Qwen 图片、TTS、H3 768P Fast、H3 2K Turbo + 导出）
+```
+
+## 数据
+
+全部在 `data/`（已 gitignore，可用 `H3V_DATA_DIR` 改位置）：
+
+| 路径 | 内容 |
+|---|---|
+| `data/app.sqlite` | 资源包、资源、音色、视频、片段、任务、导出、设置 |
+| `data/files/uploads` · `gen` · `voices` · `segments` | 上传素材、生成的图片/音频、参考音色、片段视频 |
+| `data/thumbs` | 缩略图 |
+| `data/exports` | 拼接导出的 MP4 |
+
+上传到 ComfyUI 的输入使用按任务唯一的文件名 `h3v_<任务ID>_<槽位>`，任务结束后连同输出一起通过 `/vp/stateless/cleanup` 清理。
+
+## 工作流对照
+
+| 片段模式 | MiniMax H3（标准 20 步） / Turbo（8 步 LoRA） | MiniMax H3 Fast（4 步融合模型） |
+|---|---|---|
+| 文字 | FL2VA + `MiniMaxH3ImageToVideo`（仅提示词） | 同节点，fused 模型 + 4 个手动 sigma |
+| 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
+| 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频最多 6 个，`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>` | 同上（不加引用前缀） |
+
+- 生成始终用 768P 尺寸（16:9 = 1344×768）；视频设为 2K 时，在解码后接 `RTXVideoSuperResolution` 放大到 2K（16:9 = 2560×1440）。
+- AI 图片：Qwen Image 2.1（文生图 / 引用编辑 1–3 张，`@n` → `<imagen>`），最高 2.4 MP。
+- TTS：FishAudio S2 多说话人，`[角色] 台词` 对应音色；0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
+- 改写：OpenAI 兼容 `/chat/completions`，系统提示词移植自 `video-pipeline/web` 的 H3 改写规则。
+
+## 常见问题
+
+- 顶部显示「ComfyUI 未连接」：检查 Tailscale，以及 video-pc 上 8288 是否在跑（`ss -ltn | grep 8288`）；地址可在「全局设置 → ComfyUI」测试。
+- 任务从 ComfyUI 队列和历史里消失超过 30 秒（例如服务重启），会标记为「ComfyUI 丢失了该任务」，片段可以直接重试。
+- 第一次 TTS 可能较慢：FishS2 模型首次会在 video-pc 上自动下载。
