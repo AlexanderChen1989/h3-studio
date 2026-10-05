@@ -1,0 +1,100 @@
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { dimsLabel, videoDims, type Dims } from "./dims";
+import { dataPath, removeFiles } from "./files";
+import { UserError } from "./http";
+import { newId } from "./ids";
+import { FFMPEG, probe } from "./media";
+import * as repo from "./repo";
+import type { ExportRun } from "./types";
+
+export type Transition = "none" | "fade" | "fadewhite";
+export const TRANSITION_SEC = 0.5;
+export type ExportInput = { file: string; durationSec: number; hasAudio: boolean };
+
+export function exportPlan(inputs: ExportInput[], transition: Transition, dims: Dims, outAbs: string): { args: string[]; totalSec: number } {
+  const T = transition === "none" || inputs.length < 2 ? 0 : TRANSITION_SEC;
+  const f: string[] = [];
+  inputs.forEach((x, i) => {
+    const d = x.durationSec.toFixed(3);
+    f.push(`[${i}:v]fps=24,scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,trim=0:${d},setpts=PTS-STARTPTS[v${i}]`);
+    f.push(x.hasAudio
+      ? `[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${d},asetpts=PTS-STARTPTS[a${i}]`
+      : `aevalsrc=0:c=stereo:s=48000:d=${d},aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`);
+  });
+  let v = "v0";
+  let a = "a0";
+  let total = inputs[0]?.durationSec ?? 0;
+  if (T === 0) {
+    total = inputs.reduce((s, x) => s + x.durationSec, 0);
+    if (inputs.length > 1) {
+      f.push(`${inputs.map((_, i) => `[v${i}][a${i}]`).join("")}concat=n=${inputs.length}:v=1:a=1[vout][aout]`);
+      v = "vout";
+      a = "aout";
+    }
+  } else {
+    for (let i = 1; i < inputs.length; i++) {
+      f.push(`[${v}][v${i}]xfade=transition=${transition}:duration=${T}:offset=${(total - T).toFixed(3)}[vx${i}]`);
+      f.push(`[${a}][a${i}]acrossfade=d=${T}[ax${i}]`);
+      v = `vx${i}`;
+      a = `ax${i}`;
+      total += inputs[i].durationSec - T;
+    }
+  }
+  const args = [
+    "-y", "-v", "error", ...inputs.flatMap((x) => ["-i", x.file]), "-filter_complex", f.join(";"),
+    "-map", `[${v}]`, "-map", `[${a}]`, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "24",
+    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", outAbs,
+  ];
+  return { args, totalSec: Math.round(total * 1000) / 1000 };
+}
+
+const stamp = (d = new Date()) => {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+};
+const safeName = (s: string) => s.replace(/[\s/\\:*?"<>|]+/g, "").slice(0, 40) || "video";
+
+export async function startExport(videoId: string, segmentIds: string[], transition: Transition): Promise<ExportRun> {
+  const video = repo.getVideo(videoId);
+  if (!video) throw new UserError("视频不存在", 404);
+  if (!segmentIds.length) throw new UserError("请至少勾选一个已完成片段");
+  if (repo.listRecentExports().some((e) => e.videoId === videoId && e.status === "running")) throw new UserError("该视频正在导出", 409);
+  const dims = videoDims(video.ratio, video.res);
+  const target = dimsLabel(dims);
+  const segs = segmentIds.map((id) => {
+    const s = repo.getSegment(id);
+    if (!s || s.videoId !== videoId) throw new UserError("片段不属于该视频", 400);
+    if (s.status !== "done" || !s.outputFile) throw new UserError(`片段「${s.name}」尚未完成`);
+    if (s.genDims !== target) throw new UserError(`片段「${s.name}」分辨率与视频全局设置不一致，请重新生成`);
+    return s;
+  });
+  const inputs = await Promise.all(segs.map(async (s) => {
+    const abs = dataPath(s.outputFile!);
+    const info = await probe(abs);
+    return { file: abs, durationSec: info.durationSec ?? s.durationSec, hasAudio: info.hasAudio };
+  }));
+  const rel = `exports/${safeName(video.name)}_${stamp()}.mp4`;
+  fs.mkdirSync(path.dirname(dataPath(rel)), { recursive: true });
+  const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel));
+  const run = repo.createExport({ id: newId("ex"), videoId, status: "running", progress: 0, file: rel });
+  const child = spawn(FFMPEG, args);
+  let stderr = "";
+  let last = 0;
+  child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-4000); });
+  child.stdout.on("data", (d: Buffer) => {
+    const us = Number([...d.toString().matchAll(/out_time_us=(\d+)/g)].at(-1)?.[1]);
+    if (!us || Date.now() - last < 300) return;
+    last = Date.now();
+    repo.updateExport(run.id, { progress: Math.min(99, Math.round((us / 1e6 / totalSec) * 100)) });
+  });
+  child.on("close", (code) => {
+    if (code === 0) repo.updateExport(run.id, { status: "done", progress: 100 });
+    else {
+      repo.updateExport(run.id, { status: "failed", error: stderr.trim().split("\n").slice(-5).join("\n") || `ffmpeg 退出码 ${code}` });
+      removeFiles([rel]);
+    }
+  });
+  return run;
+}

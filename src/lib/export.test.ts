@@ -1,0 +1,62 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { useTempDataDir } from "@/test/env";
+import { makeVideo } from "@/test/media-fixtures";
+import { exportPlan, startExport } from "./export";
+import { dataPath } from "./files";
+import { probe } from "./media";
+import * as repo from "./repo";
+
+const dir = useTempDataDir();
+const dims = { width: 128, height: 72 };
+
+describe("exportPlan", () => {
+  it("concats without transitions and chains xfade/acrossfade with offsets", () => {
+    const a = { file: "a.mp4", durationSec: 5, hasAudio: true }, b = { file: "b.mp4", durationSec: 5, hasAudio: false }, c = { file: "c.mp4", durationSec: 8, hasAudio: true };
+    const none = exportPlan([a, b], "none", dims, "o.mp4");
+    expect(none.totalSec).toBe(10);
+    expect(none.args.join(" ")).toContain("concat=n=2:v=1:a=1[vout][aout]");
+    expect(none.args.join(" ")).toContain("aevalsrc=0:c=stereo:s=48000:d=5.000");
+    const fade = exportPlan([a, b, c], "fadewhite", dims, "o.mp4");
+    expect(fade.totalSec).toBe(17);
+    const fg = fade.args[fade.args.indexOf("-filter_complex") + 1];
+    expect(fg).toContain("[v0][v1]xfade=transition=fadewhite:duration=0.5:offset=4.500[vx1]");
+    expect(fg).toContain("[vx1][v2]xfade=transition=fadewhite:duration=0.5:offset=9.000[vx2]");
+    expect(fg).toContain("[ax1][a2]acrossfade=d=0.5[ax2]");
+  });
+
+  it("runs ffmpeg for each transition with the expected duration", () => {
+    const a = makeVideo(path.join(dir(), "a.mp4"), { seconds: 1 });
+    const b = makeVideo(path.join(dir(), "b.mp4"), { seconds: 1, audio: false });
+    for (const [t, expected] of [["none", 2], ["fade", 1.5]] as const) {
+      const out = path.join(dir(), `${t}.mp4`);
+      const { args } = exportPlan([{ file: a, durationSec: 1, hasAudio: true }, { file: b, durationSec: 1, hasAudio: false }], t, dims, out);
+      execFileSync("ffmpeg", args.filter((x) => !["-progress", "pipe:1"].includes(x)));
+      const d = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).toString());
+      expect(d).toBeCloseTo(expected, 0);
+    }
+  });
+});
+
+describe("startExport", () => {
+  it("validates segments and writes the stitched file", async () => {
+    const v = repo.createVideo({ name: "雨夜 追踪", ratio: "16:9", res: "768P" });
+    const mk = (name: string, genDims: string | null, status: "done" | "draft" = "done") => {
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const rel = `files/segments/${s.id}.mp4`;
+      if (status === "done") makeVideo(dataPath(rel), { seconds: 1, size: "1344x768" });
+      return repo.updateSegment(s.id, { name, status, outputFile: status === "done" ? rel : null, genDims })!;
+    };
+    const s1 = mk("城市俯瞰", "1344×768"), s2 = mk("街口推进", "1344×768"), stale = mk("错尺寸", "768×1344"), draft = mk("草稿", null, "draft");
+    await expect(startExport(v.id, [], "none")).rejects.toThrow("至少");
+    await expect(startExport(v.id, [s1.id, stale.id], "none")).rejects.toThrow("不一致");
+    await expect(startExport(v.id, [draft.id], "none")).rejects.toThrow("尚未完成");
+    const run = await startExport(v.id, [s2.id, s1.id], "fade");
+    expect(run.file).toMatch(/^exports\/雨夜追踪_\d{8}-\d{6}\.mp4$/);
+    await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });
+    const info = await probe(dataPath(run.file!));
+    expect(info).toMatchObject({ width: 1344, height: 768, hasAudio: true });
+    expect(info.durationSec!).toBeCloseTo(1.5, 0);
+  });
+});
