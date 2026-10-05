@@ -202,6 +202,15 @@ describe("submitFaceSwap", () => {
     expect(wf.latent.inputs).toMatchObject({ width: 640, height: 352 });
     expect(wf.sample.inputs).toMatchObject({ seed: 11, sampler_name: "deis_2m", steps: 8 });
   });
+  it("can save into another chosen pack (default stays the Body's pack)", async () => {
+    const pa = repo.createPack(), pb = repo.createPack(), out = repo.createPack();
+    const face = image(pa.id, "f.png"), body = image(pb.id, "b.png");
+    const r = await submitFaceSwap({ faceId: face.id, bodyId: body.id, size: src, packId: out.id });
+    expect(r.packId).toBe(out.id);
+    expect(repo.listActiveJobs()[0].whereLabel).toBe(out.name);
+    await expect(submitFaceSwap({ faceId: face.id, bodyId: body.id, size: src, packId: "pk_gone" })).rejects.toThrow("资源包不存在");
+    expect(fake.queued).toHaveLength(1);
+  });
   it("uses the chosen size and the run-mode recipe", async () => {
     const p = repo.createPack();
     const face = image(p.id, "f.png"), body = image(p.id, "b.png");

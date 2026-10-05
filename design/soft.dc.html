@@ -733,6 +733,9 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                 <span>{{ fsSize.label }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ fsSize.dims }}</span>{{ icons.editSm }}
               </button>
             </div>
+            <div class="field"><label>存入资源包</label>
+              <select class="input" value="{{ fsOutPack }}" onChange="{{ onFsOutPack }}"><sc-for list="{{ fsOutOpts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select>
+            </div>
             <div style="padding:10px 12px;border-radius:8px;background:var(--color-neutral-100);font-size:12px;line-height:1.6;color:var(--color-neutral-800)">{{ fsTarget }}，作为一张新图片。</div>
             <div style="margin-top:auto;display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitFs }}" disabled="{{ fsInvalid }}">{{ icons.sparkle }}FaceSwap</button></div>
           </div>
@@ -1247,11 +1250,12 @@ class Component extends DCLogic {
       fsPool:pool.map(r=>{const isF=r.id===fs.face,isB=r.id===fs.body;return {...this.dec(r),tag:isF?'Face':isB?'Body':'',tagged:isF||isB,ring:isF||isB?'2px solid var(--color-accent)':'none',
         pick:()=>{const k=fs.slot||'face';const other=k==='face'?'body':'face';const x={[k]:r.id};if(fs[other]===r.id)x[other]=null;if(!fs[other]&&fs[other]!==r.id)x.slot=other;setF(x);}};}),
       fsPoolEmpty:!pool.length,fsSlotHint:fs.slot==='body'?'正在选择 Body':'正在选择 Face',
-      fsTarget:body?'结果将存入 Body 所在资源包「'+body.packName+'」':'结果将存入 Body 所在的资源包',
+      fsTarget:body?'结果将存入所选资源包':'未选 Body 时默认存入 Body 所在资源包',
+      fsOutPack:fs.outPack||(body?body.packId:''),fsOutOpts:[...(body?[]:[{v:'',l:'默认 · Body 所在资源包'}]),...s.packs.map(p=>({v:p.id,l:p.name+(body&&p.id===body.packId?'（Body 所在）':'')}))],onFsOutPack:e=>setF({outPack:e.target.value||null}),
       fsWf:this.wf('faceswap'),fsInvalid:!face||!body,fsSize:fsSz.comfySize,openFsSize:fsSz.openImgSize,
       swapFs:()=>setF({face:fs.body,body:fs.face}),
-      submitFs:()=>{if(!face||!body)return;const base=body.name.replace(/\.[^.]+$/,'');this.addRes(body.packId,R('r'+(++uid),'image','FaceSwap_'+base+'.png','comfy',{wf:'FaceSwap · '+this.wf('faceswap'),prompt:'Face：'+face.name+' → Body：'+body.name,size:fsSz._sizeLabel||body.size,status:'generating',progress:0}));
-        this.setState({modal:null,fs:null});this.toast('FaceSwap 已加入队列 · 存入「'+body.packName+'」');}
+      submitFs:()=>{if(!face||!body)return;const outId=(fs.outPack&&s.packs.some(p=>p.id===fs.outPack))?fs.outPack:body.packId;const outName=(s.packs.find(p=>p.id===outId)||{}).name;const base=body.name.replace(/\.[^.]+$/,'');this.addRes(outId,R('r'+(++uid),'image','FaceSwap_'+base+'.png','comfy',{wf:'FaceSwap · '+this.wf('faceswap'),prompt:'Face：'+face.name+' → Body：'+body.name,size:fsSz._sizeLabel||body.size,status:'generating',progress:0}));
+        this.setState({modal:null,fs:null});this.toast('FaceSwap 已加入队列 · 存入「'+outName+'」');}
     };
   }
   settingsVals(){

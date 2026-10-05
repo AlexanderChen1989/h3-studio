@@ -191,12 +191,14 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
 export const FaceSwapSchema = z.object({
   faceId: z.string(),
   bodyId: z.string(),
+  /** 存入资源包; defaults to the Body's pack. */
+  packId: z.string().nullish(),
   size: ImageSizeSpecSchema.default({ mode: "preset", ratio: "src", mp: 2 }),
   seed: z.number().int().min(1).max(2 ** 31 - 8).optional(),
 });
 export type FaceSwapInput = z.input<typeof FaceSwapSchema>;
 
-/** 功能 · FaceSwap (headswap.json): Face's head onto Body; the result is a new image in Body's pack. */
+/** 功能 · FaceSwap (headswap.json): Face's head onto Body; the result is a new image in the chosen pack (default: Body's). */
 export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = comfyClient()): Promise<Resource> {
   const input = FaceSwapSchema.parse(raw);
   const settings = repo.getSettings();
@@ -205,8 +207,8 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
   const face = ready(input.faceId, "Face 图片");
   const body = ready(input.bodyId, "Body 图片");
   if (face.type !== "image" || body.type !== "image") throw new UserError("Face / Body 必须是图片");
-  const pack = repo.getPack(body.packId);
-  if (!pack) throw new UserError("Body 所在资源包不存在", 404);
+  const pack = repo.getPack(input.packId || body.packId);
+  if (!pack) throw new UserError("资源包不存在", 404);
   const dims = build(() => imageSize(input.size, body.width && body.height ? { width: body.width, height: body.height } : undefined));
   const recipe = recipeFor(settings, "faceswap");
   const label = `FaceSwap · ${recipe.short}`;

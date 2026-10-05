@@ -21,6 +21,7 @@ export function FaceSwapDialog() {
   const { state, close, run } = useWb();
   const [picks, setPicks] = useState<FsPicks>({ face: null, body: null, slot: "face" });
   const [packF, setPackF] = useState("all");
+  const [outPack, setOutPack] = useState<string | null>(null);
   const [size, setSize] = useState<ImageSizeSpec>({ mode: "preset", ratio: "src", mp: 2 });
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -34,10 +35,12 @@ export function FaceSwapDialog() {
   try { const d = imageSize(size, src); dims = `${d.width}×${d.height}`; } catch { /* needs a Body */ }
   const [sa, sb] = size.mode === "custom" ? [size.cw, size.ch] : size.ratio === "src" ? (src ? [src.width, src.height] : [1, 1]) : size.ratio.split(":").map(Number);
   const sw = Math.round(sa >= sb ? 16 : (16 * sa) / sb), sh = Math.round(sa >= sb ? (16 * sb) / sa : 16);
+  // A chosen pack that has since been deleted falls back to Body's pack.
+  const outId = outPack && state.packs.some((p) => p.id === outPack) ? outPack : body?.packId;
   const submit = async () => {
-    if (!chosen.face || !body) return;
+    if (!chosen.face || !body || !outId) return;
     setBusy(true);
-    const out = await run(api.post("/api/tools/faceswap", { faceId: chosen.face.id, bodyId: body.id, size }), `FaceSwap 已加入队列 · 存入「${packName(body.packId)}」`);
+    const out = await run(api.post("/api/tools/faceswap", { faceId: chosen.face.id, bodyId: body.id, packId: outId, size }), `FaceSwap 已加入队列 · 存入「${packName(outId)}」`);
     setBusy(false);
     if (out) close();
   };
@@ -101,8 +104,14 @@ export function FaceSwapDialog() {
               <span>{sizeLabel(size, BODY_SRC.label)}</span><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{dims}</span><Icon name="edit" size={13} />
             </button>
           </div>
+          <div className="field"><label>存入资源包</label>
+            <select className="input" value={outPack ?? body?.packId ?? ""} onChange={(e) => setOutPack(e.target.value || null)}>
+              {!body && <option value="">默认 · Body 所在资源包</option>}
+              {state.packs.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === body?.packId ? "（Body 所在）" : ""}</option>)}
+            </select>
+          </div>
           <div style={{ padding: "10px 12px", borderRadius: 8, background: "var(--color-neutral-100)", fontSize: 12, lineHeight: 1.6, color: "var(--color-neutral-800)" }}>
-            {body ? `结果将存入 Body 所在资源包「${packName(body.packId)}」` : "结果将存入 Body 所在的资源包"}，作为一张新图片。
+            {body ? "结果将存入所选资源包" : "未选 Body 时默认存入 Body 所在资源包"}，作为一张新图片。
           </div>
           <div style={{ marginTop: "auto", display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <button className="btn btn-secondary" onClick={close}>取消</button>
