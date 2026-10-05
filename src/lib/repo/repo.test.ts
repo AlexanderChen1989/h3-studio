@@ -10,7 +10,7 @@ describe("repositories", () => {
     expect(pack.name).toBe("未命名资源包");
     const img = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "a.png", status: "ready", file: "files/uploads/a.png" });
     const vid = repo.createResource({ packId: pack.id, type: "video", source: "upload", name: "b.mp4", status: "ready" });
-    const video = repo.createVideo({ name: "未命名视频", ratio: "16:9", res: "768P" });
+    const video = repo.createVideo({ name: "未命名视频", ratio: "16:9", res: "720P" });
     const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "turbo", durationSec: 5 });
     repo.updateSegment(seg.id, { refs: [img.id, vid.id], firstRes: img.id });
     repo.deleteResource(img.id);
@@ -21,7 +21,7 @@ describe("repositories", () => {
   });
 
   it("orders segments and names them sequentially", () => {
-    const video = repo.createVideo({ name: "v", ratio: "9:16", res: "2K" });
+    const video = repo.createVideo({ name: "v", ratio: "9:16", res: "0.60MP" });
     const a = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 5 });
     const b = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 8 });
     expect([a.name, b.name]).toEqual(["片段 1", "片段 2"]);
@@ -30,7 +30,7 @@ describe("repositories", () => {
 
   it("links packs to videos and cascades deletes", () => {
     const p = repo.createPack("城市夜景");
-    const v = repo.createVideo({ name: "预告", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "预告", ratio: "16:9", res: "720P" });
     repo.updateVideo(v.id, { packIds: [p.id] });
     expect(repo.getVideo(v.id)!.packIds).toEqual([p.id]);
     repo.deletePack(p.id);
@@ -41,12 +41,12 @@ describe("repositories", () => {
   });
 
   it("tracks active jobs and looks them up by prompt id", () => {
-    const job = repo.createJob({ kind: "segment", targetId: "sg_x", promptId: "p-1", status: "queued", samplerNode: "sample", workflowName: "wf", label: "01 x", whereLabel: "v", remoteInputs: ["h3v_a.png"], meta: { genDims: "1344×768" } });
+    const job = repo.createJob({ kind: "segment", targetId: "sg_x", promptId: "p-1", status: "queued", samplerNode: "sample", workflowName: "wf", label: "01 x", whereLabel: "v", remoteInputs: ["h3v_a.png"], meta: { genDims: "1280×720" } });
     expect(repo.getJobByPromptId("p-1")!.id).toBe(job.id);
     expect(repo.listActiveJobs()).toHaveLength(1);
     repo.updateJob(job.id, { status: "success", progress: 100 });
     expect(repo.listActiveJobs()).toHaveLength(0);
-    expect(repo.getJob(job.id)!.meta.genDims).toBe("1344×768");
+    expect(repo.getJob(job.id)!.meta.genDims).toBe("1280×720");
   });
 
   it("counts voice uses", () => {

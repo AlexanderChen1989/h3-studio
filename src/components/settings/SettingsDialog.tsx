@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { RATIOS, type Ratio, type Res } from "@/lib/dims";
+import { DEFAULT_RES, isPresetRes, RATIOS, RES_PRESETS, type Ratio } from "@/lib/dims";
 import { MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import type { LlmModel, Settings } from "@/lib/types";
 import { api } from "../api";
@@ -35,7 +35,7 @@ export function SettingsDialog() {
     const r = await run(api.post<{ ok: boolean; latencyMs?: number; error?: string }>("/api/settings/test-comfy", { url: d.comfyUrl }));
     if (r) toast(r.ok ? `连接成功 · ${d.comfyUrl} · 延迟 ${r.latencyMs}ms` : `连接失败：${r.error}`);
   };
-  const reset = () => set({ defRatio: "16:9", defRes: "768P", defMode: "text", defDur: 5, defVideoModel: "turbo", autoUseRw: true, ttsSpeed: 1, comfyUrl: "http://100.64.0.16:8288" });
+  const reset = () => set({ defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "turbo", autoUseRw: true, ttsSpeed: 1, comfyUrl: "http://100.64.0.16:8288" });
   const save = async () => {
     setSaving(true);
     const out = await run(api.put("/api/settings", d), "设置已保存");
@@ -65,7 +65,7 @@ export function SettingsDialog() {
                   <div className="field"><label>画幅</label>
                     <select className="input" value={d.defRatio} onChange={(e) => set({ defRatio: e.target.value as Ratio })} style={{ width: 120 }}>{RATIOS.map((r) => <option key={r.r} value={r.r}>{r.r}</option>)}</select>
                   </div>
-                  <div className="field"><label>分辨率</label><Seg<Res> value={d.defRes} onChange={(defRes) => set({ defRes })} options={[{ value: "768P", label: "768P" }, { value: "2K", label: "2K" }]} /></div>
+                  <div className="field"><label>分辨率</label><Seg<string> value={isPresetRes(d.defRes) ? d.defRes : DEFAULT_RES} onChange={(defRes) => set({ defRes })} options={RES_PRESETS.map((o) => ({ value: o.v, label: o.v }))} /></div>
                 </div>
               </section>
               <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>

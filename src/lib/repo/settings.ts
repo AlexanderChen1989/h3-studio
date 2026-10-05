@@ -3,17 +3,17 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../db";
 import { settings } from "../db/schema";
-import { RATIOS } from "../dims";
+import { DEFAULT_RES, isRes, RATIOS } from "../dims";
 import type { Settings } from "../types";
 
 export const DEFAULT_SETTINGS = (): Settings => ({
-  defRatio: "16:9", defRes: "768P", defMode: "text", defDur: 5, defVideoModel: "turbo",
+  defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "turbo",
   rwModel: "", autoUseRw: true, ttsSpeed: 1, comfyUrl: process.env.COMFY_URL || "http://100.64.0.16:8288", models: [],
 });
 
 export const SettingsSchema = z.object({
   defRatio: z.enum(RATIOS.map((r) => r.r) as [string, ...string[]]),
-  defRes: z.enum(["768P", "2K"]),
+  defRes: z.string().refine(isRes, "默认分辨率无效"),
   defMode: z.enum(["text", "frames", "ref"]),
   defDur: z.number().int().min(5).max(15),
   defVideoModel: z.enum(["standard", "turbo", "fast"]),
@@ -34,7 +34,10 @@ function write(key: string, value: unknown): void {
 
 export function getSettings(): Settings {
   const stored = read<Partial<Settings>>("app");
-  if (stored) return { ...DEFAULT_SETTINGS(), ...stored };
+  if (stored) {
+    const s = { ...DEFAULT_SETTINGS(), ...stored };
+    return isRes(s.defRes) ? s : { ...s, defRes: DEFAULT_RES }; // values from the old 768P/2K scheme
+  }
   const s = DEFAULT_SETTINGS();
   const { LLM_BASE_URL: endpoint, LLM_MODEL: name, LLM_API_KEY: key } = process.env;
   if (endpoint && name && key) {

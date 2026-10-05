@@ -49,10 +49,18 @@ describe("buildSegmentGraph", () => {
     expect(wf.guider.inputs.model).toEqual(["shift", 0]);
   });
 
-  it("2K inserts RTX VSR between decode and CreateVideo", () => {
-    const { workflow: wf } = buildSegmentGraph({ ...base, upscaleTo: { width: 2560, height: 1440 } });
-    expect(wf.rtx.inputs).toMatchObject({ images: ["decode", 0], resize_type: "target dimensions", "resize_type.width": 2560, "resize_type.height": 1440, quality: "ULTRA" });
-    expect(wf.video.inputs.images).toEqual(["rtx", 0]);
+  it("crops the 32-aligned generation back to the exact output size", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, width: 1280, height: 736, outputSize: { width: 1280, height: 720 } });
+    expect(wf.condition.inputs).toMatchObject({ width: 1280, height: 736 });
+    expect(wf.outFit.inputs).toMatchObject({ image: ["decode", 0], width: 1280, height: 720, crop: "center" });
+    expect(wf.video.inputs.images).toEqual(["outFit", 0]);
+    expect(classes(wf)).not.toContain("RTXVideoSuperResolution");
+  });
+
+  it("skips the crop when generation already matches the output size", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, outputSize: { width: 1344, height: 768 } });
+    expect(wf.outFit).toBeUndefined();
+    expect(wf.video.inputs.images).toEqual(["decode", 0]);
   });
 
   it("validates inputs", () => {
@@ -61,6 +69,7 @@ describe("buildSegmentGraph", () => {
     expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: [], videos: [], audios: [] } })).toThrow("至少");
     expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["1", "2", "3", "4", "5", "6", "7"], videos: [], audios: [] } })).toThrow("6");
     expect(() => buildSegmentGraph({ ...base, durationSec: 16 })).toThrow("5–15");
+    expect(() => buildSegmentGraph({ ...base, width: 1280, height: 720 })).toThrow("32");
     expect(buildSegmentGraph({ ...base, mode: "ref", prompt: "", refs: { images: ["a.png"], videos: [], audios: [] } }).samplerNode).toBe("sample");
   });
 });

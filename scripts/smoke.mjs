@@ -1,11 +1,11 @@
 // Live smoke test against a running app (pnpm dev / pnpm start) and its ComfyUI.
-// Usage: node scripts/smoke.mjs   (H3V_URL overrides http://localhost:3100)
+// Usage: node scripts/smoke.mjs   (H3V_URL overrides http://127.0.0.1:3100)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const BASE = process.env.H3V_URL ?? "http://localhost:3100";
+const BASE = process.env.H3V_URL ?? "http://127.0.0.1:3100";
 const DATA = process.env.H3V_DATA_DIR ?? path.join(process.cwd(), "data");
 
 async function call(method, p, body) {
@@ -51,13 +51,13 @@ const audio = await waitFor(ready("resources", tts.id, "tts"), "tts");
 console.log(`    ok ${audio.durationSec?.toFixed(1)} s`);
 
 const cases = [
-  { tag: "3/4", res: "768P", mode: "text", model: "fast", expect: "1344×768" },
-  { tag: "4/4", res: "2K", mode: "frames", model: "turbo", expect: "2560×1440" },
+  { tag: "3/4", res: "720P", ratio: "16:9", mode: "text", model: "fast", expect: "1280×720" },
+  { tag: "4/4", res: "0.40MP", ratio: "9:16", mode: "frames", model: "turbo", expect: "472×840" },
 ];
 for (const c of cases) {
   console.log(`${c.tag} H3 ${c.mode} · ${c.model} · ${c.res} …`);
   const { video, segment } = await call("POST", "/api/videos");
-  await call("PATCH", `/api/videos/${video.id}`, { name: `冒烟 ${c.mode} ${c.res}`, res: c.res, packIds: [pack.id] });
+  await call("PATCH", `/api/videos/${video.id}`, { name: `冒烟 ${c.mode} ${c.res}`, ratio: c.ratio, res: c.res, packIds: [pack.id] });
   await call("PATCH", `/api/segments/${segment.id}`, { mode: c.mode, model: c.model, durationSec: 5, prompt: "镜头缓慢推进，雨夜霓虹街口，路面反光", ...(c.mode === "frames" ? { firstRes: img.id } : {}) });
   await call("POST", `/api/segments/${segment.id}/generate`);
   const done = await waitFor(ready("segments", segment.id, "segment"), "segment");
@@ -66,7 +66,7 @@ for (const c of cases) {
   const dims = `${v.width}×${v.height}`;
   if (dims !== c.expect) throw new Error(`expected ${c.expect}, got ${dims}`);
   console.log(`    ok ${dims} · ${Number(info.format.duration).toFixed(2)} s · audio: ${info.streams.some((x) => x.codec_type === "audio")}`);
-  if (c.res === "768P") {
+  if (c.res === "720P") {
     const { export: run } = await call("POST", `/api/videos/${video.id}/export`, { segmentIds: [segment.id], transition: "none" });
     const ex = await waitFor((s) => { const e = s.exports.find((x) => x.id === run.id); if (e?.status === "failed") throw new Error(e.error); return e?.status === "done" && e; }, "export", 120_000);
     console.log(`    export ok → data/${ex.file}`);

@@ -9,6 +9,7 @@ describe("settings", () => {
   it("returns defaults", () => {
     const s = getSettings();
     expect(s.defRatio).toBe("16:9");
+    expect(s.defRes).toBe("720P");
     expect(s.defVideoModel).toBe("turbo");
     expect(s.comfyUrl).toMatch(/^http/);
     expect(s.models).toEqual([]);
@@ -27,6 +28,12 @@ describe("settings", () => {
     const s = getSettings();
     expect(s.models[0].key).toBe("sk-abcdef8f2a");
     expect(s.ttsSpeed).toBe(1.2);
+  });
+  it("maps defaults saved under the old 768P/2K scheme to 720P", async () => {
+    const { getDb } = await import("../db");
+    const { settings } = await import("../db/schema");
+    getDb().insert(settings).values({ key: "app", value: { defRes: "768P", defRatio: "9:16" } }).run();
+    expect(getSettings()).toMatchObject({ defRes: "720P", defRatio: "9:16" });
   });
   it("keeps a stable ComfyUI client id", () => {
     expect(getClientId()).toMatch(/^h3v-/);

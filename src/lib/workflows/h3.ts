@@ -2,18 +2,19 @@ import { h3Length } from "../dims";
 import type { SegmentMode, VideoModel } from "../labels";
 import { H3 } from "./models";
 import { addReferenceInputs, checkRefs, refPrefix, type RefInputs } from "./reference-inputs";
-import { addRtxUpscale } from "./rtx";
 import type { Graph, Link, Workflow } from "./types";
 
 export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
   width: number; height: number; durationSec: number; seed: number; outputPrefix: string;
   first?: string; last?: string; refs?: RefInputs;
-  upscaleTo?: { width: number; height: number };
+  /** Exact delivery size (multiples of 8); the 32-aligned canvas is center-cropped to it after decode. */
+  outputSize?: { width: number; height: number };
 };
 
 function validate(a: SegmentGraphArgs): void {
   if (!Number.isInteger(a.durationSec) || a.durationSec < 5 || a.durationSec > 15) throw new Error("时长须为 5–15 秒的整数");
+  if (a.width % 32 || a.height % 32) throw new Error("H3 生成尺寸须为 32 的倍数");
   if (a.mode === "text" && !a.prompt.trim()) throw new Error("请先填写提示词");
   if (a.mode === "frames" && !a.first) throw new Error("首尾帧模式需要首帧图片");
   if (a.mode === "ref") checkRefs(a.refs ?? { images: [], videos: [], audios: [] });
@@ -88,6 +89,10 @@ function buildFast(a: SegmentGraphArgs): Workflow {
 export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   validate(a);
   const workflow = a.model === "fast" ? buildFast(a) : buildStandardOrTurbo(a);
-  if (a.upscaleTo) addRtxUpscale(workflow, "decode", "video", a.upscaleTo);
+  const out = a.outputSize;
+  if (out && (out.width !== a.width || out.height !== a.height)) {
+    workflow.outFit = { class_type: "ImageScale", inputs: { image: ["decode", 0], width: out.width, height: out.height, upscale_method: "bilinear", crop: "center" } };
+    workflow.video.inputs.images = ["outFit", 0];
+  }
   return { workflow, samplerNode: "sample" };
 }

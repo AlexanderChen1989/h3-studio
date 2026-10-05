@@ -7,22 +7,51 @@ export const RATIOS = [
   { r: "9:16", hint: "全屏竖屏" },
 ] as const;
 export type Ratio = (typeof RATIOS)[number]["r"];
-export type Res = "768P" | "2K";
+/** A preset ("360P" | "480P" | "720P") or a custom pixel budget like "0.60MP" (0.1–0.98). */
+export type Res = string;
 export type Dims = { width: number; height: number };
 
-const TABLE: Record<Res, Record<Ratio, [number, number]>> = {
-  "768P": { "21:9": [1792, 768], "16:9": [1344, 768], "4:3": [1024, 768], "1:1": [768, 768], "3:4": [768, 1024], "9:16": [768, 1344] },
-  "2K": { "21:9": [2976, 1248], "16:9": [2560, 1440], "4:3": [1920, 1440], "1:1": [1440, 1440], "3:4": [1440, 1920], "9:16": [1440, 2560] },
-};
+export const RES_PRESETS = [
+  { v: "360P", mp: 0.2304, hint: "预览" },
+  { v: "480P", mp: 0.4096, hint: "标清" },
+  { v: "720P", mp: 0.9216, hint: "高清" },
+] as const;
+export const MP_MIN = 0.1;
+export const MP_MAX = 0.98;
+export const DEFAULT_RES = "720P";
 
 export const isRatio = (v: unknown): v is Ratio => typeof v === "string" && RATIOS.some((o) => o.r === v);
-export const isRes = (v: unknown): v is Res => v === "768P" || v === "2K";
-
-export function videoDims(ratio: Ratio, res: Res): Dims {
-  const [width, height] = TABLE[res][ratio];
-  return { width, height };
+export const isPresetRes = (v: unknown): boolean => RES_PRESETS.some((o) => o.v === v);
+export function isRes(v: unknown): v is Res {
+  if (isPresetRes(v)) return true;
+  if (typeof v !== "string" || !/^\d(\.\d{1,2})?MP$/.test(v)) return false;
+  const n = parseFloat(v);
+  return n >= MP_MIN && n <= MP_MAX;
 }
-export const genDims = (ratio: Ratio): Dims => videoDims(ratio, "768P");
+export const customRes = (mp: number): Res => `${Math.min(MP_MAX, Math.max(MP_MIN, Math.round(mp * 100) / 100)).toFixed(2)}MP`;
+export function mpOf(res: Res): number {
+  const p = RES_PRESETS.find((o) => o.v === res);
+  return p ? p.mp : isRes(res) ? parseFloat(res) : RES_PRESETS[2].mp;
+}
+
+/** Output size, exactly as the design computes it: width from the pixel budget, both sides multiples of 8, ≤ 0.98 MP. */
+export function videoDims(ratio: Ratio, res: Res): Dims {
+  const [a, b] = ratio.split(":").map(Number);
+  const cap = MP_MAX * 1e6;
+  let w = Math.round(Math.sqrt((mpOf(res) * 1e6 * a) / b) / 8) * 8;
+  let h = Math.round((w * b) / a / 8) * 8;
+  while (w * h > cap) {
+    if (w >= h) w -= 8;
+    else h -= 8;
+  }
+  return { width: Math.max(8, w), height: Math.max(8, h) };
+}
+/** H3 floors its canvas to multiples of 32, so generate at the next grid size up and crop back to videoDims. */
+export function genDims(ratio: Ratio, res: Res): Dims {
+  const d = videoDims(ratio, res);
+  const up = (n: number) => Math.ceil(n / 32) * 32;
+  return { width: up(d.width), height: up(d.height) };
+}
 export const dimsLabel = (d: Dims): string => `${d.width}×${d.height}`;
 
 /** MiniMax H3 needs 17k+5 frames; snap the 24 fps duration upward. */

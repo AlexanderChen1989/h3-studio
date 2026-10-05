@@ -15,9 +15,9 @@ beforeEach(() => { fake = new FakeComfy(); setComfyClientFactory(() => fake.asCl
 afterEach(() => vi.useRealTimers());
 
 function segmentJob(promptId = "p1") {
-  const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "768P" });
+  const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
   const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
-  const job = repo.createJob({ kind: "segment", targetId: s.id, promptId, status: "queued", samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: v.name, remoteInputs: ["h3v_x_first.png"], meta: { genRatio: "16:9", genRes: "768P", genDims: "1344×768" } });
+  const job = repo.createJob({ kind: "segment", targetId: s.id, promptId, status: "queued", samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: v.name, remoteInputs: ["h3v_x_first.png"], meta: { genRatio: "16:9", genRes: "720P", genDims: "1280×720" } });
   repo.updateSegment(s.id, { status: "running", jobId: job.id });
   return { v, s, job };
 }
@@ -30,10 +30,10 @@ describe("tracker", () => {
     expect(repo.getJob(job.id)).toMatchObject({ status: "running", progress: 47.5 });
     handleMessage({ type: "progress", data: { prompt_id: "p1", node: "other", value: 1, max: 1 } });
     expect(repo.getJob(job.id)!.progress).toBe(47.5);
-    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1344x768" }));
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1280x720" }));
     await settle(job.id);
     const seg = repo.getSegment(s.id)!;
-    expect(seg).toMatchObject({ status: "done", genDims: "1344×768", genRatio: "16:9", error: null });
+    expect(seg).toMatchObject({ status: "done", genDims: "1280×720", genRatio: "16:9", error: null });
     expect(fs.existsSync(dataPath(seg.outputFile!))).toBe(true);
     expect(fs.existsSync(dataPath(seg.thumb!))).toBe(true);
     expect(repo.getJob(job.id)).toMatchObject({ status: "success", progress: 100 });
@@ -73,7 +73,7 @@ describe("tracker", () => {
 
   it("cancel keeps a previous take, stale finalize does not overwrite", async () => {
     const { s, job } = segmentJob();
-    repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1344×768" });
+    repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1280×720" });
     await cancelJob(job.id);
     expect(fake.calls.map((c) => c.method)).toEqual(expect.arrayContaining(["deletePending"]));
     expect(repo.getJob(job.id)!.status).toBe("cancelled");
@@ -161,10 +161,10 @@ describe("tracker — review fixes", () => {
 
   it("I6: a failed re-roll keeps the previous take playable", async () => {
     const { s, job } = segmentJob();
-    repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1344×768" });
-    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "RTXVideoSuperResolution", exception_message: "CUDA out of memory" } });
+    repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1280×720" });
+    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
     await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
-    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", outputFile: "files/segments/old.mp4", error: "RTXVideoSuperResolution CUDA out of memory" });
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", outputFile: "files/segments/old.mp4", error: "VAEDecode CUDA out of memory" });
   });
 
   it("M2: cancel interrupts a job ComfyUI is running even if the DB still says queued, deleting pending first", async () => {

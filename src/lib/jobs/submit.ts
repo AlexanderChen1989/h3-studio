@@ -106,13 +106,13 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
     await up.discard();
     throw e;
   }
-  const gen = genDims(video.ratio);
+  const gen = genDims(video.ratio, video.res);
   const final = videoDims(video.ratio, video.res);
   const seed = randomSeed();
   const graph = build(() => buildSegmentGraph({
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-    upscaleTo: video.res === "2K" ? final : undefined,
+    outputSize: final,
   }));
   const promptId = await queue(client, up, graph);
   const idx = repo.listSegmentsForVideo(video.id).findIndex((s) => s.id === seg.id) + 1;

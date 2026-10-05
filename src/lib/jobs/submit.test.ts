@@ -22,16 +22,16 @@ describe("submitSegment", () => {
   it("uploads job-unique inputs, maps @n tags and marks the segment running", async () => {
     const p = repo.createPack();
     const a = image(p.id);
-    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "2K" });
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 撑伞" });
     const j1 = await submitSegment(s.id);
     expect(repo.getSegment(s.id)).toMatchObject({ status: "running", jobId: j1.id });
-    expect(j1).toMatchObject({ kind: "segment", status: "queued", label: "01 片段 1", whereLabel: "雨夜", meta: { genRatio: "16:9", genRes: "2K", genDims: "2560×1440" } });
+    expect(j1).toMatchObject({ kind: "segment", status: "queued", label: "01 片段 1", whereLabel: "雨夜", meta: { genRatio: "16:9", genRes: "720P", genDims: "1280×720" } });
     const wf = fake.queued[0].workflow;
     expect(String(wf.condition.inputs.prompt)).toContain("<Picture 1> 撑伞");
-    expect(wf.condition.inputs).toMatchObject({ width: 1344, height: 768 });
-    expect(wf.rtx.inputs["resize_type.width"]).toBe(2560);
+    expect(wf.condition.inputs).toMatchObject({ width: 1280, height: 736 });
+    expect(wf.outFit.inputs).toMatchObject({ width: 1280, height: 720, crop: "center" });
     await expect(submitSegment(s.id)).rejects.toThrow("正在生成");
 
     const s2 = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });
@@ -43,12 +43,12 @@ describe("submitSegment", () => {
   });
 
   it("uses the rewrite when selected and validates prerequisites", async () => {
-    const v = repo.createVideo({ name: "v", ratio: "9:16", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "9:16", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 8 });
     await expect(submitSegment(s.id)).rejects.toThrow("提示词");
     repo.updateSegment(s.id, { prompt: "原始", rewrite: { text: "改写后的提示词", model: "m", meta: "", warnings: [], use: "rw" } });
     await submitSegment(s.id);
-    expect(fake.queued[0].workflow.condition.inputs).toMatchObject({ prompt: "改写后的提示词", width: 768, height: 1344, length: 192 });
+    expect(fake.queued[0].workflow.condition.inputs).toMatchObject({ prompt: "改写后的提示词", width: 736, height: 1280, length: 192 });
     const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
     await expect(submitSegment(f.id)).rejects.toThrow("首帧");
   });
@@ -56,7 +56,7 @@ describe("submitSegment", () => {
   it("rolls back and cleans uploads when ComfyUI rejects the prompt", async () => {
     const p = repo.createPack();
     const a = image(p.id);
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
     fake.queuePrompt = async () => { throw new Error("ComfyUI 拒绝任务：bad"); };
@@ -104,7 +104,7 @@ describe("submitSegment — review fixes", () => {
   it("I3: concurrent submits of one segment queue a single job", async () => {
     const p = repo.createPack();
     const a = image(p.id);
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
     const results = await Promise.allSettled([submitSegment(s.id), submitSegment(s.id)]);

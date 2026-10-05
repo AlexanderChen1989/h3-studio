@@ -41,7 +41,7 @@ describe("API", () => {
 
   it("creates videos from settings defaults with a first segment", async () => {
     const v = (await call(videos.POST, { body: {} })).body.video;
-    expect(v).toMatchObject({ name: "未命名视频", ratio: "16:9", res: "768P", packIds: [] });
+    expect(v).toMatchObject({ name: "未命名视频", ratio: "16:9", res: "720P", packIds: [] });
     const segs = repo.listSegmentsForVideo(v.id);
     expect(segs.map((s) => [s.name, s.mode, s.model, s.durationSec])).toEqual([["片段 1", "text", "turbo", 5]]);
     const s2 = (await call(videoSegs.POST, { params: { id: v.id } })).body.segment;
@@ -50,12 +50,12 @@ describe("API", () => {
     expect(bad.status).toBe(400);
     const ok = await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { prompt: "雨夜", mode: "frames", model: "fast" } });
     expect(ok.body.segment).toMatchObject({ prompt: "雨夜", mode: "frames", model: "fast" });
-    const linked = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { ratio: "9:16", res: "2K", packIds: [] } });
-    expect(linked.body.video).toMatchObject({ ratio: "9:16", res: "2K" });
+    const linked = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { ratio: "9:16", res: "0.60MP", packIds: [] } });
+    expect(linked.body.video).toMatchObject({ ratio: "9:16", res: "0.60MP" });
   });
 
   it("deleting a running segment cancels its ComfyUI job", async () => {
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     const job = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p1", status: "queued", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: "v", remoteInputs: [], meta: {} });
     repo.updateSegment(s.id, { status: "running", jobId: job.id });
@@ -72,7 +72,7 @@ describe("API", () => {
     repo.updateResource(r.id, { jobId: j.id });
     await call(resource.DELETE, { method: "DELETE", params: { id: r.id } });
     expect(repo.getResource(r.id)).toBeUndefined();
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     const j2 = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p2", status: "running", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: "v", remoteInputs: [], meta: {} });
     repo.updateSegment(s.id, { status: "running", jobId: j2.id });

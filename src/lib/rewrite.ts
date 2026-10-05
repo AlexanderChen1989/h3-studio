@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { genDims } from "./dims";
+import { videoDims } from "./dims";
 import { UserError } from "./http";
 import { chatJson } from "./llm";
 import { h3RefPrompt } from "./prompt-tags";
@@ -136,7 +136,7 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
   const video = repo.getVideo(seg.videoId)!;
   const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r) => !!r) : [];
   const describe = (r: { name: string; meta: { prompt?: string; text?: string } }) => ({ name: r.name, description: r.meta.prompt ?? r.meta.text ?? "" });
-  const gen = genDims(video.ratio);
+  const gen = videoDims(video.ratio, video.res);
   const first = seg.mode === "frames" && seg.firstRes ? repo.getResource(seg.firstRes) : undefined;
   const last = seg.mode === "frames" && seg.lastRes ? repo.getResource(seg.lastRes) : undefined;
   const audios = refs.filter((r) => r.type === "audio");

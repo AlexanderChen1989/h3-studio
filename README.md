@@ -15,7 +15,7 @@
 ```bash
 cp .env.example .env.local          # 可选：COMFY_URL、LLM_*（首次启动时写入一个改写模型）
 proxy mise exec -- pnpm install     # 联网安装走 proxy
-mise exec -- pnpm dev               # http://localhost:3100
+mise exec -- pnpm dev               # http://127.0.0.1:3100（只监听本机）
 # 或
 mise exec -- pnpm build && mise exec -- pnpm start
 ```
@@ -27,7 +27,7 @@ mise exec -- pnpm build && mise exec -- pnpm start
 ```bash
 mise exec -- pnpm test        # vitest：工作流构建、任务跟踪、接口、导出、视图模型
 mise exec -- pnpm typecheck
-mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可用（Qwen 图片、TTS、H3 768P Fast、H3 2K Turbo + 导出）
+mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可用（Qwen 图片、TTS、H3 720P Fast + 导出、H3 自定义 0.40MP Turbo）
 ```
 
 ## 数据
@@ -51,7 +51,8 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
 | 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频最多 6 个，`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>` | 同上（不加引用前缀） |
 
-- 生成始终用 768P 尺寸（16:9 = 1344×768）；视频设为 2K 时，在解码后接 `RTXVideoSuperResolution` 放大到 2K（16:9 = 2560×1440）。
+- 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
+- H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
 - AI 图片：Qwen Image 2.1（文生图 / 引用编辑 1–3 张，`@n` → `<imagen>`），最高 2.4 MP。
 - TTS：FishAudio S2 多说话人，`[角色] 台词` 对应音色；0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
 - 改写：OpenAI 兼容 `/chat/completions`，系统提示词移植自 `video-pipeline/web` 的 H3 改写规则。

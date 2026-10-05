@@ -21,7 +21,7 @@ rewrite, a live ComfyUI queue with cancel, and stitched MP4 export.
 | Scope | Everything in the design, delivered in one go |
 | Where it runs | Local Mac (`pnpm dev` / `pnpm start`), ComfyUI reached over Tailscale |
 | Video models | Three options: **MiniMax H3**（标准 20 步）/ **MiniMax H3 Turbo**（8 步 LoRA）/ **MiniMax H3 Fast**（4 步融合模型） |
-| 2K output | Generate at 768P dims, then `RTXVideoSuperResolution` (target dimensions) inside the same graph |
+| Output resolution (design update 2026-10-05) | 360P / 480P / 720P presets (0.2304 / 0.4096 / 0.9216 MP) or custom 0.10–0.98 MP; dims per the design formula (multiples of 8). Replaces 768P/2K; the RTX 2K path was removed |
 | Architecture | Next.js App Router monolith + SQLite + in-process ComfyUI job tracker |
 | Default new-segment model | MiniMax H3 Turbo (changeable in 全局设置) |
 
@@ -108,7 +108,7 @@ Timestamps are epoch ms.
   `meta`: `{workflow, prompt, seed, size, voiceIds, text, speed, error}`.
 - `voices(id, name, lang, ref_file, ref_text, duration_sec, peaks JSON, uses INT, created_at)`;
   alias = `name.split(' · ')[0].trim()`.
-- `videos(id, name, ratio, res 768P|2K, created_at)`; `video_packs(video_id, pack_id)`.
+- `videos(id, name, ratio, res 360P|480P|720P|<n>MP, created_at)`; `video_packs(video_id, pack_id)`.
 - `segments(id, video_id, position, name, mode text|frames|ref, model standard|turbo|fast,
   duration_sec, prompt, rewrite JSON {text, model, meta, use: orig|rw}, first_res, last_res,
   refs JSON [resId], status draft|running|done|failed, stopped INT, output_file, thumb,
@@ -160,7 +160,7 @@ Segment → `draft` + `stopped=1` (label「已终止」). Generating resource �
 ## 6. Workflows (`lib/workflows/`)
 
 Ported from `web` working tree: `buildClip` family in `src/lib/comfy/workflows.ts`, `fast.ts`,
-`video-upscale.ts` (not used — see 2K), `reference-inputs.ts`, `qwen-image.ts`, `buildDialogueTts`.
+`video-upscale.ts` (not used), `reference-inputs.ts`, `qwen-image.ts`, `buildDialogueTts`.
 Native attention (no `PatchFlashAttentionKJ`), as in the newest working-tree decision.
 
 Model files (on video-pc under `models/…/minimaxh3/`):
@@ -179,12 +179,12 @@ Model files (on video-pc under `models/…/minimaxh3/`):
 - standard: 20 steps, no LoRA; turbo: LoRA + 8 steps; both `res_multistep`, `simple` scheduler.
   Audio decoded from the sample (`VAEDecodeAudio`) and muxed by `CreateVideo` (24 fps).
 - Frame count: `miniMaxH3Length(d) = raw + ((5 - raw % 17 + 17) % 17)`, `raw = max(5, round(d·24))`.
-- **Dimensions** (`lib/dims.ts`, from the design's `H3_DIMS`):
-  768P — 21:9 1792×768, 16:9 1344×768, 4:3 1024×768, 1:1 768×768, 3:4 768×1024, 9:16 768×1344;
-  2K — 21:9 2976×1248, 16:9 2560×1440, 4:3 1920×1440, 1:1 1440×1440, 3:4 1440×1920, 9:16 1440×2560.
-  Generation always runs at the 768P dims of the video's ratio.
-- **2K** (`rtx.ts`): insert `RTXVideoSuperResolution {images: decode, resize_type:"target dimensions",
-  resize_type.width/height: 2K dims, quality:"ULTRA"}` between `VAEDecode` and `CreateVideo`.
+- **Dimensions** (`lib/dims.ts`, the design's `dimsWH`): `w = round(√(mp·10⁶·a/b)/8)·8`,
+  `h = round(w·b/a/8)·8`, then shrink the longer side by 8 until `w·h ≤ 0.98 MP`
+  (16:9 720P = 1280×720, 480P = 856×480, 360P = 640×360).
+- **32-pixel grid**: H3 floors width/height to multiples of 32 (verified: 640×360 in → 640×352 out), so
+  generation runs at each side rounded **up** to 32 and an `ImageScale {crop:"center"}` after `VAEDecode`
+  trims back to the exact output size.
 - **First/last frames**: every variant routes `LoadImage → ImageScale {width,height,
   upscale_method:"bilinear", crop:"center"}` so outputs exactly match the video dims.
 - **References**: ≤ 6 total, ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
@@ -260,18 +260,16 @@ All inputs validated with zod; errors return `{error}` with 400/404/409/503 and 
 
 ## 11. Testing
 
-- Unit (vitest): graph builders for every mode × model × 768P/2K (node wiring, model files, steps,
-  frame count, ImageScale, RTX insertion, ref limits); `dims`, image-size math, `@n` tag mapping, TTS
+- Unit (vitest): graph builders for every mode × model (node wiring, model files, steps,
+  frame count, ImageScale fit/crop, ref limits); `dims`, image-size math, `@n` tag mapping, TTS
   script parsing; rewrite validation; ffmpeg export argument builder; settings key masking.
 - API: route handlers against a temp SQLite + temp data dir, ComfyUI client mocked.
-- Live smoke (`scripts/smoke.mjs`, run once against video-pc): 5 s Fast t2v at 768P, 5 s Turbo
-  frames at 2K (RTX), Qwen t2i 1 MP, 1-line TTS — each downloaded and probed (5 s is the minimum segment length).
+- Live smoke (`scripts/smoke.mjs`, run once against video-pc): 5 s Fast t2v at 720P (+ export), 5 s Turbo
+  frames at custom 0.40 MP 9:16, Qwen t2i 1 MP, 1-line TTS — each downloaded and probed (5 s is the minimum segment length).
 - Browser pass of the main flow (create pack → upload → AI image → video → segment → generate →
   export) with screenshots.
 
 ## 12. Risks
 
-- RTX VSR at 2K with 362 frames may be heavy on VRAM; validated in the live smoke at short length,
-  long clips surface errors to the user rather than silently failing.
 - Next.js dev HMR can re-instantiate modules; the tracker lives on `globalThis` to stay singleton.
 - FishS2 first run may auto-download the model on video-pc (slow first TTS).

@@ -8,6 +8,13 @@
       "when": 1791191719094,
       "tag": "0000_same_longshot",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1791203598837,
+      "tag": "0001_res_presets",
+      "breakpoints": true
     }
   ]
 }

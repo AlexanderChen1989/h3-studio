@@ -14,7 +14,7 @@ function llmReturns(...contents: unknown[]) {
 }
 function setup(mode: "text" | "ref" = "text") {
   repo.saveSettings({ ...repo.getSettings(), models: [{ id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" }], rwModel: "DeepSeek-V3", autoUseRw: true });
-  const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+  const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
   const s = repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 });
   repo.updateSegment(s.id, { prompt: "雨夜城市航拍，镜头缓慢下压" });
   return s;
@@ -40,7 +40,7 @@ describe("rewriteSegment", () => {
   });
 
   it("requires a configured model", async () => {
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     await expect(rewriteSegment(s.id)).rejects.toThrow("模型管理");

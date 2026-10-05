@@ -41,14 +41,14 @@ describe("exportPlan", () => {
 
 describe("startExport", () => {
   it("validates segments and writes the stitched file", async () => {
-    const v = repo.createVideo({ name: "雨夜 追踪", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "雨夜 追踪", ratio: "16:9", res: "720P" });
     const mk = (name: string, genDims: string | null, status: "done" | "draft" = "done") => {
       const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
       const rel = `files/segments/${s.id}.mp4`;
-      if (status === "done") makeVideo(dataPath(rel), { seconds: 1, size: "1344x768" });
+      if (status === "done") makeVideo(dataPath(rel), { seconds: 1, size: "1280x720" });
       return repo.updateSegment(s.id, { name, status, outputFile: status === "done" ? rel : null, genDims })!;
     };
-    const s1 = mk("城市俯瞰", "1344×768"), s2 = mk("街口推进", "1344×768"), stale = mk("错尺寸", "768×1344"), draft = mk("草稿", null, "draft");
+    const s1 = mk("城市俯瞰", "1280×720"), s2 = mk("街口推进", "1280×720"), stale = mk("错尺寸", "768×1344"), draft = mk("草稿", null, "draft");
     await expect(startExport(v.id, [], "none")).rejects.toThrow("至少");
     await expect(startExport(v.id, [s1.id, stale.id], "none")).rejects.toThrow("不一致");
     await expect(startExport(v.id, [draft.id], "none")).rejects.toThrow("尚未完成");
@@ -56,7 +56,7 @@ describe("startExport", () => {
     expect(run.file).toMatch(/^exports\/雨夜追踪_\d{8}-\d{6}\.mp4$/);
     await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });
     const info = await probe(dataPath(run.file!));
-    expect(info).toMatchObject({ width: 1344, height: 768, hasAudio: true });
+    expect(info).toMatchObject({ width: 1280, height: 720, hasAudio: true });
     expect(info.durationSec!).toBeCloseTo(1.5, 0);
   });
 });
@@ -64,7 +64,7 @@ describe("startExport", () => {
 describe("export — review fixes", () => {
   it("I4: exports left running by a restart are marked failed and no longer block", async () => {
     const { recoverInterruptedExports } = await import("./export");
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     repo.createExport({ id: "ex_stuck", videoId: v.id, status: "running", progress: 40, file: "exports/x.mp4" });
     recoverInterruptedExports();
     expect(repo.getExport("ex_stuck")).toMatchObject({ status: "failed", error: "服务重启，导出中断" });
