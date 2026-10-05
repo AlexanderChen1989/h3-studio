@@ -32,7 +32,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isEdit = wf === "edit";
-  const visible = IMAGE_MODELS.filter((m) => m.v === "qwen" || featureOn(state.settings, m.v === "krea" ? "krea" : "kreaFree"));
+  const visible = IMAGE_MODELS.filter((m) => m.v === "qwen" || featureOn(state.settings, "krea"));
   const model: ImageModel = isEdit || !visible.some((m) => m.v === t2iModel) ? "qwen" : t2iModel;
   const pool = useMemo(() => {
     const imgs = state.resources.filter((r) => r.type === "image" && r.status === "ready");

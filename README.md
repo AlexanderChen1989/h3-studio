@@ -64,8 +64,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | | Dev · 开发（默认） | Prod · 生产 |
 |---|---|---|
 | Qwen 文生图 / 引用编辑 | 12 步（快速） | 25 步 |
-| Krea 2 Turbo | Realism LoRA（可换 TextFusion） | 同左 |
-| Krea 2 Turbo Free | `krea2/fineV5INT8FP8_v5FP8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，编码器 heretic | 同左（默认在 Prod 隐藏） |
+| Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/fineV5INT8FP8_v5FP8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`） | 同左 |
 | H3 标准 / Turbo 权重 | W6A8（16 GB，省显存） | INT8（21 GB） |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | 显示的模块 | 全部 | 隐藏 Krea 选项、工作流名称提示、ComfyUI 状态 |

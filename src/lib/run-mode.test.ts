@@ -4,7 +4,9 @@ import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMo
 describe("run mode", () => {
   it("every capability defaults to a real recipe in both modes", () => {
     for (const c of CAPS) for (const m of ["dev", "prod"] as const) expect(RECIPES[c.k].map((r) => r.id)).toContain(DEFAULT_WORKFLOWS[c.k][m]);
-    expect(FEATS.map((f) => f.k)).toEqual(["queue", "rewrite", "krea", "kreaFree", "wfHint", "comfyStatus"]);
+    expect(FEATS.map((f) => f.k)).toEqual(["queue", "rewrite", "krea", "wfHint", "comfyStatus"]);
+    expect(CAPS.map((c) => c.k)).not.toContain("img_t2i_krea_free");
+    expect(RECIPES.img_t2i_krea.map((r) => r.label)).toEqual(["Krea2 Turbo · Realism LoRA", "Krea2 Turbo · TextFusion LoRA", "Krea 2 Turbo Free"]);
   });
   it("dev uses the lighter variants, prod the standard ones", () => {
     const dev = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };

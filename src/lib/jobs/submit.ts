@@ -134,7 +134,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
 export const ImageGenSchema = z.object({
   packId: z.string(),
   workflow: z.enum(["t2i", "edit"]),
-  model: z.enum(["qwen", "krea", "krea_free"]).default("qwen"),
+  model: z.enum(["qwen", "krea"]).default("qwen"),
   refIds: z.array(z.string()).max(3, "最多选择 3 张参考图").default([]),
   prompt: z.string().trim().min(1, "请填写提示词").max(5000),
   count: z.union([z.literal(1), z.literal(2), z.literal(4)]),
@@ -143,7 +143,8 @@ export const ImageGenSchema = z.object({
 });
 export type ImageGenInput = z.input<typeof ImageGenSchema>;
 
-export async function submitImages(input: ImageGenInput, client: ComfyClient = comfyClient()): Promise<Resource[]> {
+export async function submitImages(raw: ImageGenInput, client: ComfyClient = comfyClient()): Promise<Resource[]> {
+  const input = ImageGenSchema.parse(raw);
   const pack = repo.getPack(input.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
   const refIds = input.refIds ?? [];
@@ -156,10 +157,8 @@ export async function submitImages(input: ImageGenInput, client: ComfyClient = c
   const seed0 = input.seed ?? randomSeed();
   const settings = repo.getSettings();
   const asked = input.model ?? "qwen";
-  const hidden = (asked === "krea" && !featureOn(settings, "krea")) || (asked === "krea_free" && !featureOn(settings, "kreaFree"));
-  const model = input.workflow === "edit" || hidden ? "qwen" : asked;
-  const cap = input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : model === "krea_free" ? "img_t2i_krea_free" : "img_t2i_qwen";
-  const recipe = recipeFor(settings, cap);
+  const model = input.workflow === "edit" || (asked === "krea" && !featureOn(settings, "krea")) ? "qwen" : asked;
+  const recipe = recipeFor(settings, input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : "img_t2i_qwen");
   const label = `${imageWorkflowLabel(input.workflow, model)} · ${recipe.short}`;
   const out: Resource[] = [];
   for (let i = 0; i < input.count; i++) {
@@ -173,7 +172,7 @@ export async function submitImages(input: ImageGenInput, client: ComfyClient = c
     try {
       const names: string[] = [];
       for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
-      const graph = build(() => model !== "qwen"
+      const graph = build(() => model === "krea"
         ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, unet: recipe.unet, lora: recipe.lora })
         : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names, steps: recipe.steps }));
       const promptId = await queue(client, up, graph);
