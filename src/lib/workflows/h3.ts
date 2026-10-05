@@ -50,9 +50,10 @@ function addCondition(wf: Workflow, a: SegmentGraphArgs, withRefPrefix: boolean)
   const length = h3Length(a.durationSec);
   if (a.mode === "ref") {
     const refs = a.refs!;
+    // "max" keeps refs up to a 2048 short edge (best identity fidelity, slower) instead of shrinking them to the canvas area.
     wf.condition = {
       class_type: "MiniMaxH3ReferenceToVideo",
-      inputs: { clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: (withRefPrefix ? refPrefix(refs) : "") + a.prompt, width: a.width, height: a.height, length, ref_image_size: "match" },
+      inputs: { clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: (withRefPrefix ? refPrefix(refs) : "") + a.prompt, width: a.width, height: a.height, length, ref_image_size: "max" },
     };
     addReferenceInputs(wf, "condition", refs);
     return;

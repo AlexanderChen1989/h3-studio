@@ -175,7 +175,7 @@ Model files (on video-pc under `models/…/minimaxh3/`):
 |---|---|---|
 | 文字 text | FL2VA + `MiniMaxH3ImageToVideo` (prompt only) | `buildFastVideo t2v` |
 | 首尾帧 frames | FL2VA + `MiniMaxH3ImageToVideo` with `first_frame` (required) / `last_frame` (optional) | `buildFastVideo i2v` |
-| 引用 ref | REF2VA + `MiniMaxH3ReferenceToVideo` (`ref_image_size:"match"`) + reference inputs | `buildFastVideo r2v` |
+| 引用 ref | REF2VA + `MiniMaxH3ReferenceToVideo` (`ref_image_size:"max"`: refs kept up to a 2048 short edge for identity fidelity) + reference inputs | `buildFastVideo r2v` |
 
 - standard: 20 steps, no LoRA; turbo: LoRA + 8 steps; both `res_multistep`, `simple` scheduler.
   Audio decoded from the sample (`VAEDecodeAudio`) and muxed by `CreateVideo` (24 fps).

@@ -110,3 +110,15 @@ describe("buildSegmentGraph — Fast · ErosMax beta4", () => {
     expect(buildSegmentGraph({ ...base, fastModel: eros }).workflow.unet.inputs.unet_name).toBe(H3.fl2va);
   });
 });
+
+describe("buildSegmentGraph — reference image size", () => {
+  it("sends refs at full size (ref_image_size max, ≤ 2048 short edge) for every model tier", () => {
+    const refs = { images: ["a.png"], videos: [], audios: [] };
+    for (const g of [
+      buildSegmentGraph({ ...base, mode: "ref", refs, model: "standard" }),
+      buildSegmentGraph({ ...base, mode: "ref", refs, model: "turbo" }),
+      buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast" }),
+      buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast", fastModel: { unet: H3.erosMax, attention: "pytorch attention" } }),
+    ]) expect(g.workflow.condition.inputs.ref_image_size).toBe("max");
+  });
+});

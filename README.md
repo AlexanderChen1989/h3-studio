@@ -49,7 +49,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 |---|---|---|
 | 文字 | FL2VA + `MiniMaxH3ImageToVideo`（仅提示词） | 同节点，fused 模型 + 4 个手动 sigma |
 | 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
-| 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频最多 6 个，`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>` | 同上（不加引用前缀） |
+| 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频最多 6 个（参考图用 `ref_image_size: max` 原尺寸送入，短边最长 2048，人物还原更好但更慢），`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>` | 同上（不加引用前缀） |
 
 - 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
