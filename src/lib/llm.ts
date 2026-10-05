@@ -1,0 +1,32 @@
+import type { LlmModel } from "./types";
+
+export type ChatMessage = { role: "system" | "user"; content: string };
+
+/** OpenAI-compatible JSON chat completion (ported from web's requestJson). */
+export async function chatJson(model: LlmModel, messages: ChatMessage[], opts: { temperature?: number; timeoutMs?: number; reasoningEffort?: "low" | "high" } = {}): Promise<unknown> {
+  const url = `${model.endpoint.replace(/\/+$/, "")}/chat/completions`;
+  const isZhipu = /open\.bigmodel\.cn/i.test(model.endpoint) || /^glm-/i.test(model.name);
+  let r: Response;
+  try {
+    r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${model.key}` },
+      body: JSON.stringify({
+        model: model.name, messages, temperature: opts.temperature ?? 0.3, response_format: { type: "json_object" },
+        ...(isZhipu ? { thinking: { type: "enabled", clear_thinking: false }, reasoning_effort: opts.reasoningEffort ?? "low" } : {}),
+      }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 90_000),
+    });
+  } catch (e) {
+    throw new Error(`无法连接改写模型 ${model.name}：${(e as Error).message}`);
+  }
+  if (!r.ok) throw new Error(`改写模型返回 ${r.status}：${(await r.text()).slice(0, 300)}`);
+  const payload = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+  const content = payload.choices?.[0]?.message?.content ?? "";
+  const cleaned = content.replace(/^```(?:json)?\n?/m, "").replace(/\n?```$/m, "").trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    throw new Error("改写模型返回的不是 JSON");
+  }
+}
