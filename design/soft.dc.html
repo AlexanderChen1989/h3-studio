@@ -127,7 +127,16 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <div class="card-title">{{ p.name }}</div>
                   <p class="card-body" style="margin-top:2px">{{ p.desc }}</p>
                 </div>
-                <div class="card-meta" style="justify-content:space-between"><span>{{ p.counts }}</span><span>关联 {{ p.videoCount }} 个视频</span></div>
+                <sc-if value="{{ p.idle }}" hint-placeholder-val="{{ true }}">
+                  <div class="card-meta" style="justify-content:space-between;align-items:center;gap:8px"><span>{{ p.counts }}</span><span style="display:flex;align-items:center;gap:6px">关联 {{ p.videoCount }} 个视频<button class="btn btn-ghost btn-icon" title="删除资源包" onClick="{{ p.askDel }}" style="width:26px;height:26px;color:var(--color-neutral-600)">{{ icons.trash }}</button></span></div>
+                </sc-if>
+                <sc-if value="{{ p.confirming }}">
+                  <div onClick="{{ p.stop }}" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--color-neutral-100);cursor:default">
+                    <span style="flex:1;min-width:140px;font-size:12px;line-height:1.5;color:var(--color-neutral-800)">{{ p.delMsg }}</span>
+                    <button class="btn btn-ghost" onClick="{{ p.cancelDel }}" style="font-size:12px;padding:4px 10px">取消</button>
+                    <button class="btn btn-primary" onClick="{{ p.doDel }}" style="font-size:12px;padding:4px 10px">{{ icons.trash }}删除</button>
+                  </div>
+                </sc-if>
               </div>
             </sc-for>
           </div>
@@ -556,7 +565,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(720px,100%);background:var(--color-bg)">
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-        <div style="display:flex;align-items:center;gap:var(--space-2)"><span class="dialog-title" style="flex:1">AI 生成图片</span><span class="tag tag-accent">Qwen Image 2.1 · ComfyUI</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="display:flex;align-items:center;gap:var(--space-2)"><span class="dialog-title" style="flex:1">AI 生成图片</span><span class="tag tag-accent">{{ comfyModelName }} · ComfyUI</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
         <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">生成结果将存入「{{ pack.name }}」</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)">
           <sc-for list="{{ wfOpts }}" as="w" hint-placeholder-count="2">
@@ -566,6 +575,11 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             </button>
           </sc-for>
         </div>
+        <sc-if value="{{ comfyIsT2i }}">
+          <div class="field"><label>生图模型</label>
+            <div class="seg"><sc-for list="{{ t2iModelOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt" title="{{ o.hint }}"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div>
+          </div>
+        </sc-if>
         <sc-if value="{{ comfyIsEdit }}">
           <div class="field"><label>参考图片 · 已选 {{ comfyRefCount }}/3（提示词中用 @1 @2 @3 指代）</label>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;max-height:156px;overflow:auto;padding:2px">
@@ -721,7 +735,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
               <section style="display:flex;flex-direction:column;gap:6px">
                 <h6 style="margin:0">生成模型（经 ComfyUI）</h6>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:13px">
-                  <span class="tag tag-neutral">视频 · MiniMax H3</span><span class="tag tag-neutral">视频 · MiniMax H3 Fast</span><span class="tag tag-neutral">图片 · Qwen Image 2.1</span>
+                  <span class="tag tag-neutral">视频 · MiniMax H3</span><span class="tag tag-neutral">视频 · MiniMax H3 Fast</span><span class="tag tag-neutral">图片 · Qwen Image 2.1</span><span class="tag tag-neutral">图片 · Krea 2 Turbo</span>
                 </div>
               </section>
             </sc-if>
@@ -1137,8 +1151,13 @@ class Component extends DCLogic {
     const nav=navItems.map(n=>{const a=n.m.includes(view);return {label:n.label,count:n.count,icon:ic(n.icon,16),go:go(n.k),line:a?'var(--color-accent)':'transparent',color:a?'var(--color-accent-800)':'var(--color-neutral-700)'};});
     const vidsForPack=pid=>s.videos.filter(v=>v.packs.includes(pid));
     const counts=res=>['image','video','audio'].map(t=>TYPES[t].label+' '+res.filter(r=>r.type===t).length).join(' · ');
-    const packCards=s.packs.map(pk=>({name:pk.name,desc:pk.desc||'—',counts:counts(pk.res),videoCount:vidsForPack(pk.id).length,mosaic:[0,1,2,3].map(i=>pk.res[i]?this.dec(pk.res[i]):{bg:'transparent',fg:'transparent',iconSm:null}),open:()=>this.setState({view:'pack',packId:pk.id,typeF:'all',srcF:'all'})}));
-    const pk=s.packs.find(x=>x.id===s.packId)||s.packs[0];
+    const packCards=s.packs.map(pk=>({name:pk.name,desc:pk.desc||'—',counts:counts(pk.res),videoCount:vidsForPack(pk.id).length,mosaic:[0,1,2,3].map(i=>pk.res[i]?this.dec(pk.res[i]):{bg:'transparent',fg:'transparent',iconSm:null}),open:()=>{if(s.delPack!==pk.id)this.setState({view:'pack',packId:pk.id,typeF:'all',srcF:'all',delPack:null});},
+      idle:s.delPack!==pk.id,confirming:s.delPack===pk.id,stop:e=>e.stopPropagation(),
+      delMsg:'删除「'+pk.name+'」及其 '+pk.res.length+' 个资源'+(vidsForPack(pk.id).length?'，'+vidsForPack(pk.id).length+' 个视频将解除关联':'')+'？',
+      askDel:e=>{e.stopPropagation();this.setState({delPack:pk.id});},cancelDel:e=>{e.stopPropagation();this.setState({delPack:null});},
+      doDel:e=>{e.stopPropagation();const ids=new Set(pk.res.map(r=>r.id));this.setState(st=>({delPack:null,packs:st.packs.filter(x=>x.id!==pk.id),packId:st.packId===pk.id?null:st.packId,
+        videos:st.videos.map(v=>({...v,packs:v.packs.filter(x=>x!==pk.id),segs:v.segs.map(g=>({...g,first:ids.has(g.first)?null:g.first,last:ids.has(g.last)?null:g.last,refs:(g.refs||[]).filter(x=>!ids.has(x))}))}))}));this.toast('已删除资源包 · '+pk.name);}}));
+    const pk=s.packs.find(x=>x.id===s.packId)||s.packs[0]||{id:'_none',name:'',desc:'',res:[]};
     const pvids=vidsForPack(pk.id);
     const patchPack=x=>this.setState(st=>({packs:st.packs.map(q=>q.id===pk.id?{...q,...x}:q)}));
     const pack={name:pk.name,desc:pk.desc||'—',descRaw:pk.desc||'',isNew:pk.name==='未命名资源包',
@@ -1178,7 +1197,10 @@ class Component extends DCLogic {
     const wf=WFS.find(w=>w.id===s.comfy.wf);
     const cf=s.comfy,cRefs=cf.refs||[],isEdit=cf.wf==='edit';
     const comfyRefPool=[...pk.res.map(r=>({...r,packName:pk.name})),...all.filter(r=>r.packId!==pk.id)].filter(r=>r.type==='image'&&r.status==='ready').map(r=>{const i=cRefs.indexOf(r.id);return {...this.dec(r),selected:i>=0,at:'@'+(i+1),ring:i>=0?'2px solid var(--color-accent)':'none',toggle:()=>{if(i>=0)this.setState({comfy:{...cf,refs:cRefs.filter(x=>x!==r.id)}});else if(cRefs.length>=3)this.toast('最多选择 3 张参考图');else this.setState({comfy:{...cf,refs:[...cRefs,r.id]}});}};});
-    const comfyExtra={comfyIsEdit:isEdit,comfyRefPool,comfyRefCount:cRefs.length,
+    const T2I_MODELS=[{v:'qwen',l:'Qwen Image 2.1',hint:'细节与中文文字表现好'},{v:'krea',l:'Krea 2 Turbo',hint:'少步数快速出图'}];
+    const t2iM=isEdit?T2I_MODELS[0]:(T2I_MODELS.find(m=>m.v===cf.t2iModel)||T2I_MODELS[0]);
+    const comfyExtra={comfyIsEdit:isEdit,comfyIsT2i:!isEdit,comfyRefPool,comfyRefCount:cRefs.length,comfyModelName:t2iM.l,_wfFull:t2iM.l+' · '+(isEdit?'引用编辑':'文生图'),
+      t2iModelOpts:T2I_MODELS.map(m=>({label:m.l,hint:m.hint,checked:t2iM.v===m.v,on:()=>this.setState({comfy:{...s.comfy,t2iModel:m.v}})})),
       comfyPromptLabel:isEdit?'编辑指令':'提示词',comfyPromptPh:isEdit?'例如：把 @1 的人物换上 @2 的黑伞，背景改为雨夜霓虹街口':'例如：雨夜霓虹街口，湿润路面反光，35mm 电影感',
       comfySizeOpts:(isEdit?['跟随原图','16:9','9:16','1:1']:['16:9','9:16','4:3','1:1']).map(v=>({label:v,checked:(cf.size||'16:9')===v||(isEdit&&!cf.size&&v==='跟随原图'),on:()=>this.setState({comfy:{...cf,size:v}})})),
       comfyInvalid:!(cf.prompt||'').trim()||(isEdit&&!cRefs.length)};
@@ -1252,7 +1274,7 @@ class Component extends DCLogic {
       openUpload:()=>this.setState({modal:'upload'}),openTts:()=>this.setState({modal:'tts'}),openComfy:()=>this.setState({modal:'comfy'}),openVoiceUpload:()=>this.setState({modal:'voice',vu:{name:'',text:'',file:false}}),openLink:()=>this.setState({modal:'link'}),
       openExport:()=>this.setState({modal:'export',exp:{...ex,order:vd.segs.map(x=>x.id),sel:Object.fromEntries(vd.segs.filter(x=>x.status==='done').map(x=>[x.id,true])),phase:'idle',progress:0}}),
       comfy:s.comfy,wfOpts,...comfyExtra,...imgSz,onComfyPrompt:e=>this.setState({comfy:{...s.comfy,prompt:e.target.value}}),countOpts:this.opts([{label:'1',value:1},{label:'2',value:2},{label:'4',value:4}],s.comfy.count,v=>this.setState({comfy:{...s.comfy,count:v}})),
-      submitComfy:()=>{const refNames=cRefs.map(id=>(this.res(id)||{}).name).filter(Boolean);for(let i=0;i<cf.count;i++)this.addRes(pk.id,R('r'+(++uid),'image',(isEdit?'编辑_':'生成_')+uid+'.png','comfy',{wf:wf.full,prompt:(cf.prompt||'')+(refNames.length?'（参考：'+refNames.join('、')+'）':''),status:'generating',progress:0,size:imgSz._sizeLabel}));this.setState({modal:null,view:'pack',comfy:{...cf,prompt:'',refs:[]}});this.toast('已加入 ComfyUI 队列 · '+wf.full);},
+      submitComfy:()=>{const refNames=cRefs.map(id=>(this.res(id)||{}).name).filter(Boolean);for(let i=0;i<cf.count;i++)this.addRes(pk.id,R('r'+(++uid),'image',(isEdit?'编辑_':'生成_')+uid+'.png','comfy',{wf:comfyExtra._wfFull,prompt:(cf.prompt||'')+(refNames.length?'（参考：'+refNames.join('、')+'）':''),status:'generating',progress:0,size:imgSz._sizeLabel}));this.setState({modal:null,view:'pack',comfy:{...cf,prompt:'',refs:[]}});this.toast('已加入 ComfyUI 队列 · '+comfyExtra._wfFull);},
       _legacySubmit:()=>{const ext={image:'png',video:'mp4',audio:'mp3'}[wf.out];for(let i=0;i<s.comfy.count;i++)this.addRes(pk.id,R('r'+(++uid),wf.out,wf.name.split(' ')[0]+'_'+uid+'.'+ext,'comfy',{wf:wf.name,prompt:s.comfy.prompt||'（未填写）',status:'generating',progress:0,dur:wf.out==='video'?'0:05':wf.out==='audio'?'0:30':undefined,size:wf.out==='audio'?undefined:'1920×1080'}));this.setState({modal:null,view:'pack'});this.toast('已加入 ComfyUI 队列 · '+wf.name);},
       tts:s.tts,ttsVoices,...ttsExtra,ttsEmpty:ttsExtra.ttsInvalid,onTtsText:e=>this.setState({tts:{...s.tts,text:e.target.value}}),speedOpts:this.opts(['0.8x','1.0x','1.2x'],s.tts.speed,v=>this.setState({tts:{...s.tts,speed:v}})),
       submitTts:()=>{const total=lines.reduce((a,l)=>a+(parseInt(l.dur)||0),0);const multi=speakers.length>1;this.addRes(pk.id,R('r'+(++uid),'audio',(multi?'对话_':'独白_')+lines[0].text.slice(0,6)+'.mp3','tts',{voice:selV.filter(v=>speakers.includes(aliasOf(v))).map(v=>v.name).join(' / '),text:lines.map(l=>'['+l.who+'] '+l.text).join('\n'),dur:clock(total),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast((multi?'对话':'独白')+'合成中 · '+lines.length+' 句');},

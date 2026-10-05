@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { buildKrea2Image } from "./krea2";
+import { KREA2 } from "./models";
+
+describe("buildKrea2Image", () => {
+  it("mirrors the Krea 2 Turbo t2i recipe: sage patch, realism LoRA, 12-step exp_heun_2_x0_sde, zeroed negative", () => {
+    const { workflow: wf, samplerNode } = buildKrea2Image({ prompt: "雨夜霓虹街口", width: 1344, height: 736, seed: 9, outputPrefix: "h3v/jb_k" });
+    expect(samplerNode).toBe("sample");
+    expect(wf.unet.inputs).toMatchObject({ unet_name: KREA2.unet });
+    expect(wf.sage).toMatchObject({ class_type: "PathchSageAttentionKJ", inputs: { model: ["unet", 0], sage_attention: "sageattn3" } });
+    expect(wf.lora.inputs).toMatchObject({ model: ["sage", 0], lora_name: KREA2.lora, strength_model: 1 });
+    expect(wf.clip.inputs).toMatchObject({ clip_name: KREA2.clip, type: "krea2" });
+    expect(wf.negative).toMatchObject({ class_type: "ConditioningZeroOut", inputs: { conditioning: ["positive", 0] } });
+    expect(wf.sample.inputs).toMatchObject({ model: ["lora", 0], seed: 9, steps: 12, cfg: 1, sampler_name: "exp_heun_2_x0_sde", scheduler: "simple", denoise: 1 });
+    expect(wf.latent.inputs).toMatchObject({ width: 1344, height: 736 });
+    expect(wf.decode.inputs.vae).toEqual(["vae", 0]);
+    expect(wf.vae.inputs.vae_name).toBe(KREA2.vae);
+    expect(wf.save.inputs).toMatchObject({ images: ["decode", 0], filename_prefix: "h3v/jb_k" });
+  });
+  it("uses the same canvas limits as Qwen", () => {
+    expect(() => buildKrea2Image({ prompt: "x", width: 2560, height: 1440, seed: 1, outputPrefix: "p" })).toThrow("2.4");
+    expect(() => buildKrea2Image({ prompt: " ", width: 1024, height: 1024, seed: 1, outputPrefix: "p" })).toThrow("提示词");
+  });
+});

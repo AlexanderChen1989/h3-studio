@@ -14,3 +14,9 @@ export const QWEN = {
   vae: "qwenimg21/qwen_image_2.1_vae_bf16.safetensors",
 } as const;
 export const S2_MODEL = "s2-pro-fp8 (auto download)";
+export const KREA2 = {
+  unet: "krea2/krea2_turbo_int8_convrot.safetensors",
+  clip: "krea2/qwen3-vl-4b-heretic_mxfp8.safetensors",
+  vae: "krea2/qwen_image_vae.safetensors",
+  lora: "krea2/realism_engine_krea2_v3.1.safetensors",
+} as const;

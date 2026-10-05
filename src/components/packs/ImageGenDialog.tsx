@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { imageSize, type ImageSizeSpec } from "@/lib/image-size";
+import { IMAGE_MODELS, imageModelLabel, type ImageModel } from "@/lib/labels";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
@@ -21,6 +22,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const { state, close, run, toast } = useWb();
   const pack = state.packs.find((p) => p.id === packId);
   const [wf, setWf] = useState<Wf>("t2i");
+  const [t2iModel, setT2iModel] = useState<ImageModel>("qwen");
   const [prompt, setPrompt] = useState("");
   const [refs, setRefs] = useState<string[]>([]);
   const [count, setCount] = useState<1 | 2 | 4>(1);
@@ -29,6 +31,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isEdit = wf === "edit";
+  const model: ImageModel = isEdit ? "qwen" : t2iModel;
   const pool = useMemo(() => {
     const imgs = state.resources.filter((r) => r.type === "image" && r.status === "ready");
     return [...imgs.filter((r) => r.packId === packId), ...imgs.filter((r) => r.packId !== packId)];
@@ -50,7 +53,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
     const seedNum = seed.trim() ? Number(seed) : undefined;
     if (seedNum !== undefined && !(Number.isInteger(seedNum) && seedNum >= 1)) return toast("种子须为正整数，留空为随机");
     setBusy(true);
-    const out = await run(api.post("/api/generate/image", { packId, workflow: wf, refIds: isEdit ? refs : [], prompt, count, size: spec, seed: seedNum }), `已加入队列 · ${count} 张`);
+    const out = await run(api.post("/api/generate/image", { packId, workflow: wf, model, refIds: isEdit ? refs : [], prompt, count, size: spec, seed: seedNum }), `已加入队列 · ${count} 张`);
     setBusy(false);
     if (out) close();
   };
@@ -58,7 +61,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
     <Dialog width={720} onClose={close}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
         <span className="dialog-title" style={{ flex: 1 }}>AI 生成图片</span>
-        <span className="tag tag-accent">Qwen Image 2.1 · ComfyUI</span>
+        <span className="tag tag-accent">{imageModelLabel(model)} · ComfyUI</span>
         <button className="btn btn-ghost btn-icon" onClick={close}><Icon name="x" /></button>
       </div>
       <div style={{ fontSize: 13, color: "var(--color-neutral-700)", marginTop: -6 }}>生成结果将存入「{pack?.name}」</div>
@@ -76,6 +79,11 @@ export function ImageGenDialog({ packId }: { packId: string }) {
           );
         })}
       </div>
+      {!isEdit && (
+        <div className="field"><label>生图模型</label>
+          <Seg<ImageModel> value={t2iModel} onChange={setT2iModel} options={IMAGE_MODELS.map((m) => ({ value: m.v, label: m.label, title: m.hint }))} />
+        </div>
+      )}
       {isEdit && (
         <div className="field"><label>参考图片 · 已选 {refs.length}/3（提示词中用 @1 @2 @3 指代）</label>
           {!pool.length && <div style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>还没有可用的图片，先上传或用文生图生成</div>}

@@ -53,7 +53,9 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 
 - 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
-- AI 图片：Qwen Image 2.1（文生图 / 引用编辑 1–3 张，`@n` → `<imagen>`），最高 2.4 MP。
+- AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
+  Krea 2 Turbo 照 `new-workflows/image_krea2_turbo_t2i_simple.json`：SageAttention 3 → realism LoRA → 12 步 `exp_heun_2_x0_sde`，
+  模型用 video-pc 上的 `krea2/krea2_turbo_int8_convrot`；原工作流的 VAEUtils 两倍解码节点未安装，改为标准 VAE 按所选尺寸解码。
 - TTS：FishAudio S2 多说话人，`[角色] 台词` 对应音色；0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
 - 改写：OpenAI 兼容 `/chat/completions`，系统提示词移植自 `video-pipeline/web` 的 H3 改写规则。
 

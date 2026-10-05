@@ -1,15 +1,17 @@
 "use client";
+import { useState } from "react";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Corners } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Thumb } from "../ui/Thumb";
-import { packCounts } from "../vm";
+import { packCounts, packDeleteMessage } from "../vm";
 import type { Pack } from "@/lib/types";
 
 export function PacksView() {
   const { state, go, run } = useWb();
+  const [delPack, setDelPack] = useState<string | null>(null);
   const newPack = async () => {
     const out = await run(api.post<{ pack: Pack }>("/api/packs"));
     if (out) go({ v: "pack", id: out.pack.id });
@@ -35,7 +37,7 @@ export function PacksView() {
             const res = state.resources.filter((r) => r.packId === p.id);
             const linked = state.videos.filter((v) => v.packIds.includes(p.id)).length;
             return (
-              <div key={p.id} className="card blueprint hov-tint" onClick={() => go({ v: "pack", id: p.id })} style={{ cursor: "pointer", gap: "var(--space-3)" }}>
+              <div key={p.id} className="card blueprint hov-tint" onClick={() => { if (delPack !== p.id) go({ v: "pack", id: p.id }); }} style={{ cursor: "pointer", gap: "var(--space-3)" }}>
                 <Corners />
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 4 }}>
                   {[0, 1, 2, 3].map((i) => (res[i] ? <Thumb key={i} res={res[i]} size="pick" bare /> : <div key={i} style={{ aspectRatio: "1" }} />))}
@@ -44,7 +46,20 @@ export function PacksView() {
                   <div className="card-title">{p.name}</div>
                   <p className="card-body" style={{ marginTop: 2 }}>{p.description || "—"}</p>
                 </div>
-                <div className="card-meta" style={{ justifyContent: "space-between" }}><span>{packCounts(res)}</span><span>关联 {linked} 个视频</span></div>
+                {delPack !== p.id ? (
+                  <div className="card-meta" style={{ justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <span>{packCounts(res)}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6 }}>关联 {linked} 个视频
+                      <button className="btn btn-ghost btn-icon" title="删除资源包" onClick={(e) => { e.stopPropagation(); setDelPack(p.id); }} style={{ width: 26, height: 26, color: "var(--color-neutral-600)" }}><Icon name="trash" /></button>
+                    </span>
+                  </div>
+                ) : (
+                  <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "8px 10px", borderRadius: 8, background: "var(--color-neutral-100)", cursor: "default" }}>
+                    <span style={{ flex: 1, minWidth: 140, fontSize: 12, lineHeight: 1.5, color: "var(--color-neutral-800)" }}>{packDeleteMessage(p.name, res.length, linked)}</span>
+                    <button className="btn btn-ghost" onClick={() => setDelPack(null)} style={{ fontSize: 12, padding: "4px 10px" }}>取消</button>
+                    <button className="btn btn-primary" onClick={() => { setDelPack(null); void run(api.del(`/api/packs/${p.id}`), `已删除资源包 · ${p.name}`); }} style={{ fontSize: 12, padding: "4px 10px" }}><Icon name="trash" />删除</button>
+                  </div>
+                )}
               </div>
             );
           })}

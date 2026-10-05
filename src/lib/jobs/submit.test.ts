@@ -113,3 +113,17 @@ describe("submitSegment — review fixes", () => {
     expect(repo.listActiveJobs()).toHaveLength(1);
   });
 });
+
+describe("submitImages — model choice", () => {
+  it("text-to-image can use Krea 2 Turbo; reference edit always uses Qwen", async () => {
+    const p = repo.createPack();
+    const k = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "16:9", mp: 1 } });
+    expect(k[0].meta.workflow).toBe("Krea 2 Turbo · 文生图");
+    expect(fake.queued[0].workflow.unet.inputs.unet_name).toMatch(/krea2_turbo/);
+    expect(repo.listActiveJobs()[0].workflowName).toBe("Krea 2 Turbo · 文生图");
+    const a = image(p.id);
+    const e = await submitImages({ packId: p.id, workflow: "edit", model: "krea", refIds: [a.id], prompt: "把 @1 改成雨夜", count: 1, size: { mode: "preset", ratio: "src", mp: 2 } });
+    expect(e[0].meta.workflow).toBe("Qwen Image 2.1 · 引用编辑");
+    expect(fake.queued[1].workflow.encode.class_type).toBe("TextEncodeQwenImage21");
+  });
+});

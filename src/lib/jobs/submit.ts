@@ -6,12 +6,13 @@ import { dataPath, extOf } from "../files";
 import { UserError } from "../http";
 import { newId, randomSeed } from "../ids";
 import { imageSize, ImageSizeSpecSchema } from "../image-size";
-import { MODE_WORKFLOW, MODEL_SHORT, QWEN_LABEL, TTS_LABEL } from "../labels";
+import { imageWorkflowLabel, MODE_WORKFLOW, MODEL_SHORT, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import * as repo from "../repo";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
 import { buildSegmentGraph } from "../workflows/h3";
+import { buildKrea2Image } from "../workflows/krea2";
 import { buildQwenImage } from "../workflows/qwen-image";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
 import { buildDialogueTts, ttsLanguage, type TtsRole } from "../workflows/tts";
@@ -129,6 +130,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
 export const ImageGenSchema = z.object({
   packId: z.string(),
   workflow: z.enum(["t2i", "edit"]),
+  model: z.enum(["qwen", "krea"]).default("qwen"),
   refIds: z.array(z.string()).max(3, "最多选择 3 张参考图").default([]),
   prompt: z.string().trim().min(1, "请填写提示词").max(5000),
   count: z.union([z.literal(1), z.literal(2), z.literal(4)]),
@@ -148,7 +150,8 @@ export async function submitImages(input: ImageGenInput, client: ComfyClient = c
   const dims = build(() => imageSize(input.size, src));
   const prompt = qwenRefPrompt(input.prompt, refs.length);
   const seed0 = input.seed ?? randomSeed();
-  const label = QWEN_LABEL[input.workflow];
+  const model = input.workflow === "edit" ? "qwen" : input.model ?? "qwen";
+  const label = imageWorkflowLabel(input.workflow, model);
   const out: Resource[] = [];
   for (let i = 0; i < input.count; i++) {
     const jobId = newId("jb");
@@ -161,7 +164,9 @@ export async function submitImages(input: ImageGenInput, client: ComfyClient = c
     try {
       const names: string[] = [];
       for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
-      const graph = build(() => buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names }));
+      const graph = build(() => model === "krea"
+        ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}` })
+        : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names }));
       const promptId = await queue(client, up, graph);
       repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
       out.push(res);
