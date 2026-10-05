@@ -87,3 +87,12 @@ describe("downsample", () => {
     expect(downsample([], 4)).toEqual([0, 0, 0, 0]);
   });
 });
+
+import { moveItem } from "./vm";
+
+describe("moveItem", () => {
+  it("swaps within bounds", () => {
+    expect(moveItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+    expect(moveItem(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+  });
+});

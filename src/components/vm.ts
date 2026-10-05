@@ -128,3 +128,11 @@ export function downsample(peaks: number[], n: number): number[] {
     return Math.max(...peaks.slice(a, Math.max(a + 1, Math.floor((i + 1) * per))));
   });
 }
+
+export function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
+  const j = index + delta;
+  if (j < 0 || j >= list.length) return list;
+  const out = [...list];
+  [out[index], out[j]] = [out[j], out[index]];
+  return out;
+}
