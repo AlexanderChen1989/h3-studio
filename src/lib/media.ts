@@ -1,0 +1,61 @@
+import { execFile } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { promisify } from "node:util";
+
+const run = promisify(execFile);
+export const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
+export const FFPROBE = process.env.FFPROBE_PATH || "ffprobe";
+
+export type ProbeInfo = { width: number | null; height: number | null; durationSec: number | null; hasVideo: boolean; hasAudio: boolean };
+type ProbeJson = { streams?: { codec_type?: string; width?: number; height?: number }[]; format?: { duration?: string } };
+
+export async function probe(abs: string): Promise<ProbeInfo> {
+  const { stdout } = await run(FFPROBE, ["-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", abs]);
+  const j = JSON.parse(stdout) as ProbeJson;
+  const v = j.streams?.find((s) => s.codec_type === "video");
+  const d = Number(j.format?.duration);
+  return {
+    width: v?.width ?? null, height: v?.height ?? null,
+    durationSec: Number.isFinite(d) && d > 0 ? d : null,
+    hasVideo: !!v, hasAudio: !!j.streams?.some((s) => s.codec_type === "audio"),
+  };
+}
+
+export async function makeThumb(srcAbs: string, destAbs: string, kind: "image" | "video"): Promise<void> {
+  fs.mkdirSync(path.dirname(destAbs), { recursive: true });
+  const grab = (seek: string[]) => run(FFMPEG, ["-y", "-v", "error", ...seek, "-i", srcAbs, "-frames:v", "1", "-vf", "scale='min(480,iw)':-2", "-q:v", "4", destAbs]);
+  if (kind === "image") return void (await grab([]));
+  try {
+    await grab(["-ss", "0.5"]);
+    if (!fs.existsSync(destAbs) || fs.statSync(destAbs).size === 0) throw new Error("empty");
+  } catch {
+    await grab([]);
+  }
+}
+
+export async function remuxFaststart(abs: string): Promise<void> {
+  const tmp = `${abs}.tmp.mp4`;
+  await run(FFMPEG, ["-y", "-v", "error", "-i", abs, "-c", "copy", "-movflags", "+faststart", tmp]);
+  fs.renameSync(tmp, abs);
+}
+
+export async function changeTempo(srcAbs: string, destAbs: string, speed: number): Promise<void> {
+  await run(FFMPEG, ["-y", "-v", "error", "-i", srcAbs, "-filter:a", `atempo=${speed}`, destAbs]);
+}
+
+/** 0..1 peak per bucket, normalised so the loudest bucket is 1. */
+export async function audioPeaks(abs: string, n = 48): Promise<number[]> {
+  const { stdout } = (await run(FFMPEG, ["-v", "error", "-i", abs, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 256 * 1024 * 1024 })) as unknown as { stdout: Buffer };
+  const samples = Math.floor(stdout.length / 2);
+  if (!samples) return Array(n).fill(0);
+  const per = Math.max(1, Math.floor(samples / n));
+  const raw: number[] = [];
+  for (let b = 0; b < n; b++) {
+    let max = 0;
+    for (let i = b * per; i < Math.min(samples, (b + 1) * per); i++) max = Math.max(max, Math.abs(stdout.readInt16LE(i * 2)));
+    raw.push(max);
+  }
+  const top = Math.max(...raw, 1);
+  return raw.map((v) => Math.round((v / top) * 100) / 100);
+}
