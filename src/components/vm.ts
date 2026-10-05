@@ -108,16 +108,17 @@ export function pseudoBars(seed: string, n: number): number[] {
   return Array.from({ length: n }, (_, i) => Math.round((0.2 + 0.72 * Math.abs(Math.sin(s * 1.7 + i * 0.83) * Math.cos(i * 0.37 + s))) * 100) / 100);
 }
 
-export function previewFacts(r: Resource, packName: string): { k: string; v: string }[] {
-  const facts: { k: string; v: string }[] = [{ k: "来源", v: SOURCE_LABEL[r.source] }];
+/** Preview metadata; `scroll` marks free text, shown in a fixed-height scrolling box so it cannot stretch the dialog. */
+export function previewFacts(r: Resource, packName: string): { k: string; v: string; scroll?: true }[] {
+  const facts: { k: string; v: string; scroll?: true }[] = [{ k: "来源", v: SOURCE_LABEL[r.source] }];
   if (r.meta.workflow) facts.push({ k: "ComfyUI 工作流", v: r.meta.workflow });
-  if (r.meta.prompt) facts.push({ k: "提示词", v: r.meta.prompt });
+  if (r.meta.prompt) facts.push({ k: "提示词", v: r.meta.prompt, scroll: true });
   if (r.meta.voiceNames) facts.push({ k: "音色", v: r.meta.voiceNames });
-  if (r.meta.text) facts.push({ k: "合成文本", v: r.meta.text });
+  if (r.meta.text) facts.push({ k: "合成文本", v: r.meta.text, scroll: true });
   if (r.meta.size || (r.width && r.height)) facts.push({ k: "尺寸", v: r.meta.size ?? `${r.width}×${r.height}` });
   else if (r.durationSec) facts.push({ k: "时长", v: clock(r.durationSec) });
   if (r.meta.seed) facts.push({ k: "种子", v: String(r.meta.seed) });
-  if (r.meta.error) facts.push({ k: "错误", v: r.meta.error });
+  if (r.meta.error) facts.push({ k: "错误", v: r.meta.error, scroll: true });
   facts.push({ k: "所属资源包", v: packName });
   return facts;
 }

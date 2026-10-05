@@ -59,8 +59,12 @@ describe("preview helpers", () => {
     const r = { id: "r", packId: "p", type: "audio", source: "tts", name: "对话_夜色.flac", file: "f", thumb: null, width: null, height: null, durationSec: 4.2, status: "ready", jobId: null, createdAt: 0, meta: { workflow: "FishAudio S2 · TTS", voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声", text: "[旁白] 夜色" } } as Resource;
     expect(previewFacts(r, "配乐与音效")).toEqual([
       { k: "来源", v: "TTS" }, { k: "ComfyUI 工作流", v: "FishAudio S2 · TTS" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
-      { k: "合成文本", v: "[旁白] 夜色" }, { k: "时长", v: "0:04" }, { k: "所属资源包", v: "配乐与音效" },
+      { k: "合成文本", v: "[旁白] 夜色", scroll: true }, { k: "时长", v: "0:04" }, { k: "所属资源包", v: "配乐与音效" },
     ]);
+  });
+  it("marks free text (prompt / TTS text / error) as scrollable so a long prompt cannot stretch the dialog", () => {
+    const r = { id: "r", packId: "p", type: "image", source: "comfy", name: "生成_01.png", file: "f", thumb: null, width: 1344, height: 736, durationSec: null, status: "failed", jobId: null, createdAt: 0, meta: { workflow: "Krea", prompt: "雨夜".repeat(200), error: "OOM" } } as Resource;
+    expect(previewFacts(r, "p").filter((f) => f.scroll).map((f) => f.k)).toEqual(["提示词", "错误"]);
   });
 });
 

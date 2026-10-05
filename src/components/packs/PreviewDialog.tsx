@@ -12,6 +12,8 @@ import { useAudio } from "../ui/useAudio";
 import { previewFacts, pseudoBars, resourceUsage, segRefs } from "../vm";
 
 const KV_LABEL: React.CSSProperties = { fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--color-neutral-600)" };
+/** Long free text scrolls inside its own box (about 8 lines) instead of stretching the dialog. */
+const KV_SCROLL: React.CSSProperties = { maxHeight: 168, overflowY: "auto", overscrollBehavior: "contain", padding: "6px 8px", background: "var(--color-neutral-100)", border: "1px solid var(--color-divider)" };
 
 export function PreviewDialog({ resId }: { resId: string }) {
   const { state, view, close, run, pickResource } = useWb();
@@ -60,7 +62,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
           {previewFacts(r, pack?.name ?? "—").map((k) => (
             <div key={k.k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={KV_LABEL}>{k.k}</span>
-              <span style={{ fontSize: 13, wordBreak: "break-word", whiteSpace: "pre-wrap" }}>{k.v}</span>
+              <span style={{ fontSize: 13, wordBreak: "break-word", whiteSpace: "pre-wrap", ...(k.scroll ? KV_SCROLL : null) }}>{k.v}</span>
             </div>
           ))}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
