@@ -176,6 +176,7 @@ describe("submitImages — Krea 2 Turbo Free recipe", () => {
     expect(r[0].meta.workflow).toBe("Krea 2 Turbo · 文生图 · Free");
     expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("krea2/fineV5INT8FP8_v5FP8.safetensors");
     expect(fake.queued[0].workflow.lora.inputs.lora_name).toBe("krea2/krea2_better_p_poses_v4.2.1.safetensors");
+    expect(fake.queued[0].workflow.lora.inputs.strength_model).toBe(0.6);
     expect(fake.queued[0].workflow.clip.inputs.clip_name).toBe("krea2/qwen3-vl-4b-heretic_mxfp8.safetensors");
   });
   it("no longer accepts a separate krea_free model", async () => {

@@ -1,7 +1,7 @@
 import { KREA2 } from "./models";
 import type { Graph, Workflow } from "./types";
 
-export type Krea2ImageArgs = { prompt: string; width: number; height: number; seed: number; outputPrefix: string; steps?: number; unet?: string; lora?: string };
+export type Krea2ImageArgs = { prompt: string; width: number; height: number; seed: number; outputPrefix: string; steps?: number; unet?: string; lora?: string; loraStrength?: number };
 
 /**
  * Krea 2 Turbo text-to-image, mirroring new-workflows/image_krea2_turbo_t2i_simple.json:
@@ -16,7 +16,7 @@ export function buildKrea2Image(a: Krea2ImageArgs): Graph {
   const wf: Workflow = {
     unet: { class_type: "UNETLoader", inputs: { unet_name: a.unet ?? KREA2.unet, weight_dtype: "default" } },
     sage: { class_type: "PathchSageAttentionKJ", inputs: { model: ["unet", 0], sage_attention: "sageattn3", allow_compile: false } },
-    lora: { class_type: "LoraLoaderModelOnly", inputs: { model: ["sage", 0], lora_name: a.lora ?? KREA2.lora, strength_model: 1 } },
+    lora: { class_type: "LoraLoaderModelOnly", inputs: { model: ["sage", 0], lora_name: a.lora ?? KREA2.lora, strength_model: a.loraStrength ?? 1 } },
     clip: { class_type: "CLIPLoader", inputs: { clip_name: KREA2.clip, type: "krea2", device: "default" } },
     positive: { class_type: "CLIPTextEncode", inputs: { text: a.prompt, clip: ["clip", 0] } },
     negative: { class_type: "ConditioningZeroOut", inputs: { conditioning: ["positive", 0] } },

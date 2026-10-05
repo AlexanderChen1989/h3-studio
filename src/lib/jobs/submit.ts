@@ -173,7 +173,7 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
       const names: string[] = [];
       for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
       const graph = build(() => model === "krea"
-        ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, unet: recipe.unet, lora: recipe.lora })
+        ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, unet: recipe.unet, lora: recipe.lora, loraStrength: recipe.loraStrength })
         : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names, steps: recipe.steps }));
       const promptId = await queue(client, up, graph);
       repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });

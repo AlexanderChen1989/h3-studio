@@ -19,6 +19,7 @@ export const QWEN = {
 export const KREA2_FREE = {
   unet: "krea2/fineV5INT8FP8_v5FP8.safetensors",
   lora: "krea2/krea2_better_p_poses_v4.2.1.safetensors",
+  loraStrength: 0.6,
 } as const;
 export const S2_MODEL = "s2-pro-fp8 (auto download)";
 export const KREA2 = {
