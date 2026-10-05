@@ -1,0 +1,53 @@
+import type { Ratio, Res } from "./dims";
+import type { SegmentMode, VideoModel } from "./labels";
+export type { SegmentMode, VideoModel };
+
+export type ResourceType = "image" | "video" | "audio";
+export type ResourceSource = "upload" | "comfy" | "tts";
+export type ResourceStatus = "ready" | "generating" | "failed";
+export type ResourceMeta = {
+  workflow?: string; prompt?: string; seed?: number; size?: string; refIds?: string[];
+  voiceIds?: string[]; voiceNames?: string; text?: string; speed?: number; error?: string; originalName?: string;
+};
+export type Pack = { id: string; name: string; description: string; createdAt: number };
+export type Resource = {
+  id: string; packId: string; type: ResourceType; source: ResourceSource; name: string;
+  file: string | null; thumb: string | null; width: number | null; height: number | null; durationSec: number | null;
+  status: ResourceStatus; meta: ResourceMeta; jobId: string | null; createdAt: number;
+};
+export type Voice = {
+  id: string; name: string; lang: string; refFile: string; refText: string;
+  durationSec: number; peaks: number[]; uses: number; createdAt: number;
+};
+export type Video = { id: string; name: string; ratio: Ratio; res: Res; createdAt: number; packIds: string[] };
+export type SegmentStatus = "draft" | "running" | "done" | "failed";
+export type SegmentRewrite = { text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw" };
+export type Segment = {
+  id: string; videoId: string; position: number; name: string; mode: SegmentMode; model: VideoModel;
+  durationSec: number; prompt: string; rewrite: SegmentRewrite | null;
+  firstRes: string | null; lastRes: string | null; refs: string[];
+  status: SegmentStatus; stopped: boolean; outputFile: string | null; thumb: string | null;
+  genRatio: Ratio | null; genRes: Res | null; genDims: string | null; error: string | null; jobId: string | null; seed: number | null;
+};
+export type JobKind = "segment" | "image" | "tts";
+export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
+export type JobMeta = { genRatio?: Ratio; genRes?: Res; genDims?: string; voiceIds?: string[]; speed?: number };
+export type Job = {
+  id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;
+  samplerNode: string | null; workflowName: string; label: string; whereLabel: string;
+  remoteInputs: string[]; meta: JobMeta; error: string | null;
+  createdAt: number; startedAt: number | null; finishedAt: number | null;
+};
+export type ExportStatus = "running" | "done" | "failed";
+export type ExportRun = { id: string; videoId: string; status: ExportStatus; progress: number; file: string | null; error: string | null; createdAt: number };
+export type LlmModel = { id: string; name: string; provider: string; endpoint: string; key: string };
+export type Settings = {
+  defRatio: Ratio; defRes: Res; defMode: SegmentMode; defDur: number; defVideoModel: VideoModel;
+  rwModel: string; autoUseRw: boolean; ttsSpeed: number; comfyUrl: string; models: LlmModel[];
+};
+export type ActiveJob = Job & { queuePos: number | null };
+export type AppState = {
+  comfy: { url: string; connected: boolean; error?: string };
+  settings: Settings; packs: Pack[]; resources: Resource[]; voices: Voice[];
+  videos: Video[]; segments: Segment[]; jobs: ActiveJob[]; exports: ExportRun[];
+};

@@ -1,0 +1,106 @@
+import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { JobMeta, ResourceMeta, SegmentRewrite } from "../types";
+
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" }).notNull(),
+});
+export const packs = sqliteTable("packs", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  createdAt: integer("created_at").notNull(),
+});
+export const resources = sqliteTable("resources", {
+  id: text("id").primaryKey(),
+  packId: text("pack_id").notNull().references(() => packs.id, { onDelete: "cascade" }),
+  type: text("type", { enum: ["image", "video", "audio"] }).notNull(),
+  source: text("source", { enum: ["upload", "comfy", "tts"] }).notNull(),
+  name: text("name").notNull(),
+  file: text("file"),
+  thumb: text("thumb"),
+  width: integer("width"),
+  height: integer("height"),
+  durationSec: real("duration_sec"),
+  status: text("status", { enum: ["ready", "generating", "failed"] }).notNull(),
+  meta: text("meta", { mode: "json" }).$type<ResourceMeta>().notNull().$defaultFn(() => ({})),
+  jobId: text("job_id"),
+  createdAt: integer("created_at").notNull(),
+});
+export const voices = sqliteTable("voices", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  lang: text("lang").notNull(),
+  refFile: text("ref_file").notNull(),
+  refText: text("ref_text").notNull(),
+  durationSec: real("duration_sec").notNull(),
+  peaks: text("peaks", { mode: "json" }).$type<number[]>().notNull(),
+  uses: integer("uses").notNull().default(0),
+  createdAt: integer("created_at").notNull(),
+});
+export const videos = sqliteTable("videos", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  ratio: text("ratio").notNull(),
+  res: text("res").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+export const videoPacks = sqliteTable(
+  "video_packs",
+  {
+    videoId: text("video_id").notNull().references(() => videos.id, { onDelete: "cascade" }),
+    packId: text("pack_id").notNull().references(() => packs.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.videoId, t.packId] })],
+);
+export const segments = sqliteTable("segments", {
+  id: text("id").primaryKey(),
+  videoId: text("video_id").notNull().references(() => videos.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  name: text("name").notNull(),
+  mode: text("mode", { enum: ["text", "frames", "ref"] }).notNull(),
+  model: text("model", { enum: ["standard", "turbo", "fast"] }).notNull(),
+  durationSec: integer("duration_sec").notNull(),
+  prompt: text("prompt").notNull().default(""),
+  rewrite: text("rewrite", { mode: "json" }).$type<SegmentRewrite | null>(),
+  firstRes: text("first_res"),
+  lastRes: text("last_res"),
+  refs: text("refs", { mode: "json" }).$type<string[]>().notNull().$defaultFn(() => []),
+  status: text("status", { enum: ["draft", "running", "done", "failed"] }).notNull(),
+  stopped: integer("stopped", { mode: "boolean" }).notNull().default(false),
+  outputFile: text("output_file"),
+  thumb: text("thumb"),
+  genRatio: text("gen_ratio"),
+  genRes: text("gen_res"),
+  genDims: text("gen_dims"),
+  error: text("error"),
+  jobId: text("job_id"),
+  seed: integer("seed"),
+});
+export const jobs = sqliteTable("jobs", {
+  id: text("id").primaryKey(),
+  kind: text("kind", { enum: ["segment", "image", "tts"] }).notNull(),
+  targetId: text("target_id").notNull(),
+  promptId: text("prompt_id").notNull(),
+  status: text("status", { enum: ["queued", "running", "success", "error", "cancelled"] }).notNull(),
+  progress: real("progress").notNull().default(0),
+  samplerNode: text("sampler_node"),
+  workflowName: text("workflow_name").notNull(),
+  label: text("label").notNull(),
+  whereLabel: text("where_label").notNull(),
+  remoteInputs: text("remote_inputs", { mode: "json" }).$type<string[]>().notNull().$defaultFn(() => []),
+  meta: text("meta", { mode: "json" }).$type<JobMeta>().notNull().$defaultFn(() => ({})),
+  error: text("error"),
+  createdAt: integer("created_at").notNull(),
+  startedAt: integer("started_at"),
+  finishedAt: integer("finished_at"),
+});
+export const exportRuns = sqliteTable("exports", {
+  id: text("id").primaryKey(),
+  videoId: text("video_id").notNull().references(() => videos.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["running", "done", "failed"] }).notNull(),
+  progress: real("progress").notNull().default(0),
+  file: text("file"),
+  error: text("error"),
+  createdAt: integer("created_at").notNull(),
+});
