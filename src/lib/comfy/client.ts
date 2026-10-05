@@ -1,0 +1,143 @@
+import fs from "node:fs";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as WebReadableStream } from "node:stream/web";
+import { getSettings } from "../repo/settings";
+import type { Workflow } from "../workflows/types";
+
+export type ComfyFileRef = { filename: string; subfolder: string; type: string };
+export type HistoryEntry = {
+  status?: { status_str?: string; completed?: boolean; messages?: [string, Record<string, unknown>][] };
+  outputs?: Record<string, Record<string, unknown>>;
+};
+export type HistoryOutcome = { kind: "success" } | { kind: "error"; message: string } | { kind: "interrupted" };
+type PromptErrorBody = { error?: { message?: string }; node_errors?: Record<string, { class_type?: string; errors?: { message?: string; details?: string }[] }> };
+
+export class ComfyError extends Error {}
+
+const JSON_HEADERS = { "content-type": "application/json" };
+
+export class ComfyClient {
+  readonly base: string;
+  constructor(baseUrl: string, private readonly fetchImpl: typeof fetch = fetch) {
+    this.base = baseUrl.replace(/\/+$/, "");
+  }
+
+  private async req(p: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<Response> {
+    const { timeoutMs = 15_000, ...rest } = init;
+    try {
+      return await this.fetchImpl(this.base + p, { ...rest, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (e) {
+      throw new ComfyError(`ComfyUI 未连接：${(e as Error).message}`);
+    }
+  }
+
+  private async json<T>(p: string, init?: RequestInit & { timeoutMs?: number }): Promise<T> {
+    const res = await this.req(p, init);
+    if (!res.ok) throw new ComfyError(`ComfyUI ${p} 返回 ${res.status}：${(await res.text()).slice(0, 300)}`);
+    return (await res.json()) as T;
+  }
+
+  async ping(): Promise<{ ok: true; latencyMs: number } | { ok: false; error: string }> {
+    const t0 = Date.now();
+    try {
+      await this.json("/system_stats", { timeoutMs: 4000 });
+      return { ok: true, latencyMs: Date.now() - t0 };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }
+
+  async upload(localPath: string, remoteName: string): Promise<string> {
+    const form = new FormData();
+    form.append("image", await fs.openAsBlob(localPath), remoteName);
+    form.append("type", "input");
+    form.append("overwrite", "true");
+    const r = await this.json<{ name: string; subfolder?: string }>("/upload/image", { method: "POST", body: form, timeoutMs: 600_000 });
+    return r.subfolder ? `${r.subfolder}/${r.name}` : r.name;
+  }
+
+  async queuePrompt(prompt: Workflow, clientId: string): Promise<string> {
+    const res = await this.req("/prompt", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ prompt, client_id: clientId }) });
+    const body = (await res.json().catch(() => ({}))) as PromptErrorBody & { prompt_id?: string };
+    if (!res.ok || !body.prompt_id) throw new ComfyError(formatPromptError(body, res.status));
+    return body.prompt_id;
+  }
+
+  async interrupt(promptId: string): Promise<void> {
+    await this.req("/interrupt", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ prompt_id: promptId }) });
+  }
+
+  async deletePending(ids: string[]): Promise<void> {
+    await this.req("/queue", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ delete: ids }) });
+  }
+
+  async queue(): Promise<{ running: string[]; pending: string[] }> {
+    const q = await this.json<{ queue_running?: unknown[][]; queue_pending?: unknown[][] }>("/queue", { timeoutMs: 5000 });
+    const ids = (items: unknown[][] = []) => [...items].sort((a, b) => Number(a[0]) - Number(b[0])).map((i) => String(i[1]));
+    return { running: ids(q.queue_running), pending: ids(q.queue_pending) };
+  }
+
+  async history(promptId: string): Promise<HistoryEntry | null> {
+    const h = await this.json<Record<string, HistoryEntry>>(`/history/${encodeURIComponent(promptId)}`, { timeoutMs: 8000 });
+    return h[promptId] ?? null;
+  }
+
+  async download(ref: ComfyFileRef, destAbs: string): Promise<void> {
+    const qs = new URLSearchParams({ filename: ref.filename, subfolder: ref.subfolder ?? "", type: ref.type });
+    const res = await this.req(`/view?${qs}`, { timeoutMs: 600_000 });
+    if (!res.ok || !res.body) throw new ComfyError(`下载 ${ref.filename} 失败：${res.status}`);
+    fs.mkdirSync(path.dirname(destAbs), { recursive: true });
+    await pipeline(Readable.fromWeb(res.body as unknown as WebReadableStream), fs.createWriteStream(destAbs));
+  }
+
+  /** Best effort: removes inputs/outputs via the tenant's vp_stateless_api route. */
+  async cleanup(files: ComfyFileRef[]): Promise<void> {
+    if (!files.length) return;
+    try { await this.req("/vp/stateless/cleanup", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ files }) }); } catch { /* best effort */ }
+  }
+
+  async deleteHistory(promptId: string): Promise<void> {
+    try { await this.req("/history", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ delete: [promptId] }) }); } catch { /* best effort */ }
+  }
+
+  wsUrl(clientId: string): string {
+    return `${this.base.replace(/^http/, "ws")}/ws?clientId=${encodeURIComponent(clientId)}`;
+  }
+}
+
+export function formatPromptError(body: PromptErrorBody, status: number): string {
+  const parts = [body.error?.message ?? `HTTP ${status}`];
+  for (const [id, e] of Object.entries(body.node_errors ?? {})) {
+    const first = e.errors?.[0];
+    if (first) parts.push(`${e.class_type ?? id}: ${first.message ?? ""}${first.details ? ` (${first.details})` : ""}`);
+  }
+  return `ComfyUI 拒绝任务：${parts.join("；")}`.slice(0, 500);
+}
+
+export function outputFiles(entry: HistoryEntry): ComfyFileRef[] {
+  const out: ComfyFileRef[] = [];
+  for (const node of Object.values(entry.outputs ?? {}))
+    for (const value of Object.values(node))
+      if (Array.isArray(value))
+        for (const item of value as Record<string, unknown>[])
+          if (item && typeof item === "object" && typeof item.filename === "string" && item.type === "output")
+            out.push({ filename: item.filename, subfolder: String(item.subfolder ?? ""), type: "output" });
+  return out;
+}
+
+export function historyOutcome(entry: HistoryEntry): HistoryOutcome {
+  if (entry.status?.status_str !== "error") return { kind: "success" };
+  const msgs = entry.status.messages ?? [];
+  if (msgs.some(([k]) => k === "execution_interrupted")) return { kind: "interrupted" };
+  const d = msgs.find(([k]) => k === "execution_error")?.[1];
+  const message = d ? `${String(d.node_type ?? "")}: ${String(d.exception_message ?? "").trim()}` : "ComfyUI 执行失败";
+  return { kind: "error", message: message.slice(0, 500) };
+}
+
+let factory: () => ComfyClient = () => new ComfyClient(getSettings().comfyUrl);
+export const comfyClient = (): ComfyClient => factory();
+export function setComfyClientFactory(f: () => ComfyClient): void {
+  factory = f;
+}
