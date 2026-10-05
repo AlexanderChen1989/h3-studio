@@ -126,14 +126,14 @@ describe("submitImages — model choice", () => {
     expect(e[0].meta.workflow).toBe("Qwen Image 2.1 · 引用编辑 · 12 步");
     expect(fake.queued[1].workflow.encode.class_type).toBe("TextEncodeQwenImage21");
   });
-  it("Krea 2 Turbo Free: fineV5 + better_p_poses LoRA 0.6, 10-step euler", async () => {
+  it("Krea 2 Turbo Free: moodyKrea2Mix v8 + better_p_poses LoRA 0.6, 10-step euler", async () => {
     const st = repo.getSettings();
     repo.saveSettings({ ...st, runMode: "dev", workflows: { ...st.workflows, img_t2i_krea: { dev: "krea-free", prod: "krea-realism" } } });
     const p = repo.createPack();
     const k = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "16:9", mp: 1 } });
     expect(k[0].meta.workflow).toBe("Krea 2 Turbo · 文生图 · Free");
     const wf = fake.queued[0].workflow;
-    expect(wf.unet.inputs.unet_name).toBe("krea2/fineV5INT8FP8_v5FP8.safetensors");
+    expect(wf.unet.inputs.unet_name).toBe("krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors");
     expect(wf.lora.inputs).toMatchObject({ lora_name: "krea2/krea2_better_p_poses_v4.2.1.safetensors", strength_model: 0.6 });
     expect(wf.sample.inputs).toMatchObject({ steps: 10, sampler_name: "euler", scheduler: "simple", cfg: 1 });
   });
@@ -185,7 +185,7 @@ describe("submitImages — Krea 2 Turbo Free recipe", () => {
     repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, img_t2i_krea: { dev: "krea-free", prod: "krea-realism" } } });
     const r = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
     expect(r[0].meta.workflow).toBe("Krea 2 Turbo · 文生图 · Free");
-    expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("krea2/fineV5INT8FP8_v5FP8.safetensors");
+    expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors");
     expect(fake.queued[0].workflow.lora.inputs.lora_name).toBe("krea2/krea2_better_p_poses_v4.2.1.safetensors");
     expect(fake.queued[0].workflow.lora.inputs.strength_model).toBe(0.6);
     expect(fake.queued[0].workflow.clip.inputs.clip_name).toBe("krea2/qwen3-vl-4b-heretic_mxfp8.safetensors");

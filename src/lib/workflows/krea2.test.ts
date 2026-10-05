@@ -33,7 +33,7 @@ describe("buildKrea2Image — LoRA variant", () => {
 describe("buildKrea2Image — Free variant", () => {
   it("swaps base model and LoRA and samples 10 steps euler when asked, keeping the heretic encoder", () => {
     const { workflow: wf } = buildKrea2Image({ prompt: "x", width: 1024, height: 1024, seed: 1, outputPrefix: "p", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora, loraStrength: 0.6 });
-    expect(wf.unet.inputs.unet_name).toBe("krea2/fineV5INT8FP8_v5FP8.safetensors");
+    expect(wf.unet.inputs.unet_name).toBe("krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors");
     expect(wf.lora.inputs).toMatchObject({ lora_name: "krea2/krea2_better_p_poses_v4.2.1.safetensors", strength_model: 0.6 });
     expect(Object.values(wf).filter((n) => n.class_type === "LoraLoaderModelOnly")).toHaveLength(1);
     expect(wf.clip.inputs.clip_name).toBe("krea2/qwen3-vl-4b-heretic_mxfp8.safetensors");

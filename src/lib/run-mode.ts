@@ -34,7 +34,7 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   img_t2i_krea: [
     { id: "krea-realism", label: "Krea2 Turbo · Realism LoRA", short: "Realism", lora: KREA2.lora },
     { id: "krea-textfusion", label: "Krea2 Turbo · TextFusion LoRA", short: "TextFusion", lora: KREA2.loraTextFusion },
-    // fineV5 base model with its single LoRA, 10 steps euler; same heretic encoder.
+    // moodyKrea2Mix v8 base model with its single LoRA, 10 steps euler; same heretic encoder.
     { id: "krea-free", label: "Krea 2 Turbo Free", short: "Free", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora, loraStrength: KREA2_FREE.loraStrength, steps: KREA2_FREE.steps, sampler: KREA2_FREE.sampler },
   ],
   img_edit: [

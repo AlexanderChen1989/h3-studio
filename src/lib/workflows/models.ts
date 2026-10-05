@@ -21,7 +21,7 @@ export const QWEN = {
 } as const;
 /** "Krea 2 Turbo Free": alternate base model with its single LoRA, sampled 10 steps euler (same encoder). */
 export const KREA2_FREE = {
-  unet: "krea2/fineV5INT8FP8_v5FP8.safetensors",
+  unet: "krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors",
   lora: "krea2/krea2_better_p_poses_v4.2.1.safetensors",
   loraStrength: 0.6,
   steps: 10,
