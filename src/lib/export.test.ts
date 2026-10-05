@@ -71,7 +71,7 @@ describe("startExport — Motion / Refine", () => {
       makeVideo(dataPath(rel), { seconds: 1, size: "1920x1080" });
       return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, genDims: "1920×1080", genSig })!;
     };
-    const ok = mk("精修片段", "m22/22|r1.5/4/0.3"), old = mk("旧设置", "m22/22|r0");
+    const ok = mk("精修片段", "m0|r1.5/4/0.3"), old = mk("旧设置", "m22/22|r0");
     await expect(startExport(v.id, [ok.id, old.id], "none")).rejects.toThrow("Motion / Refine");
     const run = await startExport(v.id, [ok.id], "none");
     await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });

@@ -15,6 +15,7 @@ const Patch = z.object({
   lastRes: z.string().nullable().optional(),
   refs: z.array(z.string()).max(6, "最多引用 6 个素材").optional(),
   faceFix: z.boolean().optional(),
+  motion: z.boolean().optional(),
 });
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
   const segment = updateSegment((await ctx.params).id, await readJson(req, Patch));

@@ -121,11 +121,11 @@ describe("API — 功能 · FaceSwap", () => {
 describe("API — video Motion / Refine", () => {
   it("PATCH stores Motion / Refine and rejects values the nodes cannot take", async () => {
     const v = (await call(videos.POST, { body: {} })).body.video;
-    expect(v).toMatchObject({ motion: { on: true, ctx: 22, actx: 22 }, refine: { on: false } });
-    const ok = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { motion: { on: true, ctx: 39, actx: 22 }, refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } } });
+    expect(v).toMatchObject({ motion: { ctx: 22, actx: 22 }, refine: { on: false } });
+    const ok = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { motion: { ctx: 39, actx: 22 }, refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } } });
     expect(ok.status).toBe(200);
     expect(ok.body.video).toMatchObject({ motion: { ctx: 39 }, refine: { on: true } });
-    const bad = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { motion: { on: true, ctx: 5, actx: 22 } } });
+    const bad = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { motion: { ctx: 5, actx: 22 } } });
     expect(bad.status).toBe(400);
     expect(bad.body.error).toContain("audio_context_length");
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, scale: 3, steps: 4, denoise: 0.3 } } })).status).toBe(400);
@@ -139,6 +139,8 @@ describe("API — 人脸修复 flag", () => {
     expect(s.faceFix).toBe(false);
     const r = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { faceFix: true } });
     expect(r.body.segment.faceFix).toBe(true);
+    expect(s.motion).toBe(true);
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { motion: false } })).body.segment.motion).toBe(false);
   });
 });
 

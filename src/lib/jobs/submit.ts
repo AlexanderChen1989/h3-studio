@@ -12,7 +12,7 @@ import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, type CapKey } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
-import { finalDims, genSig, refineCanvas } from "../video-settings";
+import { connects, finalDims, refineCanvas, segSig } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildHeadSwap } from "../workflows/headswap";
 import { buildKrea2Image } from "../workflows/krea2";
@@ -92,7 +92,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const siblings = repo.listSegmentsForVideo(video.id);
   const index = siblings.findIndex((s) => s.id === seg.id);
   // Motion continues the previous segment's finished take; without one there is nothing to pin.
-  const prev = video.motion.on && index > 0 ? siblings[index - 1] : undefined;
+  const prev = connects(seg, index) ? siblings[index - 1] : undefined;
   const motionSrc = prev?.status === "done" && prev.outputFile ? prev : undefined;
   let motion: MotionArgs | undefined;
   let first: string | undefined;
@@ -137,7 +137,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const job = repo.createJob({
     id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
     workflowName: segmentWorkflowName(settings, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
-    whereLabel: video.name, remoteInputs: up.names, meta: { genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: genSig(video), ...(motionSrc ? { motionFrom: motionSrc.id } : {}) },
+    whereLabel: video.name, remoteInputs: up.names, meta: { genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}) },
   });
   repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
   ensureTracker();

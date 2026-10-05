@@ -1,5 +1,5 @@
 import { clock, dimsLabel } from "@/lib/dims";
-import { DEF_SIG, finalDims, genSig } from "@/lib/video-settings";
+import { finalDims, segSig } from "@/lib/video-settings";
 import { SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import type { ImageSizeSpec } from "@/lib/image-size";
 import type { ScriptLine } from "@/lib/tts-script";
@@ -33,17 +33,23 @@ export const packCounts = (res: Resource[]): string =>
   (["image", "video", "audio"] as const).map((t) => `${TYPE_LABEL[t]} ${res.filter((r) => r.type === t).length}`).join(" · ");
 /** What a take is delivered at: the output size, or output × scale with Refine on. */
 export const outputLabel = (video: Video): string => dimsLabel(finalDims(video.ratio, video.res, video.refine));
-/** Why a finished take no longer matches the video: other final size, or other Motion / Refine settings. */
-export function staleReason(seg: Segment, video: Video): "dims" | "sig" | null {
+/**
+ * Why a finished take no longer matches the video: other final size, or other Motion / Refine settings.
+ * `index` is the segment's place in the video (the first one never connects to a previous one).
+ */
+export function staleReason(seg: Segment, video: Video, index: number): "dims" | "sig" | null {
   if (seg.status !== "done") return null;
   if (seg.genDims && seg.genDims !== outputLabel(video)) return "dims";
-  return (seg.genSig ?? DEF_SIG) !== genSig(video) ? "sig" : null;
+  return (seg.genSig ?? segSig({}, seg, index)) !== segSig(video, seg, index) ? "sig" : null;
 }
-export const isStale = (seg: Segment, video: Video): boolean => staleReason(seg, video) !== null;
+export const isStale = (seg: Segment, video: Video, index: number): boolean => staleReason(seg, video, index) !== null;
+/** Place of a segment in its video's order. */
+export const segPosIndex = (segs: Segment[], seg: Segment): number =>
+  [...segs].filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position).findIndex((s) => s.id === seg.id);
 
 export function exportCheck(segs: Segment[], video: Video, selected: string[]) {
   const chosen = selected.map((id) => segs.find((s) => s.id === id)).filter((s): s is Segment => !!s && s.status === "done");
-  const mismatch = chosen.some((s) => isStale(s, video));
+  const mismatch = chosen.some((s) => isStale(s, video, segPosIndex(segs, s)));
   return { chosen, mismatch, blocked: !chosen.length || mismatch, totalSec: chosen.reduce((a, s) => a + s.durationSec, 0) };
 }
 

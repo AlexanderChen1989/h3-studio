@@ -6,10 +6,10 @@ import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { liveLabels, outputLabel, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
-export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
+export function SegmentPreview({ seg, video, index, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; index: number; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
   const vis = TONE_VISUAL[segStatus(seg).tone];
   const target = outputLabel(video);
-  const stale = staleReason(seg, video);
+  const stale = staleReason(seg, video, index);
   const progress = Math.round(job?.progress ?? 0);
   const pos = job?.queuePos ?? null;
   return (

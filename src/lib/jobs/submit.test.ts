@@ -278,7 +278,7 @@ describe("submitSegment — Motion / Refine", () => {
     repo.updateSegment(a.id, { status: "draft" });
     const ja = await submitSegment(a.id);
     expect(fake.queued[0].workflow.motion).toBeUndefined();
-    expect(ja.meta).toMatchObject({ genSig: "m22/22|r0" });
+    expect(ja.meta).toMatchObject({ genSig: "m0|r0" });
     const b0 = doneTake(v.id, "x");
     repo.updateSegment(a.id, { status: "done", jobId: null });
     repo.updateSegment(b0.id, { status: "draft", outputFile: null });
@@ -288,7 +288,7 @@ describe("submitSegment — Motion / Refine", () => {
     expect(fake.queued[1].workflow.prev.inputs.file).toBe(`h3v_${jb.id}_prev.mp4`);
     expect(fake.queued[1].workflow.motion.inputs).toMatchObject({ context_length: 22, audio_context_length: 22 });
   });
-  it("skips the context while the previous segment has no finished take, and when Motion is off", async () => {
+  it("skips the context while the previous segment has no finished take, and when the segment turns Motion off", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
@@ -297,17 +297,16 @@ describe("submitSegment — Motion / Refine", () => {
     expect(fake.queued[0].workflow.motion).toBeUndefined();
     expect(j.meta.motionFrom).toBeUndefined();
     const w = repo.createVideo({ name: "w", ratio: "16:9", res: "720P" });
-    repo.updateVideo(w.id, { motion: { on: false, ctx: 22, actx: 22 } });
     doneTake(w.id, "a");
     const c = repo.createSegment({ videoId: w.id, mode: "text", model: "turbo", durationSec: 5 });
-    repo.updateSegment(c.id, { prompt: "x" });
+    repo.updateSegment(c.id, { prompt: "x", motion: false });
     const jc = await submitSegment(c.id);
     expect(fake.queued[1].workflow.motion).toBeUndefined();
     expect(jc.meta.genSig).toBe("m0|r0");
   });
   it("Refine: upscales to the planned canvas and delivers output size × scale", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    repo.updateVideo(v.id, { motion: { on: false, ctx: 22, actx: 22 }, refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });
+    repo.updateVideo(v.id, { refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     const j = await submitSegment(s.id);

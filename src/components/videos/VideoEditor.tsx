@@ -78,7 +78,6 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
         </button>
         <button className="btn btn-secondary" onClick={() => open({ kind: "output", videoId: id })} title={`视频输出 ${video.ratio} · ${video.res} · ${dims}（点击修改）`} style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
           <span>{video.ratio}</span><span style={{ color: "var(--color-neutral-400)" }}>·</span><span>{video.res}</span>
-          {video.motion.on && <span className="tag tag-neutral" style={{ fontSize: 10, padding: "0 5px" }}>MOTION</span>}
           {video.refine.on && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 5px" }}>REFINE</span>}
           <Icon name="edit" size={13} />
         </button>

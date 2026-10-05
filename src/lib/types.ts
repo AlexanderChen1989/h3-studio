@@ -29,7 +29,7 @@ export type Segment = {
   durationSec: number; prompt: string; rewrite: SegmentRewrite | null;
   firstRes: string | null; lastRes: string | null; refs: string[];
   status: SegmentStatus; stopped: boolean; outputFile: string | null; thumb: string | null;
-  faceFix: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
+  faceFix: boolean; motion: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
 };
 export type JobKind = "segment" | "image" | "tts";
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";

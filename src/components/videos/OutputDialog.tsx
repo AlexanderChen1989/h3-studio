@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { customRes, dimsLabel, isPresetRes, MP_MAX, MP_MIN, mpOf, RATIOS, RES_PRESETS, videoDims, type Ratio, type Res } from "@/lib/dims";
-import { finalDims, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
+import { connects, finalDims, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
@@ -48,7 +48,7 @@ export function OutputDialog({ videoId }: { videoId: string }) {
   const [res, setRes] = useState<Res>(video?.res ?? "720P");
   const [lastCustom, setLastCustom] = useState(() => (video && !isPresetRes(video.res) ? mpOf(video.res) : 0.6));
   const [draft, setDraft] = useState<string | null>(null);
-  const [motion, setMotion] = useState<MotionCfg>(() => video?.motion ?? { on: true, ctx: 22, actx: 22 });
+  const [motion, setMotion] = useState<MotionCfg>(() => video?.motion ?? { ctx: 22, actx: 22 });
   const [refine, setRefine] = useState<RefineCfg>(() => video?.refine ?? { on: false, scale: 1.5, steps: 4, denoise: 0.3 });
   if (!video) return null;
   const isCustom = !isPresetRes(res);
@@ -56,10 +56,11 @@ export function OutputDialog({ videoId }: { videoId: string }) {
   const out = videoDims(ratio, res);
   const target = dimsLabel(out);
   const fin = finalDims(ratio, res, refine);
-  const segs = state.segments.filter((s) => s.videoId === videoId);
+  const segs = state.segments.filter((s) => s.videoId === videoId).sort((a, b) => a.position - b.position);
   const next = { ...video, ratio, res, motion, refine };
-  const stale = segs.filter((s) => staleReason(s, next) !== null).length;
-  const motionErr = motion.on ? MotionSchema.safeParse(motion).error?.issues[0]?.message : undefined;
+  const stale = segs.filter((s, i) => staleReason(s, next, i) !== null).length;
+  const motionErr = MotionSchema.safeParse(motion).error?.issues[0]?.message;
+  const connected = segs.filter((s, i) => connects(s, i)).length;
   const setM = (x: Partial<MotionCfg>) => setMotion((m) => ({ ...m, ...x }));
   const setR = (x: Partial<RefineCfg>) => setRefine((r) => ({ ...r, ...x }));
   const hasFrames = segs.some((s) => s.mode === "frames");
@@ -126,13 +127,18 @@ export function OutputDialog({ videoId }: { videoId: string }) {
         </div>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: "var(--space-3)" }}>
-        <ToggleCard title="Motion · 运动连贯" hint="引用前一片段的尾部帧与音频上下文，保持动作与口型衔接" on={motion.on} onToggle={() => setM({ on: !motion.on })}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>Motion · 运动衔接参数</span>
+            <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>片段引用前一片段尾部帧与音频时使用。默认每个片段都衔接，可在片段编辑器中单独关闭；第一个片段无前序，不衔接。</span>
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
             <NumField label="context_length" value={motion.ctx} min={1} max={64} step={1} onChange={(ctx) => setM({ ctx })} />
             <NumField label="audio_context_length" value={motion.actx} min={1} max={64} step={1} onChange={(actx) => setM({ actx })} />
           </div>
           {motionErr && <span style={{ fontSize: 11, color: "var(--color-accent-800)" }}>{motionErr}</span>}
-        </ToggleCard>
+          <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>当前 {connected} / {Math.max(0, segs.length - 1)} 个片段衔接前序</span>
+        </div>
         <ToggleCard title="Refine · 精修放大" hint="生成后直接在 latent 中放大并精修，输出更高分辨率" on={refine.on} onToggle={() => setR({ on: !refine.on })}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
             <NumField label="Scale" value={refine.scale} min={1} max={2} step={0.05} dec onChange={(scale) => setR({ scale })} />

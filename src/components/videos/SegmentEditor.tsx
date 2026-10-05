@@ -166,6 +166,9 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
             <label title="生成后对画面中的人脸做修复增强" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
               <input type="checkbox" checked={seg.faceFix} onChange={(e) => void patchRun({ faceFix: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />人脸修复
             </label>
+            <label title={index === 0 ? "第一个片段没有前序片段，无需衔接" : "引用前一片段的尾部帧与音频上下文"} style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: index === 0 ? "default" : "pointer", whiteSpace: "nowrap", opacity: index === 0 ? 0.45 : 1 }}>
+              <input type="checkbox" checked={index > 0 && seg.motion} disabled={index === 0} onChange={(e) => void patchRun({ motion: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />Motion 衔接前一片段
+            </label>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
@@ -175,7 +178,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
           </div>
         </div>
 
-        <SegmentPreview seg={seg} video={video} job={job} submitting={submitting} onCancel={() => void cancel()} onRetry={() => void generate()} />
+        <SegmentPreview seg={seg} video={video} index={index} job={job} submitting={submitting} onCancel={() => void cancel()} onRetry={() => void generate()} />
       </div>
     </>
   );

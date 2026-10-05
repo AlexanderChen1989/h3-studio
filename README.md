@@ -52,7 +52,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频最多 6 个（参考图用 `ref_image_size: max` 原尺寸送入，短边最长 2048，人物还原更好但更慢），`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>` | 同上（不加引用前缀） |
 
 - 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
-- Motion · 运动连贯（视频输出设置，默认开，22 / 22）：生成第 n 个片段时，把第 n−1 个片段已完成成片的最后 context_length 帧和尾部音频，
+- Motion · 运动衔接（设计 v9：衔接与否在片段编辑器里按片段勾选「Motion 衔接前一片段」，默认开，第一个片段不衔接；context 参数在视频输出设置里，默认 22 / 22）：生成第 n 个片段时，把第 n−1 个片段已完成成片的最后 context_length 帧和尾部音频，
   经 `MiniMaxH3MotionContext` 固定在开头作为不去噪的引导，生成后用 `MiniMaxH3MotionContextTrim` 把这段重复的开头从画面和声音里一起剪掉
   （与 MiniMax H3 Extender 一致：片段时长不变，第 2 个起每段交付少 context_length 帧）。首尾帧模式先用 `VideoPipelineShiftH3Guides`
   把首帧引导挪到 context 之后。前一片段还没有成片时这一段不带 context。

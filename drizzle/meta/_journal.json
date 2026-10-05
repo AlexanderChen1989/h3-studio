@@ -29,6 +29,13 @@
       "when": 1791216148284,
       "tag": "0003_face_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1791217055087,
+      "tag": "0004_segment_motion",
+      "breakpoints": true
     }
   ]
 }

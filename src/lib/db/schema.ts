@@ -79,7 +79,9 @@ export const segments = sqliteTable("segments", {
   genDims: text("gen_dims"),
   /** 人脸修复: run the Director-style face refine after generation. */
   faceFix: integer("face_fix", { mode: "boolean" }).notNull().default(false),
-  /** genSig() of the video's Motion / Refine settings this take was generated with. */
+  /** Motion 衔接前一片段 (design v9): pin the previous segment's tail; ignored for the first segment. */
+  motion: integer("motion", { mode: "boolean" }).notNull().default(true),
+  /** segSig() of the Motion / Refine settings this take was generated with. */
   genSig: text("gen_sig"),
   error: text("error"),
   jobId: text("job_id"),

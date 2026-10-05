@@ -18,7 +18,7 @@ export function ExportDialog({ videoId }: { videoId: string }) {
   const video = state.videos.find((v) => v.id === videoId);
   const segs = state.segments.filter((s) => s.videoId === videoId).sort((a, b) => a.position - b.position);
   const [order, setOrder] = useState(() => segs.map((s) => s.id));
-  const [selected, setSelected] = useState<string[]>(() => (video ? segs.filter((s) => s.status === "done" && !isStale(s, video)).map((s) => s.id) : []));
+  const [selected, setSelected] = useState<string[]>(() => (video ? segs.filter((s, i) => s.status === "done" && !isStale(s, video, i)).map((s) => s.id) : []));
   const [transition, setTransition] = useState<Transition>("none");
   // Reopening the dialog during an export resumes its progress instead of offering a start that would 409.
   const [exportId, setExportId] = useState<string | null>(() => state.exports.find((e) => e.videoId === videoId && e.status === "running")?.id ?? null);
@@ -50,7 +50,7 @@ export function ExportDialog({ videoId }: { videoId: string }) {
             const on = done && selected.includes(id);
             const st = segStatus(s);
             const vis = TONE_VISUAL[st.tone];
-            const stale = isStale(s, video);
+            const stale = isStale(s, video, segs.indexOf(s));
             return (
               <div key={id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", borderRadius: 7, border: "1px solid var(--color-divider)", opacity: done ? 1 : 0.5, background: on ? "color-mix(in srgb,var(--color-accent) 6%,transparent)" : "transparent" }}>
                 <button onClick={() => setSelected(on ? selected.filter((x) => x !== id) : [...selected, id])} disabled={!done} style={{ width: 18, height: 18, padding: 0, flex: "none", border: "1px solid var(--color-accent)", background: on ? "var(--color-accent)" : "transparent", color: "var(--color-bg)", display: "flex", alignItems: "center", justifyContent: "center", cursor: done ? "pointer" : "not-allowed" }}>{on && <Icon name="check" size={12} />}</button>

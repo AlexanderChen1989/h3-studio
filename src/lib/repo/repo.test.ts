@@ -59,12 +59,13 @@ describe("repositories", () => {
 describe("videos — Motion / Refine", () => {
   it("defaults to Motion on and Refine off, stores updates, and segments keep the settings they were generated with", () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    expect(v).toMatchObject({ motion: { on: true, ctx: 22, actx: 22 }, refine: { on: false, scale: 1.5, steps: 4, denoise: 0.3 } });
-    const u = repo.updateVideo(v.id, { motion: { on: false, ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } })!;
-    expect(repo.getVideo(v.id)).toMatchObject({ motion: { on: false, ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } });
+    expect(v).toMatchObject({ motion: { ctx: 22, actx: 22 }, refine: { on: false, scale: 1.5, steps: 4, denoise: 0.3 } });
+    const u = repo.updateVideo(v.id, { motion: { ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } })!;
+    expect(repo.getVideo(v.id)).toMatchObject({ motion: { ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } });
     expect(u.refine.on).toBe(true);
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     expect(s.genSig).toBeNull();
+    expect(s.motion).toBe(true);
     expect(repo.updateSegment(s.id, { genSig: "m0|r2/6/0.4" })!.genSig).toBe("m0|r2/6/0.4");
   });
 });

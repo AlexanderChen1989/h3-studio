@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { dimsLabel, type Dims } from "./dims";
-import { DEF_SIG, finalDims, genSig } from "./video-settings";
+import { finalDims, segSig } from "./video-settings";
 import { dataPath, removeFiles } from "./files";
 import { UserError } from "./http";
 import { newId } from "./ids";
@@ -64,13 +64,14 @@ export async function startExport(videoId: string, segmentIds: string[], transit
   if (repo.listRecentExports().some((e) => e.videoId === videoId && e.status === "running")) throw new UserError("该视频正在导出", 409);
   const dims = finalDims(video.ratio, video.res, video.refine);
   const target = dimsLabel(dims);
-  const sig = genSig(video);
+  const order = repo.listSegmentsForVideo(videoId).map((s) => s.id);
   const segs = segmentIds.map((id) => {
     const s = repo.getSegment(id);
     if (!s || s.videoId !== videoId) throw new UserError("片段不属于该视频", 400);
     if (s.status !== "done" || !s.outputFile) throw new UserError(`片段「${s.name}」尚未完成`);
     if (s.genDims !== target) throw new UserError(`片段「${s.name}」分辨率与视频全局设置不一致，请重新生成`);
-    if ((s.genSig ?? DEF_SIG) !== sig) throw new UserError(`片段「${s.name}」的 Motion / Refine 设置与视频不一致，请重新生成`);
+    const index = order.indexOf(s.id);
+    if ((s.genSig ?? segSig({}, s, index)) !== segSig(video, s, index)) throw new UserError(`片段「${s.name}」的 Motion / Refine 设置与视频不一致，请重新生成`);
     return s;
   });
   const inputs = await Promise.all(segs.map(async (s) => {
