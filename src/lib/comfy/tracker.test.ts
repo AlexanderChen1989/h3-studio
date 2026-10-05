@@ -1,0 +1,119 @@
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useTempDataDir } from "@/test/env";
+import { FakeComfy } from "@/test/fake-comfy";
+import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
+import { dataPath } from "../files";
+import * as repo from "../repo";
+import { setComfyClientFactory } from "./client";
+import { cancelJob, handleMessage, queuePosition, reconcile, resetTrackerForTests, settle } from "./tracker";
+
+const dir = useTempDataDir();
+let fake: FakeComfy;
+beforeEach(() => { fake = new FakeComfy(); setComfyClientFactory(() => fake.asClient()); resetTrackerForTests(); });
+afterEach(() => vi.useRealTimers());
+
+function segmentJob(promptId = "p1") {
+  const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "768P" });
+  const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+  const job = repo.createJob({ kind: "segment", targetId: s.id, promptId, status: "queued", samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: v.name, remoteInputs: ["h3v_x_first.png"], meta: { genRatio: "16:9", genRes: "768P", genDims: "1344×768" } });
+  repo.updateSegment(s.id, { status: "running", jobId: job.id });
+  return { v, s, job };
+}
+
+describe("tracker", () => {
+  it("maps sampler progress and finalizes a segment", async () => {
+    const { s, job } = segmentJob();
+    handleMessage({ type: "execution_start", data: { prompt_id: "p1" } });
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 4, max: 8 } });
+    expect(repo.getJob(job.id)).toMatchObject({ status: "running", progress: 47.5 });
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "other", value: 1, max: 1 } });
+    expect(repo.getJob(job.id)!.progress).toBe(47.5);
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1344x768" }));
+    await settle(job.id);
+    const seg = repo.getSegment(s.id)!;
+    expect(seg).toMatchObject({ status: "done", genDims: "1344×768", genRatio: "16:9", error: null });
+    expect(fs.existsSync(dataPath(seg.outputFile!))).toBe(true);
+    expect(fs.existsSync(dataPath(seg.thumb!))).toBe(true);
+    expect(repo.getJob(job.id)).toMatchObject({ status: "success", progress: 100 });
+    const cleaned = fake.calls.find((c) => c.method === "cleanup")!.args[0] as { filename: string; type: string }[];
+    expect(cleaned).toEqual(expect.arrayContaining([{ type: "input", subfolder: "", filename: "h3v_x_first.png" }, { type: "output", subfolder: "h3v", filename: "jb_00001_.mp4" }]));
+    expect(fake.calls.some((c) => c.method === "deleteHistory")).toBe(true);
+  });
+
+  it("records ComfyUI execution errors on the segment", async () => {
+    const { s, job } = segmentJob();
+    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "failed", error: "VAEDecode CUDA out of memory" });
+  });
+
+  it("does not fail jobs while ComfyUI is unreachable, fails lost jobs after 30 s", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { s, job } = segmentJob();
+    fake.pending = [];
+    fake.online = false;
+    vi.setSystemTime(Date.now() + 60_000);
+    await reconcile();
+    expect(repo.getJob(job.id)!.status).toBe("queued");
+    fake.online = true;
+    await reconcile();
+    expect(repo.getJob(job.id)).toMatchObject({ status: "error", error: "ComfyUI 丢失了该任务（服务可能已重启）" });
+    expect(repo.getSegment(s.id)!.status).toBe("failed");
+  });
+
+  it("reports queue positions including foreign tasks", async () => {
+    const { job } = segmentJob("p1");
+    fake.running = ["foreign"];
+    fake.pending = ["other", "p1"];
+    await reconcile();
+    expect(queuePosition(job.id)).toBe(2);
+  });
+
+  it("cancel keeps a previous take, stale finalize does not overwrite", async () => {
+    const { s, job } = segmentJob();
+    repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1344×768" });
+    await cancelJob(job.id);
+    expect(fake.calls.map((c) => c.method)).toEqual(expect.arrayContaining(["deletePending"]));
+    expect(repo.getJob(job.id)!.status).toBe("cancelled");
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", outputFile: "files/segments/old.mp4" });
+    const second = repo.createJob({ ...job, id: undefined, promptId: "p2", status: "running" });
+    repo.updateSegment(s.id, { status: "running", jobId: second.id });
+    const stale = repo.createJob({ ...job, id: undefined, promptId: "p3", status: "running" });
+    fake.finish("p3", "stale.mp4", makeVideo(path.join(dir(), "st.mp4")));
+    await settle(stale.id);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "running", jobId: second.id, outputFile: "files/segments/old.mp4" });
+  });
+
+  it("cancelling a generating image resource removes it", async () => {
+    const p = repo.createPack("包");
+    const r = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating" });
+    const job = repo.createJob({ kind: "image", targetId: r.id, promptId: "p9", status: "running", samplerNode: "sample", workflowName: "Qwen", label: r.name, whereLabel: p.name, remoteInputs: [], meta: {} });
+    repo.updateResource(r.id, { jobId: job.id });
+    fake.running = ["p9"];
+    await cancelJob(job.id);
+    expect(fake.calls.some((c) => c.method === "interrupt")).toBe(true);
+    expect(repo.getResource(r.id)).toBeUndefined();
+  });
+
+  it("finalizes images and TTS (with tempo) into resources", async () => {
+    const p = repo.createPack("包");
+    const img = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating" });
+    const j1 = repo.createJob({ kind: "image", targetId: img.id, promptId: "pi", status: "running", samplerNode: "sample", workflowName: "Qwen", label: img.name, whereLabel: p.name, remoteInputs: [], meta: {} });
+    repo.updateResource(img.id, { jobId: j1.id });
+    fake.finish("pi", "img_00001_.png", makeImage(path.join(dir(), "g.png"), "1344x736"));
+    await settle(j1.id);
+    expect(repo.getResource(img.id)).toMatchObject({ status: "ready", width: 1344, height: 736 });
+    const voice = repo.createVoice({ name: "阿离 · 清冷女声", lang: "中文普通话", refFile: "files/voices/a.wav", refText: "t", durationSec: 6, peaks: [] });
+    const tts = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "独白_别回头", status: "generating", meta: { speed: 1.2 } });
+    const j2 = repo.createJob({ kind: "tts", targetId: tts.id, promptId: "pt", status: "running", samplerNode: "tts", workflowName: "TTS", label: tts.name, whereLabel: p.name, remoteInputs: [], meta: { voiceIds: [voice.id], speed: 1.2 } });
+    repo.updateResource(tts.id, { jobId: j2.id });
+    fake.finish("pt", "tts_00001_.flac", makeAudio(path.join(dir(), "t.flac"), 4), "audio");
+    await settle(j2.id);
+    const done = repo.getResource(tts.id)!;
+    expect(done).toMatchObject({ status: "ready", name: "独白_别回头.flac" });
+    expect(done.durationSec!).toBeLessThan(3.6);
+    expect(repo.getVoice(voice.id)!.uses).toBe(1);
+  });
+});
