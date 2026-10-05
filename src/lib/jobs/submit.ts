@@ -6,10 +6,10 @@ import { dataPath, extOf } from "../files";
 import { UserError } from "../http";
 import { newId, randomSeed } from "../ids";
 import { imageSize, ImageSizeSpecSchema } from "../image-size";
-import { imageWorkflowLabel, MODE_WORKFLOW, MODEL_SHORT, TTS_LABEL } from "../labels";
+import { imageWorkflowLabel, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import * as repo from "../repo";
-import { featureOn, recipeFor, type CapKey } from "../run-mode";
+import { featureOn, recipeFor, segmentWorkflowName, type CapKey } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
 import { buildSegmentGraph } from "../workflows/h3";
@@ -114,17 +114,19 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const gen = genDims(video.ratio, video.res);
   const final = videoDims(video.ratio, video.res);
   const seed = randomSeed();
-  const recipe = recipeFor(repo.getSettings(), `vid_${seg.mode}` as CapKey);
+  const settings = repo.getSettings();
+  const recipe = recipeFor(settings, `vid_${seg.mode}` as CapKey);
+  const fast = recipeFor(settings, "vid_fast");
   const graph = build(() => buildSegmentGraph({
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-    outputSize: final, weights: recipe.weights,
+    outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention } : undefined,
   }));
   const promptId = await queue(client, up, graph);
   const idx = repo.listSegmentsForVideo(video.id).findIndex((s) => s.id === seg.id) + 1;
   const job = repo.createJob({
     id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
-    workflowName: `${MODE_WORKFLOW[seg.mode]} · ${MODEL_SHORT[seg.model]}${seg.model === "fast" ? "" : ` · ${recipe.short}`}`, label: `${String(idx).padStart(2, "0")} ${seg.name}`,
+    workflowName: segmentWorkflowName(settings, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
     whereLabel: video.name, remoteInputs: up.names, meta: { genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final) },
   });
   repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });

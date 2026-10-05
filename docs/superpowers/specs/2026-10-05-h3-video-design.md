@@ -188,6 +188,10 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   trims back to the exact output size.
 - **First/last frames**: every variant routes `LoadImage → ImageScale {width,height,
   upscale_method:"bilinear", crop:"center"}` so outputs exactly match the video dims.
+- **Fast base model** (run-mode row `vid_fast`, shared by text / frames / ref): the fused model above, or
+  `h3ErosMax_beta4` (REF2VA-based few-step LoRA merge, same tensor layout as the fused model) via
+  `UNETLoader → ModelAttentionBackend {attention:"pytorch attention"} → BasicGuider`, `BasicScheduler`
+  simple 4 steps + euler, as in video-pc `MiniMax_Extender.json`. Standard/Turbo are unaffected.
 - **References**: ≤ 6 total, ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
   videos → `LoadVideo → GetVideoComponents → ref_videos.ref_video_i`, audios → `LoadAudio →
   ref_audios.ref_audio_i`. Prompt mapping (`lib/prompt-tags.ts`): the design's `@n` (1-based over the

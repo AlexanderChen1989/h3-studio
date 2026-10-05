@@ -81,3 +81,32 @@ describe("buildSegmentGraph — weights variant", () => {
     expect(buildSegmentGraph({ ...base, model: "fast", weights: "w6a8" }).workflow.model.inputs.model_name).toBe(H3.fast);
   });
 });
+
+describe("buildSegmentGraph — Fast · ErosMax beta4", () => {
+  const eros = { unet: H3.erosMax, attention: "pytorch attention" as const };
+  it("swaps the fused model for ErosMax behind ModelAttentionBackend, sampled like MiniMax_Extender (4 steps euler/simple)", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast", fastModel: eros });
+    expect(H3.erosMax).toBe("minimaxh3/h3ErosMax_beta4.safetensors");
+    expect(wf.model).toMatchObject({ class_type: "UNETLoader", inputs: { unet_name: H3.erosMax, weight_dtype: "default" } });
+    expect(wf.attention).toMatchObject({ class_type: "ModelAttentionBackend", inputs: { model: ["model", 0], attention: "pytorch attention" } });
+    expect(wf.guider.inputs).toMatchObject({ model: ["attention", 0], conditioning: ["condition", 0] });
+    expect(wf.sigmas).toMatchObject({ class_type: "BasicScheduler", inputs: { model: ["attention", 0], scheduler: "simple", steps: 4, denoise: 1 } });
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+    expect(classes(wf)).not.toContain("DiffusionModelLoaderKJ");
+    expect(classes(wf)).not.toContain("ManualSigmas");
+  });
+  it("serves all three segment modes with the same base model", () => {
+    const refs = { images: ["a.png"], videos: [], audios: [] };
+    for (const g of [
+      buildSegmentGraph({ ...base, model: "fast", fastModel: eros }),
+      buildSegmentGraph({ ...base, mode: "frames", first: "f.png", model: "fast", fastModel: eros }),
+      buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast", fastModel: eros }),
+    ]) expect(g.workflow.model.inputs.unet_name).toBe(H3.erosMax);
+    expect(buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast", fastModel: eros }).workflow.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
+  });
+  it("keeps the fused recipe when no Fast model is given or the fused one is chosen", () => {
+    expect(buildSegmentGraph({ ...base, model: "fast" }).workflow.model.inputs.model_name).toBe(H3.fast);
+    expect(buildSegmentGraph({ ...base, model: "fast", fastModel: { unet: H3.fast } }).workflow.shift).toBeDefined();
+    expect(buildSegmentGraph({ ...base, fastModel: eros }).workflow.unet.inputs.unet_name).toBe(H3.fl2va);
+  });
+});

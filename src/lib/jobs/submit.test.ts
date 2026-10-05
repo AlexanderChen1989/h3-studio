@@ -234,3 +234,33 @@ describe("submitFaceSwap", () => {
     expect(repo.listResources().filter((r) => r.name.startsWith("FaceSwap_"))).toHaveLength(0);
   });
 });
+
+describe("submitSegment — H3 Fast base model", () => {
+  it("Fast segments use the 「H3 Fast · 模型」 recipe in every mode; Standard/Turbo ignore it", async () => {
+    const s0 = repo.getSettings();
+    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" } } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口" });
+    const jt = await submitSegment(t.id);
+    expect(jt.workflowName).toBe("H3 · 文生视频 · Fast · ErosMax");
+    expect(fake.queued[0].workflow.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta4.safetensors");
+    expect(fake.queued[0].workflow.attention.inputs.attention).toBe("pytorch attention");
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 撑伞" });
+    await submitSegment(r.id);
+    expect(fake.queued[1].workflow.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta4.safetensors");
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "x" });
+    const js = await submitSegment(s.id);
+    expect(js.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(fake.queued[2].workflow.attention).toBeUndefined();
+    repo.saveSettings({ ...repo.getSettings(), runMode: "prod" });
+    const f = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(f.id, { prompt: "x" });
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 文生视频 · Fast · 融合");
+    expect(fake.queued[3].workflow.model.inputs.model_name).toMatch(/fused_refdelta/);
+  });
+});

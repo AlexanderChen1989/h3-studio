@@ -9,6 +9,8 @@ export const H3 = {
   i2vTurboLora: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
   r2vTurboLora: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
   fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
+  /** REF2VA-based few-step LoRA merge (same layout as the fused model); MiniMax_Extender.json runs it at 4 steps. */
+  erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",
 } as const;
 export const QWEN = {
   unet: "qwenimg21/qwen_image_2.1_int8_convrot.safetensors",

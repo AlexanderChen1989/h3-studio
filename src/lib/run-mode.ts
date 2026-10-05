@@ -1,9 +1,11 @@
-import { HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
+import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from "./labels";
+import type { AttentionBackend } from "./workflows/h3";
+import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
-export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "faceswap";
+export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
-export type Recipe = { id: string; label: string; short: string; steps?: number; unet?: string; lora?: string; loraStrength?: number; weights?: "int8" | "w6a8"; ttsModel?: string };
+export type Recipe = { id: string; label: string; short: string; steps?: number; unet?: string; lora?: string; loraStrength?: number; weights?: "int8" | "w6a8"; attention?: AttentionBackend; ttsModel?: string };
 export type ModeMap<T> = { dev: T; prod: T };
 export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
 
@@ -15,6 +17,7 @@ export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "vid_text", g: "视频", l: "H3 · 文生视频" },
   { k: "vid_frames", g: "视频", l: "H3 · 首尾帧生视频" },
   { k: "vid_ref", g: "视频", l: "H3 · 参考生视频" },
+  { k: "vid_fast", g: "视频", l: "H3 · Fast 基础模型" },
   { k: "faceswap", g: "功能", l: "FaceSwap" },
 ];
 
@@ -42,6 +45,11 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
+  // Fast-tier base model for text / frames / ref alike (Standard/Turbo use the weights rows above).
+  vid_fast: [
+    { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
+    { id: "fast-erosmax", label: "Fast · ErosMax beta4 · pytorch attention", short: "ErosMax", unet: H3.erosMax, attention: "pytorch attention" },
+  ],
   faceswap: [
     { id: "headswap-bf16", label: "HeadSwap · Qwen 2.1 BF16（headswap.json）", short: "HeadSwap BF16", unet: HEADSWAP.unet },
     { id: "headswap-int8", label: "HeadSwap · Qwen 2.1 INT8（省显存）", short: "HeadSwap INT8", unet: QWEN.unet },
@@ -65,6 +73,7 @@ export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
   vid_text: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_frames: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_ref: { dev: "h3-w6a8", prod: "h3-int8" },
+  vid_fast: { dev: "fast-fused", prod: "fast-fused" },
   faceswap: { dev: "headswap-bf16", prod: "headswap-bf16" },
 };
 export const DEFAULT_FEATURES: Record<FeatKey, ModeMap<boolean>> = {
@@ -81,6 +90,11 @@ export const runModeLabel = (m: RunMode): string => (m === "prod" ? "Prod 生产
 export function recipeFor(s: Pick<RunModeConfig, "runMode" | "workflows">, cap: CapKey): Recipe {
   const id = s.workflows[cap]?.[s.runMode];
   return RECIPES[cap].find((r) => r.id === id) ?? RECIPES[cap][0];
+}
+/** Name of the ComfyUI workflow a segment submits: mode · model tier · recipe in the current run mode. */
+export function segmentWorkflowName(s: Pick<RunModeConfig, "runMode" | "workflows">, mode: SegmentMode, model: VideoModel): string {
+  const recipe = recipeFor(s, model === "fast" ? "vid_fast" : (`vid_${mode}` as CapKey));
+  return `${MODE_WORKFLOW[mode]} · ${MODEL_SHORT[model]} · ${recipe.short}`;
 }
 export const featureOn = (s: Pick<RunModeConfig, "runMode" | "features">, feat: FeatKey): boolean => s.features[feat]?.[s.runMode] !== false;
 

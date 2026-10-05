@@ -4,12 +4,18 @@ import { H3 } from "./models";
 import { addReferenceInputs, checkRefs, refPrefix, type RefInputs } from "./reference-inputs";
 import type { Graph, Link, Workflow } from "./types";
 
+export type AttentionBackend = "pytorch attention" | "comfy kitchen attention";
+/** Fast-tier base model, shared by all three segment modes. */
+export type FastModel = { unet: string; attention?: AttentionBackend };
+
 export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
   width: number; height: number; durationSec: number; seed: number; outputPrefix: string;
   first?: string; last?: string; refs?: RefInputs;
   /** Standard/Turbo FL2VA/REF2VA quantization; Fast always uses its fused model. */
   weights?: "int8" | "w6a8";
+  /** Fast base model; defaults to the fused model. */
+  fastModel?: FastModel;
   /** Exact delivery size (multiples of 8); the 32-aligned canvas is center-cropped to it after decode. */
   outputSize?: { width: number; height: number };
 };
@@ -88,9 +94,28 @@ function buildFast(a: SegmentGraphArgs): Workflow {
   return wf;
 }
 
+/**
+ * Fast tier on another merged few-step model (ErosMax), mirroring video-pc MiniMax_Extender.json:
+ * UNETLoader → ModelAttentionBackend → 4 steps euler / simple, CFG 1.
+ */
+function buildMergedFast(a: SegmentGraphArgs, m: FastModel): Workflow {
+  const model: Link = m.attention ? ["attention", 0] : ["model", 0];
+  const wf: Workflow = {
+    model: { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } },
+    guider: { class_type: "BasicGuider", inputs: { model, conditioning: ["condition", 0] } },
+    sampler: { class_type: "KSamplerSelect", inputs: { sampler_name: "euler" } },
+    sigmas: { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: 4, denoise: 1 } },
+  };
+  if (m.attention) wf.attention = { class_type: "ModelAttentionBackend", inputs: { model: ["model", 0], attention: m.attention } };
+  commonTail(wf, a);
+  addCondition(wf, a, false);
+  return wf;
+}
+
 export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   validate(a);
-  const workflow = a.model === "fast" ? buildFast(a) : buildStandardOrTurbo(a);
+  const fm = a.fastModel;
+  const workflow = a.model !== "fast" ? buildStandardOrTurbo(a) : fm && fm.unet !== H3.fast ? buildMergedFast(a, fm) : buildFast(a);
   const out = a.outputSize;
   if (out && (out.width !== a.width || out.height !== a.height)) {
     workflow.outFit = { class_type: "ImageScale", inputs: { image: ["decode", 0], width: out.width, height: out.height, upscale_method: "bilinear", crop: "center" } };

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, MODEL_SHORT, type SegmentMode, type VideoModel } from "@/lib/labels";
-import { featureOn, recipeFor, type CapKey } from "@/lib/run-mode";
+import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { featureOn, segmentWorkflowName } from "@/lib/run-mode";
 import type { Segment, Video } from "@/lib/types";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -38,8 +38,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const rewriteOn = featureOn(state.settings, "rewrite");
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
-  const recipe = recipeFor(state.settings, `vid_${seg.mode}` as CapKey);
-  const wfName = `${MODE_WORKFLOW[seg.mode]} · ${MODEL_SHORT[seg.model]}${seg.model === "fast" ? "" : ` · ${recipe.short}`}`;
+  const wfName = segmentWorkflowName(state.settings, seg.mode, seg.model);
   const generate = async () => {
     if (submitting) return;
     setSubmitting(true);

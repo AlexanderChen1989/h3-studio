@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMode, recipeFor, RECIPES } from "./run-mode";
+import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMode, recipeFor, RECIPES, segmentWorkflowName } from "./run-mode";
 
 describe("run mode", () => {
   it("every capability defaults to a real recipe in both modes", () => {
@@ -37,5 +37,17 @@ describe("run mode", () => {
     expect(recipeFor({ ...dev, runMode: "prod" }, "faceswap").id).toBe("headswap-bf16");
     expect(DEFAULT_FEATURES.tools).toEqual({ dev: true, prod: false });
     expect(mergeRunMode({}).features.tools).toEqual({ dev: true, prod: false });
+  });
+  it("H3 Fast has its own base-model row shared by all three modes: fused (default) or ErosMax beta4 + pytorch attention", () => {
+    expect(CAPS.find((c) => c.k === "vid_fast")).toMatchObject({ g: "视频" });
+    expect(CAPS.map((c) => c.k).indexOf("vid_fast")).toBe(CAPS.map((c) => c.k).indexOf("vid_ref") + 1);
+    expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax"]);
+    expect(RECIPES.vid_fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
+    expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-fused", prod: "fast-fused" });
+    const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
+    expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · 融合");
+    const eros = { ...s, workflows: { ...DEFAULT_WORKFLOWS, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" } } };
+    expect(segmentWorkflowName(eros, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · ErosMax");
   });
 });
