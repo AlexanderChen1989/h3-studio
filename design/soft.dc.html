@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/industry-49aba74a-564c-4bbe-a268-2b77436cf266/styles.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&amp;display=swap">
+<script src="_ds/industry-49aba74a-564c-4bbe-a268-2b77436cf266/_ds_bundle.js"></script>
+<style>
+html,body{margin:0;height:100%}
+a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-800)}
+@keyframes spin{to{transform:rotate(360deg)}}
+:root{--font-heading:"Nunito","PingFang SC","Noto Sans SC",system-ui,sans-serif;--font-body:"Nunito","PingFang SC","Noto Sans SC",system-ui,sans-serif;--font-heading-weight:700;
+--color-bg:#f2f6fa;--color-surface:#ffffff;--color-text:#24303c;--color-accent:#3d86ca;--color-accent-2:#3d86ca;
+--color-divider:color-mix(in srgb,#24303c 9%,transparent);
+--color-neutral-100:#f5f8fb;--color-neutral-200:#eaeff5;--color-neutral-300:#dbe2ea;--color-neutral-400:#bcc6d2;--color-neutral-500:#98a3b1;--color-neutral-600:#77828f;--color-neutral-700:#5a6470;--color-neutral-800:#3f4752;--color-neutral-900:#27303a;
+--color-accent-100:#eef6fd;--color-accent-200:#dcecfa;--color-accent-300:#bfdcf5;--color-accent-400:#94c3ec;--color-accent-500:#69a8e0;--color-accent-600:#3276b8;--color-accent-700:#2a659f;--color-accent-800:#235480;--color-accent-900:#1b3f63;
+--color-accent-2-100:#eef6fd;--color-accent-2-200:#dcecfa;--color-accent-2-300:#bfdcf5;--color-accent-2-400:#94c3ec;--color-accent-2-500:#69a8e0;--color-accent-2-600:#3276b8;--color-accent-2-700:#2a659f;--color-accent-2-800:#235480;--color-accent-2-900:#1b3f63;
+--shadow-sm:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05);--shadow-md:0 2px 6px rgba(30,60,100,.06),0 8px 24px rgba(30,60,100,.08);--shadow-lg:0 8px 20px rgba(30,60,100,.08),0 24px 60px rgba(30,60,100,.14)}
+html[data-theme="dark"]{color-scheme:dark;
+--color-bg:#121820;--color-surface:#1a222c;--color-text:#e6edf4;--color-accent:#69a8e0;--color-accent-2:#69a8e0;
+--color-divider:color-mix(in srgb,#e6edf4 10%,transparent);
+--color-neutral-100:#1d252f;--color-neutral-200:#252e39;--color-neutral-300:#333d4a;--color-neutral-400:#4b5664;--color-neutral-500:#6b7685;--color-neutral-600:#909ba8;--color-neutral-700:#b2bcc7;--color-neutral-800:#d2d9e1;--color-neutral-900:#ecf0f4;
+--color-accent-100:#14273a;--color-accent-200:#1a3450;--color-accent-300:#224468;--color-accent-400:#2f72b3;--color-accent-500:#3d86ca;--color-accent-600:#69a8e0;--color-accent-700:#94c3ec;--color-accent-800:#bfdcf5;--color-accent-900:#dcecfa;
+--color-accent-2-100:#14273a;--color-accent-2-200:#1a3450;--color-accent-2-300:#224468;--color-accent-2-400:#2f72b3;--color-accent-2-500:#3d86ca;--color-accent-2-600:#69a8e0;--color-accent-2-700:#94c3ec;--color-accent-2-800:#bfdcf5;--color-accent-2-900:#dcecfa;
+--shadow-sm:0 1px 3px rgba(0,0,0,.35);--shadow-md:0 6px 20px rgba(0,0,0,.4);--shadow-lg:0 20px 50px rgba(0,0,0,.5)}
+html[data-theme="dark"] .btn-primary{color:#11131f}
+body{font-family:var(--font-body)}
+h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neutral-700)}
+.blueprint>.corner{display:none}
+.blueprint{border-radius:8px}
+.card{background:var(--color-surface);border-color:transparent;border-radius:6px;box-shadow:var(--shadow-sm);transition:box-shadow .2s,transform .2s}
+.card:hover{box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.btn,.btn.blueprint{border-radius:7px;font-weight:600;padding:8px 14px;transition:background .15s,box-shadow .15s}
+.btn-primary{box-shadow:0 2px 8px color-mix(in srgb,var(--color-accent) 30%,transparent)}
+.btn-secondary{background:var(--color-surface);border-color:var(--color-divider)}
+.btn-icon{padding:0;border-radius:6px}
+.input{border-radius:6px;background:var(--color-surface);border-color:var(--color-divider)}
+.tag{border-radius:5px;padding:3px 10px}
+.seg{border:0;border-radius:7px;background:var(--color-neutral-200);padding:3px;gap:2px}
+.seg-opt{border-radius:5px;padding:6px 12px}
+.seg-opt+.seg-opt{border-left:0}
+.seg-opt:has(input:checked){background:var(--color-surface);color:var(--color-accent-800);box-shadow:var(--shadow-sm)}
+.seg-opt:not(:has(input:checked)):hover{background:color-mix(in srgb,var(--color-surface) 50%,transparent)}
+.dialog,.dialog.blueprint{border:0;border-radius:7px;background:var(--color-surface)!important;box-shadow:var(--shadow-lg)}
+.dialog-backdrop{background:color-mix(in srgb,var(--color-neutral-900) 28%,transparent);backdrop-filter:blur(6px)}
+.table th{text-transform:none;letter-spacing:.02em;font-size:12px}
+[style*="aspect-ratio"]{border-radius:7px}
+.radio{border-radius:7px}
+.card-meta span{white-space:nowrap}
+.dialog{max-height:92vh;overflow:auto}
+.dialog>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="display:flex;flex-direction:column;height:100vh;min-height:700px;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);overflow:hidden">
+
+  <header class="nav" style="position:relative;z-index:30;gap:var(--space-6);border-bottom:1px solid var(--color-divider);padding:0 var(--space-6);height:56px;flex:none">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="blueprint" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--color-bg);background:var(--color-accent);border:0;border-radius:6px">{{ icons.film }}<i class="corner tl"></i><i class="corner br"></i></div>
+      <span style="font-family:var(--font-heading);font-weight:600;font-size:19px">H3 视频工坊</span>
+    </div>
+    <nav style="display:flex;align-self:stretch;gap:var(--space-2);flex:1;min-width:0;overflow-x:auto;white-space:nowrap">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="3">
+        <button onClick="{{ n.go }}" style="display:flex;align-items:center;gap:8px;padding:0 var(--space-3);border:0;border-bottom:2px solid {{ n.line }};background:none;color:{{ n.color }};font:inherit;font-size:14px;cursor:pointer" style-hover="color:var(--color-accent-700)">{{ n.icon }}{{ n.label }}<span style="font-size:11px;color:var(--color-neutral-600)">{{ n.count }}</span></button>
+      </sc-for>
+    </nav>
+    <div style="display:flex;align-items:center;gap:var(--space-3);font-size:12px;white-space:nowrap;flex:none">
+      <button class="btn btn-secondary btn-icon" onClick="{{ openSettings }}" title="全局设置" style="width:30px;height:30px">{{ icons.gear }}</button>
+      <button class="btn btn-secondary btn-icon" onClick="{{ toggleTheme }}" title="{{ themeTitle }}" style="width:30px;height:30px">{{ themeIcon }}</button>
+      <span style="display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent)"></span>ComfyUI 已连接</span>
+      <span class="tag tag-accent">MiniMax H3</span>
+      <button onClick="{{ toggleQueue }}" title="ComfyUI 任务队列" style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:1px solid var(--color-divider);background:{{ queueBtnBg }};color:{{ queueBtnColor }};font:inherit;font-size:12px;font-weight:600;cursor:pointer">{{ queueSpin }}队列 {{ queueCount }}</button>
+    </div>
+    <sc-if value="{{ queueOpen }}">
+      <div onClick="{{ closeQueue }}" style="position:fixed;inset:0;z-index:40"></div>
+      <div style="position:absolute;right:var(--space-6);top:52px;z-index:41;width:min(420px,calc(100vw - 32px));max-height:min(520px,80vh);display:flex;flex-direction:column;background:var(--color-surface);border-radius:10px;box-shadow:var(--shadow-lg);border:1px solid var(--color-divider);white-space:normal">
+        <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--color-divider)">
+          <span style="font-weight:700;font-size:15px;flex:1">ComfyUI 任务队列</span>
+          <sc-if value="{{ queueHasTasks }}"><button class="btn btn-ghost" onClick="{{ cancelAll }}" style="font-size:12px;color:var(--color-neutral-700)">{{ icons.stopSm }}全部终止</button></sc-if>
+        </div>
+        <sc-if value="{{ queueEmpty }}"><div style="padding:28px 14px;text-align:center;font-size:13px;color:var(--color-neutral-600)">队列为空，没有正在执行的任务</div></sc-if>
+        <div style="overflow:auto;display:flex;flex-direction:column">
+          <sc-for list="{{ queueTasks }}" as="t" hint-placeholder-count="2">
+            <div style="display:flex;flex-direction:column;gap:6px;padding:10px 14px;border-bottom:1px solid var(--color-divider)">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="{{ t.stateClass }}" style="font-size:10px;padding:1px 6px;flex:none">{{ t.stateLabel }}</span>
+                <span style="flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.name }}</span>
+                <button onClick="{{ t.cancel }}" title="终止此任务" style="flex:none;display:flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;border:1px solid var(--color-divider);background:var(--color-surface);color:var(--color-neutral-800);font:inherit;font-size:12px;cursor:pointer" style-hover="border-color:var(--color-accent);color:var(--color-accent-800)">{{ icons.stopSm }}终止</button>
+              </div>
+              <div style="display:flex;gap:8px;font-size:11px;color:var(--color-neutral-600)"><span>{{ t.kind }} · {{ t.where }}</span><span style="margin-left:auto">{{ t.wf }} · {{ t.pid }}</span></div>
+              <sc-if value="{{ t.isHead }}"><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:4px;border-radius:2px;background:var(--color-accent-200);position:relative;overflow:hidden"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ t.barW }}%;background:var(--color-accent)"></span></span><span style="font-size:11px;color:var(--color-accent-700);width:32px;text-align:right">{{ t.progress }}%</span></div></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </header>
+
+  <main style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden">
+
+    <sc-if value="{{ isPacks }}">
+      <div style="flex:1;overflow:auto;padding:var(--space-8)">
+        <div style="max-width:1280px;margin:0 auto">
+          <div style="display:flex;align-items:flex-end;gap:var(--space-4);margin-bottom:var(--space-6);flex-wrap:wrap">
+            <div style="flex:1;min-width:240px">
+              <h6 style="color:var(--color-accent-700)">Resource Packs</h6>
+              <h2 style="margin:0">资源包</h2>
+              <p class="text-muted" style="margin:4px 0 0;font-size:14px">按主题归类图片、视频、音频素材；一个资源包可被多个视频关联。</p>
+            </div>
+            <button class="btn btn-primary blueprint" onClick="{{ newPack }}">{{ icons.plus }}新建资源包<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--space-6)">
+            <sc-for list="{{ packCards }}" as="p" hint-placeholder-count="4">
+              <div class="card blueprint" onClick="{{ p.open }}" style="cursor:pointer;gap:var(--space-3)" style-hover="background:color-mix(in srgb,var(--color-accent) 6%,transparent)">
+                <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">
+                  <sc-for list="{{ p.mosaic }}" as="r" hint-placeholder-count="4">
+                    <div style="aspect-ratio:1;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center">{{ r.iconSm }}</div>
+                  </sc-for>
+                </div>
+                <div>
+                  <div class="card-title">{{ p.name }}</div>
+                  <p class="card-body" style="margin-top:2px">{{ p.desc }}</p>
+                </div>
+                <div class="card-meta" style="justify-content:space-between"><span>{{ p.counts }}</span><span>关联 {{ p.videoCount }} 个视频</span></div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isPack }}">
+      <div style="flex:1;overflow:auto;padding:var(--space-6) var(--space-8) var(--space-8)">
+        <div style="max-width:1280px;margin:0 auto">
+          <button class="btn btn-ghost" onClick="{{ goPacks }}" style="margin-bottom:var(--space-3)">{{ icons.back }}资源包</button>
+          <div style="display:flex;align-items:flex-end;gap:var(--space-4);flex-wrap:wrap;margin-bottom:var(--space-3)">
+            <div style="flex:1;min-width:260px">
+              <div style="display:flex;align-items:center;gap:6px;margin-left:-10px">
+                <input value="{{ pack.name }}" onChange="{{ pack.onPackName }}" onBlur="{{ pack.onPackNameBlur }}" placeholder="资源包名称" title="点击修改名称" autoFocus="{{ pack.isNew }}" style="flex:1;min-width:0;max-width:520px;font:inherit;font-family:var(--font-heading);font-weight:700;font-size:32px;line-height:1.15;color:var(--color-text);background:transparent;border:1px solid transparent;border-radius:7px;padding:2px 10px" style-hover="border-color:var(--color-divider);background:var(--color-surface)" style-focus="border-color:var(--color-accent);background:var(--color-surface);outline:none">
+                <span style="color:var(--color-neutral-500)">{{ icons.editSm }}</span>
+              </div>
+              <input value="{{ pack.descRaw }}" onChange="{{ pack.onPackDesc }}" placeholder="添加描述…" style="width:100%;max-width:520px;margin:2px 0 0 -10px;font:inherit;font-size:14px;color:var(--color-neutral-700);background:transparent;border:1px solid transparent;border-radius:6px;padding:3px 10px" style-hover="border-color:var(--color-divider);background:var(--color-surface)" style-focus="border-color:var(--color-accent);background:var(--color-surface);outline:none">
+            </div>
+            <div style="display:flex;gap:var(--space-2);flex-wrap:wrap">
+              <button class="btn btn-secondary" onClick="{{ openUpload }}">{{ icons.upload }}上传</button>
+              <button class="btn btn-secondary" onClick="{{ openTts }}">{{ icons.mic }}TTS 合成</button>
+              <button class="btn btn-primary blueprint" onClick="{{ openComfy }}">{{ icons.workflow }}ComfyUI 生成<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--color-neutral-700);margin-bottom:var(--space-6)">
+            {{ icons.link }}<span>关联视频</span>
+            <sc-for list="{{ pack.videos }}" as="v" hint-placeholder-count="2">
+              <button class="tag tag-accent" onClick="{{ v.open }}" style="border:0;cursor:pointer;font-family:inherit">{{ v.name }}</button>
+            </sc-for>
+            <sc-if value="{{ pack.noVideos }}"><span>暂无</span></sc-if>
+          </div>
+          <div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:center;padding-bottom:var(--space-3);margin-bottom:var(--space-4);border-bottom:1px solid var(--color-divider)">
+            <div class="seg">
+              <sc-for list="{{ typeOpts }}" as="o" hint-placeholder-count="4">
+                <label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}<span style="opacity:.65;font-size:11px">{{ o.count }}</span></label>
+              </sc-for>
+            </div>
+            <div class="seg">
+              <sc-for list="{{ srcOpts }}" as="o" hint-placeholder-count="4">
+                <label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label>
+              </sc-for>
+            </div>
+            <span style="margin-left:auto;font-size:12px;color:var(--color-neutral-600)">点击缩略图预览</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax({{ thumbSize }}px,1fr));gap:var(--space-4)">
+            <sc-for list="{{ packRes }}" as="r" hint-placeholder-count="10">
+              <button onClick="{{ r.open }}" style="display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0" style-hover="color:var(--color-accent-700)">
+                <div style="position:relative;width:100%;aspect-ratio:4/3;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)">
+                  {{ r.icon }}
+                  <sc-if value="{{ r.showSrc }}"><span style="position:absolute;left:4px;top:4px;font-size:9px;letter-spacing:.06em;padding:1px 5px;background:var(--color-bg);color:var(--color-accent-800)">{{ r.srcShort }}</span></sc-if>
+                  <span style="position:absolute;right:4px;bottom:4px;font-size:10px;padding:1px 5px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:var(--color-bg)">{{ r.badge }}</span>
+                  <sc-if value="{{ r.generating }}">
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--color-bg) 84%,transparent);color:var(--color-accent-700);font-size:11px">{{ r.spinner }}<span>生成中 {{ r.progress }}%</span><span onClick="{{ r.cancel }}" title="终止生成" style="display:flex;align-items:center;gap:3px;padding:2px 8px;border-radius:5px;background:var(--color-surface);border:1px solid var(--color-divider);color:var(--color-neutral-800);cursor:pointer">{{ r.stopIcon }}终止</span></div>
+                  </sc-if>
+                </div>
+                <div style="min-width:0;width:100%">
+                  <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</div>
+                  <div style="font-size:11px;color:var(--color-neutral-600)">{{ r.metaLine }}</div>
+                </div>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isVoices }}">
+      <div style="flex:1;overflow:auto;padding:var(--space-8)">
+        <div style="max-width:1280px;margin:0 auto">
+          <div style="display:flex;align-items:flex-end;gap:var(--space-4);margin-bottom:var(--space-6);flex-wrap:wrap">
+            <div style="flex:1;min-width:240px">
+              <h6 style="color:var(--color-accent-700)">Voice Library · 全局</h6>
+              <h2 style="margin:0">音色管理</h2>
+              <p class="text-muted" style="margin:4px 0 0;font-size:14px">上传一段对话语音与对应文字作为参考音色，任意资源包都可用它合成 TTS 音频。</p>
+            </div>
+            <button class="btn btn-primary blueprint" onClick="{{ openVoiceUpload }}">{{ icons.upload }}上传音色<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="table" style="min-width:820px">
+              <thead><tr><th style="width:20%">音色</th><th style="width:250px">参考音频</th><th>参考文本</th><th style="width:80px">已合成</th><th style="width:150px"></th></tr></thead>
+              <tbody>
+                <sc-for list="{{ voiceRows }}" as="v" hint-placeholder-count="4">
+                  <tr>
+                    <td><div style="font-weight:500">{{ v.name }}</div><div style="font-size:11px;color:var(--color-neutral-600)">{{ v.lang }}</div></td>
+                    <td>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <button class="btn btn-secondary btn-icon" onClick="{{ v.play }}" style="width:30px;height:30px">{{ v.playIcon }}</button>
+                        <div style="display:flex;align-items:center;gap:2px;height:22px">
+                          <sc-for list="{{ v.bars }}" as="b" hint-placeholder-count="24"><span style="width:2px;height:{{ b.h }}%;background:{{ b.c }}"></span></sc-for>
+                        </div>
+                        <span style="font-size:12px;color:var(--color-neutral-600)">{{ v.dur }}</span>
+                      </div>
+                    </td>
+                    <td style="font-size:13px;color:var(--color-neutral-800)">“{{ v.text }}”</td>
+                    <td style="font-size:13px">{{ v.uses }} 条</td>
+                    <td><div style="display:flex;gap:4px;justify-content:flex-end"><button class="btn btn-ghost" onClick="{{ v.useTts }}">用于合成</button><button class="btn btn-ghost btn-icon" onClick="{{ v.remove }}" style="width:30px;height:30px">{{ icons.trash }}</button></div></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isVideos }}">
+      <div style="flex:1;overflow:auto;padding:var(--space-8)">
+        <div style="max-width:1280px;margin:0 auto">
+          <div style="display:flex;align-items:flex-end;gap:var(--space-4);margin-bottom:var(--space-6);flex-wrap:wrap">
+            <div style="flex:1;min-width:240px">
+              <h6 style="color:var(--color-accent-700)">Videos</h6>
+              <h2 style="margin:0">视频</h2>
+              <p class="text-muted" style="margin:4px 0 0;font-size:14px">视频由片段组成；关联资源包或直接引用任意资源，片段由 MiniMax H3 经 ComfyUI 生成。</p>
+            </div>
+            <button class="btn btn-primary blueprint" onClick="{{ newVideo }}">{{ icons.plus }}新建视频<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--space-6)">
+            <sc-for list="{{ videoCards }}" as="v" hint-placeholder-count="2">
+              <div class="card blueprint" onClick="{{ v.open }}" style="cursor:pointer;gap:var(--space-3)" style-hover="background:color-mix(in srgb,var(--color-accent) 6%,transparent)">
+                <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+                <div style="display:flex;gap:3px;height:64px">
+                  <sc-for list="{{ v.strip }}" as="s" hint-placeholder-count="6"><div style="flex:1;background:{{ s.bg }};border:1px {{ s.bs }} var(--color-divider)"></div></sc-for>
+                </div>
+                <div>
+                  <div class="card-title">{{ v.name }}</div>
+                  <div class="card-meta" style="margin-top:4px">{{ v.summary }}</div>
+                </div>
+                <div style="display:flex;gap:4px;flex-wrap:wrap">
+                  <sc-for list="{{ v.packs }}" as="p" hint-placeholder-count="2"><span class="tag tag-neutral">{{ p.name }}</span></sc-for>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isVideo }}">
+      <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-4);border-bottom:1px solid var(--color-divider);flex:none;min-width:0">
+        <button class="btn btn-ghost btn-icon" onClick="{{ goVideos }}" style="flex:none">{{ icons.back }}</button>
+        <div style="display:flex;flex-direction:column;line-height:1.15;flex:1 1 auto;min-width:120px;overflow:hidden">
+          <div style="display:flex;align-items:center;gap:4px;margin-left:-8px">
+            <input value="{{ video.name }}" onChange="{{ video.onName }}" onBlur="{{ video.onNameBlur }}" placeholder="视频名称" title="点击修改名称" autoFocus="{{ video.isNew }}" style="width:{{ video.nameW }}ch;min-width:6ch;max-width:320px;font:inherit;font-family:var(--font-heading);font-weight:700;font-size:20px;line-height:1.2;color:var(--color-text);background:transparent;border:1px solid transparent;border-radius:6px;padding:1px 8px" style-hover="border-color:var(--color-divider);background:var(--color-surface)" style-focus="border-color:var(--color-accent);background:var(--color-surface);outline:none">
+            <span style="color:var(--color-neutral-500)">{{ icons.editSm }}</span>
+          </div>
+          <span style="font-size:11px;color:var(--color-neutral-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ video.summary }}</span>
+        </div>
+        <button class="btn btn-secondary" onClick="{{ openLink }}" title="关联资源包：{{ video.packNames }}（点击管理）" style="flex:0 1 auto;min-width:0;max-width:280px;gap:6px;font-weight:500;font-size:13px;padding:6px 10px">
+          {{ icons.pkgSm }}<span style="flex:none">资源包 {{ video.packCount }}</span>
+          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--color-neutral-600)">{{ video.packNames }}</span>
+        </button>
+        <button class="btn btn-secondary" onClick="{{ openOutput }}" title="视频输出 {{ video.ratio }} · {{ video.res }} · {{ videoDims }}（点击修改）" style="flex:none;white-space:nowrap;gap:6px;font-weight:500;font-size:13px;padding:6px 10px">
+          <span>{{ video.ratio }}</span><span style="color:var(--color-neutral-400)">·</span><span>{{ video.res }}</span>{{ icons.editSm }}
+        </button>
+        <div class="seg" title="编辑器布局" style="flex:none;padding:2px">
+          <sc-for list="{{ layoutOpts }}" as="o" hint-placeholder-count="3">
+            <label class="seg-opt" title="{{ o.title }}" style="padding:4px 9px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label>
+          </sc-for>
+        </div>
+        <button class="btn btn-primary blueprint" onClick="{{ openExport }}" style="flex:none;white-space:nowrap">{{ icons.download }}导出拼接<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+      </div>
+
+      <div style="flex:1;min-height:0;display:grid;grid-template-areas:{{ L.areas }};grid-template-columns:{{ L.cols }};grid-template-rows:{{ L.rows }}">
+
+        <section style="grid-area:tl;display:flex;flex-direction:column;min-height:0;min-width:0;border:0 solid var(--color-divider);border-width:{{ L.tlBw }}">
+          <sc-if value="{{ tlRail }}">
+            <button onClick="{{ toggleTl }}" title="展开片段" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;border:0;background:none;font:inherit;color:var(--color-neutral-700);cursor:pointer" style-hover="background:color-mix(in srgb,var(--color-accent) 6%,transparent);color:var(--color-accent-700)">
+              {{ tlExpandIcon }}
+              <span style="writing-mode:vertical-rl;font-family:var(--font-heading);font-weight:600;font-size:13px;letter-spacing:.2em">片段</span>
+              <span style="font-size:10px;color:var(--color-neutral-600)">{{ segCount }}</span>
+            </button>
+          </sc-if>
+          <sc-if value="{{ tlHeader }}">
+          <div style="display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3)" data-comment-anchor="858de8ea58-div">
+            <button class="btn btn-ghost btn-icon" onClick="{{ toggleTl }}" title="{{ tlToggleTitle }}" style="width:26px;height:26px;margin-left:-6px">{{ tlToggleIcon }}</button>
+            <h6 style="margin:0">片段</h6>
+            <span style="font-size:12px;color:var(--color-neutral-600);flex:1">{{ segCount }} 个 · {{ totalDur }}</span>
+            <button class="btn btn-ghost" onClick="{{ addSeg }}" style="font-size:12px">{{ icons.plusSm }}新片段</button>
+          </div>
+          </sc-if>
+          <sc-if value="{{ tlOpen }}">
+          <div style="display:flex;flex-direction:{{ L.tlDir }};flex-wrap:{{ L.tlWrap }};gap:var(--space-2);overflow-x:{{ L.tlOX }};overflow-y:{{ L.tlOY }};max-height:{{ L.tlMaxH }};flex:1;min-height:0;padding:var(--space-1) var(--space-3) var(--space-3)">
+            <sc-for list="{{ segCards }}" as="s" hint-placeholder-count="6">
+              <button onClick="{{ s.select }}" style="flex:none;width:{{ L.cardW }};display:flex;flex-direction:{{ L.cardDir }};gap:8px;padding:8px;border-radius:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;background:{{ s.cardBg }};border:1px solid {{ s.border }};box-shadow:{{ s.ring }}" style-hover="background:color-mix(in srgb,var(--color-accent) 6%,transparent)">
+                <div style="position:relative;flex:none;width:{{ L.thumbW }};aspect-ratio:16/9;background:{{ s.bg }};color:{{ s.fg }};border:1px {{ s.bs }} var(--color-neutral-400);display:flex;align-items:center;justify-content:center;font-size:11px;gap:4px">
+                  {{ s.thumbIcon }}<sc-if value="{{ s.running }}"><span>{{ s.progress }}%</span></sc-if>
+                  <sc-if value="{{ s.running }}"><span style="position:absolute;left:0;bottom:0;height:2px;width:{{ s.progress }}%;background:var(--color-accent)"></span></sc-if>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:3px;min-width:0;flex:1">
+                  <div style="display:flex;gap:6px;align-items:baseline;min-width:0"><span style="font-family:var(--font-heading);font-weight:600;font-size:14px;color:var(--color-accent-700)">{{ s.idx }}</span><span style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ s.name }}</span></div>
+                  <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--color-neutral-700)">{{ s.modeIcon }}{{ s.modeLabel }} · {{ s.durLabel }}</div>
+                  <span class="{{ s.tagClass }}" style="align-self:flex-start;padding:1px 6px;font-size:10px">{{ s.statusLabel }}</span>
+                </div>
+              </button>
+            </sc-for>
+          </div>
+          </sc-if>
+        </section>
+
+        <section style="grid-area:res;display:flex;flex-direction:column;min-height:0;min-width:0;border:0 solid var(--color-divider);border-width:{{ L.resBw }}">
+          <sc-if value="{{ resCollapsed }}">
+            <button onClick="{{ toggleRes }}" title="展开资源面板" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding:var(--space-3) 0;border:0;background:none;font:inherit;color:var(--color-neutral-700);cursor:pointer" style-hover="background:color-mix(in srgb,var(--color-accent) 6%,transparent);color:var(--color-accent-700)">
+              {{ resExpandIcon }}
+              <span style="writing-mode:vertical-rl;font-family:var(--font-heading);font-weight:600;font-size:13px;letter-spacing:.2em">资源</span>
+              <span style="font-size:10px;color:var(--color-neutral-600)">{{ resCount }}</span>
+            </button>
+          </sc-if>
+          <sc-if value="{{ resOpen }}">
+          <div style="padding:var(--space-3) var(--space-3) 0">
+            <div style="display:flex;align-items:center;margin-bottom:var(--space-2)">
+              <h6 style="margin:0;flex:1">资源</h6>
+              <button class="btn btn-ghost btn-icon" onClick="{{ toggleRes }}" title="收起资源面板" style="width:26px;height:26px">{{ resCollapseIcon }}</button>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:var(--space-2)">
+              <sc-for list="{{ panelTabs }}" as="t" hint-placeholder-count="3">
+                <button onClick="{{ t.on }}" style="padding:4px 10px;border-radius:5px;font:inherit;font-size:12px;cursor:pointer;border:1px {{ t.bs }} {{ t.border }};background:{{ t.bg }};color:{{ t.color }}">{{ t.name }}</button>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:2px;border-bottom:1px solid var(--color-divider)">
+              <sc-for list="{{ panelTypes }}" as="t" hint-placeholder-count="4">
+                <button onClick="{{ t.on }}" style="padding:6px 8px;font:inherit;font-size:12px;cursor:pointer;border:0;border-bottom:2px solid {{ t.line }};background:none;color:{{ t.color }};margin-bottom:-1px">{{ t.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="padding:var(--space-2) var(--space-3);font-size:11px;line-height:1.4;color:var(--color-accent-700);display:flex;align-items:flex-start;gap:6px">{{ icons.infoSm }}<span>{{ pickHint }}</span></div>
+          <div style="flex:1;overflow:auto;padding:var(--space-1) var(--space-3) var(--space-3)">
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px">
+              <sc-for list="{{ panelRes }}" as="r" hint-placeholder-count="9">
+                <div onClick="{{ r.pick }}" title="{{ r.name }}" style="position:relative;aspect-ratio:1;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;cursor:pointer;outline:{{ r.usedOutline }};outline-offset:1px" style-hover="filter:brightness(0.94)">
+                  {{ r.iconSm }}
+                  <span style="position:absolute;left:2px;bottom:2px;font-size:9px;padding:0 3px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:var(--color-bg)">{{ r.badge }}</span>
+                  <button onClick="{{ r.open }}" title="预览" style="position:absolute;right:2px;top:2px;width:20px;height:20px;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:var(--color-bg);color:var(--color-text);cursor:pointer">{{ icons.eyeSm }}</button>
+                  <sc-if value="{{ r.generating }}"><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--color-bg) 80%,transparent);color:var(--color-accent-700)">{{ r.spinner }}</div></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          </sc-if>
+        </section>
+
+        <section style="grid-area:edit;min-width:0;min-height:0;overflow:auto;padding:var(--space-6)">
+          <sc-if value="{{ hasCur }}">
+            <div style="display:flex;align-items:center;gap:var(--space-3);margin-bottom:var(--space-4);flex-wrap:wrap">
+              <span style="font-family:var(--font-heading);font-weight:600;font-size:28px;color:var(--color-accent-700)">{{ cur.idx }}</span>
+              <input class="input" value="{{ cur.name }}" onChange="{{ onName }}" style="width:220px;font-family:var(--font-heading);font-size:18px;font-weight:600;background:transparent;border-color:transparent" style-hover="border-color:var(--color-divider)">
+              <span class="{{ cur.tagClass }}">{{ cur.statusLabel }}</span>
+              <div class="seg" style="margin-left:auto">
+                <sc-for list="{{ modeOpts }}" as="m" hint-placeholder-count="3">
+                  <label class="seg-opt"><input type="radio" checked="{{ m.checked }}" onChange="{{ m.on }}">{{ m.icon }}{{ m.label }}</label>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--space-6);align-items:start">
+              <div style="display:flex;flex-direction:column;gap:var(--space-4);min-width:0">
+
+                <sc-if value="{{ isFrames }}">
+                  <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:var(--space-2);align-items:center">
+                    <sc-for list="{{ frameSlots }}" as="f" hint-placeholder-count="2">
+                      <div style="display:flex;flex-direction:column;gap:4px;grid-column:{{ f.col }}">
+                        <span style="font-size:12px;color:var(--color-neutral-700)">{{ f.label }}</span>
+                        <sc-if value="{{ f.filled }}">
+                          <div style="position:relative;aspect-ratio:16/9;background:{{ f.r.bg }};color:{{ f.r.fg }};display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)">
+                            {{ f.r.icon }}
+                            <span style="position:absolute;left:4px;bottom:4px;font-size:10px;padding:1px 5px;background:var(--color-bg);max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.r.name }}</span>
+                            <button onClick="{{ f.clear }}" style="position:absolute;right:4px;top:4px;width:22px;height:22px;padding:0;border:0;background:var(--color-bg);display:flex;align-items:center;justify-content:center;cursor:pointer">{{ icons.xSm }}</button>
+                          </div>
+                        </sc-if>
+                        <sc-if value="{{ f.empty }}">
+                          <button onClick="{{ f.focus }}" style="aspect-ratio:16/9;border:1px dashed {{ f.dashColor }};background:{{ f.emptyBg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:12px;color:var(--color-neutral-700);cursor:pointer">{{ icons.image }}<span>从资源面板选择图片</span></button>
+                        </sc-if>
+                      </div>
+                    </sc-for>
+                    <div style="grid-column:2;grid-row:1;padding-top:18px;color:var(--color-neutral-500)">{{ icons.arrow }}</div>
+                  </div>
+                </sc-if>
+
+                <sc-if value="{{ isRef }}">
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    <span style="font-size:12px;color:var(--color-neutral-700)">引用素材 · 图片 / 视频 / 音频（最多 6 个）</span>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--space-2)">
+                      <sc-for list="{{ refList }}" as="r" hint-placeholder-count="2">
+                        <div style="display:flex;flex-direction:column;gap:3px;min-width:0">
+                          <div style="position:relative;aspect-ratio:4/3;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)">
+                            {{ r.icon }}
+                            <span style="position:absolute;left:4px;top:4px;font-family:var(--font-heading);font-weight:600;font-size:12px;padding:0 5px;background:var(--color-accent);color:var(--color-bg)">{{ r.at }}</span>
+                            <button onClick="{{ r.remove }}" style="position:absolute;right:4px;top:4px;width:20px;height:20px;padding:0;border:0;background:var(--color-bg);display:flex;align-items:center;justify-content:center;cursor:pointer">{{ icons.xSm }}</button>
+                          </div>
+                          <span style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                        </div>
+                      </sc-for>
+                      <div style="aspect-ratio:4/3;border:1px dashed var(--color-neutral-400);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--color-neutral-600);text-align:center;padding:4px">{{ icons.plus }}<span>点选左侧资源</span></div>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <div class="field">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
+                    <label style="margin:0;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap">原始{{ promptLabel }}<sc-if value="{{ rw.usingOrig }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">生成使用</span></sc-if></label>
+                    <select class="input" value="{{ rw.model }}" onChange="{{ rw.onModel }}" title="改写模型" style="width:auto;min-height:28px;padding:2px 8px;font-size:12px"><sc-for list="{{ rw.models }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select>
+                    <button class="btn btn-secondary" onClick="{{ rw.run }}" disabled="{{ rw.busy }}" style="font-size:12px;padding:4px 10px;min-height:28px">{{ icons.sparkleSm }}{{ rw.runLabel }}</button>
+                  </div>
+                  <textarea class="input" value="{{ cur.prompt }}" onChange="{{ onPrompt }}" placeholder="{{ promptPh }}" style="min-height:96px;border-color:{{ rw.origBorder }}"></textarea>
+                </div>
+                <sc-if value="{{ rw.show }}">
+                  <div class="field">
+                    <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">
+                      <label style="margin:0;flex:1;display:flex;align-items:center;gap:6px">{{ icons.sparkleSm }}AI 改写<span style="font-size:11px;color:var(--color-neutral-600)">{{ rw.meta }}</span><sc-if value="{{ rw.usingRw }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">生成使用</span></sc-if></label>
+                      <button class="btn btn-ghost" onClick="{{ rw.clear }}" disabled="{{ rw.busy }}" style="font-size:12px;padding:2px 6px">清除</button>
+                    </div>
+                    <div style="position:relative">
+                      <textarea class="input" value="{{ rw.text }}" onChange="{{ rw.onText }}" placeholder="改写结果" style="min-height:110px;background:var(--color-accent-100);border-color:{{ rw.rwBorder }}"></textarea>
+                      <sc-if value="{{ rw.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 80%,transparent);font-size:12px;color:var(--color-accent-700)">{{ rw.spinner }}{{ rw.model }} 改写中…</div></sc-if>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span style="font-size:12px;color:var(--color-neutral-700)">生成使用</span>
+                    <div class="seg" style="padding:2px">
+                      <sc-for list="{{ rw.useOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt" style="padding:4px 10px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+
+                <div style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end">
+                  <div class="field" style="flex:none"><label>时长（5–15 秒）</label>
+                    <div style="display:flex;align-items:center;gap:6px">
+                      <div class="seg" style="padding:2px"><sc-for list="{{ durOpts }}" as="o" hint-placeholder-count="5"><label class="seg-opt" title="{{ o.title }}" style="padding:4px 8px;font-size:12px;min-height:26px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}{{ o.icon }}</label></sc-for></div>
+                      <sc-if value="{{ durIsCustom }}">
+                        <div style="display:flex;align-items:center;gap:4px">
+                          <input class="input" type="number" min="5" max="15" step="1" value="{{ durCustomVal }}" onChange="{{ onDurCustom }}" onBlur="{{ onDurBlur }}" style="width:56px;min-height:30px;padding:3px 6px;font-size:13px;text-align:center">
+                          <span style="font-size:13px;color:var(--color-neutral-700)">秒</span>
+                        </div>
+                      </sc-if>
+                    </div>
+                  </div>
+
+                  <div class="field" style="flex:1 1 140px;min-width:130px;max-width:200px"><label>模型</label>
+                    <select class="input" value="{{ cur.model }}" onChange="{{ onModel }}" style="min-height:30px;padding:3px 8px;font-size:13px"><option value="MiniMax H3">MiniMax H3</option><option value="MiniMax H3 Fast">MiniMax H3 Fast</option></select>
+                  </div>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;padding-top:var(--space-2)">
+                  <button class="btn btn-primary blueprint" onClick="{{ generate }}" disabled="{{ cantGen }}">{{ icons.sparkle }}{{ genLabel }}<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+                  <span style="font-size:12px;color:var(--color-neutral-600);display:flex;align-items:center;gap:5px">{{ icons.workflowSm }}ComfyUI 工作流 · {{ workflowName }}</span>
+                  <button class="btn btn-ghost" onClick="{{ removeSeg }}" style="margin-left:auto;color:var(--color-neutral-700)">{{ icons.trash }}删除片段</button>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:var(--space-2);min-width:0">
+                <div class="blueprint" style="aspect-ratio:16/9;background:{{ cur.bg }};color:{{ cur.fg }};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:13px;border-style:{{ cur.bs }}">
+                  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+                  <sc-if value="{{ cur.done }}">
+                    <div style="width:52px;height:52px;border:1px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center">{{ icons.play }}</div>
+                    <div style="position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:center;gap:8px;font-size:11px"><span>0:00</span><span style="flex:1;height:2px;background:color-mix(in srgb,currentColor 35%,transparent)"></span><span>{{ cur.durClock }}</span></div>
+                  </sc-if>
+                  <sc-if value="{{ cur.running }}">{{ spinnerLg }}<sc-if value="{{ curQueued }}"><span>ComfyUI 排队中 · 第 {{ curQueuePos }} 位</span></sc-if><sc-if value="{{ cur.progress }}"><span>H3 生成中 · {{ cur.progress }}%</span></sc-if><span style="width:60%;height:2px;background:var(--color-accent-200);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ cur.progress }}%;background:var(--color-accent)"></span></span><button class="btn btn-secondary" onClick="{{ cancelCur }}" style="font-size:12px;padding:4px 10px;margin-top:4px">{{ icons.stopSm }}终止生成</button></sc-if>
+                  <sc-if value="{{ cur.draft }}">{{ icons.film }}<span>尚未生成</span></sc-if>
+                  <sc-if value="{{ cur.failed }}">{{ icons.x }}<span>生成失败：ComfyUI 节点超时</span><button class="btn btn-secondary" onClick="{{ generate }}" style="font-size:12px">重试</button></sc-if>
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-neutral-600)"><span>{{ cur.outMeta }}</span><span>{{ cur.model }}</span></div>
+                <sc-if value="{{ cur.stale }}"><div style="padding:10px 12px;border-radius:7px;border:0;background:var(--color-accent-100);color:var(--color-accent-800);font-size:12px;line-height:1.45">该片段按 {{ cur.genDims }} 生成，与视频全局设置 {{ videoDims }} 不一致，需重新生成后才能导出。</div></sc-if>
+              </div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ noCur }}">
+            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);color:var(--color-neutral-600)">{{ icons.film }}<span>还没有片段</span><button class="btn btn-secondary" onClick="{{ addSeg }}">{{ icons.plusSm }}新建片段</button></div>
+          </sc-if>
+        </section>
+      </div>
+    </sc-if>
+  </main>
+
+  <sc-if value="{{ mPreview }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(960px,100%);background:var(--color-bg);max-height:92vh;overflow:auto">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center;gap:var(--space-2)">
+          <span class="tag tag-accent">{{ pv.typeLabel }}</span>
+          <span class="dialog-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ pv.name }}</span>
+          <button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-6)">
+          <div style="flex:2 1 420px;min-width:0">
+            <div style="position:relative;aspect-ratio:16/9;background:{{ pv.bg }};color:{{ pv.fg }};display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)">
+              <sc-if value="{{ pv.isImage }}">{{ pv.iconLg }}</sc-if>
+              <sc-if value="{{ pv.isVideo }}">
+                <div style="width:64px;height:64px;border:1px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center">{{ icons.play }}</div>
+                <div style="position:absolute;left:14px;right:14px;bottom:12px;display:flex;align-items:center;gap:10px;font-size:12px"><span>0:00</span><span style="flex:1;height:2px;background:color-mix(in srgb,currentColor 35%,transparent)"></span><span>{{ pv.dur }}</span></div>
+              </sc-if>
+              <sc-if value="{{ pv.isAudio }}">
+                <div style="display:flex;align-items:center;gap:14px;width:84%">
+                  <button class="btn btn-secondary btn-icon" onClick="{{ pv.play }}" style="flex:none;background:var(--color-bg)">{{ pv.playIcon }}</button>
+                  <div style="flex:1;display:flex;align-items:center;gap:3px;height:96px">
+                    <sc-for list="{{ pv.bars }}" as="b" hint-placeholder-count="48"><span style="flex:1;height:{{ b.h }}%;background:{{ b.c }}"></span></sc-for>
+                  </div>
+                  <span style="font-size:12px">{{ pv.dur }}</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{ pv.generating }}"><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-bg) 85%,transparent);color:var(--color-accent-700)">{{ spinnerLg }}<span>ComfyUI 生成中 · {{ pv.progress }}%</span></div></sc-if>
+            </div>
+          </div>
+          <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:var(--space-3);min-width:0">
+            <sc-for list="{{ pv.kv }}" as="k" hint-placeholder-count="5">
+              <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">{{ k.k }}</span><span style="font-size:13px;word-break:break-word">{{ k.v }}</span></div>
+            </sc-for>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              <span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">被引用于</span>
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                <sc-for list="{{ pv.usedIn }}" as="u" hint-placeholder-count="1"><span class="tag tag-accent">{{ u.label }}</span></sc-for>
+                <sc-if value="{{ pv.unused }}"><span style="font-size:13px;color:var(--color-neutral-600)">尚未被任何片段引用</span></sc-if>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="btn btn-ghost" onClick="{{ pv.remove }}" style="margin-right:auto;color:var(--color-neutral-700)">{{ icons.trash }}删除</button>
+          <button class="btn btn-secondary" onClick="{{ pv.download }}">{{ icons.download }}下载</button>
+          <sc-if value="{{ pv.canAdd }}"><button class="btn btn-primary" onClick="{{ pv.add }}">{{ icons.plus }}加入当前片段</button></sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mComfy }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(720px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center;gap:var(--space-2)"><span class="dialog-title" style="flex:1">AI 生成图片</span><span class="tag tag-accent">Qwen Image 2.1 · ComfyUI</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">生成结果将存入「{{ pack.name }}」</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-2)">
+          <sc-for list="{{ wfOpts }}" as="w" hint-placeholder-count="2">
+            <button onClick="{{ w.on }}" style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ w.border }};background:{{ w.bg }}">
+              <span style="width:36px;height:36px;border-radius:6px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-700)">{{ w.icon }}</span>
+              <span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-weight:700;font-size:15px">{{ w.name }}</span><span style="font-size:12px;color:var(--color-neutral-700)">{{ w.desc }}</span></span>
+            </button>
+          </sc-for>
+        </div>
+        <sc-if value="{{ comfyIsEdit }}">
+          <div class="field"><label>参考图片 · 已选 {{ comfyRefCount }}/3（提示词中用 @1 @2 @3 指代）</label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;max-height:156px;overflow:auto;padding:2px">
+              <sc-for list="{{ comfyRefPool }}" as="r" hint-placeholder-count="8">
+                <button onClick="{{ r.toggle }}" title="{{ r.name }}" style="position:relative;aspect-ratio:1;padding:0;border:0;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;cursor:pointer;outline:{{ r.ring }};outline-offset:1px">
+                  {{ r.iconSm }}
+                  <sc-if value="{{ r.selected }}"><span style="position:absolute;left:4px;top:4px;min-width:20px;height:20px;padding:0 5px;border-radius:5px;background:var(--color-accent);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center">{{ r.at }}</span></sc-if>
+                  <span style="position:absolute;left:3px;right:3px;bottom:3px;font-size:9px;padding:1px 4px;border-radius:6px;background:color-mix(in srgb,var(--color-neutral-900) 70%,transparent);color:var(--color-bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+        <div class="field"><label>{{ comfyPromptLabel }}</label><textarea class="input" value="{{ comfy.prompt }}" onChange="{{ onComfyPrompt }}" placeholder="{{ comfyPromptPh }}"></textarea></div>
+        <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
+          <div class="field"><label>数量</label><div class="seg"><sc-for list="{{ countOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+          <div class="field"><label>比例与分辨率</label>
+            <button class="btn btn-secondary" onClick="{{ openImgSize }}" style="gap:8px;font-weight:500;min-height:36px">
+              <span style="width:{{ comfySize.sw }}px;height:{{ comfySize.sh }}px;border-radius:3px;border:1.5px solid var(--color-accent)"></span>
+              <span>{{ comfySize.label }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ comfySize.dims }}</span>{{ icons.editSm }}
+            </button>
+          </div>
+          <div class="field" style="width:120px"><label>种子</label><input class="input" placeholder="随机"></div>
+        </div>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitComfy }}" disabled="{{ comfyInvalid }}">{{ icons.sparkle }}加入队列</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mImgSize }}">
+    <div class="dialog-backdrop" onClick="{{ closeImgSize }}" style="z-index:55">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(560px,100%);background:var(--color-bg)">
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">比例与分辨率</span><button class="btn btn-ghost btn-icon" onClick="{{ closeImgSize }}">{{ icons.x }}</button></div>
+        <div class="seg" style="align-self:flex-start">
+          <sc-for list="{{ isModeOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
+        </div>
+        <sc-if value="{{ isPreset }}">
+          <div class="field"><label>比例</label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:var(--space-2)">
+              <sc-for list="{{ isRatios }}" as="o" hint-placeholder-count="8">
+                <button onClick="{{ o.on }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:8px;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ o.border }};background:{{ o.bg }}">
+                  <span style="height:36px;display:flex;align-items:center;justify-content:center"><span style="width:{{ o.w }}px;height:{{ o.h }}px;border-radius:4px;border:1.5px {{ o.bs }} {{ o.line }};background:{{ o.fill }}"></span></span>
+                  <span style="font-size:12px;font-weight:600">{{ o.label }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+          <sc-if value="{{ isNotFollow }}">
+            <div class="field"><label>像素数目</label>
+              <div class="seg"><sc-for list="{{ isMpOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div>
+            </div>
+          </sc-if>
+        </sc-if>
+        <sc-if value="{{ isCustom }}">
+          <div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end">
+            <div class="field"><label>自定义比例（宽 : 高）</label>
+              <div style="display:flex;align-items:center;gap:6px">
+                <input class="input" type="number" min="1" max="99" value="{{ isDraft.cw }}" onChange="{{ onCw }}" style="width:72px;text-align:center">
+                <span style="font-weight:700;color:var(--color-neutral-600)">:</span>
+                <input class="input" type="number" min="1" max="99" value="{{ isDraft.ch }}" onChange="{{ onCh }}" style="width:72px;text-align:center">
+              </div>
+            </div>
+            <div class="field"><label>像素数目（百万像素，如 2 = 2M）</label>
+              <div style="display:flex;align-items:center;gap:6px">
+                <input class="input" type="number" min="0.5" max="4" step="0.1" value="{{ isDraft.cmp }}" onChange="{{ onCmp }}" style="width:96px;text-align:center">
+                <span style="font-size:13px;color:var(--color-neutral-700)">MP</span>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--color-neutral-600);margin-top:-4px">宽高会按 16 像素对齐；像素数目范围 0.5–4 MP。</div>
+        </sc-if>
+        <div style="display:flex;align-items:center;gap:var(--space-4);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
+          <span style="width:56px;height:56px;display:flex;align-items:center;justify-content:center;flex:none"><span style="width:{{ isResult.pw }}px;height:{{ isResult.ph }}px;border-radius:5px;border:1.5px solid var(--color-accent);background:var(--color-accent-200)"></span></span>
+          <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">
+            <span style="font-size:11px;color:var(--color-neutral-600)">输出尺寸</span>
+            <span style="font-size:20px;font-weight:700">{{ isResult.dims }}</span>
+            <span style="font-size:12px;color:var(--color-neutral-700)">{{ isResult.meta }}</span>
+          </div>
+        </div>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeImgSize }}">取消</button><button class="btn btn-primary" onClick="{{ saveImgSize }}" disabled="{{ isInvalid }}">确定</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mSettings }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(820px,100%);height:min(600px,92vh);background:var(--color-bg);padding:0;gap:0;overflow:hidden">
+        <div style="display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--color-divider)"><span class="dialog-title" style="flex:1">全局设置</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="display:flex;flex:1 1 auto;flex-shrink:1;min-height:0;overflow:auto">
+          <nav style="flex:0 0 150px;display:flex;flex-direction:column;gap:2px;padding:12px;border-right:1px solid var(--color-divider)">
+            <sc-for list="{{ setTabs }}" as="t" hint-placeholder-count="3">
+              <button onClick="{{ t.on }}" style="text-align:left;padding:8px 10px;border-radius:6px;border:0;background:{{ t.bg }};color:{{ t.color }};font:inherit;font-size:13px;font-weight:{{ t.weight }};cursor:pointer">{{ t.label }}</button>
+            </sc-for>
+          </nav>
+          <div style="flex:1 1 400px;min-width:0;padding:16px 20px;display:flex;flex-direction:column;gap:18px">
+
+            <sc-if value="{{ setIsDefaults }}">
+              <section style="display:flex;flex-direction:column;gap:10px">
+                <h6 style="margin:0">新建视频 · 输出</h6>
+                <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
+                  <div class="field"><label>画幅</label><select class="input" value="{{ sd.defRatio }}" onChange="{{ onSdRatio }}" style="width:120px"><sc-for list="{{ sdRatioOpts }}" as="r" hint-placeholder-count="6"><option value="{{ r }}">{{ r }}</option></sc-for></select></div>
+                  <div class="field"><label>分辨率</label><div class="seg"><sc-for list="{{ sdResOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+                </div>
+              </section>
+              <section style="display:flex;flex-direction:column;gap:10px">
+                <h6 style="margin:0">新建片段</h6>
+                <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
+                  <div class="field"><label>生成方式</label><div class="seg"><sc-for list="{{ sdModeOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+                  <div class="field"><label>时长</label><div class="seg"><sc-for list="{{ sdDurOpts }}" as="o" hint-placeholder-count="4"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+                  <div class="field"><label>视频模型</label><select class="input" value="{{ sd.defVideoModel }}" onChange="{{ onSdVideoModel }}" style="width:170px"><option value="MiniMax H3">MiniMax H3</option><option value="MiniMax H3 Fast">MiniMax H3 Fast</option></select></div>
+                </div>
+              </section>
+              <section style="display:flex;flex-direction:column;gap:10px">
+                <h6 style="margin:0">提示词 AI 改写</h6>
+                <div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end">
+                  <div class="field"><label>默认改写模型</label><select class="input" value="{{ sd.rwModel }}" onChange="{{ onSdRw }}" style="width:180px"><sc-for list="{{ sdRwNames }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select></div>
+                  <button onClick="{{ toggleAuto }}" style="display:flex;align-items:center;gap:10px;padding:6px 0;border:0;background:none;font:inherit;font-size:13px;color:inherit;cursor:pointer">
+                    <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ sdAutoBg }};transition:background .15s;flex:none"><span style="position:absolute;top:2px;left:{{ sdAutoX }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm);transition:left .15s"></span></span>
+                    改写完成后自动切换为使用改写提示词
+                  </button>
+                </div>
+              </section>
+              <section style="display:flex;flex-direction:column;gap:10px">
+                <h6 style="margin:0">TTS</h6>
+                <div class="field"><label>默认语速</label><div class="seg"><sc-for list="{{ sdSpeedOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+              </section>
+            </sc-if>
+
+            <sc-if value="{{ setIsModels }}">
+              <section style="display:flex;flex-direction:column;gap:10px">
+                <h6 style="margin:0">提示词改写模型（LLM）</h6>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <sc-for list="{{ sdModels }}" as="m" hint-placeholder-count="4">
+                    <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-surface)">
+                      <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">
+                        <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:700;font-size:14px">{{ m.name }}</span><sc-if value="{{ m.isDef }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">默认</span></sc-if></div>
+                        <span style="font-size:11px;color:var(--color-neutral-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.provider }} · {{ m.endpoint }} · Key {{ m.keyMask }}</span>
+                      </div>
+                      <sc-if value="{{ m.isDef }}"><span></span></sc-if>
+                      <button class="btn btn-ghost" onClick="{{ m.makeDef }}" style="font-size:12px;padding:3px 8px">设为默认</button>
+                      <button class="btn btn-ghost btn-icon" onClick="{{ m.remove }}" style="width:28px;height:28px">{{ icons.trash }}</button>
+                    </div>
+                  </sc-for>
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px;border-radius:8px;background:var(--color-neutral-100)">
+                  <div class="field"><label>模型名称</label><input class="input" value="{{ nm.name }}" onChange="{{ onNmName }}" placeholder="如 GLM-4.6"></div>
+                  <div class="field"><label>服务商</label><select class="input" value="{{ nm.provider }}" onChange="{{ onNmProvider }}"><option>OpenAI 兼容</option><option>阿里云百炼</option><option>DeepSeek</option><option>MiniMax</option><option>Moonshot</option><option>本地 Ollama</option></select></div>
+                  <div class="field"><label>接口地址</label><input class="input" value="{{ nm.endpoint }}" onChange="{{ onNmEndpoint }}" placeholder="https://…/v1"></div>
+                  <div class="field"><label>API Key</label><input class="input" type="password" value="{{ nm.key }}" onChange="{{ onNmKey }}" placeholder="sk-…"></div>
+                  <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn btn-secondary" onClick="{{ addModel }}" disabled="{{ nmInvalid }}">{{ icons.plusSm }}添加模型</button></div>
+                </div>
+              </section>
+              <section style="display:flex;flex-direction:column;gap:6px">
+                <h6 style="margin:0">生成模型（经 ComfyUI）</h6>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:13px">
+                  <span class="tag tag-neutral">视频 · MiniMax H3</span><span class="tag tag-neutral">视频 · MiniMax H3 Fast</span><span class="tag tag-neutral">图片 · Qwen Image 2.1</span>
+                </div>
+              </section>
+            </sc-if>
+
+            <sc-if value="{{ setIsComfy }}">
+              <section style="display:flex;flex-direction:column;gap:10px">
+                <h6 style="margin:0">ComfyUI 服务</h6>
+                <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+                  <div class="field" style="flex:1 1 260px"><label>服务地址</label><input class="input" value="{{ sd.comfyUrl }}" onChange="{{ onSdComfyUrl }}" placeholder="http://127.0.0.1:8188"></div>
+                  <button class="btn btn-secondary" onClick="{{ testComfy }}">测试连接</button>
+                </div>
+                <div style="font-size:12px;color:var(--color-neutral-600);line-height:1.6">所有图片、视频、TTS 生成任务均提交到该 ComfyUI 服务执行，任务按提交顺序排队，可在顶部「队列」中终止。</div>
+              </section>
+            </sc-if>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--color-divider)">
+          <button class="btn btn-ghost" onClick="{{ resetSettings }}" style="margin-right:auto;color:var(--color-neutral-700)">恢复默认</button>
+          <button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button>
+          <button class="btn btn-primary" onClick="{{ saveSettings }}">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mTts }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(680px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">TTS 合成语音</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">使用全局音色，结果存入「{{ pack.name }}」</div>
+        <div class="field"><label>音色 · 可多选（已选 {{ ttsSelCount }}）</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px">
+            <sc-for list="{{ ttsVoices }}" as="v" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;border:1px solid {{ v.border }};background:{{ v.bg }}">
+                <button onClick="{{ v.toggle }}" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer">
+                  <span style="width:18px;height:18px;flex:none;border-radius:6px;border:1.5px solid var(--color-accent);background:{{ v.box }};color:#fff;display:flex;align-items:center;justify-content:center">{{ v.check }}</span>
+                  <span style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ v.name }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ v.lang }}</span></span>
+                </button>
+                <sc-if value="{{ v.checked }}"><button onClick="{{ v.insert }}" title="插入一行该角色台词" style="flex:none;padding:3px 8px;border-radius:5px;border:0;background:var(--color-accent);color:#fff;font:inherit;font-size:12px;font-weight:600;cursor:pointer">[{{ v.alias }}]</button></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div class="field"><label>台词脚本 · 每行一句，格式 [角色] 台词；不写角色则使用第一个音色（独白）</label>
+          <textarea class="input" value="{{ tts.text }}" onChange="{{ onTtsText }}" placeholder="[旁白] 夜色压低了整座城市。&#10;[阿离] 别回头，他们已经跟上来了。" style="min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;line-height:1.7"></textarea>
+        </div>
+        <sc-if value="{{ ttsHasLines }}">
+          <div style="display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:8px;background:var(--color-neutral-100);max-height:160px;overflow:auto">
+            <span style="font-size:11px;color:var(--color-neutral-600);margin-bottom:2px">{{ ttsSummary }}</span>
+            <sc-for list="{{ ttsLines }}" as="l" hint-placeholder-count="2">
+              <div style="display:flex;align-items:baseline;gap:8px;font-size:13px">
+                <span style="flex:none;min-width:64px;padding:1px 8px;border-radius:5px;font-size:11px;font-weight:600;text-align:center;background:{{ l.tagBg }};color:{{ l.tagFg }}">{{ l.who }}</span>
+                <span style="flex:1;min-width:0;color:var(--color-neutral-800)">{{ l.text }}</span>
+                <span style="flex:none;font-size:11px;color:var(--color-neutral-600)">{{ l.dur }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <div class="field"><label>语速</label><div class="seg"><sc-for list="{{ speedOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+        <div class="dialog-actions"><button class="btn btn-ghost" onClick="{{ goVoices }}" style="margin-right:auto">管理音色</button><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitTts }}" disabled="{{ ttsEmpty }}">{{ icons.mic }}合成</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mUpload }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(520px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">上传到「{{ pack.name }}」</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="border:1.5px dashed var(--color-neutral-400);border-radius:8px;background:var(--color-neutral-100);padding:var(--space-8) var(--space-4);display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--color-neutral-700);font-size:13px;text-align:center">{{ icons.upload }}<span>拖拽文件到此处，或 <a href="#" onClick="{{ submitUpload }}">选择文件</a></span><span style="font-size:11px;color:var(--color-neutral-600)">图片 PNG/JPG · 视频 MP4/MOV · 音频 WAV/MP3，单个不超过 500MB</span></div>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitUpload }}">上传</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mVoice }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(560px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">上传音色</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div class="field"><label>音色名称</label><input class="input" value="{{ vu.name }}" onChange="{{ onVuName }}" placeholder="例如：阿离 · 清冷女声"></div>
+        <div class="field"><label>参考语音（5–30 秒清晰对话）</label>
+          <button onClick="{{ vuPickFile }}" style="width:100%;border:1.5px dashed var(--color-neutral-400);border-radius:8px;background:var(--color-neutral-100);padding:var(--space-4);display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:13px;color:var(--color-neutral-700);cursor:pointer">{{ icons.mic }}{{ vuFileLabel }}</button>
+        </div>
+        <div class="field"><label>语音对应文字（需与音频逐字一致）</label><textarea class="input" value="{{ vu.text }}" onChange="{{ onVuText }}" placeholder="逐字填写参考语音中说的内容"></textarea></div>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitVoice }}" disabled="{{ vuInvalid }}">保存音色</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mLink }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(520px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">关联资源包</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">关联后整包出现在资源面板；未关联的资源包也可在「其他资源包」中单独引用。</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <sc-for list="{{ linkRows }}" as="p" hint-placeholder-count="4">
+            <button onClick="{{ p.toggle }}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:7px;font:inherit;color:inherit;text-align:left;cursor:pointer;border:1px solid {{ p.border }};background:{{ p.bg }}">
+              <span style="width:16px;height:16px;flex:none;border:1px solid var(--color-accent);background:{{ p.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center">{{ p.check }}</span>
+              <span style="flex:1;font-weight:500">{{ p.name }}</span><span style="font-size:12px;color:var(--color-neutral-600)">{{ p.counts }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div class="dialog-actions"><button class="btn btn-primary" onClick="{{ closeModal }}">完成</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mExport }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(880px,100%);background:var(--color-bg);max-height:92vh;overflow:auto">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">导出拼接 · {{ video.name }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-6)">
+          <div style="flex:2 1 420px;display:flex;flex-direction:column;gap:4px;min-width:0">
+            <span style="font-size:12px;color:var(--color-neutral-700);margin-bottom:4px">勾选已完成的片段并调整顺序，未完成片段不可导出</span>
+            <sc-for list="{{ expRows }}" as="e" hint-placeholder-count="6">
+              <div style="display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:7px;border:1px solid var(--color-divider);opacity:{{ e.opacity }};background:{{ e.bg }}">
+                <button onClick="{{ e.toggle }}" disabled="{{ e.disabled }}" style="width:18px;height:18px;padding:0;flex:none;border:1px solid var(--color-accent);background:{{ e.box }};color:var(--color-bg);display:flex;align-items:center;justify-content:center;cursor:pointer">{{ e.check }}</button>
+                <span style="font-family:var(--font-heading);font-weight:600;color:var(--color-accent-700);width:22px">{{ e.idx }}</span>
+                <div style="width:64px;flex:none;aspect-ratio:16/9;background:{{ e.thumbBg }};color:{{ e.thumbFg }};display:flex;align-items:center;justify-content:center">{{ e.thumbIcon }}</div>
+                <span style="flex:1;font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ e.name }}</span>
+                <span style="font-size:11px;padding:1px 5px;border:1px solid {{ e.resBorder }};color:{{ e.resColor }}">{{ e.resLabel }}</span>
+                <span style="font-size:12px;color:var(--color-neutral-600)">{{ e.durLabel }}</span>
+                <span class="{{ e.tagClass }}" style="padding:1px 6px;font-size:10px">{{ e.statusLabel }}</span>
+                <button class="btn btn-ghost btn-icon" onClick="{{ e.up }}" style="width:26px;height:26px">{{ icons.up }}</button>
+                <button class="btn btn-ghost btn-icon" onClick="{{ e.down }}" style="width:26px;height:26px">{{ icons.down }}</button>
+              </div>
+            </sc-for>
+          </div>
+          <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:var(--space-4);min-width:0">
+            <div class="blueprint" style="padding:var(--space-3);display:flex;flex-direction:column;gap:4px">
+              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+              <span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">成片</span>
+              <span style="font-family:var(--font-heading);font-weight:600;font-size:32px;line-height:1">{{ expTotal }}</span>
+              <span style="font-size:12px;color:var(--color-neutral-700)">{{ expCount }} 个片段</span>
+              <div style="display:flex;gap:2px;height:10px;margin-top:6px"><sc-for list="{{ expBar }}" as="b" hint-placeholder-count="4"><span style="flex:{{ b.flex }};background:var(--color-accent)"></span></sc-for></div>
+            </div>
+            <div class="field"><label>输出（视频全局设置）</label>
+              <div style="font-size:14px;font-weight:500">{{ expResLabel }}</div>
+              <sc-if value="{{ expMismatch }}"><div style="margin-top:6px;padding:10px 12px;border-radius:7px;border:0;background:var(--color-accent-100);color:var(--color-accent-800);font-size:12px;line-height:1.45">标记的片段分辨率与视频全局设置不一致，无法拼接。请取消勾选，或按当前设置重新生成。</div></sc-if>
+            </div>
+            <div class="field"><label>片段转场</label><div class="seg"><sc-for list="{{ transOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+            <sc-if value="{{ expIdle }}"><button class="btn btn-primary blueprint btn-block" onClick="{{ startExport }}" disabled="{{ expBlocked }}">{{ icons.download }}拼接并导出 MP4<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button></sc-if>
+            <sc-if value="{{ expRunning }}">
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--color-accent-700)"><span>拼接中 · {{ expProgress }}%</span><span style="height:3px;background:var(--color-accent-200);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ expProgress }}%;background:var(--color-accent)"></span></span></div>
+            </sc-if>
+            <sc-if value="{{ expDone }}">
+              <div style="display:flex;flex-direction:column;gap:6px;font-size:13px"><span style="display:flex;align-items:center;gap:6px;color:var(--color-accent-700)">{{ icons.check }}导出完成</span><span style="font-size:12px;color:var(--color-neutral-700)">{{ expFile }}</span><button class="btn btn-primary" onClick="{{ downloadExport }}">{{ icons.download }}下载</button></div>
+            </sc-if>
+          </div>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mOutput }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(600px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">视频输出设置</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">对整个视频生效，所有片段按此画幅与分辨率由 MiniMax H3 生成。</div>
+        <div class="field"><label>画幅</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:var(--space-2)">
+            <sc-for list="{{ outRatios }}" as="o" hint-placeholder-count="6">
+              <button onClick="{{ o.on }}" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px 10px;border-radius:8px;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ o.border }};background:{{ o.bg }}">
+                <span style="height:44px;display:flex;align-items:center;justify-content:center"><span style="width:{{ o.w }}px;height:{{ o.h }}px;border-radius:5px;border:1.5px solid {{ o.line }};background:{{ o.fill }}"></span></span>
+                <span style="font-size:13px;font-weight:600">{{ o.label }}</span>
+                <span style="font-size:10px;color:var(--color-neutral-600)">{{ o.hint }}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+        <div class="field"><label>分辨率</label>
+          <div class="seg"><sc-for list="{{ outResOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:var(--space-3);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
+          <div style="display:flex;flex-direction:column;gap:2px;flex:1">
+            <span style="font-size:11px;color:var(--color-neutral-600)">输出尺寸</span>
+            <span style="font-size:20px;font-weight:700">{{ outDims }}</span>
+          </div>
+          <span style="font-size:12px;color:var(--color-neutral-700);text-align:right">24 fps · 片段 5–15s</span>
+        </div>
+        <sc-if value="{{ outHasFrames }}"><div style="font-size:12px;line-height:1.5;color:var(--color-neutral-700)">提示：H3 首尾帧模式会沿用首帧图片的比例，请确保首帧图片与所选画幅一致。</div></sc-if>
+        <sc-if value="{{ outStale }}"><div style="padding:10px 12px;border-radius:7px;background:var(--color-accent-100);color:var(--color-accent-800);font-size:12px;line-height:1.45">更改后，{{ outStaleCount }} 个已完成片段需要按新设置重新生成才能导出。</div></sc-if>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ saveOutput }}">保存</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ hasToast }}">
+    <div style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:10px 18px;border-radius:5px;background:var(--color-neutral-900);color:var(--color-bg);font-size:13px;box-shadow:var(--shadow-md)">{{ toast }}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;'light'|'dark'&quot;,&quot;section&quot;:&quot;外观&quot;},&quot;editorLayout&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;],&quot;default&quot;:&quot;A&quot;,&quot;tsType&quot;:&quot;'A'|'B'|'C'&quot;,&quot;section&quot;:&quot;视频编辑器&quot;},&quot;startView&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;packs&quot;,&quot;pack&quot;,&quot;videos&quot;,&quot;video&quot;,&quot;voices&quot;],&quot;default&quot;:&quot;video&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;原型&quot;},&quot;thumbSize&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;min&quot;:96,&quot;max&quot;:220,&quot;step&quot;:4,&quot;unit&quot;:&quot;px&quot;,&quot;default&quot;:132,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;资源包&quot;}}">
+const IC={
+film:['r:3,3,18,18','M7 3v18','M17 3v18','M3 7.5h4','M3 12h18','M3 16.5h4','M17 7.5h4','M17 16.5h4'],
+pkg:['M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z','M3.3 7 12 12l8.7-5','M12 22V12'],
+image:['r:3,3,18,18','c:9,9,2','m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'],
+video:['m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 10.5','r:2,6,14,12'],
+audio:['M9 18V5l12-2v13','c:6,18,3','c:18,16,3'],
+mic:['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z','M19 10v2a7 7 0 0 1-14 0v-2','M12 19v3'],
+upload:['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4','m17 8-5-5-5 5','M12 3v12'],
+download:['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4','m7 10 5 5 5-5','M12 15V3'],
+workflow:['r:3,3,8,8','r:13,13,8,8','M7 11v4a2 2 0 0 0 2 2h4'],
+plus:['M5 12h14','M12 5v14'],x:['M18 6 6 18','m6 6 12 12'],play:['M7 4l13 8-13 8V4z'],pause:['M8 5v14','M16 5v14'],
+check:['M20 6 9 17l-5-5'],back:['m15 18-6-6 6-6'],fwd:['m9 18 6-6-6-6'],gear:['c:12,12,3','M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'],stop:['r:6,6,12,12'],slider:['M4 21v-7','M4 10V3','M12 21v-9','M12 8V3','M20 21v-5','M20 12V3','M2 14h4','M10 8h4','M18 16h4'],edit:['M12 20h9','M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'],moon:['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],sun:['c:12,12,4','M12 2v2','M12 20v2','m4.93 4.93 1.41 1.41','m17.66 17.66 1.41 1.41','M2 12h2','M20 12h2','m6.34 17.66-1.41 1.41','m19.07 4.93-1.41 1.41'],
+link:['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71','M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],
+trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'],
+eye:['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z','c:12,12,3'],
+text:['M4 7V4h16v3','M9 20h6','M12 4v16'],frames:['r:2,6,8,12','r:14,6,8,12','M10 12h4'],ref:['r:3,3,7,7','r:14,3,7,7','r:3,14,7,7','r:14,14,7,7'],
+loader:['M21 12a9 9 0 1 1-6.2-8.6'],info:['c:12,12,10','M12 16v-4','M12 8h.01'],up:['m18 15-6-6-6 6'],down:['m6 9 6 6 6-6'],arrow:['M5 12h14','m12 5 7 7-7 7'],
+sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
+function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
+function spin(s){return React.createElement('span',{style:{display:'inline-flex',animation:'spin 1s linear infinite'}},ic('loader',s||18));}
+const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'}};
+const SRC={upload:'上传',comfy:'ComfyUI',tts:'TTS'};
+const MODES={text:{label:'文字',wf:'H3 · 文生视频'},frames:{label:'首尾帧',wf:'H3 · 首尾帧生视频'},ref:{label:'引用',wf:'H3 · 参考生视频'}};
+const WFS=[{id:'t2i',name:'文生图',ic:'text',out:'image',desc:'提示词 → 图片',full:'Qwen Image 2.1 · 文生图'},{id:'edit',name:'引用编辑',ic:'image',out:'image',desc:'参考图 + 指令 → 编辑 / 融合',full:'Qwen Image 2.1 · 引用编辑'}];
+const WFS_LEGACY=[{id:'wf1',name:'SDXL 文生图',out:'image',desc:'提示词 → 图片'},{id:'wf2',name:'Flux 角色一致性',out:'image',desc:'参考图 + 提示词 → 同角色新姿态'},{id:'wf3',name:'H3 · 图生视频',out:'video',desc:'图片 + 运动描述 → 视频素材'},{id:'wf4',name:'ACE-Step 文生音乐',out:'audio',desc:'风格描述 → 配乐'}];
+const LAYOUTS={
+A:{label:'A',title:'三栏 · 底部时间线',areas:"'res edit' 'tl tl'",cols:'288px minmax(0,1fr)',rows:'minmax(0,1fr) auto',tlDir:'row',tlWrap:'nowrap',tlOX:'auto',tlOY:'hidden',tlMaxH:'none',tlBw:'1px 0 0 0',resBw:'0 1px 0 0',cardW:'168px',cardDir:'column',thumbW:'100%'},
+B:{label:'B',title:'左侧分镜列表 · 右侧资源',areas:"'tl edit res'",cols:'244px minmax(0,1fr) 288px',rows:'minmax(0,1fr)',tlDir:'column',tlWrap:'nowrap',tlOX:'hidden',tlOY:'auto',tlMaxH:'none',tlBw:'0 1px 0 0',resBw:'0 0 0 1px',cardW:'100%',cardDir:'row',thumbW:'80px'},
+C:{label:'C',title:'顶部分镜板 · 右侧资源',areas:"'tl tl' 'edit res'",cols:'minmax(0,1fr) 300px',rows:'auto minmax(0,1fr)',tlDir:'row',tlWrap:'wrap',tlOX:'hidden',tlOY:'auto',tlMaxH:'236px',tlBw:'0 0 1px 0',resBw:'0 0 0 1px',cardW:'184px',cardDir:'column',thumbW:'100%'}};
+const R=(id,type,name,src,x)=>Object.assign({id,type,name,src,status:'ready'},x||{});
+const DATA={
+voices:[{id:'vo1',name:'旁白 · 沉稳男声',lang:'中文普通话',dur:'0:12',text:'夜色压低了整座城市，雨声把所有脚步都藏了起来。',uses:14},{id:'vo2',name:'阿离 · 清冷女声',lang:'中文普通话',dur:'0:09',text:'别回头，他们已经跟上来了。',uses:9},{id:'vo3',name:'老陈 · 沙哑中年',lang:'中文 · 川渝口音',dur:'0:15',text:'这条巷子我走了三十年，闭着眼都晓得哪块砖松了。',uses:3},{id:'vo4',name:'Narrator · EN',lang:'English',dur:'0:11',text:'Every city keeps a secret after midnight.',uses:2}],
+packs:[
+{id:'p1',name:'城市夜景',desc:'雨夜街道、霓虹与车流的环境素材',res:[R('r1','image','霓虹街口_01.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'rainy neon street corner, wet asphalt reflections, cinematic 35mm',size:'1920×1080'}),R('r2','image','霓虹街口_02.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'neon signs in heavy rain, wide shot',size:'1920×1080'}),R('r3','video','车流延时.mp4','upload',{dur:'0:08',size:'1920×1080'}),R('r4','image','天台远景.jpg','upload',{size:'4096×2304'}),R('r5','video','雨滴特写.mp4','comfy',{wf:'H3 · 图生视频',prompt:'macro raindrops hitting puddle',dur:'0:05',size:'1280×720'}),R('r6','audio','城市环境音.wav','upload',{dur:'1:20'}),R('r7','image','巷口_夜.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'narrow alley at night, steam, single lamp',size:'1920×1080'})]},
+{id:'p2',name:'角色 · 阿离',desc:'主角形象设定、动作与台词配音',res:[R('r8','image','阿离_正面立绘.png','comfy',{wf:'Qwen Image 2.1 · 引用编辑',prompt:'young woman, black trench coat, short hair, front view',size:'1024×1536'}),R('r9','image','阿离_侧脸.png','comfy',{wf:'Qwen Image 2.1 · 引用编辑',prompt:'same character, side profile, rain',size:'1024×1024'}),R('r10','image','阿离_奔跑.png','comfy',{wf:'Qwen Image 2.1 · 引用编辑',prompt:'same character running, motion blur',size:'1920×1080'}),R('r11','video','阿离_回头.mp4','comfy',{wf:'H3 · 图生视频',prompt:'she turns her head slowly, hair moving',dur:'0:05',size:'1280×720'}),R('r12','audio','台词_别回头.mp3','tts',{voice:'阿离 · 清冷女声',text:'别回头，他们已经跟上来了。',dur:'0:03'})]},
+{id:'p3',name:'配乐与音效',desc:'主题配乐、环境与拟音',res:[R('r13','audio','主题配乐_紧张.mp3','comfy',{wf:'ACE-Step 文生音乐',prompt:'dark synth, tense pulse, 90bpm',dur:'0:45'}),R('r14','audio','脚步声_水洼.wav','upload',{dur:'0:06'}),R('r15','audio','心跳.wav','upload',{dur:'0:10'}),R('r16','audio','旁白_开场.mp3','tts',{voice:'旁白 · 沉稳男声',text:'夜色压低了整座城市。',dur:'0:04'})]},
+{id:'p4',name:'道具与载具',desc:'可复用的道具、车辆与零散音效',res:[R('r17','image','旧式摩托.png','upload',{size:'2048×1365'}),R('r18','image','黑伞.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'black umbrella, studio, isolated',size:'1024×1024'}),R('r19','audio','远处警笛.wav','upload',{dur:'0:12'})]}],
+videos:[
+{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'768P',packs:['p1','p2','p3'],segs:[
+{id:'s1',name:'城市俯瞰',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'雨夜城市航拍，镜头缓慢下压穿过霓虹招牌，湿润路面反射灯光，电影感',refs:[]},
+{id:'s2',name:'街口推进',mode:'frames',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',last:'r1',prompt:'镜头从天台远景推进到街口，雨势渐大',refs:[]},
+{id:'s3',name:'阿离登场',mode:'ref',status:'done',dur:5,ratio:'9:16',model:'MiniMax H3',refs:['r8','r3'],prompt:'@1 撑伞站在 @2 的车流旁，侧身回望，衣角被风吹起'},
+{id:'s4',name:'巷口追逐',mode:'frames',status:'running',progress:38,dur:5,ratio:'16:9',model:'MiniMax H3',first:'r10',last:'r7',prompt:'阿离奔入巷口，镜头跟随，水花四溅',refs:[]},
+{id:'s5',name:'回头特写',mode:'ref',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r11','r12'],prompt:'@1 回头，口型与 @2 台词同步，背景霓虹虚化'},
+{id:'s6',name:'片尾标题',mode:'text',status:'failed',dur:5,ratio:'16:9',model:'MiniMax H3 Fast',prompt:'黑底，雨滴落下汇成片名「雨夜追踪」，金属质感',refs:[]}]},
+{id:'v2',name:'城市漫游 · 短片',ratio:'16:9',res:'768P',packs:['p1','p3'],segs:[
+{id:'t1',name:'清晨街道',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'清晨空旷街道，薄雾，第一缕阳光',refs:[]},
+{id:'t2',name:'车流',mode:'ref',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r3'],prompt:'参考 @1 的节奏，白天车流延时',refs2:[]},
+{id:'t3',name:'黄昏天台',mode:'frames',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',prompt:'',refs:[]}]}]};
+const bars=(seed,n,on)=>Array.from({length:n},(_,i)=>({h:Math.round(22+70*Math.abs(Math.sin(seed*1.7+i*0.83)*Math.cos(i*0.37+seed))),c:on&&i<on?'var(--color-accent)':'var(--color-neutral-500)'}));
+const H3_RATIOS=[{r:'21:9',hint:'电影宽银幕'},{r:'16:9',hint:'横屏'},{r:'4:3',hint:'传统横屏'},{r:'1:1',hint:'方形'},{r:'3:4',hint:'竖版'},{r:'9:16',hint:'全屏竖屏'}];
+const H3_DIMS={'2K':{'21:9':'2976×1248','16:9':'2560×1440','4:3':'1920×1440','1:1':'1440×1440','3:4':'1440×1920','9:16':'1440×2560'},'768P':{'21:9':'1792×768','16:9':'1344×768','4:3':'1024×768','1:1':'768×768','3:4':'768×1024','9:16':'768×1344'}};
+const dims=(r,res)=>(H3_DIMS[res]||H3_DIMS['768P'])[r]||H3_DIMS['768P']['16:9'];
+const DEF_SETTINGS={defRatio:'16:9',defRes:'768P',defMode:'text',defDur:5,defVideoModel:'MiniMax H3',rwModel:'Qwen3-Max',autoUseRw:true,ttsSpeed:'1.0x',comfyUrl:'http://127.0.0.1:8188',
+  models:[{id:'m1',name:'Qwen3-Max',provider:'阿里云百炼',endpoint:'https://dashscope.aliyuncs.com/compatible-mode/v1',key:'sk-xxxx8f2a'},{id:'m2',name:'DeepSeek-V3',provider:'DeepSeek',endpoint:'https://api.deepseek.com/v1',key:'sk-xxxx91c0'},{id:'m3',name:'MiniMax-M2',provider:'MiniMax',endpoint:'https://api.minimaxi.com/v1',key:''},{id:'m4',name:'Kimi-K2',provider:'Moonshot',endpoint:'https://api.moonshot.cn/v1',key:''}]};
+const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+let uid=100;
+
+class Component extends DCLogic {
+  state={view:null,packId:'p2',videoId:'v1',segId:'s4',typeF:'all',srcF:'all',panelTab:'p1',panelType:'all',modal:null,previewId:null,packs:DATA.packs,videos:DATA.videos,voices:DATA.voices,layout:null,playing:null,toast:null,
+    comfy:{wf:'t2i',prompt:'',count:1,refs:[],size:null},tts:{voices:['vo1','vo2'],text:'[旁白] 夜色压低了整座城市，雨声把所有脚步都藏了起来。\n[阿离] 别回头，他们已经跟上来了。',speed:'1.0x'},vu:{name:'',text:'',file:false},exp:{order:[],sel:{},res:'1080p',trans:'无',phase:'idle',progress:0}};
+  componentDidMount(){this.t=setInterval(()=>this.tick(),350);let t=null;try{t=localStorage.getItem('h3studio-theme');}catch(e){}if(t)this.setState({theme:t});try{const st=JSON.parse(localStorage.getItem('h3studio-settings')||'null');if(st)this.setState({settings:st});}catch(e){}this.applyTheme();}
+  componentDidUpdate(){this.applyTheme();}
+  theme(){return this.state.theme||this.props.theme||'light';}
+  applyTheme(){document.documentElement.setAttribute('data-theme',this.theme());}
+  componentWillUnmount(){clearInterval(this.t);clearTimeout(this.tt);}
+  tick(){
+    const s=this.state;let ch=false;const head=(this.tasks()[0]||{}).key;
+    const packs=s.packs.map(p=>{if(!p.res.some(r=>r.status==='generating'))return p;ch=true;return {...p,res:p.res.map(r=>{if(r.status!=='generating'||'r:'+r.id!==head)return r;const pr=(r.progress||0)+3+Math.random()*6;return pr>=100?{...r,status:'ready',progress:100}:{...r,progress:pr};})};});
+    const videos=s.videos.map(v=>{if(!v.segs.some(g=>g.status==='running'))return v;ch=true;return {...v,segs:v.segs.map(g=>{if(g.status!=='running'||'s:'+v.id+':'+g.id!==head)return g;const pr=(g.progress||0)+2+Math.random()*3;return pr>=100?{...g,status:'done',progress:100,ratio:v.ratio||'16:9',res:v.res||'720p'}:{...g,progress:pr};})};});
+    let exp=s.exp;if(exp.phase==='running'){ch=true;const pr=exp.progress+4+Math.random()*5;exp=pr>=100?{...exp,phase:'done',progress:100}:{...exp,progress:pr};}
+    if(ch)this.setState({packs,videos,exp});
+  }
+  tasks(){
+    const s=this.state,out=[];
+    s.packs.forEach(p=>p.res.forEach(r=>{if(r.status==='generating')out.push({key:'r:'+r.id,qAt:r.qAt||0,kind:TYPES[r.type].label,name:r.name,where:p.name,wf:r.wf||(r.src==='tts'?'TTS 语音合成':'ComfyUI'),progress:Math.round(r.progress||0)});}));
+    s.videos.forEach(v=>v.segs.forEach((g,i)=>{if(g.status==='running')out.push({key:'s:'+v.id+':'+g.id,qAt:g.qAt||0,kind:'片段',name:String(i+1).padStart(2,'0')+' '+g.name,where:v.name,wf:MODES[g.mode].wf,progress:Math.round(g.progress||0)});}));
+    return out.sort((a,b)=>a.qAt-b.qAt);
+  }
+  cancelTask(key,silent){
+    if(key.startsWith('r:')){const id=key.slice(2);this.setState(st=>({packs:st.packs.map(p=>({...p,res:p.res.filter(r=>r.id!==id)}))}));}
+    else{const [,vid,sid]=key.split(':');this.setState(st=>({videos:st.videos.map(v=>v.id!==vid?v:{...v,segs:v.segs.map(g=>g.id===sid?{...g,status:'draft',progress:0,stopped:true}:g)})}));}
+    if(!silent)this.toast('已向 ComfyUI 发送终止请求');
+  }
+  toast(m){clearTimeout(this.tt);this.setState({toast:m});this.tt=setTimeout(()=>this.setState({toast:null}),2200);}
+  allRes(){return this.state.packs.flatMap(p=>p.res.map(r=>({...r,packId:p.id,packName:p.name})));}
+  res(id){return this.allRes().find(r=>r.id===id);}
+  video(){return this.state.videos.find(v=>v.id===this.state.videoId)||this.state.videos[0];}
+  curSeg(){const v=this.video();return v&&(v.segs.find(g=>g.id===this.state.segId)||v.segs[0]);}
+  patchSeg(fn){const v=this.video(),g=this.curSeg();if(!g)return;this.setState(s=>({videos:s.videos.map(x=>x.id!==v.id?x:{...x,segs:x.segs.map(y=>y.id===g.id?{...y,...fn(y)}:y)})}));}
+  patchVideo(fn){const v=this.video();this.setState(s=>({videos:s.videos.map(x=>x.id===v.id?{...x,...fn(x)}:x)}));}
+  segRefs(g){return g.mode==='frames'?[g.first,g.last].filter(Boolean):g.mode==='ref'?(g.refs||[]):[];}
+  usage(rid){const out=[];this.state.videos.forEach(v=>v.segs.forEach((g,i)=>{if(this.segRefs(g).includes(rid))out.push({label:v.name.split(' · ')[0]+' · '+String(i+1).padStart(2,'0')});}));return out;}
+  addRes(packId,r){if(r.status==='generating')r={...r,qAt:Date.now()+Math.random()};this.setState(s=>({packs:s.packs.map(p=>p.id===packId?{...p,res:[r,...p.res]}:p)}));}
+  pick(id){
+    const g=this.curSeg(),r=this.res(id);if(!g||!r)return;
+    if(r.status!=='ready')return this.toast('资源仍在生成中');
+    if(g.mode==='frames'){if(r.type!=='image')return this.toast('首尾帧仅支持图片');const slot=this.state.slot||(!g.first?'first':!g.last?'last':'last');this.patchSeg(()=>({[slot]:id}));this.setState({slot:null});this.toast((slot==='first'?'已设为首帧：':'已设为尾帧：')+r.name);}
+    else if(g.mode==='ref'){const refs=g.refs||[];if(refs.includes(id)){this.patchSeg(()=>({refs:refs.filter(x=>x!==id)}));return;}if(refs.length>=6)return this.toast('最多引用 6 个素材');this.patchSeg(()=>({refs:[...refs,id]}));}
+    else this.setState({modal:'preview',previewId:id});
+  }
+  dec(r,used){const T=TYPES[r.type];return {...r,bg:T.bg,fg:T.fg,icon:ic(r.type,26),iconSm:ic(r.type,16),iconLg:ic(r.type,56),badge:r.dur||T.label,typeLabel:T.label,srcShort:{comfy:'AI',tts:'TTS'}[r.src]||'',showSrc:r.src!=='upload',generating:r.status==='generating',progress:Math.round(r.progress||0),spinner:spin(16),metaLine:SRC[r.src]+(r.wf?' · '+r.wf:r.size?' · '+r.size:''),usedOutline:used?'2px solid var(--color-accent)':'none',
+    stopIcon:ic('stop',11),cancel:e=>{e&&e.stopPropagation&&e.stopPropagation();this.cancelTask('r:'+r.id);},open:e=>{e&&e.stopPropagation&&e.stopPropagation();this.setState({modal:'preview',previewId:r.id});},pick:()=>this.pick(r.id)};}
+  segDec(g,i,selId){
+    const st={done:{l:'已完成',c:'tag tag-accent',bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',bs:'solid'},running:{l:'生成中',c:'tag tag-outline',bg:'var(--color-accent-100)',fg:'var(--color-accent-700)',bs:'solid'},draft:{l:g.stopped?'已终止':'草稿',c:'tag tag-neutral',bg:'transparent',fg:'var(--color-neutral-600)',bs:'dashed'},failed:{l:'失败',c:'tag tag-neutral',bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',bs:'solid'}}[g.status];
+    const sel=g.id===selId;
+    return {...g,idx:String(i+1).padStart(2,'0'),statusLabel:st.l,tagClass:st.c,bg:st.bg,fg:st.fg,bs:st.bs,running:g.status==='running',done:g.status==='done',draft:g.status==='draft',failed:g.status==='failed',progress:Math.round(g.progress||0),
+      thumbIcon:g.status==='done'?ic('play',16):g.status==='running'?spin(14):g.status==='failed'?ic('x',16):ic(g.mode,16),modeIcon:ic(g.mode,12),modeLabel:MODES[g.mode].label,durLabel:g.dur+'s',durClock:clock(g.dur),
+      border:sel?'var(--color-accent)':'var(--color-divider)',ring:sel?'inset 0 0 0 1px var(--color-accent)':'none',cardBg:sel?'color-mix(in srgb,var(--color-accent) 8%,transparent)':'transparent',
+      genDims:dims(g.ratio,g.res),outMeta:(g.status==='done'?dims(g.ratio,g.res):dims(this.video().ratio,this.video().res))+' · '+g.dur+'s',
+      stale:g.status==='done'&&dims(g.ratio,g.res)!==dims(this.video().ratio,this.video().res),select:()=>this.setState({segId:g.id,slot:null})};
+  }
+  outputVals(vd){
+    const s=this.state,d=s.outDraft||{ratio:vd.ratio||'16:9',res:vd.res||'768P'};
+    const setD=x=>this.setState({outDraft:{...d,...x}});
+    const target=dims(d.ratio,d.res);
+    const stale=vd.segs.filter(g=>g.status==='done'&&dims(g.ratio,g.res)!==target);
+    return {
+      mOutput:s.modal==='output',
+      openOutput:()=>this.setState({modal:'output',outDraft:{ratio:vd.ratio||'16:9',res:vd.res||'768P'}}),
+      outRatios:H3_RATIOS.map(o=>{const [a,b]=o.r.split(':').map(Number);const on=o.r===d.ratio;return {label:o.r,hint:o.hint,w:Math.round(a>=b?40:40*a/b),h:Math.round(a>=b?40*b/a:40),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>setD({ratio:o.r})};}),
+      outResOpts:[{l:'768P · 快速',v:'768P'},{l:'2K · 1440p',v:'2K'}].map(o=>({label:o.l,checked:d.res===o.v,on:()=>setD({res:o.v})})),
+      outDims:target,outHasFrames:vd.segs.some(g=>g.mode==='frames'),outStale:stale.length>0,outStaleCount:stale.length,
+      saveOutput:()=>{this.patchVideo(()=>({ratio:d.ratio,res:d.res}));this.setState({modal:null,outDraft:null});this.toast('输出设置已更新 · '+d.ratio+' · '+target);}
+    };
+  }
+  imgSizeVals(isEdit){
+    const s=this.state,cf=s.comfy;
+    const def={mode:'preset',ratio:isEdit?'src':'16:9',mp:1,cw:16,ch:9,cmp:2};
+    const cur={...def,...(cf.sz||{})};if(!isEdit&&cur.ratio==='src'&&cur.mode==='preset')cur.ratio='16:9';
+    const calc=z=>{if(z.mode==='preset'&&z.ratio==='src')return null;const [a,b]=z.mode==='custom'?[+z.cw||1,+z.ch||1]:z.ratio.split(':').map(Number);const mp=z.mode==='custom'?+z.cmp:z.mp;const px=mp*1e6;const w=Math.round(Math.sqrt(px*a/b)/16)*16,h=Math.round(Math.sqrt(px*b/a)/16)*16;return {a,b,w,h,mp:(w*h/1e6).toFixed(2)};};
+    const shape=(a,b,m)=>({w:Math.round(a>=b?m:m*a/b),h:Math.round(a>=b?m*b/a:m)});
+    const lab=z=>{if(z.mode==='preset'&&z.ratio==='src')return '跟随原图';return (z.mode==='custom'?z.cw+':'+z.ch:z.ratio)+' · '+(z.mode==='custom'?z.cmp:z.mp)+'MP';};
+    const cc=calc(cur),csh=cc?shape(cc.a,cc.b,16):{w:14,h:14};
+    const d=s.szDraft?{...cur,...s.szDraft}:cur;const set=x=>this.setState({szDraft:{...d,...x}});
+    const dc=calc(d),dsh=dc?shape(dc.a,dc.b,48):{w:40,h:40};
+    const ratios=[...(isEdit?['src']:[]),'1:1','16:9','9:16','4:3','3:4','3:2','2:3','21:9'];
+    const num=(v,min,max)=>{const n=parseFloat(v);return isNaN(n)?v:n;};
+    return {
+      comfySize:{label:lab(cur),dims:cc?cc.w+'×'+cc.h:'按参考图 @1',sw:csh.w,sh:csh.h},
+      openImgSize:()=>this.setState({imgSizeOpen:true,szDraft:null}),closeImgSize:()=>this.setState({imgSizeOpen:false,szDraft:null}),
+      mImgSize:s.modal==='comfy'&&!!s.imgSizeOpen,isDraft:d,
+      isModeOpts:[['preset','预设'],['custom','自定义']].map(([k,l])=>({label:l,checked:d.mode===k,on:()=>set({mode:k})})),
+      isPreset:d.mode==='preset',isCustom:d.mode==='custom',isNotFollow:d.ratio!=='src',
+      isRatios:ratios.map(r=>{const on=d.ratio===r;const sh=r==='src'?{w:28,h:28}:shape(...r.split(':').map(Number),32);return {label:r==='src'?'跟随原图':r,w:sh.w,h:sh.h,bs:r==='src'?'dashed':'solid',border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>set({ratio:r})};}),
+      isMpOpts:[1,2,4].map(m=>({label:m+'MP',checked:d.mp===m,on:()=>set({mp:m})})),
+      onCw:e=>set({cw:num(e.target.value)}),onCh:e=>set({ch:num(e.target.value)}),onCmp:e=>set({cmp:num(e.target.value)}),
+      isResult:dc?{dims:dc.w+'×'+dc.h,meta:dc.a+':'+dc.b+' · 约 '+dc.mp+' MP',pw:dsh.w,ph:dsh.h}:{dims:'跟随原图',meta:'输出尺寸与参考图 @1 一致',pw:40,ph:40},
+      isInvalid:d.mode==='custom'&&(!(d.cw>0)||!(d.ch>0)||!(d.cmp>=0.5&&d.cmp<=4)),
+      saveImgSize:()=>this.setState({comfy:{...cf,sz:d},imgSizeOpen:false,szDraft:null}),
+      _sizeLabel:cc?cc.w+'×'+cc.h:'跟随原图'
+    };
+  }
+  S(){return {...DEF_SETTINGS,...(this.state.settings||{})};}
+  settingsVals(){
+    const s=this.state,S=this.S(),d=s.setDraft||S,tab=s.setTab||'defaults';
+    const set=x=>this.setState({setDraft:{...d,...x}});
+    const seg=(list,val,key)=>list.map(o=>{const v=o.v??o,l=o.l??o;return {label:l,checked:val===v,on:()=>set({[key]:v})};});
+    const nm=s.newModel||{name:'',provider:'OpenAI 兼容',endpoint:'',key:''};
+    return {
+      mSettings:s.modal==='settings',openSettings:()=>this.setState({modal:'settings',setDraft:S,setTab:'defaults',newModel:null}),
+      setTabs:[['defaults','默认值'],['models','模型管理'],['comfy','ComfyUI']].map(([k,l])=>({label:l,on:()=>this.setState({setTab:k}),bg:tab===k?'var(--color-accent-100)':'transparent',color:tab===k?'var(--color-accent-800)':'var(--color-neutral-700)',weight:tab===k?700:500})),
+      setIsDefaults:tab==='defaults',setIsModels:tab==='models',setIsComfy:tab==='comfy',sd:d,
+      sdRatioOpts:H3_RATIOS.map(o=>o.r),onSdRatio:e=>set({defRatio:e.target.value}),
+      sdResOpts:seg([{v:'768P',l:'768P'},{v:'2K',l:'2K'}],d.defRes,'defRes'),
+      sdModeOpts:seg([{v:'text',l:'文字'},{v:'frames',l:'首尾帧'},{v:'ref',l:'引用'}],d.defMode,'defMode'),
+      sdDurOpts:seg([{v:5,l:'5s'},{v:8,l:'8s'},{v:10,l:'10s'},{v:15,l:'15s'}],d.defDur,'defDur'),
+      sdSpeedOpts:seg(['0.8x','1.0x','1.2x'],d.ttsSpeed,'ttsSpeed'),
+      onSdVideoModel:e=>set({defVideoModel:e.target.value}),onSdRw:e=>set({rwModel:e.target.value}),
+      sdRwNames:d.models.map(m=>m.name),
+      sdAutoBg:d.autoUseRw?'var(--color-accent)':'var(--color-neutral-300)',sdAutoX:d.autoUseRw?'18px':'2px',toggleAuto:()=>set({autoUseRw:!d.autoUseRw}),
+      sdModels:d.models.map(m=>({...m,isDef:m.name===d.rwModel,keyMask:m.key?'••••'+m.key.slice(-4):'未配置',
+        makeDef:()=>set({rwModel:m.name}),remove:()=>{if(d.models.length<=1)return this.toast('至少保留一个模型');const rest=d.models.filter(x=>x.id!==m.id);set({models:rest,rwModel:m.name===d.rwModel?rest[0].name:d.rwModel});}})),
+      nm,onNmName:e=>this.setState({newModel:{...nm,name:e.target.value}}),onNmProvider:e=>this.setState({newModel:{...nm,provider:e.target.value}}),onNmEndpoint:e=>this.setState({newModel:{...nm,endpoint:e.target.value}}),onNmKey:e=>this.setState({newModel:{...nm,key:e.target.value}}),
+      nmInvalid:!nm.name.trim(),addModel:()=>{if(d.models.some(m=>m.name===nm.name.trim()))return this.toast('模型名称已存在');set({models:[...d.models,{...nm,name:nm.name.trim(),id:'m'+(++uid)}]});this.setState({newModel:null});},
+      onSdComfyUrl:e=>set({comfyUrl:e.target.value}),testComfy:()=>this.toast('连接成功 · '+d.comfyUrl+' · 延迟 28ms'),
+      saveSettings:()=>{this.setState({settings:d,setDraft:null,modal:null,rwModel:null});try{localStorage.setItem('h3studio-settings',JSON.stringify(d));}catch(e){}this.toast('设置已保存');},
+      resetSettings:()=>this.setState({setDraft:{...DEF_SETTINGS}}),
+      newVideo:()=>{const id='v'+(++uid),sid='s'+(++uid);this.setState(st=>({videos:[...st.videos,{id,name:'未命名视频',ratio:S.defRatio,res:S.defRes,packs:[],segs:[{id:sid,name:'片段 1',mode:S.defMode,status:'draft',dur:S.defDur,model:S.defVideoModel,prompt:'',refs:[]}]}],view:'video',videoId:id,segId:sid}));},
+      addSeg:()=>{const sid='s'+(++uid);this.patchVideo(v=>({segs:[...v.segs,{id:sid,name:'片段 '+(v.segs.length+1),mode:S.defMode,status:'draft',dur:S.defDur,model:S.defVideoModel,prompt:'',refs:[]}]}));this.setState({segId:sid});},
+      openTts:()=>this.setState({modal:'tts',tts:{...s.tts,speed:S.ttsSpeed}})
+    };
+  }
+  opts(list,val,set){return list.map(o=>({label:o.label||o,checked:(o.value||o)===val,on:()=>set(o.value||o)}));}
+  renderVals(){
+    const s=this.state,p=this.props;
+    const view=s.view||p.startView||'video';
+    const go=v=>()=>this.setState({view:v,modal:null});
+    const lk=LAYOUTS[s.layout||p.editorLayout||'A']?(s.layout||p.editorLayout||'A'):'A';
+    const L0=LAYOUTS[lk];
+    const rc=s.resCollapsed,tc=!!s.tlCollapsed;
+    const L=(rc||(tc&&lk==='B'))?{...L0,cols:{A:rc?'40px minmax(0,1fr)':L0.cols,B:(tc?'40px':'244px')+' minmax(0,1fr) '+(rc?'40px':'288px'),C:rc?'minmax(0,1fr) 40px':L0.cols}[lk]}:L0;
+    const tlRail=tc&&lk==='B';
+    const tlIcons={A:tc?'up':'down',B:'back',C:tc?'down':'up'};
+    const resLeft=lk==='A';
+    const all=this.allRes();
+    const queueCount=all.filter(r=>r.status==='generating').length+s.videos.reduce((a,v)=>a+v.segs.filter(g=>g.status==='running').length,0);
+    const navItems=[{k:'packs',label:'资源包',icon:'pkg',count:s.packs.length,m:['packs','pack']},{k:'videos',label:'视频',icon:'film',count:s.videos.length,m:['videos','video']},{k:'voices',label:'音色管理',icon:'mic',count:s.voices.length,m:['voices']}];
+    const nav=navItems.map(n=>{const a=n.m.includes(view);return {label:n.label,count:n.count,icon:ic(n.icon,16),go:go(n.k),line:a?'var(--color-accent)':'transparent',color:a?'var(--color-accent-800)':'var(--color-neutral-700)'};});
+    const vidsForPack=pid=>s.videos.filter(v=>v.packs.includes(pid));
+    const counts=res=>['image','video','audio'].map(t=>TYPES[t].label+' '+res.filter(r=>r.type===t).length).join(' · ');
+    const packCards=s.packs.map(pk=>({name:pk.name,desc:pk.desc||'—',counts:counts(pk.res),videoCount:vidsForPack(pk.id).length,mosaic:[0,1,2,3].map(i=>pk.res[i]?this.dec(pk.res[i]):{bg:'transparent',fg:'transparent',iconSm:null}),open:()=>this.setState({view:'pack',packId:pk.id,typeF:'all',srcF:'all'})}));
+    const pk=s.packs.find(x=>x.id===s.packId)||s.packs[0];
+    const pvids=vidsForPack(pk.id);
+    const patchPack=x=>this.setState(st=>({packs:st.packs.map(q=>q.id===pk.id?{...q,...x}:q)}));
+    const pack={name:pk.name,desc:pk.desc||'—',descRaw:pk.desc||'',isNew:pk.name==='未命名资源包',
+      onPackName:e=>patchPack({name:e.target.value}),onPackNameBlur:e=>{if(!e.target.value.trim())patchPack({name:'未命名资源包'});},onPackDesc:e=>patchPack({desc:e.target.value}),noVideos:!pvids.length,videos:pvids.map(v=>({name:v.name,open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}))};
+    const typeOpts=[['all','全部'],['image','图片'],['video','视频'],['audio','音频']].map(([k,l])=>({label:l,count:k==='all'?pk.res.length:pk.res.filter(r=>r.type===k).length,checked:s.typeF===k,on:()=>this.setState({typeF:k})}));
+    const srcOpts=[['all','全部来源'],['upload','上传'],['comfy','ComfyUI'],['tts','TTS']].map(([k,l])=>({label:l,checked:s.srcF===k,on:()=>this.setState({srcF:k})}));
+    const packRes=pk.res.filter(r=>(s.typeF==='all'||r.type===s.typeF)&&(s.srcF==='all'||r.src===s.srcF)).map(r=>this.dec(r));
+    const voiceRows=s.voices.map((v,i)=>({...v,bars:bars(i+1,24,s.playing===v.id?14:0),playIcon:ic(s.playing===v.id?'pause':'play',14),play:()=>this.setState({playing:s.playing===v.id?null:v.id}),useTts:()=>this.setState({modal:'tts',tts:{...s.tts,voices:(s.tts.voices||[]).includes(v.id)?s.tts.voices:[...(s.tts.voices||[]),v.id]}}),remove:()=>{this.setState({voices:s.voices.filter(x=>x.id!==v.id)});this.toast('已删除音色 '+v.name);}}));
+    const vsum=v=>{const done=v.segs.filter(g=>g.status==='done').length;return v.segs.length+' 个片段 · 已完成 '+done+' · '+clock(v.segs.reduce((a,g)=>a+g.dur,0));};
+    const videoCards=s.videos.map(v=>({name:v.name,summary:vsum(v),packs:v.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name})),strip:v.segs.map((g,i)=>{const d=this.segDec(g,i);return {bg:d.bg,bs:d.bs};}),open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}));
+    const vd=this.video();const g=this.curSeg();
+    const video={packCount:vd.packs.length,packNames:vd.packs.map(id=>(s.packs.find(x=>x.id===id)||{}).name).filter(Boolean).join('、')||'未关联',name:vd.name,isNew:vd.name==='未命名视频',nameW:Math.min(30,Math.max(6,[...(vd.name||'')].reduce((a,c)=>a+(c.charCodeAt(0)>255?2:1),0)+2)),
+      onName:e=>this.patchVideo(()=>({name:e.target.value})),onNameBlur:e=>{if(!e.target.value.trim())this.patchVideo(()=>({name:'未命名视频'}));},ratio:vd.ratio||'16:9',res:vd.res||'720p',summary:vsum(vd),packs:vd.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name}))};
+    const segCards=vd.segs.map((x,i)=>this.segDec(x,i,g&&g.id));
+    const cur=g?segCards.find(x=>x.id===g.id):null;
+    const used=!g?[]:g.mode==='frames'?[g.first,g.last].filter(Boolean):g.mode==='ref'?(g.refs||[]):[];
+    const linked=s.packs.filter(x=>vd.packs.includes(x.id));
+    const tabId=s.panelTab==='other'||vd.packs.includes(s.panelTab)?s.panelTab:(linked[0]?linked[0].id:'other');
+    const tabs=[...linked.map(x=>({id:x.id,name:x.name,bs:'solid'})),{id:'other',name:'其他资源包',bs:'dashed'}];
+    const panelTabs=tabs.map(t=>{const a=t.id===tabId;return {name:t.name,bs:t.bs,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent)':'transparent',color:a?'var(--color-bg)':'var(--color-text)',on:()=>this.setState({panelTab:t.id})};});
+    const pool=tabId==='other'?all.filter(r=>!vd.packs.includes(r.packId)):all.filter(r=>r.packId===tabId);
+    const panelTypes=[['all','全部'],['image','图片'],['video','视频'],['audio','音频']].map(([k,l])=>{const a=s.panelType===k;return {label:l,line:a?'var(--color-accent)':'transparent',color:a?'var(--color-accent-800)':'var(--color-neutral-700)',on:()=>this.setState({panelType:k})};});
+    const panelRes=pool.filter(r=>s.panelType==='all'||r.type===s.panelType).map(r=>this.dec(r,used.includes(r.id)));
+    const mode=g?g.mode:'text';
+    let pickHint={text:'文字模式：点击资源预览',frames:'首尾帧模式：点击图片依次设为首帧、尾帧',ref:'引用模式：点击资源加入/移出引用，提示词中用 @1 @2 指代'}[mode];
+    if(tabId==='other')pickHint+='。此处资源将被片段直接引用，不关联整包';
+    const frameSlots=g?[['first','首帧',1],['last','尾帧',3]].map(([k,l,col])=>{const r=g[k]&&this.res(g[k]);const focused=s.slot===k;return {label:l,col,filled:!!r,empty:!r,r:r?this.dec(r):{},clear:()=>this.patchSeg(()=>({[k]:null})),focus:()=>{this.setState({slot:k});this.toast('从资源面板点选一张图片作为'+l);},dashColor:focused?'var(--color-accent)':'var(--color-neutral-400)',emptyBg:focused?'var(--color-accent-100)':'transparent'};}):[];
+    const refList=g?(g.refs||[]).map((id,i)=>{const r=this.res(id);return r?{...this.dec(r),at:'@'+(i+1),remove:()=>this.patchSeg(x=>({refs:x.refs.filter(y=>y!==id)}))}:null;}).filter(Boolean):[];
+    const modeOpts=Object.keys(MODES).map(k=>({label:MODES[k].label,icon:ic(k,14),checked:mode===k,on:()=>this.patchSeg(()=>({mode:k}))}));
+    const cantGen=!g||g.status==='running'||(mode==='frames'&&!g.first)||(mode==='ref'&&!(g.refs||[]).length)||(mode==='text'&&!(g.prompt||'').trim());
+    const pr=s.previewId&&this.res(s.previewId);
+    let pv={};
+    if(pr){const d=this.dec(pr);const kv=[{k:'来源',v:SRC[pr.src]},pr.wf&&{k:'ComfyUI 工作流',v:pr.wf},pr.prompt&&{k:'提示词',v:pr.prompt},pr.voice&&{k:'音色',v:pr.voice},pr.text&&{k:'合成文本',v:pr.text},(pr.size||pr.dur)&&{k:pr.size?'尺寸':'时长',v:pr.size||pr.dur},{k:'所属资源包',v:pr.packName}].filter(Boolean);
+      const u=this.usage(pr.id);const canAdd=view==='video'&&g&&(g.mode==='ref'||(g.mode==='frames'&&pr.type==='image'))&&!used.includes(pr.id);
+      pv={...d,kv,usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
+        add:()=>{this.pick(pr.id);this.setState({modal:null});},download:()=>this.toast('开始下载 '+pr.name),remove:()=>{this.setState(st=>({modal:null,packs:st.packs.map(x=>({...x,res:x.res.filter(r=>r.id!==pr.id)}))}));this.toast('已删除 '+pr.name);}};}
+    const wf=WFS.find(w=>w.id===s.comfy.wf);
+    const cf=s.comfy,cRefs=cf.refs||[],isEdit=cf.wf==='edit';
+    const comfyRefPool=[...pk.res.map(r=>({...r,packName:pk.name})),...all.filter(r=>r.packId!==pk.id)].filter(r=>r.type==='image'&&r.status==='ready').map(r=>{const i=cRefs.indexOf(r.id);return {...this.dec(r),selected:i>=0,at:'@'+(i+1),ring:i>=0?'2px solid var(--color-accent)':'none',toggle:()=>{if(i>=0)this.setState({comfy:{...cf,refs:cRefs.filter(x=>x!==r.id)}});else if(cRefs.length>=3)this.toast('最多选择 3 张参考图');else this.setState({comfy:{...cf,refs:[...cRefs,r.id]}});}};});
+    const comfyExtra={comfyIsEdit:isEdit,comfyRefPool,comfyRefCount:cRefs.length,
+      comfyPromptLabel:isEdit?'编辑指令':'提示词',comfyPromptPh:isEdit?'例如：把 @1 的人物换上 @2 的黑伞，背景改为雨夜霓虹街口':'例如：雨夜霓虹街口，湿润路面反光，35mm 电影感',
+      comfySizeOpts:(isEdit?['跟随原图','16:9','9:16','1:1']:['16:9','9:16','4:3','1:1']).map(v=>({label:v,checked:(cf.size||'16:9')===v||(isEdit&&!cf.size&&v==='跟随原图'),on:()=>this.setState({comfy:{...cf,size:v}})})),
+      comfyInvalid:!(cf.prompt||'').trim()||(isEdit&&!cRefs.length)};
+    const imgSz=this.imgSizeVals(isEdit);
+    const wfOpts=WFS.map(w=>{const a=w.id===s.comfy.wf;return {...w,icon:ic(w.ic||w.out,18),outLabel:'输出'+TYPES[w.out].label,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent-100)':'transparent',on:()=>this.setState({comfy:{...s.comfy,wf:w.id}})};});
+    const tv=(s.tts.voices||[]).filter(id=>s.voices.some(v=>v.id===id));
+    const aliasOf=v=>v.name.split(' · ')[0].trim();
+    const selV=tv.map(id=>s.voices.find(v=>v.id===id));
+    const lines=(s.tts.text||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^\[([^\]]+)\]\s*(.*)$/);const tag=m?m[1].trim():null;const text=m?m[2]:x;const v=tag?selV.find(q=>aliasOf(q)===tag||q.name===tag):selV[0];const bad=!v||!text;return {who:tag||(v?aliasOf(v):'—'),text:text||'（空）',dur:text?(Math.max(1,Math.ceil(text.length/4.5)))+'s':'',bad,v,tagBg:bad?'var(--color-neutral-300)':'var(--color-accent-100)',tagFg:bad?'var(--color-neutral-800)':'var(--color-accent-800)'};});
+    const badLines=lines.filter(l=>l.bad);
+    const speakers=[...new Set(lines.filter(l=>!l.bad).map(l=>aliasOf(l.v)))];
+    const ttsExtra={ttsSelCount:tv.length,ttsLines:lines,ttsHasLines:lines.length>0,
+      ttsSummary:badLines.length?badLines.length+' 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）':lines.length+' 句 · '+(speakers.length>1?'对话 · '+speakers.join(' / '):'独白 · '+(speakers[0]||''))+' · 约 '+lines.reduce((a,l)=>a+(parseInt(l.dur)||0),0)+'s',
+      ttsInvalid:!tv.length||!lines.length||badLines.length>0};
+    const ttsVoices=s.voices.map(v=>{const on=tv.includes(v.id);return {...v,checked:on,alias:aliasOf(v),box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',
+      toggle:()=>this.setState({tts:{...s.tts,voices:on?tv.filter(x=>x!==v.id):[...tv,v.id]}}),
+      insert:()=>{const t=s.tts.text||'';this.setState({tts:{...s.tts,text:t+(t&&!t.endsWith('\n')?'\n':'')+'['+aliasOf(v)+'] '}});}};});
+    const _oldTtsVoices=s.voices.map(v=>{const a=v.id===s.tts.voice;return {...v,checked:a,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent-100)':'transparent',on:()=>this.setState({tts:{...s.tts,voice:v.id}})};});
+    const ex=s.exp;const segById=id=>vd.segs.find(x=>x.id===id);
+    const order=ex.order.filter(segById);
+    const move=(id,d)=>{const o=[...order];const i=o.indexOf(id),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];this.setState({exp:{...ex,order:o}});};
+    const expRows=order.map((id,i)=>{const x=segById(id);const d=this.segDec(x,vd.segs.indexOf(x));const on=!!ex.sel[id]&&x.status==='done';return {...d,idx:d.idx,disabled:x.status!=='done',opacity:x.status==='done'?1:0.5,bg:on?'color-mix(in srgb,var(--color-accent) 6%,transparent)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,thumbBg:d.bg,thumbFg:d.fg,thumbIcon:d.thumbIcon,
+      toggle:()=>this.setState({exp:{...ex,sel:{...ex.sel,[id]:!ex.sel[id]},phase:'idle'}}),up:()=>move(id,-1),down:()=>move(id,1)};});
+    const chosen=order.map(segById).filter(x=>x.status==='done'&&ex.sel[x.id]);
+    const resOf=x=>dims(x.ratio,x.res);const mainRes=dims(vd.ratio,vd.res);
+    const expMismatch=chosen.some(x=>resOf(x)!==mainRes);
+    expRows.forEach((r,i)=>{const x=segById(order[i]);const rs=resOf(x);const bad=expMismatch&&ex.sel[x.id]&&x.status==='done'&&rs!==mainRes;r.resLabel=rs;r.resBorder=bad?'var(--color-accent)':'var(--color-divider)';r.resColor=bad?'var(--color-accent-800)':'var(--color-neutral-700)';if(bad){r.bg='var(--color-neutral-200)';r.statusLabel='需重新生成';r.tagClass='tag tag-outline';}});
+    const linkRows=s.packs.map(x=>{const on=vd.packs.includes(x.id);return {name:x.name,counts:counts(x.res),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,toggle:()=>this.patchVideo(v=>({packs:on?v.packs.filter(y=>y!==x.id):[...v.packs,x.id]}))};});
+    const close=()=>this.setState({modal:null,playing:null,imgSizeOpen:false});
+    return {
+      icons:{pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
+      spinnerLg:spin(26),nav,queueCount,...(()=>{const T=this.tasks();const curKey=g?'s:'+vd.id+':'+g.id:'';const qi=T.findIndex(t=>t.key===curKey);
+        return {queueOpen:!!s.queueOpen,queueEmpty:!T.length,queueHasTasks:T.length>0,toggleQueue:()=>this.setState({queueOpen:!s.queueOpen}),closeQueue:()=>this.setState({queueOpen:false}),
+          queueBtnBg:T.length?'var(--color-accent-100)':'transparent',queueBtnColor:T.length?'var(--color-accent-800)':'var(--color-neutral-700)',queueSpin:T.length?spin(13):ic('check',13),
+          queueTasks:T.map((t,i)=>({...t,isHead:i===0,stateLabel:i===0?'执行中':'排队中 · 第 '+i+' 位',stateClass:i===0?'tag tag-accent':'tag tag-neutral',pid:'#'+(4800+Math.abs([...t.key].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7))%900),barW:i===0?t.progress:0,cancel:()=>this.cancelTask(t.key)})),
+          cancelAll:()=>{T.forEach(t=>this.cancelTask(t.key,true));this.toast('已终止全部 '+T.length+' 个任务并清空 ComfyUI 队列');},
+          curQueued:qi>0,curQueuePos:qi,cancelCur:()=>curKey&&this.cancelTask(curKey)};})(),thumbSize:p.thumbSize??132,
+      isPacks:view==='packs',isPack:view==='pack',isVoices:view==='voices',isVideos:view==='videos',isVideo:view==='video',
+      goPacks:go('packs'),goVideos:go('videos'),goVoices:go('voices'),
+      newPack:()=>{const id='p'+(++uid);this.setState(st=>({packs:[...st.packs,{id,name:'未命名资源包',desc:'',res:[]}],view:'pack',packId:id}));},
+      newVideo:()=>{const id='v'+(++uid),sid='s'+(++uid);this.setState(st=>({videos:[...st.videos,{id,name:'未命名视频',ratio:'16:9',res:'768P',packs:[],segs:[{id:sid,name:'片段 1',mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}],view:'video',videoId:id,segId:sid}));},
+      packCards,pack,typeOpts,srcOpts,packRes,voiceRows,videoCards,video,L,
+      layoutOpts:Object.keys(LAYOUTS).map(k=>({label:LAYOUTS[k].label,title:LAYOUTS[k].title,checked:lk===k,on:()=>this.setState({layout:k})})),
+      segCards,segCount:vd.segs.length,totalDur:clock(vd.segs.reduce((a,x)=>a+x.dur,0)),
+      addSeg:()=>{const sid='s'+(++uid);this.patchVideo(v=>({segs:[...v.segs,{id:sid,name:'片段 '+(v.segs.length+1),mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}));this.setState({segId:sid});},
+      removeSeg:()=>{if(!g)return;const rest=vd.segs.filter(x=>x.id!==g.id);this.patchVideo(()=>({segs:rest}));this.setState({segId:rest[0]&&rest[0].id});},
+      panelTabs,panelTypes,panelRes,pickHint,
+      tlRail,tlHeader:!tlRail,tlOpen:!tc,toggleTl:()=>this.setState({tlCollapsed:!tc}),tlToggleIcon:ic(tlIcons[lk],16),tlExpandIcon:ic('fwd',16),tlToggleTitle:tc?'展开片段':'收起片段',
+      resCollapsed:!!s.resCollapsed,resOpen:!s.resCollapsed,resCount:pool.length,toggleRes:()=>this.setState({resCollapsed:!s.resCollapsed}),
+      resCollapseIcon:ic(resLeft?'back':'fwd',16),resExpandIcon:ic(resLeft?'fwd':'back',16),
+      rw:(()=>{const SS=this.S();const RW=SS.models.map(m=>m.name);const model=(s.rwModel&&RW.includes(s.rwModel))?s.rwModel:SS.rwModel;const has=!!(g&&g.rw);const busy=!!(g&&g.rwBusy);const useRw=has&&g.useRw!==false;
+        const STYLE={text:'镜头：缓慢推轨，35mm 电影镜头，浅景深；光线：冷色霓虹与湿润路面反光，体积雾；氛围：紧张、克制；主体动作连贯自然，画面稳定，24fps 电影质感。',frames:'运动：从首帧平滑过渡到尾帧，镜头匀速前推并轻微下摇；保持主体与场景一致，避免形变与闪烁；节奏由慢到快，结尾定格在尾帧构图。',ref:'保持 @1 的人物外观与服装一致，场景与运动节奏参考 @2；镜头：中景跟拍，轻微手持感；光线与色调统一，人物动作自然，口型与音频同步。'};
+        const run=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const sid=g.id;this.patchSeg(()=>({rwBusy:true}));
+          setTimeout(()=>{const txt=src.replace(/[。.]?$/,'。')+STYLE[g.mode];this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
+        return {models:RW,model,onModel:e=>this.setState({rwModel:e.target.value}),run,busy,runLabel:busy?'改写中…':has?'重新改写':'AI 改写',show:has||busy,text:g?g.rw||'':'',
+          meta:has?'· '+(g.rwBy||model):'',spinner:spin(14),usingOrig:!useRw,usingRw:useRw,
+          origBorder:!useRw&&has?'var(--color-accent)':'var(--color-divider)',rwBorder:useRw?'var(--color-accent)':'var(--color-divider)',
+          onText:e=>this.patchSeg(()=>({rw:e.target.value})),clear:()=>this.patchSeg(()=>({rw:'',useRw:false})),
+          useOpts:[{label:'原始提示词',checked:!useRw,on:()=>this.patchSeg(()=>({useRw:false}))},{label:'改写提示词',checked:useRw,on:()=>has&&this.patchSeg(()=>({useRw:true}))}]};})(),
+      hasCur:!!cur,noCur:!cur,cur:cur||{},modeOpts,isFrames:mode==='frames',isRef:mode==='ref',frameSlots,refList,
+      promptLabel:{text:'提示词',frames:'运动 / 镜头描述',ref:'提示词'}[mode],promptPh:{text:'描述画面、主体、动作与镜头运动…',frames:'描述首帧到尾帧之间的运动与镜头变化…',ref:'用 @1 @2 指代引用素材，例如：@1 在 @2 的场景中奔跑'}[mode],
+      onName:e=>this.patchSeg(()=>({name:e.target.value})),onPrompt:e=>this.patchSeg(()=>({prompt:e.target.value})),onModel:e=>this.patchSeg(()=>({model:e.target.value})),
+      ...(()=>{const P=[5,8,10,15];const custom=!!(g&&(g.durCustom||!P.includes(g.dur)));const clamp=v=>Math.min(15,Math.max(5,Math.round(+v||5)));
+        return {durOpts:[...P.map(v=>({label:v+'s',icon:null,title:v+' 秒',checked:!custom&&g&&g.dur===v,on:()=>this.patchSeg(()=>({dur:v,durCustom:false}))})),{label:'',icon:ic('slider',14),title:'自定义时长',checked:custom,on:()=>this.patchSeg(x=>({durCustom:true,dur:P.includes(x.dur)?12:x.dur}))}],
+          durIsCustom:custom,durCustomVal:g?(g.durDraft??g.dur):'',
+          onDurCustom:e=>{const raw=e.target.value;const n=parseInt(raw);this.patchSeg(()=>(n>=5&&n<=15?{dur:n,durDraft:undefined}:{durDraft:raw}));},
+          onDurBlur:e=>this.patchSeg(()=>({dur:clamp(e.target.value),durDraft:undefined}))};})(),
+      generate:()=>{const useRw=!!(g&&g.rw&&g.useRw!==false);this.patchSeg(x=>({status:'running',progress:0,stopped:false,qAt:Date.now(),genPrompt:useRw?x.rw:x.prompt}));this.toast('已提交至 ComfyUI · '+MODES[mode].wf+' · 使用'+(useRw?'改写':'原始')+'提示词');},cantGen,genLabel:g&&g.status==='done'?'重新生成':'生成片段',workflowName:MODES[mode].wf,
+      stop:e=>e.stopPropagation(),closeModal:close,
+      mPreview:s.modal==='preview'&&!!pr,mComfy:s.modal==='comfy',mTts:s.modal==='tts',mUpload:s.modal==='upload',mVoice:s.modal==='voice',mLink:s.modal==='link',mExport:s.modal==='export',pv,
+      openUpload:()=>this.setState({modal:'upload'}),openTts:()=>this.setState({modal:'tts'}),openComfy:()=>this.setState({modal:'comfy'}),openVoiceUpload:()=>this.setState({modal:'voice',vu:{name:'',text:'',file:false}}),openLink:()=>this.setState({modal:'link'}),
+      openExport:()=>this.setState({modal:'export',exp:{...ex,order:vd.segs.map(x=>x.id),sel:Object.fromEntries(vd.segs.filter(x=>x.status==='done').map(x=>[x.id,true])),phase:'idle',progress:0}}),
+      comfy:s.comfy,wfOpts,...comfyExtra,...imgSz,onComfyPrompt:e=>this.setState({comfy:{...s.comfy,prompt:e.target.value}}),countOpts:this.opts([{label:'1',value:1},{label:'2',value:2},{label:'4',value:4}],s.comfy.count,v=>this.setState({comfy:{...s.comfy,count:v}})),
+      submitComfy:()=>{const refNames=cRefs.map(id=>(this.res(id)||{}).name).filter(Boolean);for(let i=0;i<cf.count;i++)this.addRes(pk.id,R('r'+(++uid),'image',(isEdit?'编辑_':'生成_')+uid+'.png','comfy',{wf:wf.full,prompt:(cf.prompt||'')+(refNames.length?'（参考：'+refNames.join('、')+'）':''),status:'generating',progress:0,size:imgSz._sizeLabel}));this.setState({modal:null,view:'pack',comfy:{...cf,prompt:'',refs:[]}});this.toast('已加入 ComfyUI 队列 · '+wf.full);},
+      _legacySubmit:()=>{const ext={image:'png',video:'mp4',audio:'mp3'}[wf.out];for(let i=0;i<s.comfy.count;i++)this.addRes(pk.id,R('r'+(++uid),wf.out,wf.name.split(' ')[0]+'_'+uid+'.'+ext,'comfy',{wf:wf.name,prompt:s.comfy.prompt||'（未填写）',status:'generating',progress:0,dur:wf.out==='video'?'0:05':wf.out==='audio'?'0:30':undefined,size:wf.out==='audio'?undefined:'1920×1080'}));this.setState({modal:null,view:'pack'});this.toast('已加入 ComfyUI 队列 · '+wf.name);},
+      tts:s.tts,ttsVoices,...ttsExtra,ttsEmpty:ttsExtra.ttsInvalid,onTtsText:e=>this.setState({tts:{...s.tts,text:e.target.value}}),speedOpts:this.opts(['0.8x','1.0x','1.2x'],s.tts.speed,v=>this.setState({tts:{...s.tts,speed:v}})),
+      submitTts:()=>{const total=lines.reduce((a,l)=>a+(parseInt(l.dur)||0),0);const multi=speakers.length>1;this.addRes(pk.id,R('r'+(++uid),'audio',(multi?'对话_':'独白_')+lines[0].text.slice(0,6)+'.mp3','tts',{voice:selV.filter(v=>speakers.includes(aliasOf(v))).map(v=>v.name).join(' / '),text:lines.map(l=>'['+l.who+'] '+l.text).join('\n'),dur:clock(total),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast((multi?'对话':'独白')+'合成中 · '+lines.length+' 句');},
+      _oldSubmitTts:()=>{const v=s.voices.find(x=>x.id===s.tts.voice);const t=s.tts.text.trim();this.addRes(pk.id,R('r'+(++uid),'audio','TTS_'+t.slice(0,6)+'.mp3','tts',{voice:v&&v.name,text:t,dur:clock(Math.max(1,Math.ceil(t.length/4))),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast('TTS 合成中 · '+(v&&v.name));},
+      submitUpload:e=>{e&&e.preventDefault&&e.preventDefault();this.addRes(pk.id,R('r'+(++uid),'image','上传素材_'+uid+'.png','upload',{size:'1920×1080'}));this.setState({modal:null});this.toast('上传完成');},
+      vu:s.vu,onVuName:e=>this.setState({vu:{...s.vu,name:e.target.value}}),onVuText:e=>this.setState({vu:{...s.vu,text:e.target.value}}),vuPickFile:()=>this.setState({vu:{...s.vu,file:true}}),vuFileLabel:s.vu.file?'reference_voice.wav · 0:10 · 点击更换':'选择或拖入 WAV / MP3',vuInvalid:!s.vu.name.trim()||!s.vu.text.trim()||!s.vu.file,
+      submitVoice:()=>{this.setState({voices:[...s.voices,{id:'vo'+(++uid),name:s.vu.name,lang:'中文普通话',dur:'0:10',text:s.vu.text,uses:0}],modal:null});this.toast('音色已保存');},
+      linkRows,expRows,expTotal:clock(chosen.reduce((a,x)=>a+x.dur,0)),expCount:chosen.length,expBar:chosen.map(x=>({flex:x.dur})),expBlocked:!chosen.length||expMismatch,expMismatch,expResLabel:vd.ratio+' · '+mainRes,videoDims:mainRes,
+      ...this.outputVals(vd),transOpts:this.opts(['无','淡入淡出','闪白'],ex.trans,v=>this.setState({exp:{...ex,trans:v}})),
+      expIdle:ex.phase==='idle',expRunning:ex.phase==='running',expDone:ex.phase==='done',expProgress:Math.round(ex.progress),expFile:vd.name.replace(/\s/g,'')+'_'+(mainRes||'')+'.mp4 · '+clock(chosen.reduce((a,x)=>a+x.dur,0)),
+      startExport:()=>this.setState({exp:{...ex,phase:'running',progress:0}}),downloadExport:()=>this.toast('开始下载成片'),
+      ...this.settingsVals(),
+      hasToast:!!s.toast,toast:s.toast,
+      themeIcon:ic(this.theme()==='dark'?'sun':'moon',15),themeTitle:this.theme()==='dark'?'切换到白天模式':'切换到夜间模式',
+      toggleTheme:()=>{const t=this.theme()==='dark'?'light':'dark';try{localStorage.setItem('h3studio-theme',t);}catch(e){}this.setState({theme:t});}
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -23,6 +23,7 @@ rewrite, a live ComfyUI queue with cancel, and stitched MP4 export.
 | Video models | Three options: **MiniMax H3**（标准 20 步）/ **MiniMax H3 Turbo**（8 步 LoRA）/ **MiniMax H3 Fast**（4 步融合模型） |
 | 2K output | Generate at 768P dims, then `RTXVideoSuperResolution` (target dimensions) inside the same graph |
 | Architecture | Next.js App Router monolith + SQLite + in-process ComfyUI job tracker |
+| Default new-segment model | MiniMax H3 Turbo (changeable in 全局设置) |
 
 ### Out of scope
 
@@ -41,9 +42,9 @@ migrating data from `web`'s `pipeline.sqlite`.
 src/
   app/
     layout.tsx, page.tsx            # mounts <Workbench/> (client)
-    globals.css                     # DS tokens (light + dark) + component classes from _ds/styles.css + 柔和版 overrides
-    api/...                         # Route Handlers (section 6)
-  components/                       # Workbench shell, views, dialogs (CSS Modules per area)
+    globals.css                     # DS tokens (light + dark) + component classes from _ds/styles.css + 柔和版 overrides + shared hover/focus classes
+    api/...                         # Route Handlers (section 9)
+  components/                       # Workbench shell, views, dialogs (design inline layout styles kept; hover/focus states as global classes)
   lib/
     db/ (schema.ts, index.ts, migrate)
     comfy/ (client.ts, tracker.ts, finalize.ts)
@@ -86,6 +87,8 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   上传音色, 关联资源包, 导出拼接, 视频输出设置; toast at bottom center.
 - Copy changes vs. design: 首尾帧 hint becomes「首尾帧图片会按画幅居中裁剪」; image MP options become
   1MP / 2MP / 2.4MP and custom range 0.5–2.4 MP (Qwen cap); sizes align to 32 px.
+- Additions vs. design: ghost trash buttons「删除资源包」(pack detail header) and「删除视频」(editor top bar),
+  each behind a confirm — the prototype has no way to delete them.
 - Empty states (no packs / no videos / no voices / empty pack) use the design's empty-segment style.
 
 ## 4. Data model (SQLite, `data/app.sqlite`)
@@ -224,15 +227,17 @@ Selected `done` segments in user order, all with `gen_dims` = video dims (else b
   (+ links), segments, active jobs with queue positions, exports in progress, comfy status.
   Client polls every 1 s while any job/export is active, else every 5 s.
 - `PUT /api/settings`, `POST /api/settings/test-comfy {url}` → `{ok, latencyMs, error}`.
-- Packs: `POST /api/packs`, `PATCH|DELETE /api/packs/[id]`, `POST /api/packs/[id]/upload`
-  (multipart, ≤ 500 MB, png/jpg/jpeg/webp, mp4/mov, wav/mp3/m4a/flac).
+- Uploads are two-step so large files stream to disk without multipart parsing:
+  `POST /api/uploads?filename=<name>` (raw body, ≤ 500 MB, png/jpg/jpeg/webp, mp4/mov/webm, wav/mp3/m4a/flac)
+  → `{ uploadId, kind, filename }` staged in `data/tmp/`; the commit endpoints below move it into place.
+- Packs: `POST /api/packs`, `PATCH|DELETE /api/packs/[id]`, `POST /api/packs/[id]/resources {uploads:[{uploadId, filename}]}`.
 - Resources: `DELETE /api/resources/[id]`.
 - Files: `GET|HEAD /api/files/[...path]` under `data/` only (path-escape guard, Range support,
   `?dl=1` download with the resource's display name).
 - Generation: `POST /api/generate/image {packId, workflow t2i|edit, refs, prompt, count, size, seed}`,
   `POST /api/generate/tts {packId, voiceIds, script, speed}`,
   `POST /api/segments/[id]/generate`.
-- Voices: `POST /api/voices` (multipart: name, text, audio 5–30 s checked with ffprobe),
+- Voices: `POST /api/voices {uploadId, filename, name, text}` (audio 5–30 s checked with ffprobe),
   `DELETE /api/voices/[id]`.
 - Videos/segments: `POST /api/videos`, `PATCH|DELETE /api/videos/[id]`
   (name, ratio, res, packIds), `POST /api/videos/[id]/segments`, `PATCH|DELETE /api/segments/[id]`,
@@ -259,8 +264,8 @@ All inputs validated with zod; errors return `{error}` with 400/404/409/503 and 
   frame count, ImageScale, RTX insertion, ref limits); `dims`, image-size math, `@n` tag mapping, TTS
   script parsing; rewrite validation; ffmpeg export argument builder; settings key masking.
 - API: route handlers against a temp SQLite + temp data dir, ComfyUI client mocked.
-- Live smoke (`scripts/smoke.mjs`, run once against video-pc): 1 s Fast t2v at 768P, 1 s Turbo
-  frames at 2K (RTX), Qwen t2i 1 MP, 1-line TTS — each downloaded and probed.
+- Live smoke (`scripts/smoke.mjs`, run once against video-pc): 5 s Fast t2v at 768P, 5 s Turbo
+  frames at 2K (RTX), Qwen t2i 1 MP, 1-line TTS — each downloaded and probed (5 s is the minimum segment length).
 - Browser pass of the main flow (create pack → upload → AI image → video → segment → generate →
   export) with screenshots.
 
