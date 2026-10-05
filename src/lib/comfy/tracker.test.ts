@@ -7,7 +7,7 @@ import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { dataPath } from "../files";
 import * as repo from "../repo";
 import { setComfyClientFactory } from "./client";
-import { cancelJob, handleMessage, livePreview, queuePosition, reconcile, resetTrackerForTests, settle } from "./tracker";
+import { cancelJob, handleBinary, handleMessage, livePreview, queuePosition, reconcile, resetTrackerForTests, settle } from "./tracker";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -80,6 +80,33 @@ describe("tracker", () => {
     expect(p.data.toString()).toBe("fake-mp4");
     fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fp.mp4"), { size: "1280x720" }));
     await settle(job.id);
+    expect(livePreview(job.id)).toBeNull();
+  });
+
+  it("keeps ComfyUI's per-step JPEG previews for image jobs, with the sampler step they belong to", () => {
+    const p = repo.createPack();
+    const r = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating", meta: {} });
+    const job = repo.createJob({ kind: "image", targetId: r.id, promptId: "pi", status: "queued", samplerNode: "sample", workflowName: "Krea", label: r.name, whereLabel: p.name, remoteInputs: [], meta: {} });
+    const frame = (fmt: number, body: string) => Buffer.concat([Buffer.from([0, 0, 0, 1, 0, 0, 0, fmt]), Buffer.from(body)]);
+    handleBinary(frame(1, "too-early"));
+    expect(livePreview(job.id)).toBeNull();
+    handleMessage({ type: "execution_start", data: { prompt_id: "pi" } });
+    handleMessage({ type: "progress", data: { prompt_id: "pi", node: "sample", value: 3, max: 10 } });
+    handleBinary(frame(1, "jpeg-3"));
+    expect(livePreview(job.id)).toMatchObject({ mime: "image/jpeg", step: 3, total: 10 });
+    expect(livePreview(job.id)!.data.toString()).toBe("jpeg-3");
+    handleBinary(frame(2, "png-3"));
+    expect(livePreview(job.id)).toMatchObject({ mime: "image/png" });
+    const meta = Buffer.from(JSON.stringify({ prompt_id: "pi", image_type: "image/jpeg" }));
+    const len = Buffer.alloc(4); len.writeUInt32BE(meta.length);
+    handleBinary(Buffer.concat([Buffer.from([0, 0, 0, 4]), len, meta, Buffer.from("jpeg-meta")]));
+    expect(livePreview(job.id)!.data.toString()).toBe("jpeg-meta");
+  });
+
+  it("leaves a segment's KJ preview alone when default previews arrive (e.g. the face pass)", () => {
+    const { job } = segmentJob();
+    handleMessage({ type: "execution_start", data: { prompt_id: "p1" } });
+    handleBinary(Buffer.concat([Buffer.from([0, 0, 0, 1, 0, 0, 0, 1]), Buffer.from("face-crop")]));
     expect(livePreview(job.id)).toBeNull();
   });
 

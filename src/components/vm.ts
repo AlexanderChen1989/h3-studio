@@ -164,6 +164,19 @@ export function fsPick(s: FsPicks, id: string): FsPicks {
   return { ...s, [s.slot]: id, slot: s[other] ? s.slot : other };
 }
 
+/**
+ * LIVE view of a generating resource (design v10 pvWait / pvLive / pvStep / pvBlur / pvOp): wait for ComfyUI until
+ * sampling starts (progress 5 is the tracker's sampler start) or a preview frame arrives; the step is the real one.
+ */
+export function resourceLive(progress: number, preview?: { step: number; total: number } | null) {
+  return {
+    wait: !preview && progress <= 5,
+    step: preview?.total ? `Step ${preview.step}/${preview.total}` : "生成中",
+    blur: `blur(${Math.max(0, Math.round((100 - progress) / 6))}px)`,
+    opacity: (0.35 + (0.65 * progress) / 100).toFixed(2),
+  };
+}
+
 /** Text and placeholder styling of the LIVE view: real sampler step from the preview, frame / time follow progress. */
 export function liveLabels(progress: number, durationSec: number, preview?: { step: number; total: number } | null) {
   const frames = durationSec * 24;

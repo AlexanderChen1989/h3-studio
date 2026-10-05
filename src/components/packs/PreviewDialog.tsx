@@ -1,6 +1,7 @@
 "use client";
 import { clock } from "@/lib/dims";
 import { TYPE_LABEL } from "@/lib/labels";
+import type { ActiveJob, ResourceType } from "@/lib/types";
 import { downloadUrl, fileUrl } from "@/lib/urls";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -9,7 +10,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { TYPE_VISUAL } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
-import { previewFacts, pseudoBars, resourceUsage, segRefs } from "../vm";
+import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs } from "../vm";
 
 const KV_LABEL: React.CSSProperties = { fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--color-neutral-600)" };
 /** Long free text scrolls inside its own box (about 8 lines) instead of stretching the dialog. */
@@ -51,11 +52,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
               </div>
             )}
             {r.status !== "ready" && <Icon name={r.status === "failed" ? "x" : r.type} size={56} />}
-            {r.status === "generating" && (
-              <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, background: "color-mix(in srgb,var(--color-bg) 85%,transparent)", color: "var(--color-accent-700)" }}>
-                <Spinner size={28} /><span>ComfyUI 生成中 · {Math.round(job?.progress ?? 0)}%</span>
-              </div>
-            )}
+            {r.status === "generating" && <LiveView type={r.type} job={job} />}
           </div>
         </div>
         <div style={{ flex: "1 1 240px", display: "flex", flexDirection: "column", gap: "var(--space-3)", minWidth: 0 }}>
@@ -80,5 +77,38 @@ export function PreviewDialog({ resId }: { resId: string }) {
         {canAdd && <button className="btn btn-primary" onClick={() => { pickResource!(r.id); close(); }}><Icon name="plus" />加入当前片段</button>}
       </div>
     </Dialog>
+  );
+}
+
+/** Design v10: ComfyUI's per-step preview while the resource generates (waiting state until sampling starts). */
+function LiveView({ type, job }: { type: ResourceType; job?: ActiveJob }) {
+  const progress = Math.round(job?.progress ?? 0);
+  const p = job?.preview;
+  const src = p && job ? `/api/jobs/${job.id}/preview?at=${p.at}` : null;
+  const l = resourceLive(progress, p);
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "var(--color-accent-900)", color: "var(--color-accent-200)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {l.wait && <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, fontSize: 13 }}><Spinner size={28} /><span>等待 ComfyUI 返回预览…</span></div>}
+      {!l.wait && (
+        <>
+          {src && <img src={src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />}
+          {!src && (
+            <>
+              <div style={{ position: "absolute", left: "14%", right: "14%", top: "12%", bottom: "22%", background: "var(--color-accent-700)", filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
+              <div style={{ position: "relative", filter: l.blur, opacity: l.opacity, transition: "filter .35s" }}><Icon name={type} size={56} /></div>
+            </>
+          )}
+          <span style={{ position: "absolute", right: 10, top: 10, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: "color-mix(in srgb,var(--color-neutral-900) 70%,transparent)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--color-accent-300)" }} />LIVE · ComfyUI 预览
+          </span>
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 10px", background: "color-mix(in srgb,var(--color-neutral-900) 72%,transparent)", color: "#fff", fontSize: 11 }}>
+            <div style={{ display: "flex", gap: 10 }}><span>{l.step}</span><span style={{ marginLeft: "auto" }}>{progress}%</span></div>
+            <span style={{ height: 2, background: "color-mix(in srgb,#fff 35%,transparent)", position: "relative" }}>
+              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: "var(--color-accent-300)" }} />
+            </span>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -578,7 +578,18 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <span style="font-size:12px">{{ pv.dur }}</span>
                 </div>
               </sc-if>
-              <sc-if value="{{ pv.generating }}"><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-bg) 85%,transparent);color:var(--color-accent-700)">{{ spinnerLg }}<span>ComfyUI 生成中 · {{ pv.progress }}%</span></div></sc-if>
+              <sc-if value="{{ pv.generating }}"><div style="position:absolute;inset:0;overflow:hidden;background:var(--color-accent-900);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">
+                <sc-if value="{{ pv.pvWait }}"><div style="display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px">{{ spinnerLg }}<span>等待 ComfyUI 返回预览…</span></div></sc-if>
+                <sc-if value="{{ pv.pvLive }}">
+                  <div style="position:absolute;left:14%;right:14%;top:12%;bottom:22%;background:var(--color-accent-700);filter:{{ pv.pvBlur }};opacity:{{ pv.pvOp }};transition:filter .35s,opacity .35s"></div>
+                  <div style="position:relative;filter:{{ pv.pvBlur }};opacity:{{ pv.pvOp }};transition:filter .35s">{{ pv.iconLg }}</div>
+                  <span style="position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--color-neutral-900) 70%,transparent);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent-300)"></span>LIVE · ComfyUI 预览</span>
+                  <div style="position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:#fff;font-size:11px">
+                    <div style="display:flex;gap:10px"><span>{{ pv.pvStep }}</span><span style="margin-left:auto">{{ pv.progress }}%</span></div>
+                    <span style="height:2px;background:color-mix(in srgb,#fff 35%,transparent);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ pv.progress }}%;background:var(--color-accent-300)"></span></span>
+                  </div>
+                </sc-if>
+              </div></sc-if>
             </div>
           </div>
           <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:var(--space-3);min-width:0">
@@ -1408,7 +1419,7 @@ class Component extends DCLogic {
     let pv={};
     if(pr){const d=this.dec(pr);const kv=[{k:'来源',v:SRC[pr.src]},pr.wf&&{k:'ComfyUI 工作流',v:pr.wf},pr.prompt&&{k:'提示词',v:pr.prompt},pr.voice&&{k:'音色',v:pr.voice},pr.text&&{k:'合成文本',v:pr.text},(pr.size||pr.dur)&&{k:pr.size?'尺寸':'时长',v:pr.size||pr.dur},{k:'所属资源包',v:pr.packName}].filter(Boolean);
       const u=this.usage(pr.id);const canAdd=view==='video'&&g&&(g.mode==='ref'||(g.mode==='frames'&&pr.type==='image'))&&!used.includes(pr.id);
-      pv={...d,kv,usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
+      pv={...d,kv,...(()=>{const p=Math.round(pr.progress||0),st=pr.type==='image'?20:8;return {pvBlur:'blur('+Math.max(0,Math.round((100-p)/6))+'px)',pvOp:(0.35+0.65*p/100).toFixed(2),pvStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,pvWait:!p,pvLive:p>0};})(),usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
         add:()=>{this.pick(pr.id);this.setState({modal:null});},download:()=>this.toast('开始下载 '+pr.name),remove:()=>{this.setState(st=>({modal:null,packs:st.packs.map(x=>({...x,res:x.res.filter(r=>r.id!==pr.id)}))}));this.toast('已删除 '+pr.name);}};}
     const wf=WFS.find(w=>w.id===s.comfy.wf);
     const cf=s.comfy,cRefs=cf.refs||[],isEdit=cf.wf==='edit';

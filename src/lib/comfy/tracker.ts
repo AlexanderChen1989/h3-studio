@@ -9,9 +9,11 @@ type State = {
   busy: Set<string>; lastWrite: Map<string, number>; downloadRetries: Map<string, number>;
   /** Prompt ComfyUI is executing for us (preview events carry no prompt id; ComfyUI runs one prompt at a time). */
   current: string | null; previews: Map<string, LivePreview>;
+  /** Latest sampler step per job, stamped on ComfyUI's default previews (they carry no step). */
+  steps: Map<string, { step: number; total: number }>;
 };
 const g = globalThis as unknown as { __h3vTracker?: State };
-const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map(), current: null, previews: new Map() });
+const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map(), current: null, previews: new Map(), steps: new Map() });
 const LOST_MS = 30_000;
 const MAX_DOWNLOAD_RETRIES = 5;
 
@@ -47,8 +49,10 @@ function connect(s: State, url: string): void {
   s.ws = ws;
   ws.onopen = () => { s.connected = true; s.error = undefined; s.retry = 0; };
   ws.onmessage = (ev) => {
-    if (typeof ev.data !== "string") return; // binary preview frames are ignored
-    try { handleMessage(JSON.parse(ev.data)); } catch { /* malformed frame */ }
+    try {
+      if (typeof ev.data === "string") handleMessage(JSON.parse(ev.data));
+      else handleBinary(Buffer.from(ev.data as ArrayBuffer));
+    } catch { /* malformed frame */ }
   };
   ws.onerror = () => { s.error = "无法连接 ComfyUI WebSocket"; };
   ws.onclose = () => {
@@ -68,7 +72,7 @@ function writeProgress(job: Job, pct: number): void {
   repo.updateJob(job.id, { status: "running", startedAt: job.startedAt ?? now, progress: Math.max(job.progress, Math.round(pct * 10) / 10) });
 }
 
-/** Latest live preview of a running job (KJNodes ModelPreviewOverrideKJ: animated mp4 / webp, or a jpeg). */
+/** Latest live preview of a running job (KJNodes ModelPreviewOverrideKJ: animated mp4 / webp; ComfyUI's per-step jpeg for images). */
 export type LivePreview = { data: Buffer; mime: string; w: number; h: number; step: number; total: number; at: number };
 
 /** The job's latest preview while it is still active; finished jobs drop theirs. */
@@ -79,6 +83,7 @@ export function livePreview(jobId: string): LivePreview | null {
   const job = repo.getJob(jobId);
   if (job && repo.isActive(job)) return p;
   s.previews.delete(jobId);
+  s.steps.delete(jobId);
   return null;
 }
 
@@ -90,6 +95,31 @@ function storePreview(data: Record<string, unknown>): void {
     data: Buffer.from(data.image, "base64"), mime: typeof data.mime === "string" ? data.mime : "image/jpeg",
     w: Number(data.w) || 0, h: Number(data.h) || 0, step: Number(data.step) || 0, total: Number(data.total) || 0, at: Date.now(),
   });
+}
+
+/**
+ * ComfyUI's default sampler previews (binary frames): type 1 = [format u32: 1 jpeg / 2 png][image], type 4 =
+ * [metadata length u32][metadata json][image]. Kept for image jobs only; segments preview through the KJ override.
+ */
+export function handleBinary(buf: Buffer): void {
+  if (buf.length < 8) return;
+  const s = S();
+  const type = buf.readUInt32BE(0);
+  let promptId = s.current, mime: string, data: Buffer;
+  if (type === 1) {
+    mime = buf.readUInt32BE(4) === 2 ? "image/png" : "image/jpeg";
+    data = buf.subarray(8);
+  } else if (type === 4) {
+    const len = buf.readUInt32BE(4);
+    const meta = JSON.parse(buf.subarray(8, 8 + len).toString("utf8")) as { prompt_id?: unknown; image_type?: unknown };
+    if (typeof meta.prompt_id === "string") promptId = meta.prompt_id;
+    mime = meta.image_type === "image/png" ? "image/png" : "image/jpeg";
+    data = buf.subarray(8 + len);
+  } else return;
+  const job = promptId ? repo.getJobByPromptId(promptId) : undefined;
+  if (!job || job.kind !== "image" || !repo.isActive(job) || !data.length) return;
+  const st = s.steps.get(job.id);
+  s.previews.set(job.id, { data: Buffer.from(data), mime, w: 0, h: 0, step: st?.step ?? 0, total: st?.total ?? 0, at: Date.now() });
 }
 
 /** Sampler node ids in run order ("sample,refineSample" when Refine adds a second pass). */
@@ -124,6 +154,7 @@ export function handleMessage(msg: Msg): void {
       const nodes = samplerNodes(job);
       const pass = nodes.length ? nodes.indexOf(String(msg.data?.node)) : 0;
       if (!(max > 0) || pass < 0) break;
+      s.steps.set(job.id, { step: value, total: max });
       s.lastWrite.delete(job.id);
       writeProgress(job, 5 + (85 * (pass + Math.min(1, value / max))) / Math.max(1, nodes.length));
       if (value >= max && pass === Math.max(0, nodes.length - 1)) s.samplerDone.add(job.id);
@@ -174,6 +205,8 @@ export async function settle(jobId: string, client: ComfyClient = comfyClient())
   } finally {
     s.busy.delete(jobId);
     s.samplerDone.delete(jobId);
+    const j = repo.getJob(jobId);
+    if (!j || !repo.isActive(j)) s.steps.delete(jobId);
   }
 }
 

@@ -62,6 +62,9 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 - 实时预览：采样模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，每步 16 帧、512px 动画 mp4/webp），
   ComfyUI 通过 `kj_preview_override` 事件发给本应用的 client_id；tracker 按当前执行的 prompt 记下最新一帧，
   `/api/jobs/[id]/preview` 提供给片段预览区的 LIVE 视图（Step / 帧 / 时间进度）。taeh3 在 video-pc 的 `models/vae_approx/`。
+  生图（文生图 / 引用编辑 / FaceSwap）用 ComfyUI 自带的逐步预览（`--preview-method auto`，WebSocket 二进制 JPEG，最长边 512），
+  tracker 按当前 prompt 和最近一次 progress 记下最新一帧；资源预览弹窗生成中先显示「等待 ComfyUI 返回预览…」，开始采样后显示
+  LIVE 画面与 Step / 百分比（设计 v10）。片段只用 KJ 动画预览，不收这些默认预览。
 - 人脸修复（片段勾选）：生成、Refine、Motion 剪头之后，用 video-pc 上的 `h3v_face_refine` 节点（`H3VFaceRefine`）调用
   MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 按脸裁剪（`auto_capped_768`：脸 × 2.5 取 32 的倍数，
   512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（Fast 档 4 步，标准 / 加速 8 步）

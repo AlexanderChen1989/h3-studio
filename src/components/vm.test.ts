@@ -44,7 +44,7 @@ describe("view models", () => {
   });
 });
 
-import { previewFacts, pseudoBars } from "./vm";
+import { previewFacts, pseudoBars, resourceLive } from "./vm";
 import type { Resource } from "@/lib/types";
 
 describe("preview helpers", () => {
@@ -61,6 +61,12 @@ describe("preview helpers", () => {
       { k: "来源", v: "TTS" }, { k: "ComfyUI 工作流", v: "FishAudio S2 · TTS" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
       { k: "合成文本", v: "[旁白] 夜色", scroll: true }, { k: "时长", v: "0:04" }, { k: "所属资源包", v: "配乐与音效" },
     ]);
+  });
+  it("live view while a resource generates (design v10): waits for ComfyUI until sampling, then the real step", () => {
+    expect(resourceLive(2, null)).toMatchObject({ wait: true });
+    expect(resourceLive(40, { step: 4, total: 10 })).toEqual({ wait: false, step: "Step 4/10", blur: "blur(10px)", opacity: "0.61" });
+    expect(resourceLive(40, null)).toMatchObject({ wait: false, step: "生成中" });
+    expect(resourceLive(100, null)).toMatchObject({ blur: "blur(0px)", opacity: "1.00" });
   });
   it("marks free text (prompt / TTS text / error) as scrollable so a long prompt cannot stretch the dialog", () => {
     const r = { id: "r", packId: "p", type: "image", source: "comfy", name: "生成_01.png", file: "f", thumb: null, width: 1344, height: 736, durationSec: null, status: "failed", jobId: null, createdAt: 0, meta: { workflow: "Krea", prompt: "雨夜".repeat(200), error: "OOM" } } as Resource;
