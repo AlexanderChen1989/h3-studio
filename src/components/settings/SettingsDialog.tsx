@@ -36,7 +36,7 @@ export function SettingsDialog({ tab: initialTab }: { tab?: Tab }) {
     const r = await run(api.post<{ ok: boolean; latencyMs?: number; error?: string }>("/api/settings/test-comfy", { url: d.comfyUrl }));
     if (r) toast(r.ok ? `连接成功 · ${d.comfyUrl} · 延迟 ${r.latencyMs}ms` : `连接失败：${r.error}`);
   };
-  const reset = () => set({ defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "turbo", autoUseRw: true, ttsSpeed: 1, comfyUrl: "http://100.64.0.16:8288", runMode: "dev", workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES });
+  const reset = () => set({ defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "fast", autoUseRw: true, ttsSpeed: 1, comfyUrl: "http://100.64.0.16:8288", runMode: "dev", workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES });
   const save = async () => {
     setSaving(true);
     const switched = d.runMode !== state.settings.runMode;

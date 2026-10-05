@@ -42,11 +42,11 @@ describe("API", () => {
     expect(s.comfy).toMatchObject({ connected: false });
   });
 
-  it("creates videos from settings defaults with a first segment", async () => {
+  it("creates videos from settings defaults with a first segment (Fast model by default)", async () => {
     const v = (await call(videos.POST, { body: {} })).body.video;
     expect(v).toMatchObject({ name: "未命名视频", ratio: "16:9", res: "720P", packIds: [] });
     const segs = repo.listSegmentsForVideo(v.id);
-    expect(segs.map((s) => [s.name, s.mode, s.model, s.durationSec])).toEqual([["片段 1", "text", "turbo", 5]]);
+    expect(segs.map((s) => [s.name, s.mode, s.model, s.durationSec])).toEqual([["片段 1", "text", "fast", 5]]);
     const s2 = (await call(videoSegs.POST, { params: { id: v.id } })).body.segment;
     expect(s2.name).toBe("片段 2");
     const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { durationSec: 16 } });

@@ -9,7 +9,7 @@ import type { Settings } from "../types";
 
 export const DEFAULT_SETTINGS = (): Settings => ({
   ...mergeRunMode({}),
-  defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "turbo",
+  defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "fast",
   rwModel: "", autoUseRw: true, ttsSpeed: 1, comfyUrl: process.env.COMFY_URL || "http://100.64.0.16:8288", models: [],
 });
 

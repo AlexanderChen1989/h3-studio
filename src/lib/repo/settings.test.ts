@@ -10,7 +10,7 @@ describe("settings", () => {
     const s = getSettings();
     expect(s.defRatio).toBe("16:9");
     expect(s.defRes).toBe("720P");
-    expect(s.defVideoModel).toBe("turbo");
+    expect(s.defVideoModel).toBe("fast");
     expect(s.comfyUrl).toMatch(/^http/);
     expect(s.models).toEqual([]);
   });
