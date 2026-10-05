@@ -1,0 +1,204 @@
+import { z } from "zod";
+import { comfyClient, type ComfyClient } from "../comfy/client";
+import { ensureTracker } from "../comfy/tracker";
+import { dimsLabel, genDims, videoDims } from "../dims";
+import { dataPath, extOf } from "../files";
+import { UserError } from "../http";
+import { newId, randomSeed } from "../ids";
+import { imageSize, ImageSizeSpecSchema } from "../image-size";
+import { MODE_WORKFLOW, MODEL_SHORT, QWEN_LABEL, TTS_LABEL } from "../labels";
+import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
+import * as repo from "../repo";
+import { parseScript } from "../tts-script";
+import type { Job, Resource } from "../types";
+import { buildSegmentGraph } from "../workflows/h3";
+import { buildQwenImage } from "../workflows/qwen-image";
+import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
+import { buildDialogueTts, ttsLanguage, type TtsRole } from "../workflows/tts";
+import type { Graph } from "../workflows/types";
+
+/** Uploads inputs under job-unique remote names so cleanup of one job never touches another's inputs. */
+class Uploader {
+  readonly names: string[] = [];
+  constructor(private client: ComfyClient, private jobId: string) {}
+  async put(file: string, slot: string): Promise<string> {
+    const remote = await this.client.upload(dataPath(file), `h3v_${this.jobId}_${slot}${extOf(file)}`);
+    this.names.push(remote);
+    return remote;
+  }
+  async discard(): Promise<void> {
+    await this.client.cleanup(this.names.map((filename) => ({ type: "input", subfolder: "", filename })));
+  }
+}
+
+function ready(id: string | null | undefined, label: string): Resource & { file: string } {
+  const r = id ? repo.getResource(id) : undefined;
+  if (!r || r.status !== "ready" || !r.file) throw new UserError(`${label}不可用或仍在生成中`);
+  return r as Resource & { file: string };
+}
+
+function build<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    throw new UserError((e as Error).message);
+  }
+}
+
+async function queue(client: ComfyClient, up: Uploader, graph: Graph): Promise<string> {
+  try {
+    return await client.queuePrompt(graph.workflow, repo.getClientId());
+  } catch (e) {
+    await up.discard();
+    throw e;
+  }
+}
+
+export async function submitSegment(segmentId: string, client: ComfyClient = comfyClient()): Promise<Job> {
+  const seg = repo.getSegment(segmentId);
+  if (!seg) throw new UserError("片段不存在", 404);
+  if (seg.status === "running") throw new UserError("片段正在生成中", 409);
+  const video = repo.getVideo(seg.videoId)!;
+  const prompt = seg.rewrite?.use === "rw" && seg.rewrite.text.trim() ? seg.rewrite.text : seg.prompt;
+  if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
+  if (seg.mode === "frames" && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
+  const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];
+  if (seg.mode === "ref") {
+    const ids = (t: string) => refRes.filter((r) => r.type === t).map((r) => r.id);
+    build(() => checkRefs({ images: ids("image"), videos: ids("video"), audios: ids("audio") }));
+  }
+
+  const jobId = newId("jb");
+  const up = new Uploader(client, jobId);
+  let first: string | undefined;
+  let last: string | undefined;
+  let refs: RefInputs | undefined;
+  const kinds: RefKind[] = [];
+  try {
+    if (seg.mode === "frames") {
+      const f = ready(seg.firstRes, "首帧图片");
+      if (f.type !== "image") throw new UserError("首帧必须是图片");
+      first = await up.put(f.file, "first");
+      if (seg.lastRes) last = await up.put(ready(seg.lastRes, "尾帧图片").file, "last");
+    }
+    if (seg.mode === "ref") {
+      refs = { images: [], videos: [], audios: [] };
+      for (const [i, r] of refRes.entries()) {
+        const name = await up.put(r.file, `ref${i}`);
+        (r.type === "image" ? refs.images : r.type === "video" ? refs.videos : refs.audios).push(name);
+        kinds.push(r.type);
+      }
+    }
+  } catch (e) {
+    await up.discard();
+    throw e;
+  }
+  const gen = genDims(video.ratio);
+  const final = videoDims(video.ratio, video.res);
+  const seed = randomSeed();
+  const graph = build(() => buildSegmentGraph({
+    mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds) : prompt,
+    ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
+    upscaleTo: video.res === "2K" ? final : undefined,
+  }));
+  const promptId = await queue(client, up, graph);
+  const idx = repo.listSegmentsForVideo(video.id).findIndex((s) => s.id === seg.id) + 1;
+  const job = repo.createJob({
+    id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
+    workflowName: `${MODE_WORKFLOW[seg.mode]} · ${MODEL_SHORT[seg.model]}`, label: `${String(idx).padStart(2, "0")} ${seg.name}`,
+    whereLabel: video.name, remoteInputs: up.names, meta: { genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final) },
+  });
+  repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
+  ensureTracker();
+  return job;
+}
+
+export const ImageGenSchema = z.object({
+  packId: z.string(),
+  workflow: z.enum(["t2i", "edit"]),
+  refIds: z.array(z.string()).max(3, "最多选择 3 张参考图").default([]),
+  prompt: z.string().trim().min(1, "请填写提示词").max(5000),
+  count: z.union([z.literal(1), z.literal(2), z.literal(4)]),
+  size: ImageSizeSpecSchema,
+  seed: z.number().int().min(1).max(2 ** 31 - 8).optional(),
+});
+export type ImageGenInput = z.input<typeof ImageGenSchema>;
+
+export async function submitImages(input: ImageGenInput, client: ComfyClient = comfyClient()): Promise<Resource[]> {
+  const pack = repo.getPack(input.packId);
+  if (!pack) throw new UserError("资源包不存在", 404);
+  const refIds = input.refIds ?? [];
+  const refs = refIds.map((id, i) => ready(id, `参考图 @${i + 1} `));
+  if (input.workflow === "edit" && !refs.length) throw new UserError("引用编辑需要至少一张参考图");
+  if (refs.some((r) => r.type !== "image")) throw new UserError("参考素材必须是图片");
+  const src = refs[0]?.width && refs[0]?.height ? { width: refs[0].width, height: refs[0].height } : undefined;
+  const dims = build(() => imageSize(input.size, src));
+  const prompt = qwenRefPrompt(input.prompt, refs.length);
+  const seed0 = input.seed ?? randomSeed();
+  const label = QWEN_LABEL[input.workflow];
+  const out: Resource[] = [];
+  for (let i = 0; i < input.count; i++) {
+    const jobId = newId("jb");
+    const seq = String(repo.nextResourceSeq(pack.id)).padStart(2, "0");
+    const res = repo.createResource({
+      packId: pack.id, type: "image", source: "comfy", name: `${input.workflow === "edit" ? "编辑" : "生成"}_${seq}.png`, status: "generating", jobId,
+      meta: { workflow: label, prompt: input.prompt, seed: seed0 + i, size: dimsLabel(dims), refIds },
+    });
+    const up = new Uploader(client, jobId);
+    try {
+      const names: string[] = [];
+      for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
+      const graph = build(() => buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names }));
+      const promptId = await queue(client, up, graph);
+      repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+      out.push(res);
+    } catch (e) {
+      repo.deleteResource(res.id);
+      throw e;
+    }
+  }
+  ensureTracker();
+  return out;
+}
+
+export const TtsSchema = z.object({
+  packId: z.string(),
+  voiceIds: z.array(z.string()).min(1, "请至少选择一个音色"),
+  script: z.string().max(5000),
+  speed: z.union([z.literal(0.8), z.literal(1), z.literal(1.2)]),
+});
+export type TtsInput = z.infer<typeof TtsSchema>;
+
+export async function submitTts(input: TtsInput, client: ComfyClient = comfyClient()): Promise<Resource> {
+  const pack = repo.getPack(input.packId);
+  if (!pack) throw new UserError("资源包不存在", 404);
+  const voices = input.voiceIds.map((id) => {
+    const v = repo.getVoice(id);
+    if (!v) throw new UserError("音色不存在", 404);
+    return v;
+  });
+  const { lines, unmatched } = parseScript(input.script, voices);
+  if (unmatched.length) throw new UserError(`${unmatched.length} 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）`);
+  if (!lines.length) throw new UserError("台词脚本为空");
+  const roleIds = [...new Set(lines.map((l) => l.voiceId))];
+  const roleVoices = roleIds.map((id) => voices.find((v) => v.id === id)!);
+  const jobId = newId("jb");
+  const name = `${roleIds.length > 1 ? "对话" : "独白"}_${lines[0].text.slice(0, 6)}`;
+  const res = repo.createResource({
+    packId: pack.id, type: "audio", source: "tts", name, status: "generating", jobId,
+    meta: { workflow: TTS_LABEL, voiceIds: roleIds, voiceNames: roleVoices.map((v) => v.name).join(" / "), text: lines.map((l) => `[${l.who}] ${l.text}`).join("\n"), speed: input.speed },
+  });
+  const up = new Uploader(client, jobId);
+  try {
+    const roles: TtsRole[] = [];
+    for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.refFile, `v${i}`), refText: v.refText });
+    const graph = build(() => buildDialogueTts({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), language: ttsLanguage(roleVoices[0].lang), seed: 42, outputPrefix: `h3v/${jobId}` }));
+    const promptId = await queue(client, up, graph);
+    repo.createJob({ id: jobId, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: TTS_LABEL, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
+  } catch (e) {
+    repo.deleteResource(res.id);
+    throw e;
+  }
+  ensureTracker();
+  return res;
+}

@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { useTempDataDir } from "@/test/env";
+import { FakeComfy } from "@/test/fake-comfy";
+import { makeAudio, makeImage } from "@/test/media-fixtures";
+import { setComfyClientFactory } from "../comfy/client";
+import { resetTrackerForTests } from "../comfy/tracker";
+import { dataPath } from "../files";
+import * as repo from "../repo";
+import { submitImages, submitSegment, submitTts } from "./submit";
+
+useTempDataDir();
+let fake: FakeComfy;
+beforeEach(() => { fake = new FakeComfy(); setComfyClientFactory(() => fake.asClient()); resetTrackerForTests(); });
+
+function image(packId: string, name = "a.png") {
+  const rel = `files/uploads/${name}`;
+  makeImage(dataPath(rel), "640x360");
+  return repo.createResource({ packId, type: "image", source: "upload", name, status: "ready", file: rel, width: 640, height: 360 });
+}
+
+describe("submitSegment", () => {
+  it("uploads job-unique inputs, maps @n tags and marks the segment running", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "2K" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 撑伞" });
+    const j1 = await submitSegment(s.id);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "running", jobId: j1.id });
+    expect(j1).toMatchObject({ kind: "segment", status: "queued", label: "01 片段 1", whereLabel: "雨夜", meta: { genRatio: "16:9", genRes: "2K", genDims: "2560×1440" } });
+    const wf = fake.queued[0].workflow;
+    expect(String(wf.condition.inputs.prompt)).toContain("<Picture 1> 撑伞");
+    expect(wf.condition.inputs).toMatchObject({ width: 1344, height: 768 });
+    expect(wf.rtx.inputs["resize_type.width"]).toBe(2560);
+    await expect(submitSegment(s.id)).rejects.toThrow("正在生成");
+
+    const s2 = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });
+    repo.updateSegment(s2.id, { firstRes: a.id, prompt: "推进" });
+    const j2 = await submitSegment(s2.id);
+    expect(j1.remoteInputs).toEqual([`h3v_${j1.id}_ref0.png`]);
+    expect(j2.remoteInputs).toEqual([`h3v_${j2.id}_first.png`]);
+    expect(j1.remoteInputs).not.toEqual(j2.remoteInputs);
+  });
+
+  it("uses the rewrite when selected and validates prerequisites", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "9:16", res: "768P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 8 });
+    await expect(submitSegment(s.id)).rejects.toThrow("提示词");
+    repo.updateSegment(s.id, { prompt: "原始", rewrite: { text: "改写后的提示词", model: "m", meta: "", warnings: [], use: "rw" } });
+    await submitSegment(s.id);
+    expect(fake.queued[0].workflow.condition.inputs).toMatchObject({ prompt: "改写后的提示词", width: 768, height: 1344, length: 192 });
+    const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    await expect(submitSegment(f.id)).rejects.toThrow("首帧");
+  });
+
+  it("rolls back and cleans uploads when ComfyUI rejects the prompt", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
+    fake.queuePrompt = async () => { throw new Error("ComfyUI 拒绝任务：bad"); };
+    await expect(submitSegment(s.id)).rejects.toThrow("拒绝");
+    expect(repo.getSegment(s.id)!.status).toBe("draft");
+    expect(fake.calls.some((c) => c.method === "cleanup")).toBe(true);
+    expect(repo.listActiveJobs()).toHaveLength(0);
+  });
+});
+
+describe("submitImages / submitTts", () => {
+  it("creates N generating resources with distinct seeds", async () => {
+    const p = repo.createPack("城市夜景");
+    const res = await submitImages({ packId: p.id, workflow: "t2i", refIds: [], prompt: "雨夜霓虹", count: 2, size: { mode: "preset", ratio: "16:9", mp: 1 }, seed: 100 });
+    expect(res.map((r) => [r.status, r.source, r.name])).toEqual([["generating", "comfy", "生成_01.png"], ["generating", "comfy", "生成_02.png"]]);
+    expect(fake.queued.map((q) => q.workflow.sample.inputs.seed)).toEqual([100, 101]);
+    expect(fake.queued[0].workflow.latent.inputs).toMatchObject({ width: 1344, height: 736 });
+  });
+
+  it("edit follows @1's aspect and maps @n tokens", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    await submitImages({ packId: p.id, workflow: "edit", refIds: [a.id], prompt: "把 @1 改成雨夜", count: 1, size: { mode: "preset", ratio: "src", mp: 2 } });
+    const wf = fake.queued[0].workflow;
+    expect(wf.encode.inputs.prompt).toBe("把 <image1> 改成雨夜");
+    expect(wf.latent.inputs).toMatchObject({ width: 640, height: 352 });
+    await expect(submitImages({ packId: p.id, workflow: "edit", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "src", mp: 2 } })).rejects.toThrow("参考图");
+  });
+
+  it("queues TTS with uploaded reference voices", async () => {
+    const p = repo.createPack();
+    const rel = "files/voices/vo.wav";
+    makeAudio(dataPath(rel), 6);
+    const v1 = repo.createVoice({ name: "旁白 · 沉稳男声", lang: "中文普通话", refFile: rel, refText: "夜色", durationSec: 6, peaks: [] });
+    const v2 = repo.createVoice({ name: "阿离 · 清冷女声", lang: "中文普通话", refFile: rel, refText: "别回头", durationSec: 6, peaks: [] });
+    const r = await submitTts({ packId: p.id, voiceIds: [v1.id, v2.id], script: "[旁白] 夜色压低了城市。\n[阿离] 别回头", speed: 1 });
+    expect(r).toMatchObject({ type: "audio", source: "tts", status: "generating", name: "对话_夜色压低了城" });
+    const wf = fake.queued[0].workflow;
+    expect(wf.tts.inputs.text).toBe("[speaker_1]: 夜色压低了城市。\n[speaker_2]: 别回头");
+    await expect(submitTts({ packId: p.id, voiceIds: [v1.id], script: "[老陈] 你好", speed: 1 })).rejects.toThrow("未匹配");
+  });
+});
