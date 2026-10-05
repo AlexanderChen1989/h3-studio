@@ -1,7 +1,7 @@
 import { KREA2 } from "./models";
 import type { Graph, Workflow } from "./types";
 
-export type Krea2ImageArgs = { prompt: string; width: number; height: number; seed: number; outputPrefix: string; steps?: number; unet?: string; lora?: string; loraStrength?: number };
+export type Krea2ImageArgs = { prompt: string; width: number; height: number; seed: number; outputPrefix: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number };
 
 /**
  * Krea 2 Turbo text-to-image, mirroring new-workflows/image_krea2_turbo_t2i_simple.json:
@@ -21,7 +21,7 @@ export function buildKrea2Image(a: Krea2ImageArgs): Graph {
     positive: { class_type: "CLIPTextEncode", inputs: { text: a.prompt, clip: ["clip", 0] } },
     negative: { class_type: "ConditioningZeroOut", inputs: { conditioning: ["positive", 0] } },
     latent: { class_type: "EmptyLatentImage", inputs: { width: a.width, height: a.height, batch_size: 1 } },
-    sample: { class_type: "KSampler", inputs: { model: ["lora", 0], positive: ["positive", 0], negative: ["negative", 0], latent_image: ["latent", 0], seed: a.seed, steps: a.steps ?? 12, cfg: 1, sampler_name: "exp_heun_2_x0_sde", scheduler: "simple", denoise: 1 } },
+    sample: { class_type: "KSampler", inputs: { model: ["lora", 0], positive: ["positive", 0], negative: ["negative", 0], latent_image: ["latent", 0], seed: a.seed, steps: a.steps ?? 12, cfg: 1, sampler_name: a.sampler ?? "exp_heun_2_x0_sde", scheduler: "simple", denoise: 1 } },
     vae: { class_type: "VAELoader", inputs: { vae_name: KREA2.vae } },
     decode: { class_type: "VAEDecode", inputs: { samples: ["sample", 0], vae: ["vae", 0] } },
     save: { class_type: "SaveImage", inputs: { images: ["decode", 0], filename_prefix: a.outputPrefix } },

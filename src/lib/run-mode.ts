@@ -5,7 +5,7 @@ import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/mod
 export type RunMode = "dev" | "prod";
 export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
-export type Recipe = { id: string; label: string; short: string; steps?: number; unet?: string; lora?: string; loraStrength?: number; weights?: "int8" | "w6a8"; attention?: AttentionBackend; ttsModel?: string };
+export type Recipe = { id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number; weights?: "int8" | "w6a8"; attention?: AttentionBackend; ttsModel?: string };
 export type ModeMap<T> = { dev: T; prod: T };
 export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
 
@@ -34,8 +34,8 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   img_t2i_krea: [
     { id: "krea-realism", label: "Krea2 Turbo · Realism LoRA", short: "Realism", lora: KREA2.lora },
     { id: "krea-textfusion", label: "Krea2 Turbo · TextFusion LoRA", short: "TextFusion", lora: KREA2.loraTextFusion },
-    // fineV5 base model with its single LoRA; same heretic encoder and sampler.
-    { id: "krea-free", label: "Krea 2 Turbo Free", short: "Free", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora, loraStrength: KREA2_FREE.loraStrength },
+    // fineV5 base model with its single LoRA, 10 steps euler; same heretic encoder.
+    { id: "krea-free", label: "Krea 2 Turbo Free", short: "Free", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora, loraStrength: KREA2_FREE.loraStrength, steps: KREA2_FREE.steps, sampler: KREA2_FREE.sampler },
   ],
   img_edit: [
     { id: "qwen-edit-25", label: "Qwen 2.1 编辑 · 25 步", short: "25 步", steps: 25 },
