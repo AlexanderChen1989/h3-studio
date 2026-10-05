@@ -274,7 +274,7 @@ Selected `done` segments in user order, all with `gen_dims` = video dims (else b
 - Generation: `POST /api/generate/image {packId, workflow t2i|edit, refs, prompt, count, size, seed}`,
   `POST /api/generate/tts {packId, voiceIds, script, speed}`,
   `POST /api/segments/[id]/generate`, `POST /api/tools/faceswap {faceId, bodyId, packId?, size, seed?}` → `{resource}`.
-- Voices: `POST /api/voices {uploadId, filename, name, text}` (audio 5–30 s checked with ffprobe),
+- Voices: `POST /api/voices {uploadId, filename, name, text}` (any length; ffprobe only checks it is readable audio),
   `DELETE /api/voices/[id]`.
 - Videos/segments: `POST /api/videos`, `PATCH|DELETE /api/videos/[id]`
   (name, ratio, res, packIds), `POST /api/videos/[id]/segments`, `PATCH|DELETE /api/segments/[id]`,

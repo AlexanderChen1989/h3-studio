@@ -87,11 +87,11 @@ describe("API", () => {
     expect(repo.getSegment(s.id)).toMatchObject({ status: "draft", stopped: true });
   });
 
-  it("validates voice uploads by duration and stores peaks", async () => {
+  it("accepts reference voices of any length (no 5–30 s limit) and stores peaks", async () => {
     const short = await uploadFixture(makeAudio(path.join(dir(), "s.wav"), 3), "短.wav");
-    const bad = await call(voices.POST, { body: { ...short, name: "阿离 · 清冷女声", text: "别回头" } });
-    expect(bad.status).toBe(400);
-    expect(bad.body.error).toMatch(/5–30/);
+    const s = await call(voices.POST, { body: { ...short, name: "学姐", text: "别回头" } });
+    expect(s.status).toBe(200);
+    expect(s.body.voice.durationSec).toBeCloseTo(3, 0);
     const ok = await uploadFixture(makeAudio(path.join(dir(), "o.wav"), 6), "ok.wav");
     const v = (await call(voices.POST, { body: { ...ok, name: "阿离 · 清冷女声", text: "别回头，他们已经跟上来了。" } })).body.voice;
     expect(v).toMatchObject({ name: "阿离 · 清冷女声", lang: "中文普通话" });

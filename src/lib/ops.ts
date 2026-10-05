@@ -43,9 +43,9 @@ export async function createVoiceFromUpload(input: UploadRef & { name: string; t
   moveFile(uploadRel(input.uploadId), rel);
   const info = await probe(dataPath(rel)).catch(() => null);
   const d = info?.durationSec ?? 0;
-  if (!info?.hasAudio || d < 5 || d > 30) {
+  if (!info?.hasAudio || !(d > 0)) {
     removeFiles([rel]);
-    throw new UserError(`参考语音需 5–30 秒清晰对话（当前 ${d.toFixed(1)} 秒）`);
+    throw new UserError("无法读取参考语音，请换一个音频文件");
   }
   return repo.createVoice({
     id, name: input.name.trim(), lang: /[㐀-鿿]/.test(input.text) ? "中文普通话" : "English",
