@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "../db";
 import { jobs } from "../db/schema";
 import { newId } from "../ids";
@@ -19,3 +19,8 @@ export function updateJob(id: string, patch: Partial<Omit<Job, "id">>): Job | un
 }
 export const listActiveJobs = (): Job[] =>
   getDb().select().from(jobs).where(inArray(jobs.status, ["queued", "running"])).orderBy(asc(jobs.createdAt)).all();
+
+/** Terminal (or any) transition that only applies while the job is still active; true if it applied. */
+export function transitionJob(id: string, patch: Partial<Omit<Job, "id">>): boolean {
+  return getDb().update(jobs).set(patch).where(and(eq(jobs.id, id), inArray(jobs.status, ["queued", "running"]))).run().changes === 1;
+}

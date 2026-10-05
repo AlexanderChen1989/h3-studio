@@ -89,7 +89,12 @@ export async function startExport(videoId: string, segmentIds: string[], transit
     last = Date.now();
     repo.updateExport(run.id, { progress: Math.min(99, Math.round((us / 1e6 / totalSec) * 100)) });
   });
+  child.on("error", (e) => {
+    repo.updateExport(run.id, { status: "failed", error: `无法启动 ffmpeg：${e.message}` });
+    removeFiles([rel]);
+  });
   child.on("close", (code) => {
+    if (code === null && repo.getExport(run.id)?.status !== "running") return;
     if (code === 0) repo.updateExport(run.id, { status: "done", progress: 100 });
     else {
       repo.updateExport(run.id, { status: "failed", error: stderr.trim().split("\n").slice(-5).join("\n") || `ffmpeg 退出码 ${code}` });
@@ -97,4 +102,9 @@ export async function startExport(videoId: string, segmentIds: string[], transit
     }
   });
   return run;
+}
+
+/** Called at server start: an export that was running when the process died can never finish. */
+export function recoverInterruptedExports(): void {
+  repo.failRunningExports("服务重启，导出中断");
 }

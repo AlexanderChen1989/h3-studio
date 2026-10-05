@@ -117,3 +117,62 @@ describe("tracker", () => {
     expect(repo.getVoice(voice.id)!.uses).toBe(1);
   });
 });
+
+describe("tracker — review fixes", () => {
+  it("I1: a stale reconcile snapshot does not fail a job another pass just finalized", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const a = segmentJob("pA");
+    const b = segmentJob("pB");
+    vi.setSystemTime(Date.now() + 60_000);
+    fake.pending = [];
+    fake.finish("pA", "a.mp4", makeVideo(path.join(dir(), "a.mp4")));
+    fake.finish("pB", "b.mp4", makeVideo(path.join(dir(), "b.mp4")));
+    let hooked = false;
+    fake.onHistory = async (id) => { if (id === "pA" && !hooked) { hooked = true; await settle(b.job.id); } };
+    await reconcile();
+    expect(repo.getJob(b.job.id)!.status).toBe("success");
+    expect(repo.getSegment(b.s.id)!.status).toBe("done");
+    expect(repo.getJob(a.job.id)!.status).toBe("success");
+  });
+
+  it("I1: terminal transitions are one-shot — a late failJob cannot overwrite a finished job", async () => {
+    const { s, job } = segmentJob();
+    fake.finish("p1", "ok.mp4", makeVideo(path.join(dir(), "ok.mp4")));
+    await settle(job.id);
+    const { failJob } = await import("./finalize");
+    await failJob(job, "late failure", fake.asClient());
+    expect(repo.getJob(job.id)!.status).toBe("success");
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", error: null });
+  });
+
+  it("I2: a network error while downloading keeps the job active and the history intact", async () => {
+    const { s, job } = segmentJob();
+    fake.finish("p1", "big.mp4", makeVideo(path.join(dir(), "big.mp4")));
+    fake.failDownloads = true;
+    await settle(job.id);
+    expect(repo.getJob(job.id)!.status).toBe("queued");
+    expect(repo.getSegment(s.id)!.status).toBe("running");
+    expect(fake.calls.some((c) => c.method === "deleteHistory")).toBe(false);
+    expect(fs.existsSync(dataPath(`files/segments/${s.id}_${job.id}.mp4`))).toBe(false);
+    fake.failDownloads = false;
+    await settle(job.id);
+    expect(repo.getSegment(s.id)!.status).toBe("done");
+  });
+
+  it("I6: a failed re-roll keeps the previous take playable", async () => {
+    const { s, job } = segmentJob();
+    repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1344×768" });
+    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "RTXVideoSuperResolution", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", outputFile: "files/segments/old.mp4", error: "RTXVideoSuperResolution CUDA out of memory" });
+  });
+
+  it("M2: cancel interrupts a job ComfyUI is running even if the DB still says queued, deleting pending first", async () => {
+    const { job } = segmentJob("pq");
+    fake.running = ["pq"];
+    await cancelJob(job.id);
+    const order = fake.calls.map((c) => c.method).filter((m) => m === "deletePending" || m === "interrupt");
+    expect(order).toEqual(["deletePending", "interrupt"]);
+    expect(fake.calls.find((c) => c.method === "interrupt")!.args[0]).toBe("pq");
+  });
+});

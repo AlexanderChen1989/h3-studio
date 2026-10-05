@@ -7,7 +7,7 @@ import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { isStale, segStatus, TONE_VISUAL } from "../vm";
 
-export function SegmentPreview({ seg, video, job, onCancel, onRetry }: { seg: Segment; video: Video; job?: ActiveJob; onCancel: () => void; onRetry: () => void }) {
+export function SegmentPreview({ seg, video, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
   const vis = TONE_VISUAL[segStatus(seg).tone];
   const target = dimsLabel(videoDims(video.ratio, video.res));
   const progress = Math.round(job?.progress ?? 0);
@@ -36,7 +36,7 @@ export function SegmentPreview({ seg, video, job, onCancel, onRetry }: { seg: Se
           <>
             <Icon name="x" />
             <span style={{ maxWidth: "86%", textAlign: "center", wordBreak: "break-word" }}>生成失败：{seg.error ?? "未知错误"}</span>
-            <button className="btn btn-secondary" onClick={onRetry} style={{ fontSize: 12 }}>重试</button>
+            <button className="btn btn-secondary" onClick={onRetry} disabled={submitting} style={{ fontSize: 12 }}>{submitting ? "提交中…" : "重试"}</button>
           </>
         )}
       </div>
@@ -44,6 +44,11 @@ export function SegmentPreview({ seg, video, job, onCancel, onRetry }: { seg: Se
         <span>{seg.status === "done" && seg.genDims ? seg.genDims : target} · {seg.durationSec}s</span>
         <span>{MODEL_LABEL[seg.model]}</span>
       </div>
+      {seg.status === "done" && seg.error && (
+        <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)", fontSize: 12, lineHeight: 1.45, wordBreak: "break-word" }}>
+          上次重新生成失败：{seg.error}。当前仍是上一版结果，可继续预览和导出。
+        </div>
+      )}
       {isStale(seg, video) && (
         <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>
           该片段按 {seg.genDims} 生成，与视频全局设置 {target} 不一致，需重新生成后才能导出。

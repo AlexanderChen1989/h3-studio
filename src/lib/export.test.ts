@@ -60,3 +60,13 @@ describe("startExport", () => {
     expect(info.durationSec!).toBeCloseTo(1.5, 0);
   });
 });
+
+describe("export — review fixes", () => {
+  it("I4: exports left running by a restart are marked failed and no longer block", async () => {
+    const { recoverInterruptedExports } = await import("./export");
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    repo.createExport({ id: "ex_stuck", videoId: v.id, status: "running", progress: 40, file: "exports/x.mp4" });
+    recoverInterruptedExports();
+    expect(repo.getExport("ex_stuck")).toMatchObject({ status: "failed", error: "服务重启，导出中断" });
+  });
+});

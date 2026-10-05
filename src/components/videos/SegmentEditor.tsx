@@ -25,6 +25,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const models = state.settings.models.map((m) => m.name);
   const [rwModel, setRwModel] = useState(state.settings.rwModel || models[0] || "");
   const [busy, setBusy] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [custom, setCustom] = useState(!DURS.includes(seg.durationSec));
   const [durDraft, setDurDraft] = useState(String(seg.durationSec));
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
@@ -35,7 +36,12 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const patchRun = (p: Partial<Segment>) => run(api.patch(`/api/segments/${seg.id}`, p));
   const rw = seg.rewrite;
   const useRw = rw?.use === "rw";
-  const generate = () => run(api.post(`/api/segments/${seg.id}/generate`), `已提交至 ComfyUI · ${MODE_WORKFLOW[seg.mode]} · 使用${useRw ? "改写" : "原始"}提示词`);
+  const generate = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    await run(api.post(`/api/segments/${seg.id}/generate`), `已提交至 ComfyUI · ${MODE_WORKFLOW[seg.mode]} · 使用${useRw ? "改写" : "原始"}提示词`);
+    setSubmitting(false);
+  };
   const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
   const rewrite = async () => {
     if (!seg.prompt.trim()) return toast("请先填写原始提示词");
@@ -157,13 +163,13 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            <PrimaryButton onClick={generate} disabled={cantGenerate(seg)}><Icon name="sparkle" />{seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
             <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {MODE_WORKFLOW[seg.mode]} · {MODEL_SHORT[seg.model]}</span>
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>
         </div>
 
-        <SegmentPreview seg={seg} video={video} job={job} onCancel={() => void cancel()} onRetry={() => void generate()} />
+        <SegmentPreview seg={seg} video={video} job={job} submitting={submitting} onCancel={() => void cancel()} onRetry={() => void generate()} />
       </div>
     </>
   );

@@ -54,7 +54,20 @@ async function queue(client: ComfyClient, up: Uploader, graph: Graph): Promise<s
   }
 }
 
+const inflight = ((globalThis as unknown as { __h3vSubmitting?: Set<string> }).__h3vSubmitting ??= new Set<string>());
+
+/** One submission per segment at a time: uploads can take minutes, and a second click must not queue a duplicate job. */
 export async function submitSegment(segmentId: string, client: ComfyClient = comfyClient()): Promise<Job> {
+  if (inflight.has(segmentId)) throw new UserError("片段正在提交到 ComfyUI，请稍候", 409);
+  inflight.add(segmentId);
+  try {
+    return await submitSegmentNow(segmentId, client);
+  } finally {
+    inflight.delete(segmentId);
+  }
+}
+
+async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise<Job> {
   const seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
   if (seg.status === "running") throw new UserError("片段正在生成中", 409);

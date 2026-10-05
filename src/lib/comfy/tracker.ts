@@ -1,16 +1,17 @@
 import * as repo from "../repo";
 import type { Job } from "../types";
-import { comfyClient, historyOutcome, type ComfyClient, type HistoryEntry } from "./client";
+import { ComfyError, comfyClient, historyOutcome, type ComfyClient, type HistoryEntry } from "./client";
 import { cancelTargets, failJob, finalizeJob } from "./finalize";
 
 type State = {
   ws: WebSocket | null; wsUrl: string | null; connected: boolean; error?: string; retry: number;
   timer: ReturnType<typeof setInterval> | null; positions: Map<string, number>; samplerDone: Set<string>;
-  busy: Set<string>; lastWrite: Map<string, number>;
+  busy: Set<string>; lastWrite: Map<string, number>; downloadRetries: Map<string, number>;
 };
 const g = globalThis as unknown as { __h3vTracker?: State };
-const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map() });
+const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map() });
 const LOST_MS = 30_000;
+const MAX_DOWNLOAD_RETRIES = 5;
 
 export function resetTrackerForTests(): void {
   const s = S();
@@ -120,7 +121,12 @@ export async function settle(jobId: string, client: ComfyClient = comfyClient())
     if (outcome.kind === "error") return void (await failJob(job, outcome.message, client));
     try {
       await finalizeJob(job, entry, client);
+      s.downloadRetries.delete(jobId);
     } catch (e) {
+      // Network trouble while fetching outputs is transient: keep the job (and ComfyUI's history) for the next pass.
+      const tries = (s.downloadRetries.get(jobId) ?? 0) + 1;
+      if (e instanceof ComfyError && tries < MAX_DOWNLOAD_RETRIES) return void s.downloadRetries.set(jobId, tries);
+      s.downloadRetries.delete(jobId);
       await failJob(job, `结果处理失败：${(e as Error).message}`.slice(0, 500), client);
     }
   } finally {
@@ -137,7 +143,10 @@ export async function reconcile(client: ComfyClient = comfyClient()): Promise<vo
   try { q = await client.queue(); } catch { return; }
   const order = [...q.running, ...q.pending];
   s.positions.clear();
-  for (const job of active) {
+  for (const snapshot of active) {
+    // Earlier iterations await finalizes; re-read so a job settled meanwhile is never judged on the old snapshot.
+    const job = repo.getJob(snapshot.id);
+    if (!job || !repo.isActive(job) || s.busy.has(job.id)) continue;
     const idx = order.indexOf(job.promptId);
     if (idx >= 0) {
       s.positions.set(job.id, idx);
@@ -147,19 +156,28 @@ export async function reconcile(client: ComfyClient = comfyClient()): Promise<vo
     let entry: HistoryEntry | null;
     try { entry = await client.history(job.promptId); } catch { continue; }
     if (entry) await settle(job.id, client);
-    else if (Date.now() - (job.startedAt ?? job.createdAt) > LOST_MS) await failJob(job, "ComfyUI 丢失了该任务（服务可能已重启）", client);
+    else if (Date.now() - (job.startedAt ?? job.createdAt) > LOST_MS && !s.busy.has(job.id)) await failJob(job, "ComfyUI 丢失了该任务（服务可能已重启）", client);
   }
 }
 
 export async function cancelJob(jobId: string, client: ComfyClient = comfyClient()): Promise<void> {
   const job = repo.getJob(jobId);
   if (!job || !repo.isActive(job)) return;
-  const running = job.status === "running" || S().positions.get(jobId) === 0;
-  try { if (running) await client.interrupt(job.promptId); } catch { /* best effort */ }
+  // Ask ComfyUI what is really running (the DB can lag a just-started job), drop it from pending first, then interrupt it.
+  let running = job.status === "running";
+  try { running = (await client.queue()).running.includes(job.promptId); } catch { /* fall back to DB status */ }
   try { await client.deletePending([job.promptId]); } catch { /* best effort */ }
+  if (running) try { await client.interrupt(job.promptId); } catch { /* best effort */ }
   await cancelTargets(job, client);
 }
 
 export async function cancelAll(client: ComfyClient = comfyClient()): Promise<void> {
-  for (const job of repo.listActiveJobs()) await cancelJob(job.id, client);
+  const active = repo.listActiveJobs();
+  if (!active.length) return;
+  let running = active.filter((j) => j.status === "running").map((j) => j.promptId);
+  try { running = (await client.queue()).running; } catch { /* fall back to DB status */ }
+  // Remove every pending prompt before interrupting, so ComfyUI cannot promote our next job in between.
+  try { await client.deletePending(active.map((j) => j.promptId)); } catch { /* best effort */ }
+  for (const j of active) if (running.includes(j.promptId)) try { await client.interrupt(j.promptId); } catch { /* best effort */ }
+  for (const j of active) await cancelTargets(j, client);
 }

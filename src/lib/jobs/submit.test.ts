@@ -99,3 +99,17 @@ describe("submitImages / submitTts", () => {
     await expect(submitTts({ packId: p.id, voiceIds: [v1.id], script: "[老陈] 你好", speed: 1 })).rejects.toThrow("未匹配");
   });
 });
+
+describe("submitSegment — review fixes", () => {
+  it("I3: concurrent submits of one segment queue a single job", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "768P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
+    const results = await Promise.allSettled([submitSegment(s.id), submitSegment(s.id)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(fake.queued).toHaveLength(1);
+    expect(repo.listActiveJobs()).toHaveLength(1);
+  });
+});

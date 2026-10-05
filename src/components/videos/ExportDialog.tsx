@@ -20,7 +20,8 @@ export function ExportDialog({ videoId }: { videoId: string }) {
   const [order, setOrder] = useState(() => segs.map((s) => s.id));
   const [selected, setSelected] = useState<string[]>(() => (video ? segs.filter((s) => s.status === "done" && !isStale(s, video)).map((s) => s.id) : []));
   const [transition, setTransition] = useState<Transition>("none");
-  const [exportId, setExportId] = useState<string | null>(null);
+  // Reopening the dialog during an export resumes its progress instead of offering a start that would 409.
+  const [exportId, setExportId] = useState<string | null>(() => state.exports.find((e) => e.videoId === videoId && e.status === "running")?.id ?? null);
   if (!video) return null;
   const ordered = [...order.filter((id) => segs.some((s) => s.id === id)), ...segs.filter((s) => !order.includes(s.id)).map((s) => s.id)];
   const check = exportCheck(segs, video, ordered.filter((id) => selected.includes(id)));

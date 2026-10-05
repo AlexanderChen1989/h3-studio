@@ -24,10 +24,12 @@ export class FakeComfy {
   async interrupt(id: string) { this.log("interrupt", id); }
   async deletePending(ids: string[]) { this.log("deletePending", ids); this.pending = this.pending.filter((p) => !ids.includes(p)); }
   async queue() { this.log("queue"); return { running: [...this.running], pending: [...this.pending] }; }
-  async history(id: string) { this.log("history", id); return this.histories.get(id) ?? null; }
-  async download(ref: ComfyFileRef, dest: string) { this.log("download", ref.filename); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.copyFileSync(this.fixtures.get(ref.filename)!, dest); }
+  onHistory?: (id: string) => Promise<void>;
+  failDownloads = false;
+  async history(id: string) { this.log("history", id); if (this.onHistory) await this.onHistory(id); return this.histories.get(id) ?? null; }
+  async download(ref: ComfyFileRef, dest: string) { this.log("download", ref.filename); if (this.failDownloads) { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, "partial"); throw new ComfyError("ComfyUI 未连接：download reset"); } fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.copyFileSync(this.fixtures.get(ref.filename)!, dest); }
   async cleanup(files: ComfyFileRef[]) { this.calls.push({ method: "cleanup", args: [files] }); }
-  async deleteHistory(id: string) { this.calls.push({ method: "deleteHistory", args: [id] }); }
+  async deleteHistory(id: string) { this.calls.push({ method: "deleteHistory", args: [id] }); this.histories.delete(id); }
   wsUrl(clientId: string) { return `ws://fake/ws?clientId=${clientId}`; }
 
   /** Mark a prompt finished with one output file served from `fixture`. */

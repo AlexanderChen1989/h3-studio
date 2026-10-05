@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { dataPath, parseRange } from "@/lib/files";
+import { dataDir, dataPath, parseRange } from "@/lib/files";
 
 const TYPES: Record<string, string> = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
@@ -13,9 +13,12 @@ type Ctx = { params: Promise<{ path: string[] }> };
 
 async function serve(req: Request, ctx: Ctx, head: boolean): Promise<Response> {
   const parts = (await ctx.params).path;
-  if (!ROOTS.has(parts[0])) return new Response("forbidden", { status: 403 });
+  // Segments arrive already decoded ("..%2F" becomes "../"), so reject separators and dot segments outright,
+  // then check the resolved path's top-level folder rather than the raw first segment.
+  if (!parts.length || parts.some((p) => !p || p === "." || p === ".." || /[\\/]/.test(p))) return new Response("forbidden", { status: 403 });
   let abs: string;
   try { abs = dataPath(parts.join("/")); } catch { return new Response("forbidden", { status: 403 }); }
+  if (!ROOTS.has(path.relative(path.resolve(/*turbopackIgnore: true*/ dataDir()), abs).split(path.sep)[0])) return new Response("forbidden", { status: 403 });
   const stat = fs.statSync(abs, { throwIfNoEntry: false });
   if (!stat?.isFile()) return new Response("not found", { status: 404 });
   const url = new URL(req.url);

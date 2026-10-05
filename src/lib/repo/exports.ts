@@ -21,3 +21,8 @@ export function listRecentExports(): ExportRun[] {
     return true;
   });
 }
+
+/** Exports cannot survive a server restart (ffmpeg ran in-process); mark leftovers failed. */
+export function failRunningExports(message: string): number {
+  return getDb().update(exportRuns).set({ status: "failed", error: message }).where(eq(exportRuns.status, "running")).run().changes;
+}
