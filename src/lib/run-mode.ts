@@ -1,8 +1,8 @@
-import { KREA2, KREA2_FREE, S2_MODEL } from "./workflows/models";
+import { HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
-export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref";
-export type FeatKey = "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
+export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "faceswap";
+export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
 export type Recipe = { id: string; label: string; short: string; steps?: number; unet?: string; lora?: string; loraStrength?: number; weights?: "int8" | "w6a8"; ttsModel?: string };
 export type ModeMap<T> = { dev: T; prod: T };
 export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
@@ -15,6 +15,7 @@ export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "vid_text", g: "视频", l: "H3 · 文生视频" },
   { k: "vid_frames", g: "视频", l: "H3 · 首尾帧生视频" },
   { k: "vid_ref", g: "视频", l: "H3 · 参考生视频" },
+  { k: "faceswap", g: "功能", l: "FaceSwap" },
 ];
 
 const h3Weights: Recipe[] = [
@@ -41,9 +42,14 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
+  faceswap: [
+    { id: "headswap-bf16", label: "HeadSwap · Qwen 2.1 BF16（headswap.json）", short: "HeadSwap BF16", unet: HEADSWAP.unet },
+    { id: "headswap-int8", label: "HeadSwap · Qwen 2.1 INT8（省显存）", short: "HeadSwap INT8", unet: QWEN.unet },
+  ],
 };
 
 export const FEATS: { k: FeatKey; l: string; d: string }[] = [
+  { k: "tools", l: "功能分页", d: "顶栏「功能」：FaceSwap 等独立工作流" },
   { k: "queue", l: "任务队列", d: "顶栏队列入口与终止任务" },
   { k: "rewrite", l: "提示词 AI 改写", d: "片段编辑器中的改写入口" },
   { k: "krea", l: "Krea 2 Turbo 生图", d: "文生图模型可选项" },
@@ -59,8 +65,10 @@ export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
   vid_text: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_frames: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_ref: { dev: "h3-w6a8", prod: "h3-int8" },
+  faceswap: { dev: "headswap-bf16", prod: "headswap-bf16" },
 };
 export const DEFAULT_FEATURES: Record<FeatKey, ModeMap<boolean>> = {
+  tools: { dev: true, prod: false },
   queue: { dev: true, prod: true },
   rewrite: { dev: true, prod: true },
   krea: { dev: true, prod: false },

@@ -56,6 +56,9 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 - AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
   Krea 2 Turbo 照 `new-workflows/image_krea2_turbo_t2i_simple.json`：SageAttention 3 → realism LoRA → 12 步 `exp_heun_2_x0_sde`，
   模型用 video-pc 上的 `krea2/krea2_turbo_int8_convrot`；原工作流的 VAEUtils 两倍解码节点未安装，改为标准 VAE 按所选尺寸解码。
+- 功能 · FaceSwap：照 video-pc 上的 `headswap.json`（Qwen 2.1 BF16 + `p_qwen_image_2.1_8step` + `bfs_head_v1.1` LoRA，8 步 `deis_2m`，CFG 1）。
+  Body 作 `<image1>`（居中裁剪到输出尺寸），Face 作 `<image2>`（等比缩放进同一画布），结果以 `FaceSwap_<Body 名>.png` 存入 Body 所在资源包；
+  尺寸默认「跟随 Body」，也可选预设 / 自定义比例。
 - TTS：FishAudio S2 多说话人，`[角色] 台词` 对应音色；0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
 - 改写：OpenAI 兼容 `/chat/completions`，系统提示词移植自 `video-pipeline/web` 的 H3 改写规则。
 
@@ -67,10 +70,11 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/fineV5INT8FP8_v5FP8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6） | 同左 |
 | H3 标准 / Turbo 权重 | W6A8（16 GB，省显存） | INT8（21 GB） |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
-| 显示的模块 | 全部 | 隐藏 Krea 选项、工作流名称提示、ComfyUI 状态 |
+| FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
+| 显示的模块 | 全部 | 隐藏「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态 |
 
 每项都能在设置里按模式改，选项只列 video-pc 上实际存在的模型和参数（H3 Fast 始终用融合模型，不受权重设置影响）。
-被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词。
+被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词，隐藏「功能」分页后 FaceSwap 请求会被拒绝。
 顶栏 DEV / PROD 徽标点击即可切换。
 
 

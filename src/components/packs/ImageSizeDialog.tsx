@@ -15,14 +15,17 @@ export function fromDraft(d: Draft): ImageSizeSpec {
   return d.mode === "preset" ? { mode: "preset", ratio: d.ratio, mp: d.mp } : { mode: "custom", cw: d.cw, ch: d.ch, cmp: d.cmp };
 }
 
-export function ImageSizeDialog({ value, isEdit, src, onSave, onClose }: { value: ImageSizeSpec; isEdit: boolean; src?: { width: number; height: number }; onSave: (s: ImageSizeSpec) => void; onClose: () => void }) {
+export type SrcText = { label: string; hint: string; missing: string };
+export const REF_SRC: SrcText = { label: "跟随原图", hint: "按参考图 @1 比例", missing: "输出尺寸与参考图 @1 一致" };
+
+export function ImageSizeDialog({ value, isEdit, src, srcText = REF_SRC, onSave, onClose }: { value: ImageSizeSpec; isEdit: boolean; src?: { width: number; height: number }; srcText?: SrcText; onSave: (s: ImageSizeSpec) => void; onClose: () => void }) {
   const [d, setD] = useState<Draft>(toDraft(value));
   const set = (x: Partial<Draft>) => setD((o) => ({ ...o, ...x }));
   const ratios = IMAGE_PRESET_RATIOS.filter((r) => isEdit || r !== "src");
   let result: { width: number; height: number } | null = null;
   let error: string | null = null;
-  try { result = imageSize(fromDraft(d), src); } catch (e) { error = (e as Error).message; }
   const follow = d.mode === "preset" && d.ratio === "src";
+  try { result = imageSize(fromDraft(d), src); } catch (e) { if (!(follow && !src)) error = (e as Error).message; }
   const [ra, rb] = d.mode === "custom" ? [d.cw || 1, d.ch || 1] : follow ? (src ? [src.width, src.height] : [1, 1]) : d.ratio.split(":").map(Number);
   const big = shape(ra, rb, 48);
   return (
@@ -44,7 +47,7 @@ export function ImageSizeDialog({ value, isEdit, src, onSave, onClose }: { value
                     <span style={{ height: 36, display: "flex", alignItems: "center", justifyContent: "center" }}>
                       <span style={{ width: sh.w, height: sh.h, borderRadius: 4, border: `1.5px ${r === "src" ? "dashed" : "solid"} ${on ? "var(--color-accent)" : "var(--color-neutral-500)"}`, background: on ? "var(--color-accent-200)" : "transparent" }} />
                     </span>
-                    <span style={{ fontSize: 12, fontWeight: 600 }}>{r === "src" ? "跟随原图" : r}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600 }}>{r === "src" ? srcText.label : r}</span>
                   </button>
                 );
               })}
@@ -83,15 +86,15 @@ export function ImageSizeDialog({ value, isEdit, src, onSave, onClose }: { value
         </span>
         <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1, minWidth: 0 }}>
           <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>输出尺寸</span>
-          <span style={{ fontSize: 20, fontWeight: 700 }}>{result ? `${result.width}×${result.height}` : follow ? "跟随原图" : "—"}</span>
+          <span style={{ fontSize: 20, fontWeight: 700 }}>{result ? `${result.width}×${result.height}` : follow ? srcText.label : "—"}</span>
           <span style={{ fontSize: 12, color: error ? "var(--color-accent-800)" : "var(--color-neutral-700)" }}>
-            {error ?? (result ? `${follow ? "按参考图 @1 比例" : `${ra}:${rb}`} · 约 ${((result.width * result.height) / 1e6).toFixed(2)} MP` : "")}
+            {error ?? (result ? `${follow ? srcText.hint : `${ra}:${rb}`} · 约 ${((result.width * result.height) / 1e6).toFixed(2)} MP` : follow ? srcText.missing : "")}
           </span>
         </div>
       </div>
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={onClose}>取消</button>
-        <button className="btn btn-primary" disabled={!!error && !(follow && !src)} onClick={() => onSave(fromDraft(d))}>确定</button>
+        <button className="btn btn-primary" disabled={!!error} onClick={() => onSave(fromDraft(d))}>确定</button>
       </div>
     </Dialog>
   );

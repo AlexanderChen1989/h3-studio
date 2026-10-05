@@ -5,6 +5,7 @@ import { PreviewDialog } from "./packs/PreviewDialog";
 import { TtsDialog } from "./packs/TtsDialog";
 import { UploadDialog } from "./packs/UploadDialog";
 import { SettingsDialog } from "./settings/SettingsDialog";
+import { FaceSwapDialog } from "./tools/FaceSwapDialog";
 import { ExportDialog } from "./videos/ExportDialog";
 import { LinkPacksDialog } from "./videos/LinkPacksDialog";
 import { OutputDialog } from "./videos/OutputDialog";
@@ -22,6 +23,7 @@ export function Modals() {
     case "link": return <LinkPacksDialog videoId={modal.videoId} />;
     case "output": return <OutputDialog videoId={modal.videoId} />;
     case "voiceUpload": return <VoiceUploadDialog />;
+    case "faceswap": return <FaceSwapDialog />;
     case "tts": return <TtsDialog packId={modal.packId} voiceIds={modal.voiceIds} />;
     default: return null;
   }

@@ -13,6 +13,7 @@ import { featureOn, recipeFor, type CapKey } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
 import { buildSegmentGraph } from "../workflows/h3";
+import { buildHeadSwap } from "../workflows/headswap";
 import { buildKrea2Image } from "../workflows/krea2";
 import { buildQwenImage } from "../workflows/qwen-image";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
@@ -185,6 +186,49 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
   }
   ensureTracker();
   return out;
+}
+
+export const FaceSwapSchema = z.object({
+  faceId: z.string(),
+  bodyId: z.string(),
+  size: ImageSizeSpecSchema.default({ mode: "preset", ratio: "src", mp: 2 }),
+  seed: z.number().int().min(1).max(2 ** 31 - 8).optional(),
+});
+export type FaceSwapInput = z.input<typeof FaceSwapSchema>;
+
+/** 功能 · FaceSwap (headswap.json): Face's head onto Body; the result is a new image in Body's pack. */
+export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = comfyClient()): Promise<Resource> {
+  const input = FaceSwapSchema.parse(raw);
+  const settings = repo.getSettings();
+  if (!featureOn(settings, "tools")) throw new UserError("当前运行模式未开启「功能」分页");
+  if (input.faceId === input.bodyId) throw new UserError("Face 与 Body 需为不同图片");
+  const face = ready(input.faceId, "Face 图片");
+  const body = ready(input.bodyId, "Body 图片");
+  if (face.type !== "image" || body.type !== "image") throw new UserError("Face / Body 必须是图片");
+  const pack = repo.getPack(body.packId);
+  if (!pack) throw new UserError("Body 所在资源包不存在", 404);
+  const dims = build(() => imageSize(input.size, body.width && body.height ? { width: body.width, height: body.height } : undefined));
+  const recipe = recipeFor(settings, "faceswap");
+  const label = `FaceSwap · ${recipe.short}`;
+  const seed = input.seed ?? randomSeed();
+  const jobId = newId("jb");
+  const res = repo.createResource({
+    packId: pack.id, type: "image", source: "comfy", name: `FaceSwap_${body.name.replace(/\.[^.]+$/, "")}.png`, status: "generating", jobId,
+    meta: { workflow: label, prompt: `Face：${face.name} → Body：${body.name}`, seed, size: dimsLabel(dims), refIds: [face.id, body.id] },
+  });
+  const up = new Uploader(client, jobId);
+  try {
+    const bodyImage = await up.put(body.file, "body");
+    const headImage = await up.put(face.file, "face");
+    const graph = build(() => buildHeadSwap({ bodyImage, headImage, ...dims, seed, outputPrefix: `h3v/${jobId}`, unet: recipe.unet }));
+    const promptId = await queue(client, up, graph);
+    repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+  } catch (e) {
+    repo.deleteResource(res.id);
+    throw e;
+  }
+  ensureTracker();
+  return res;
 }
 
 export const TtsSchema = z.object({

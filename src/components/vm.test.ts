@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
-import { editorLayout, exportCheck, isStale, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
+import { editorLayout, exportCheck, fsPick, isStale, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
 
 const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, genRatio: null, genRes: null, genDims: null, error: null, jobId: null, seed: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", createdAt: 0, packIds: [] };
@@ -103,5 +103,22 @@ describe("pack delete confirm", () => {
   it("mentions resources and unlinked videos like the design", () => {
     expect(packDeleteMessage("城市夜景", 7, 2)).toBe("删除「城市夜景」及其 7 个资源，2 个视频将解除关联？");
     expect(packDeleteMessage("道具", 3, 0)).toBe("删除「道具」及其 3 个资源？");
+  });
+});
+
+describe("FaceSwap picker", () => {
+  const empty = { face: null, body: null, slot: "face" as const };
+  it("fills the focused slot and moves focus to the other one while it is empty", () => {
+    const a = fsPick(empty, "r1");
+    expect(a).toEqual({ face: "r1", body: null, slot: "body" });
+    expect(fsPick(a, "r2")).toEqual({ face: "r1", body: "r2", slot: "body" });
+    expect(fsPick({ face: "r1", body: "r2", slot: "body" }, "r3")).toEqual({ face: "r1", body: "r3", slot: "body" });
+  });
+  it("moves an image already in the other slot instead of using it twice", () => {
+    expect(fsPick({ face: "r1", body: "r2", slot: "face" }, "r2")).toEqual({ face: "r2", body: null, slot: "face" });
+  });
+  it("labels 跟随 with the caller's wording", () => {
+    expect(sizeLabel({ mode: "preset", ratio: "src", mp: 2 }, "跟随 Body")).toBe("跟随 Body");
+    expect(sizeLabel({ mode: "preset", ratio: "src", mp: 2 })).toBe("跟随原图");
   });
 });

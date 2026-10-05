@@ -6,7 +6,7 @@ import { setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
 import * as repo from "../repo";
-import { submitImages, submitSegment, submitTts } from "./submit";
+import { submitFaceSwap, submitImages, submitSegment, submitTts } from "./submit";
 
 useTempDataDir();
 let fake: FakeComfy;
@@ -182,5 +182,46 @@ describe("submitImages — Krea 2 Turbo Free recipe", () => {
   it("no longer accepts a separate krea_free model", async () => {
     const p = repo.createPack();
     await expect(submitImages({ packId: p.id, workflow: "t2i", model: "krea_free" as never, refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } })).rejects.toThrow();
+  });
+});
+
+describe("submitFaceSwap", () => {
+  const src = { mode: "preset" as const, ratio: "src", mp: 2 };
+  it("queues headswap with Body as <image1>, saving FaceSwap_<body>.png into the Body's pack", async () => {
+    const pa = repo.createPack(), pb = repo.createPack();
+    const face = image(pa.id, "face.png"), body = image(pb.id, "street.png");
+    const r = await submitFaceSwap({ faceId: face.id, bodyId: body.id, size: src, seed: 11 });
+    expect(r).toMatchObject({ packId: pb.id, type: "image", source: "comfy", name: "FaceSwap_street.png", status: "generating" });
+    expect(r.meta).toMatchObject({ workflow: "FaceSwap · HeadSwap BF16", prompt: "Face：face.png → Body：street.png", seed: 11, size: "640×352", refIds: [face.id, body.id] });
+    const job = repo.listActiveJobs()[0];
+    expect(job).toMatchObject({ kind: "image", targetId: r.id, workflowName: "FaceSwap · HeadSwap BF16", label: "FaceSwap_street.png", whereLabel: pb.name });
+    expect(job.remoteInputs).toEqual([`h3v_${job.id}_body.png`, `h3v_${job.id}_face.png`]);
+    const wf = fake.queued[0].workflow;
+    expect(wf.body.inputs.image).toBe(`h3v_${job.id}_body.png`);
+    expect(wf.face.inputs.image).toBe(`h3v_${job.id}_face.png`);
+    expect(wf.latent.inputs).toMatchObject({ width: 640, height: 352 });
+    expect(wf.sample.inputs).toMatchObject({ seed: 11, sampler_name: "deis_2m", steps: 8 });
+  });
+  it("uses the chosen size and the run-mode recipe", async () => {
+    const p = repo.createPack();
+    const face = image(p.id, "f.png"), body = image(p.id, "b.png");
+    const s0 = repo.getSettings();
+    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, faceswap: { dev: "headswap-int8", prod: "headswap-bf16" } } });
+    const r = await submitFaceSwap({ faceId: face.id, bodyId: body.id, size: { mode: "preset", ratio: "3:4", mp: 1 } });
+    expect(r.meta).toMatchObject({ workflow: "FaceSwap · HeadSwap INT8", size: "864×1152" });
+    expect(fake.queued[0].workflow.model.inputs.unet_name).toBe("qwenimg21/qwen_image_2.1_int8_convrot.safetensors");
+  });
+  it("rejects a missing, identical or non-image pair, and is off when 功能分页 is hidden", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "a.png");
+    const au = repo.createResource({ packId: p.id, type: "audio", source: "upload", name: "x.wav", status: "ready", file: "files/uploads/x.wav" });
+    await expect(submitFaceSwap({ faceId: a.id, bodyId: a.id, size: src })).rejects.toThrow("不同");
+    await expect(submitFaceSwap({ faceId: au.id, bodyId: a.id, size: src })).rejects.toThrow("图片");
+    await expect(submitFaceSwap({ faceId: "nope", bodyId: a.id, size: src })).rejects.toThrow("Face");
+    const b = image(p.id, "b.png");
+    repo.saveSettings({ ...repo.getSettings(), runMode: "prod" });
+    await expect(submitFaceSwap({ faceId: a.id, bodyId: b.id, size: src })).rejects.toThrow("功能");
+    expect(fake.queued).toHaveLength(0);
+    expect(repo.listResources().filter((r) => r.name.startsWith("FaceSwap_"))).toHaveLength(0);
   });
 });

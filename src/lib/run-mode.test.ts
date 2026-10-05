@@ -4,7 +4,7 @@ import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMo
 describe("run mode", () => {
   it("every capability defaults to a real recipe in both modes", () => {
     for (const c of CAPS) for (const m of ["dev", "prod"] as const) expect(RECIPES[c.k].map((r) => r.id)).toContain(DEFAULT_WORKFLOWS[c.k][m]);
-    expect(FEATS.map((f) => f.k)).toEqual(["queue", "rewrite", "krea", "wfHint", "comfyStatus"]);
+    expect(FEATS.map((f) => f.k)).toEqual(["tools", "queue", "rewrite", "krea", "wfHint", "comfyStatus"]);
     expect(CAPS.map((c) => c.k)).not.toContain("img_t2i_krea_free");
     expect(RECIPES.img_t2i_krea.map((r) => r.label)).toEqual(["Krea2 Turbo · Realism LoRA", "Krea2 Turbo · TextFusion LoRA", "Krea 2 Turbo Free"]);
   });
@@ -28,5 +28,14 @@ describe("run mode", () => {
     expect(m.workflows.img_t2i_qwen).toEqual({ dev: "qwen-25", prod: "qwen-25" });
     expect(m.workflows.tts.dev).toBe(DEFAULT_WORKFLOWS.tts.dev);
     expect(m.features.krea).toEqual({ dev: true, prod: true });
+  });
+  it("功能 · FaceSwap is a capability with HeadSwap recipes; the 功能分页 is Dev-only by default", () => {
+    expect(CAPS.at(-1)).toEqual({ k: "faceswap", g: "功能", l: "FaceSwap" });
+    expect(RECIPES.faceswap.map((r) => r.id)).toEqual(["headswap-bf16", "headswap-int8"]);
+    const dev = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
+    expect(recipeFor(dev, "faceswap")).toMatchObject({ id: "headswap-bf16", unet: "qwenimg21/qwen_image_2.1_bf16.safetensors" });
+    expect(recipeFor({ ...dev, runMode: "prod" }, "faceswap").id).toBe("headswap-bf16");
+    expect(DEFAULT_FEATURES.tools).toEqual({ dev: true, prod: false });
+    expect(mergeRunMode({}).features.tools).toEqual({ dev: true, prod: false });
   });
 });

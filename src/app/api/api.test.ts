@@ -15,6 +15,7 @@ import * as resource from "./resources/[id]/route";
 import * as segment from "./segments/[id]/route";
 import * as settings from "./settings/route";
 import * as state from "./state/route";
+import * as faceswap from "./tools/faceswap/route";
 import * as videoId from "./videos/[id]/route";
 import * as videoSegs from "./videos/[id]/segments/route";
 import * as videos from "./videos/route";
@@ -97,5 +98,20 @@ describe("API", () => {
     const r = await call(settings.PUT, { method: "PUT", body: { ...s, comfyUrl: "not a url" } });
     expect(r.status).toBe(400);
     expect(r.body.error).toMatch(/ComfyUI 地址无效/);
+  });
+});
+
+describe("API — 功能 · FaceSwap", () => {
+  it("queues a FaceSwap into the Body's pack and returns 400 for an invalid pair", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    const up = async (n: string) => (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [await uploadFixture(makeImage(path.join(dir(), n), "640x360"), n)] } })).body.resources[0];
+    const face = await up("face.png"), body = await up("body.png");
+    const r = await call(faceswap.POST, { body: { faceId: face.id, bodyId: body.id, size: { mode: "preset", ratio: "src", mp: 2 } } });
+    expect(r.status).toBe(200);
+    expect(r.body.resource).toMatchObject({ packId: p.id, name: "FaceSwap_body.png", status: "generating" });
+    expect(fake.queued).toHaveLength(1);
+    const bad = await call(faceswap.POST, { body: { faceId: face.id, bodyId: face.id } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toContain("不同");
   });
 });

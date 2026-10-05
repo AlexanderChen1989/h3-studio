@@ -197,6 +197,14 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `QwenImage21Cache` with refs): t2i (0 refs) and 引用编辑 (1–3 refs, `@n` → `<imagen>`). Count N →
   N jobs with seeds `seed, seed+1, …` (random if empty). Size: preset ratio × MP (1 / 2 / 2.4) or custom
   ratio × MP (0.5–2.4), `w = round(sqrt(px·a/b)/32)·32`; 跟随原图 uses @1's aspect at 2.4 MP max.
+- **FaceSwap** (`headswap.ts`, 功能 page, mirrors video-pc `user/default/workflows/headswap.json`):
+  `TextEncodeQwenImage21` (resolution 0) with Body as `images.image_1` and Face as `images.image_2`,
+  the fixed `head_swap:` prompt, Qwen 2.1 BF16 (or INT8) → `p_qwen_image_2.1_8step_v0.1` →
+  `bfs_head_v1.1_qwen_2.1` (both strength 1) → `QwenImage21Cache` → KSampler 8 steps, cfg 1,
+  `deis_2m`/simple. Body is `ImageResizeKJv2 crop` to the output canvas, Face `ImageResizeKJv2 resize`
+  into it; the canvas uses the image-size rules above with Body as the 跟随 source. One job of kind
+  `image`; the result `FaceSwap_<body name>.png` lands in Body's pack. Rejected when the `tools`
+  feature is hidden in the current run mode.
 - **TTS** (`tts.ts`, FishS2 `FishS2MultiSpeakerTTS`, model `s2-pro-fp8 (auto download)`):
   script lines `[alias] 台词` (`lib/tts-script.ts`; untagged lines → first selected voice) → speaker
   slots, each role's reference audio uploaded + reference text; single speaker duplicated into
@@ -237,7 +245,7 @@ Selected `done` segments in user order, all with `gen_dims` = video dims (else b
   `?dl=1` download with the resource's display name).
 - Generation: `POST /api/generate/image {packId, workflow t2i|edit, refs, prompt, count, size, seed}`,
   `POST /api/generate/tts {packId, voiceIds, script, speed}`,
-  `POST /api/segments/[id]/generate`.
+  `POST /api/segments/[id]/generate`, `POST /api/tools/faceswap {faceId, bodyId, size, seed?}` → `{resource}`.
 - Voices: `POST /api/voices {uploadId, filename, name, text}` (audio 5–30 s checked with ffprobe),
   `DELETE /api/voices/[id]`.
 - Videos/segments: `POST /api/videos`, `PATCH|DELETE /api/videos/[id]`

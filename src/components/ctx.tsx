@@ -7,7 +7,8 @@ export type View =
   | { v: "pack"; id: string }
   | { v: "videos" }
   | { v: "video"; id: string; seg?: string }
-  | { v: "voices" };
+  | { v: "voices" }
+  | { v: "tools" };
 
 export type Modal =
   | { kind: "preview"; resId: string }
@@ -18,6 +19,7 @@ export type Modal =
   | { kind: "link"; videoId: string }
   | { kind: "output"; videoId: string }
   | { kind: "export"; videoId: string }
+  | { kind: "faceswap" }
   | { kind: "settings"; tab?: "defaults" | "mode" | "models" | "comfy" };
 
 export type Wb = {
@@ -57,6 +59,7 @@ export function viewFromQuery(search: string): View {
     case "pack": return id ? { v: "pack", id } : { v: "packs" };
     case "video": return id ? { v: "video", id, seg: q.get("seg") ?? undefined } : { v: "videos" };
     case "voices": return { v: "voices" };
+    case "tools": return { v: "tools" };
     default: return { v: "videos" };
   }
 }

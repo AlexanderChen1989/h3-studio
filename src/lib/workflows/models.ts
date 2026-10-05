@@ -29,3 +29,9 @@ export const KREA2 = {
   lora: "krea2/realism_engine_krea2_v3.1.safetensors",
   loraTextFusion: "krea2/Krea2_TextFusion_Refusal_Reduction.safetensors",
 } as const;
+/** video-pc headswap.json: Qwen 2.1 bf16 with the 8-step speed LoRA and the bfs head-swap LoRA. */
+export const HEADSWAP = {
+  unet: "qwenimg21/qwen_image_2.1_bf16.safetensors",
+  speedLora: "qwenimg21/p_qwen_image_2.1_8step_v0.1.safetensors",
+  headLora: "qwenimg21/bfs_head_v1.1_qwen_2.1.safetensors",
+} as const;

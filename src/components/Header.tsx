@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useWb, type View } from "./ctx";
 import { featureOn } from "@/lib/run-mode";
 import { QueuePopover } from "./QueuePopover";
+import { TOOLS } from "./tools/tools";
 import { Icon, Spinner, type IconName } from "./ui/Icon";
 
 function useTheme(): [string, () => void] {
@@ -25,6 +26,7 @@ export function Header() {
     { label: "资源包", icon: "pkg", count: state.packs.length, target: { v: "packs" }, active: view.v === "packs" || view.v === "pack" },
     { label: "视频", icon: "film", count: state.videos.length, target: { v: "videos" }, active: view.v === "videos" || view.v === "video" },
     { label: "音色管理", icon: "mic", count: state.voices.length, target: { v: "voices" }, active: view.v === "voices" },
+    ...(featureOn(state.settings, "tools") ? [{ label: "功能", icon: "ref" as IconName, count: TOOLS.length, target: { v: "tools" } as View, active: view.v === "tools" }] : []),
   ];
   const n = state.jobs.length;
   const prod = state.settings.runMode === "prod";

@@ -115,8 +115,8 @@ export function ttsSummary(lines: ScriptLine[], unmatched: string[]): string {
   return `${lines.length} 句 · ${kind} · 约 ${lines.reduce((a, l) => a + l.estSec, 0)}s`;
 }
 
-export function sizeLabel(spec: ImageSizeSpec): string {
-  if (spec.mode === "preset" && spec.ratio === "src") return "跟随原图";
+export function sizeLabel(spec: ImageSizeSpec, srcLabel = "跟随原图"): string {
+  if (spec.mode === "preset" && spec.ratio === "src") return srcLabel;
   return spec.mode === "custom" ? `${spec.cw}:${spec.ch} · ${spec.cmp}MP` : `${spec.ratio} · ${spec.mp}MP`;
 }
 
@@ -139,3 +139,12 @@ export function moveItem<T>(list: T[], index: number, delta: -1 | 1): T[] {
 
 export const packDeleteMessage = (name: string, resourceCount: number, videoCount: number): string =>
   `删除「${name}」及其 ${resourceCount} 个资源${videoCount ? `，${videoCount} 个视频将解除关联` : ""}？`;
+
+export type FsSlot = "face" | "body";
+export type FsPicks = { face: string | null; body: string | null; slot: FsSlot };
+/** FaceSwap pool click: fills the focused slot (taking the image out of the other slot), then focuses the other slot while it is empty. */
+export function fsPick(s: FsPicks, id: string): FsPicks {
+  const other: FsSlot = s.slot === "face" ? "body" : "face";
+  if (s[other] === id) return { ...s, [s.slot]: id, [other]: null };
+  return { ...s, [s.slot]: id, slot: s[other] ? s.slot : other };
+}
