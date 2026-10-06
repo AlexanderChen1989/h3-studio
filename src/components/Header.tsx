@@ -50,7 +50,8 @@ export function Header() {
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", fontSize: 12, whiteSpace: "nowrap", flex: "none" }}>
         <button className="btn btn-secondary btn-icon" onClick={() => open({ kind: "settings" })} title="全局设置" style={{ width: 30, height: 30 }}><Icon name="gear" size={15} /></button>
         <button className="btn btn-secondary btn-icon" onClick={toggleTheme} title={theme === "dark" ? "切换到白天模式" : "切换到夜间模式"} style={{ width: 30, height: 30 }}><Icon name={theme === "dark" ? "sun" : "moon"} size={15} /></button>
-        <button onClick={() => open({ kind: "settings", tab: "mode" })} title="运行模式（点击切换）" style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid var(--color-divider)", background: prod ? "var(--color-neutral-100)" : "var(--color-accent-100)", color: prod ? "var(--color-neutral-800)" : "var(--color-accent-800)", font: "inherit", fontSize: 11, fontWeight: 700, letterSpacing: ".06em", cursor: "pointer" }}>{prod ? "PROD" : "DEV"}</button>
+        {/* Only DEV is flagged; in PROD the mode is switched from 设置 → 运行模式. */}
+        {!prod && <button onClick={() => open({ kind: "settings", tab: "mode" })} title="运行模式（点击切换）" style={{ padding: "4px 9px", borderRadius: 6, border: "1px solid var(--color-divider)", background: "var(--color-accent-100)", color: "var(--color-accent-800)", font: "inherit", fontSize: 11, fontWeight: 700, letterSpacing: ".06em", cursor: "pointer" }}>DEV</button>}
         {showStatus && (
           <>
             <span title={state.comfy.url + (state.comfy.error ? ` · ${state.comfy.error}` : "")} style={{ display: "flex", alignItems: "center", gap: 6 }}>
