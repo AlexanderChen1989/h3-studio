@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTempDataDir } from "@/test/env";
+import { makeImage } from "@/test/media-fixtures";
+import { dataPath } from "./files";
 import * as repo from "./repo";
 import { rewriteSegment } from "./rewrite";
 
@@ -85,11 +87,12 @@ describe("rewriteSegment — 改写提示 (design v17)", () => {
     llmReturns({ sections: six, changes: [], warnings: ["无台词、无参考音频，声音全部为原生生成。"] });
     const s = setup("ref");
     const pack = repo.createPack();
+    makeImage(dataPath("files/uploads/u.png"), "640x480");
     const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "黑伞.png", status: "ready", file: "files/uploads/u.png" });
     const j = repo.createSubject({ videoId: s.videoId, resId: r.id, name: "黑伞" });
     repo.updateSegment(s.id, { subj: [j.id], prompt: "黑伞在雨中" });
     const out = await rewriteSegment(s.id);
-    expect(out.rewrite!.warnings).toEqual(["主体 黑伞.png 没有描述，只根据图片保留身份；建议先补充描述。", "无台词、无参考音频，声音全部为原生生成。"]);
+    expect(out.rewrite!.warnings).toEqual(["主体 黑伞.png 没有描述，已把图片直接交给改写模型识别；补充描述可让结果更稳定。", "无台词、无参考音频，声音全部为原生生成。"]);
   });
 });
 
@@ -136,5 +139,40 @@ describe("rewriteSegment — H3 full-reference format", () => {
     );
     await expect(rewriteSegment(refSegment().id)).rejects.toThrow("<Subject 2> 没有在 subject_definitions 中定义");
     expect(JSON.parse(sentAt(f, 1).at(-1)!.content).validationError).toContain("fully_preserved");
+  });
+});
+
+describe("rewriteSegment — 图片或描述 (global subjects and segment images alike)", () => {
+  const setupPics = () => {
+    const s = setup("ref");
+    const pack = repo.createPack();
+    makeImage(dataPath("files/uploads/rabbit.png"), "800x600");
+    makeImage(dataPath("files/uploads/street.png"), "800x600");
+    const rabbit = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/rabbit.png" });
+    const street = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "街口.png", status: "ready", file: "files/uploads/street.png", description: "雨夜霓虹街口，湿润路面" });
+    const j = repo.createSubject({ videoId: s.videoId, resId: rabbit.id, name: "兔子" });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "#1 站在 @1" });
+    return s;
+  };
+  const answer = { sections: H3_REF({ subject_definitions: "<Subject 1> is the grey plush rabbit in <Picture 1>, with long ears.\n<Subject 2> is the rainy neon street in <Picture 2>.", detailed_description: "[Shot 1] <Subject 1> stands in <Subject 2>." }), changes: [], warnings: [] };
+
+  it("sends a picture without a description as the image itself, and a described one as text", async () => {
+    const f = llmReturns(answer);
+    const out = await rewriteSegment(setupPics().id);
+    const content = JSON.parse(f.mock.calls[0][1].body).messages[1].content as { type: string; text?: string; image_url?: { url: string } }[];
+    expect(JSON.parse(content[0].text!).references).toEqual([{ name: "生成_02.png", description: "" }, { name: "街口.png", description: "雨夜霓虹街口，湿润路面" }]);
+    expect(content.slice(1).map((p) => p.type)).toEqual(["text", "image_url"]);
+    expect(content[1].text).toContain("<Picture 1>");
+    expect(content[2].image_url!.url).toMatch(/^data:image\/jpeg;base64,/);
+    expect(out.rewrite!.warnings[0]).toBe("主体 生成_02.png 没有描述，已把图片直接交给改写模型识别；补充描述可让结果更稳定。");
+  });
+  it("falls back to text only when the model cannot read images", async () => {
+    const f = vi.fn()
+      .mockResolvedValueOnce(new Response("image input is not supported", { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: JSON.stringify(answer) } }] }));
+    vi.stubGlobal("fetch", f);
+    const out = await rewriteSegment(setupPics().id);
+    expect(typeof JSON.parse(f.mock.calls[1][1].body).messages[1].content).toBe("string");
+    expect(out.rewrite!.warnings[0]).toBe("改写模型 DeepSeek-V3 不能识图，没有描述的图片只按文件名改写；补充描述或换用支持识图的模型。");
   });
 });

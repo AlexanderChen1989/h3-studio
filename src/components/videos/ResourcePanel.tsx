@@ -4,7 +4,7 @@ import type { Resource, Segment, Video } from "@/lib/types";
 import { useWb } from "../ctx";
 import { Icon } from "../ui/Icon";
 import { Thumb } from "../ui/Thumb";
-import { editorLayout, segRefs } from "../vm";
+import { editorLayout, segRefs, segSubjects } from "../vm";
 
 type L = ReturnType<typeof editorLayout>;
 type TypeF = "all" | "image" | "video" | "audio";
@@ -18,7 +18,8 @@ export function ResourcePanel({ L, video, cur, collapsed, toggle, onPick }: { L:
   const tabId = tab === "other" || (tab && video.packIds.includes(tab)) ? tab : linked[0]?.id ?? "other";
   const pool = state.resources.filter((r) => (tabId === "other" ? !video.packIds.includes(r.packId) : r.packId === tabId));
   const shown = pool.filter((r) => typeF === "all" || r.type === typeF);
-  const used = cur ? segRefs(cur) : [];
+  // A ticked 全局主体 is in use too (and cannot be picked again as a segment reference).
+  const used = cur ? [...segRefs(cur), ...segSubjects(cur, state.subjects).map((j) => j.resId)] : [];
   const expandIcon = L.resLeft ? "fwd" : "back";
   const collapseIcon = L.resLeft ? "back" : "fwd";
   const tabs = [...linked.map((p) => ({ id: p.id, name: p.name, bs: "solid" })), { id: "other", name: "其他资源包", bs: "dashed" }];

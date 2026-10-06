@@ -200,6 +200,12 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **Global vs. segment pictures**: an image ticked as a 全局主体 cannot also be a segment reference (pick toast,
+  subject-tick toast, `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); the resource panel marks
+  ticked subject images as in use. Both kinds are insertable (#n / @n) and treated alike by AI 改写: a picture with a
+  图片描述 (subject: the video's copy) goes as text, one without goes as the image itself (≤ 768 px JPEG part after the
+  JSON, labelled with its <Picture N>), with a 改写提示 per such picture. A model that rejects images (HTTP 4xx) is
+  retried text-only with a warning.
 - **H3 full-reference format** (MiniMax H3 Prompt-Writer guide `VIDEO_PROMPT_WRITING_GUIDE_ref_en.md`): AI 改写 in
   引用 mode writes `subject_definitions` as "<Subject N> is the … in <Picture N>, with …" lines (no colon after the
   label, no file names; segment reference images become further subjects), a `summary` starting with a task-type

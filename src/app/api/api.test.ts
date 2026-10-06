@@ -221,6 +221,10 @@ describe("API — 全局主体 (design v15)", () => {
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs } })).status).toBe(200);
     const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [...refs, img(p.id, "h.png").id] } });
     expect(bad.body.error).toBe("全局主体 + 片段素材最多 6 个");
+    // the same image cannot be both a ticked subject and a segment reference, either way round
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [j1.resId] } })).body.error).toBe("同一图片不能既是全局主体又是片段素材");
+    await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [j2.id], refs: [j1.resId] } });
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [j2.id, j1.id] } })).body.error).toBe("同一图片不能既是全局主体又是片段素材");
   });
 });
 

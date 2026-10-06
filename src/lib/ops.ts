@@ -124,7 +124,10 @@ export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "vi
     const own = new Set(repo.listSubjectsForVideo(seg.videoId).map((s) => s.id));
     if (patch.subj?.some((x) => !own.has(x))) throw new UserError("主体不属于这个视频");
     const subj = (patch.subj ?? seg.subj).filter((x) => own.has(x));
-    if (subj.length + (patch.refs ?? seg.refs).length > 6) throw new UserError("全局主体 + 片段素材最多 6 个");
+    const refs = patch.refs ?? seg.refs;
+    if (subj.length + refs.length > 6) throw new UserError("全局主体 + 片段素材最多 6 个");
+    const subjRes = new Set(repo.listSubjectsForVideo(seg.videoId).filter((j) => subj.includes(j.id)).map((j) => j.resId));
+    if (refs.some((id) => subjRes.has(id))) throw new UserError("同一图片不能既是全局主体又是片段素材");
   }
   return repo.updateSegment(id, patch)!;
 }

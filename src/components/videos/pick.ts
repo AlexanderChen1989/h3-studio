@@ -3,8 +3,8 @@ import type { Resource, Segment } from "@/lib/types";
 export type PickResult = { patch?: Partial<Segment>; toast?: string; preview?: boolean };
 
 /** Port of the design's pick(): what clicking a resource does for the current segment. */
-/** `subjCount`: 全局主体 ticked for the segment, which share the 6 reference slots (design v15). */
-export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | null, lookup: (id: string) => Resource | undefined = () => undefined, subjCount = 0): PickResult {
+/** `subjRes`: images of the 全局主体 ticked for the segment, in order — they share the 6 slots and cannot be picked again. */
+export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | null, lookup: (id: string) => Resource | undefined = () => undefined, subjRes: string[] = []): PickResult {
   if (seg.mode === "text") return { preview: true };
   if (r.status !== "ready") return { toast: "资源仍在生成中" };
   if (seg.mode === "frames") {
@@ -13,7 +13,9 @@ export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | nu
     return { patch: target === "first" ? { firstRes: r.id } : { lastRes: r.id }, toast: `${target === "first" ? "已设为首帧：" : "已设为尾帧："}${r.name}` };
   }
   if (seg.refs.includes(r.id)) return { patch: { refs: seg.refs.filter((x) => x !== r.id) } };
-  if (seg.refs.length + subjCount >= 6) return { toast: "全局主体 + 片段素材最多 6 个" };
+  const k = subjRes.indexOf(r.id);
+  if (k >= 0) return { toast: `该图片已作为全局主体 #${k + 1} 选用，不能再作为片段素材` };
+  if (seg.refs.length + subjRes.length >= 6) return { toast: "全局主体 + 片段素材最多 6 个" };
   if (r.type !== "image" && seg.refs.map(lookup).filter((x) => x?.type === r.type).length >= 3) return { toast: "最多引用 3 段视频、3 段音频" };
   return { patch: { refs: [...seg.refs, r.id] } };
 }

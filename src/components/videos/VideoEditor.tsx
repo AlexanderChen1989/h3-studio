@@ -27,7 +27,7 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
 
   const pick = (r: Resource) => {
     if (!cur) return;
-    const out = pickPatch(cur, r, slot, (rid) => state.resources.find((x) => x.id === rid), segSubjects(cur, state.subjects).length);
+    const out = pickPatch(cur, r, slot, (rid) => state.resources.find((x) => x.id === rid), segSubjects(cur, state.subjects).map((j) => j.resId));
     if (out.preview) return open({ kind: "preview", resId: r.id });
     if (out.patch) void run(api.patch(`/api/segments/${cur.id}`, out.patch));
     if (out.toast) toast(out.toast);

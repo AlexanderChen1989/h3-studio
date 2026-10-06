@@ -40,6 +40,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const toggleSubj = (id: string) => {
     const ids = on.map((j) => j.id);
     if (ids.includes(id)) return void patchRun({ subj: ids.filter((x) => x !== id) });
+    const asRef = seg.refs.indexOf(subjects.find((j) => j.id === id)?.resId ?? "");
+    if (asRef >= 0) return toast(`该图片已在片段素材中（@${asRef + 1}），请先移除`);
     if (refTotal >= 6) return toast("全局主体 + 片段素材最多 6 个");
     void patchRun({ subj: [...ids, id] });
   };
