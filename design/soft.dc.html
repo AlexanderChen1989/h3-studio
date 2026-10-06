@@ -630,14 +630,14 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                     <button class="btn btn-secondary" onClick="{{ cancelCur }}" style="position:absolute;left:10px;top:10px;z-index:2;font-size:12px;padding:4px 10px;min-height:28px">{{ icons.stopSm }}终止生成</button>
                     <sc-if value="{{ cur.liveWait }}">{{ spinnerLg }}<sc-if value="{{ curQueued }}"><span>ComfyUI 排队中 · 第 {{ curQueuePos }} 位</span></sc-if><span>等待首帧…</span></sc-if>
                     <sc-if value="{{ cur.liveOn }}">
-                      <div style="position:absolute;inset:0;overflow:hidden;background:var(--color-accent-900);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">
-                        <div style="position:absolute;left:18%;right:18%;top:20%;bottom:28%;background:var(--color-accent-700);filter:{{ cur.liveBlur }};opacity:{{ cur.liveOp }};transition:filter .35s,opacity .35s"></div>
+                      <div style="position:absolute;inset:0;overflow:hidden;background:#1c2b3a;color:#b9cde0;display:flex;align-items:center;justify-content:center">
+                        <div style="position:absolute;left:18%;right:18%;top:20%;bottom:28%;background:#3d5a78;filter:{{ cur.liveBlur }};opacity:{{ cur.liveOp }};transition:filter .35s,opacity .35s"></div>
                         <div style="position:relative;transform:scale(2.2);filter:{{ cur.liveBlur }};opacity:{{ cur.liveOp }};transition:filter .35s">{{ icons.film }}</div>
                       </div>
-                      <span style="position:absolute;right:10px;top:10px;z-index:2;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--color-neutral-900) 70%,transparent);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent-300)"></span>LIVE · {{ cur.progress }}%</span>
-                      <div style="position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:#fff;font-size:11px">
+                      <span style="position:absolute;right:10px;top:10px;z-index:2;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:rgba(10,14,20,.72);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em"><span style="width:7px;height:7px;border-radius:50%;background:#8fb3d6"></span>LIVE · {{ cur.progress }}%</span>
+                      <div style="position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;background:rgba(10,14,20,.72);color:#fff;font-size:11px">
                         <div style="display:flex;gap:10px"><span>{{ cur.liveStep }}</span><span>{{ cur.liveFrame }}</span><span style="margin-left:auto">{{ cur.liveTime }}</span></div>
-                        <span style="height:2px;background:color-mix(in srgb,#fff 35%,transparent);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ cur.progress }}%;background:var(--color-accent-300)"></span></span>
+                        <span style="height:2px;background:color-mix(in srgb,#fff 35%,transparent);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ cur.progress }}%;background:#8fb3d6"></span></span>
                       </div>
                     </sc-if>
                   </sc-if>
@@ -683,15 +683,15 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <span style="font-size:12px">{{ pv.dur }}</span>
                 </div>
               </sc-if>
-              <sc-if value="{{ pv.generating }}"><div style="position:absolute;inset:0;overflow:hidden;background:var(--color-accent-900);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">
+              <sc-if value="{{ pv.generating }}"><div style="position:absolute;inset:0;overflow:hidden;background:#1c2b3a;color:#b9cde0;display:flex;align-items:center;justify-content:center">
                 <sc-if value="{{ pv.pvWait }}"><div style="display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px">{{ spinnerLg }}<span>等待 ComfyUI 返回预览…</span></div></sc-if>
                 <sc-if value="{{ pv.pvLive }}">
-                  <div style="position:absolute;left:14%;right:14%;top:12%;bottom:22%;background:var(--color-accent-700);filter:{{ pv.pvBlur }};opacity:{{ pv.pvOp }};transition:filter .35s,opacity .35s"></div>
+                  <div style="position:absolute;left:14%;right:14%;top:12%;bottom:22%;background:#3d5a78;filter:{{ pv.pvBlur }};opacity:{{ pv.pvOp }};transition:filter .35s,opacity .35s"></div>
                   <div style="position:relative;filter:{{ pv.pvBlur }};opacity:{{ pv.pvOp }};transition:filter .35s">{{ pv.iconLg }}</div>
-                  <span style="position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--color-neutral-900) 70%,transparent);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent-300)"></span>LIVE · ComfyUI 预览</span>
-                  <div style="position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:#fff;font-size:11px">
+                  <span style="position:absolute;right:10px;top:10px;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:6px;background:rgba(10,14,20,.72);color:#fff;font-size:11px;font-weight:700;letter-spacing:.06em"><span style="width:7px;height:7px;border-radius:50%;background:#8fb3d6"></span>LIVE · ComfyUI 预览</span>
+                  <div style="position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:6px;padding:8px 12px 10px;background:rgba(10,14,20,.72);color:#fff;font-size:11px">
                     <div style="display:flex;gap:10px"><span>{{ pv.pvStep }}</span><span style="margin-left:auto">{{ pv.progress }}%</span></div>
-                    <span style="height:2px;background:color-mix(in srgb,#fff 35%,transparent);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ pv.progress }}%;background:var(--color-accent-300)"></span></span>
+                    <span style="height:2px;background:color-mix(in srgb,#fff 35%,transparent);position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:{{ pv.progress }}%;background:#8fb3d6"></span></span>
                   </div>
                 </sc-if>
               </div></sc-if>

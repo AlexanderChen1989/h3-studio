@@ -11,6 +11,7 @@ import { copyText } from "../ui/clipboard";
 import { EditableText } from "../ui/EditableText";
 import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
+import { LIVE } from "../ui/live";
 import { TYPE_VISUAL } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
 import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs } from "../vm";
@@ -110,24 +111,24 @@ function LiveView({ type, job }: { type: ResourceType; job?: ActiveJob }) {
   const src = p && job ? `/api/jobs/${job.id}/preview?at=${p.at}` : null;
   const l = resourceLive(progress, p);
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "var(--color-accent-900)", color: "var(--color-accent-200)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: LIVE.stage, color: LIVE.text, display: "flex", alignItems: "center", justifyContent: "center" }}>
       {l.wait && <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, fontSize: 13 }}><Spinner size={28} /><span>等待 ComfyUI 返回预览…</span></div>}
       {!l.wait && (
         <>
           {src && <img src={src} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />}
           {!src && (
             <>
-              <div style={{ position: "absolute", left: "14%", right: "14%", top: "12%", bottom: "22%", background: "var(--color-accent-700)", filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
+              <div style={{ position: "absolute", left: "14%", right: "14%", top: "12%", bottom: "22%", background: LIVE.block, filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
               <div style={{ position: "relative", filter: l.blur, opacity: l.opacity, transition: "filter .35s" }}><Icon name={type} size={56} /></div>
             </>
           )}
-          <span style={{ position: "absolute", right: 10, top: 10, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: "color-mix(in srgb,var(--color-neutral-900) 70%,transparent)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>
-            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--color-accent-300)" }} />LIVE · ComfyUI 预览
+          <span style={{ position: "absolute", right: 10, top: 10, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: LIVE.bar, color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: LIVE.dot }} />LIVE · ComfyUI 预览
           </span>
-          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 10px", background: "color-mix(in srgb,var(--color-neutral-900) 72%,transparent)", color: "#fff", fontSize: 11 }}>
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 10px", background: LIVE.bar, color: "#fff", fontSize: 11 }}>
             <div style={{ display: "flex", gap: 10 }}><span>{l.step}</span><span style={{ marginLeft: "auto" }}>{progress}%</span></div>
             <span style={{ height: 2, background: "color-mix(in srgb,#fff 35%,transparent)", position: "relative" }}>
-              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: "var(--color-accent-300)" }} />
+              <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: LIVE.dot }} />
             </span>
           </div>
         </>

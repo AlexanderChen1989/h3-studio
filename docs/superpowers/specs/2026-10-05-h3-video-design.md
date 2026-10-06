@@ -215,6 +215,8 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   fully_preserved - …" with the fixed markers, and a style opening before `[Shot 1]`. `checkReferenceFormat` sends
   wrong definition / retention lines or undefined `<Subject N>` back once; a missing summary prefix is added, and
   "N/A …" music becomes "N/A". AI 识图 descriptions are one comma-separated phrase; colons become commas.
+- **LIVE colors** (design v22): the segment and resource LIVE views use one fixed dark palette (`ui/live.ts`: stage
+  #1c2b3a, text #b9cde0, placeholder #3d5a78, bars rgba(10,14,20,.72), dot / progress #8fb3d6) in both themes.
 - **AI 改写 dialog** (design v21): the prompt field shows 原始 / 改写 tabs once a rewrite exists or is running (a dot
   marks the one generation uses); the 改写 tab edits the rewrite in place and carries 改写提示 + 清除; @N chips show only on
   原始. 生成使用 sends `PATCH {rewriteUse}`. 「AI 改写」 opens a 1080px dialog: 原始提示词 and 改写结果 side by side, model

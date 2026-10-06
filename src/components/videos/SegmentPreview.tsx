@@ -4,6 +4,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
+import { LIVE } from "../ui/live";
 import { liveLabels, outputLabel, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
 export function SegmentPreview({ seg, video, index, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; index: number; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
@@ -70,23 +71,23 @@ function LiveView({ seg, job, progress }: { seg: Segment; job?: ActiveJob; progr
   const l = liveLabels(progress, seg.durationSec, p);
   return (
     <>
-      <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "var(--color-accent-900)", color: "var(--color-accent-200)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: LIVE.stage, color: LIVE.text, display: "flex", alignItems: "center", justifyContent: "center" }}>
         {src && p?.mime.startsWith("video/") && <video key={src} src={src} autoPlay loop muted playsInline style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
         {src && !p?.mime.startsWith("video/") && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
         {!src && (
           <>
-            <div style={{ position: "absolute", left: "18%", right: "18%", top: "20%", bottom: "28%", background: "var(--color-accent-700)", filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
+            <div style={{ position: "absolute", left: "18%", right: "18%", top: "20%", bottom: "28%", background: LIVE.block, filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
             <div style={{ position: "relative", transform: "scale(2.2)", filter: l.blur, opacity: l.opacity, transition: "filter .35s" }}><Icon name="film" /></div>
           </>
         )}
       </div>
-      <span style={{ position: "absolute", right: 10, top: 10, zIndex: 2, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: "color-mix(in srgb,var(--color-neutral-900) 70%,transparent)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>
-        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--color-accent-300)" }} />LIVE · {progress}%
+      <span style={{ position: "absolute", right: 10, top: 10, zIndex: 2, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: LIVE.bar, color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>
+        <span style={{ width: 7, height: 7, borderRadius: "50%", background: LIVE.dot }} />LIVE · {progress}%
       </span>
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 2, display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 10px", background: "color-mix(in srgb,var(--color-neutral-900) 72%,transparent)", color: "#fff", fontSize: 11 }}>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 2, display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 10px", background: LIVE.bar, color: "#fff", fontSize: 11 }}>
         <div style={{ display: "flex", gap: 10 }}><span>{l.step}</span><span>{l.frame}</span><span style={{ marginLeft: "auto" }}>{l.time}</span></div>
         <span style={{ height: 2, background: "color-mix(in srgb,#fff 35%,transparent)", position: "relative" }}>
-          <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: "var(--color-accent-300)" }} />
+          <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${progress}%`, background: LIVE.dot }} />
         </span>
       </div>
     </>
