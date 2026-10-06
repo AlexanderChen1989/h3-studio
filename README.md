@@ -76,6 +76,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   始终是所选版本的副本，所以导出、Motion 衔接和过期判断都用所选版本。删除片段时删除全部版本文件。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
 - AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
+  对话框记住上次的输入（流程、模型、提示词、参考图、数量、比例与分辨率、种子），只存在浏览器 localStorage（`h3studio-image-gen`），不上传服务器。
   Krea 2 Turbo 照 `new-workflows/image_krea2_turbo_t2i_simple.json`（不打 SageAttention 补丁）：realism LoRA → 12 步 `exp_heun_2_x0_sde`，
   模型用 video-pc 上的 `krea2/krea2_turbo_int8_convrot`；原工作流的 VAEUtils 两倍解码节点未安装，改为标准 VAE 按所选尺寸解码。
 - 功能 · FaceSwap：照 video-pc 上的 `headswap.json`（Qwen 2.1 BF16 + `p_qwen_image_2.1_8step` + `bfs_head_v1.1` LoRA，8 步 `deis_2m`，CFG 1）。

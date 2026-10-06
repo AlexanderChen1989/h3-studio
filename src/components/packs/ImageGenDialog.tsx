@@ -1,34 +1,37 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { imageSize, type ImageSizeSpec } from "@/lib/image-size";
 import { IMAGE_MODELS, imageModelLabel, type ImageModel } from "@/lib/labels";
 import { featureOn } from "@/lib/run-mode";
 import { api } from "../api";
 import { useWb } from "../ctx";
+import { readPref, writePref } from "../prefs";
 import { Dialog } from "../ui/Dialog";
 import { Icon, type IconName } from "../ui/Icon";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
 import { sizeLabel } from "../vm";
+import { DRAFT_KEY, parseDraft, type Wf } from "./image-gen-draft";
 import { ImageSizeDialog } from "./ImageSizeDialog";
 
-type Wf = "t2i" | "edit";
 const WFS: { id: Wf; name: string; icon: IconName; desc: string }[] = [
   { id: "t2i", name: "文生图", icon: "text", desc: "提示词 → 图片" },
   { id: "edit", name: "引用编辑", icon: "image", desc: "参考图 + 指令 → 编辑 / 融合" },
 ];
-const DEFAULT_SIZE: Record<Wf, ImageSizeSpec> = { t2i: { mode: "preset", ratio: "16:9", mp: 1 }, edit: { mode: "preset", ratio: "src", mp: 2 } };
 
 export function ImageGenDialog({ packId }: { packId: string }) {
   const { state, close, run, toast } = useWb();
   const pack = state.packs.find((p) => p.id === packId);
-  const [wf, setWf] = useState<Wf>("t2i");
-  const [t2iModel, setT2iModel] = useState<ImageModel>("qwen");
-  const [prompt, setPrompt] = useState("");
-  const [refs, setRefs] = useState<string[]>([]);
-  const [count, setCount] = useState<1 | 2 | 4>(1);
-  const [size, setSize] = useState<Record<Wf, ImageSizeSpec>>(DEFAULT_SIZE);
-  const [seed, setSeed] = useState("");
+  // The last input comes back (this browser only); references that no longer exist are dropped.
+  const [draft] = useState(() => parseDraft(readPref(DRAFT_KEY, null)));
+  const [wf, setWf] = useState<Wf>(draft.wf);
+  const [t2iModel, setT2iModel] = useState<ImageModel>(draft.model);
+  const [prompt, setPrompt] = useState(draft.prompt);
+  const [refs, setRefs] = useState<string[]>(() => draft.refs.filter((id) => state.resources.some((r) => r.id === id && r.type === "image" && r.status === "ready")));
+  const [count, setCount] = useState<1 | 2 | 4>(draft.count);
+  const [size, setSize] = useState<Record<Wf, ImageSizeSpec>>(draft.size);
+  const [seed, setSeed] = useState(draft.seed);
+  useEffect(() => writePref(DRAFT_KEY, { wf, model: t2iModel, prompt, refs, count, size, seed }), [wf, t2iModel, prompt, refs, count, size, seed]);
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isEdit = wf === "edit";
