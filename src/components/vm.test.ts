@@ -3,7 +3,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
@@ -181,5 +181,33 @@ describe("历史片段 helpers (design v11)", () => {
   });
   it("describes a take as mode · model · size · duration", () => {
     expect(takeMeta(tk("a", 1, { mode: "frames", model: "fast", genDims: "1920×1080", durationSec: 8 }))).toBe("首尾帧 · MiniMax H3 Fast · 1920×1080 · 8s");
+  });
+});
+
+import { picOrder, segSubjects, subjectUsage } from "./vm";
+import type { Subject } from "@/lib/types";
+
+describe("全局主体 helpers (design v15)", () => {
+  const sj = (id: string, name: string, resId: string, position: number, videoId = "v"): Subject => ({ id, videoId, resId, position, name, description: "", createdAt: 0 });
+  const subjects = [sj("j1", "阿离", "ra", 1), sj("j2", "黑伞", "rb", 2), sj("jx", "别的", "rc", 1, "other")];
+  it("keeps the segment's ticked subjects that still exist, in tick order", () => {
+    expect(segSubjects(seg({ mode: "ref", subj: ["j2", "gone", "j1", "jx"] }), subjects).map((s) => s.id)).toEqual(["j2", "j1"]);
+    expect(segSubjects(seg({ mode: "text", subj: ["j1"] }), subjects)).toEqual([]);
+  });
+  it("shows the generation input order: subjects first, then the segment's @n", () => {
+    const names: Record<string, string> = { r1: "街口.png" };
+    expect(picOrder(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects, (id) => names[id])).toEqual([
+      { pic: "P1", label: "黑伞", subject: true }, { pic: "P2", label: "阿离", subject: true }, { pic: "P3", label: "@1 街口.png", subject: false },
+    ]);
+  });
+  it("counts the 引用 segments that use a subject", () => {
+    const segs = [seg({ id: "a", mode: "ref", subj: ["j1"] }), seg({ id: "b", mode: "text", subj: ["j1"] }), seg({ id: "c", mode: "ref", subj: ["j1", "j2"] })];
+    expect(subjectUsage("j1", segs)).toBe("用于 2 个片段");
+    expect(subjectUsage("j9", segs)).toBe("尚未被片段使用");
+  });
+  it("counts a subject's image as used by the segments that tick it", () => {
+    const segs = [seg({ id: "a", position: 1, mode: "ref", subj: ["j1"] }), seg({ id: "b", position: 2, mode: "ref", refs: ["rb"] })];
+    expect(resourceUsage("ra", [video], segs, subjects)).toEqual(["雨夜追踪 · 01"]);
+    expect(resourceUsage("ra", [video], segs)).toEqual([]);
   });
 });

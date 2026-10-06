@@ -1,6 +1,8 @@
 import type { LlmModel } from "./types";
 
-export type ChatMessage = { role: "system" | "user"; content: string };
+/** Text, or OpenAI-style parts for vision models (`image_url` may be a data URL). */
+export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type ChatMessage = { role: "system" | "user"; content: string | ChatPart[] };
 
 /** OpenAI-compatible JSON chat completion (ported from web's requestJson). */
 export async function chatJson(model: LlmModel, messages: ChatMessage[], opts: { temperature?: number; timeoutMs?: number; reasoningEffort?: "low" | "high" } = {}): Promise<unknown> {

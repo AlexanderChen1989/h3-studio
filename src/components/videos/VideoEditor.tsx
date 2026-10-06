@@ -8,7 +8,7 @@ import { EditableText } from "../ui/EditableText";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
-import { DEFAULT_LAYOUT, editorLayout, LAYOUT_KEYS, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
+import { DEFAULT_LAYOUT, editorLayout, LAYOUT_KEYS, segSubjects, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
 import { pickPatch } from "./pick";
 import { ResourcePanel } from "./ResourcePanel";
 import { SegmentEditor } from "./SegmentEditor";
@@ -27,7 +27,7 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
 
   const pick = (r: Resource) => {
     if (!cur) return;
-    const out = pickPatch(cur, r, slot, (rid) => state.resources.find((x) => x.id === rid));
+    const out = pickPatch(cur, r, slot, (rid) => state.resources.find((x) => x.id === rid), segSubjects(cur, state.subjects).length);
     if (out.preview) return open({ kind: "preview", resId: r.id });
     if (out.patch) void run(api.patch(`/api/segments/${cur.id}`, out.patch));
     if (out.toast) toast(out.toast);
@@ -75,6 +75,9 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
         <button className="btn btn-secondary" onClick={() => open({ kind: "link", videoId: id })} title={`关联资源包：${packNames}（点击管理）`} style={{ flex: "0 1 auto", minWidth: 0, maxWidth: 280, gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
           <Icon name="pkg" size={14} /><span style={{ flex: "none" }}>资源包 {video.packIds.length}</span>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: "var(--color-neutral-600)" }}>{packNames}</span>
+        </button>
+        <button className="btn btn-secondary" onClick={() => open({ kind: "subj", videoId: id })} title="全局主体：跨片段复用的角色 / 道具参考（点击管理）" style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
+          <Icon name="user" size={14} /><span>主体 {state.subjects.filter((j) => j.videoId === id).length}</span>
         </button>
         <button className="btn btn-secondary" onClick={() => open({ kind: "output", videoId: id })} title={`视频输出 ${video.ratio} · ${video.res} · ${dims}（点击修改）`} style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
           <span>{video.ratio}</span><span style={{ color: "var(--color-neutral-400)" }}>·</span><span>{video.res}</span>

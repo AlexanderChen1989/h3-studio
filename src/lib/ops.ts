@@ -4,7 +4,7 @@ import { UserError } from "./http";
 import { newId } from "./ids";
 import { audioPeaks, makeThumb, probe } from "./media";
 import * as repo from "./repo";
-import type { Resource, Segment, Video, Voice } from "./types";
+import type { Resource, Segment, Subject, Video, Voice } from "./types";
 
 export type UploadRef = { uploadId: string; filename: string };
 
@@ -101,4 +101,30 @@ export function addSegmentWithDefaults(videoId: string): Segment {
   if (!repo.getVideo(videoId)) throw new UserError("视频不存在", 404);
   const s = repo.getSettings();
   return repo.createSegment({ videoId, mode: s.defMode, model: s.defVideoModel, durationSec: s.defDur });
+}
+
+/** 全局主体 default name: the file name without extension, up to the first "_" (design: 阿离_正面.png → 阿离). */
+export const subjectNameFrom = (file: string): string => file.replace(/\.[^.]+$/, "").replace(/_.*$/, "").trim() || file.replace(/\.[^.]+$/, "") || "未命名主体";
+
+export function addSubject(videoId: string, resId: string): Subject {
+  if (!repo.getVideo(videoId)) throw new UserError("视频不存在", 404);
+  const r = repo.getResource(resId);
+  if (!r) throw new UserError("资源不存在", 404);
+  if (r.type !== "image") throw new UserError("主体只能是图片");
+  if (r.status !== "ready") throw new UserError("图片仍在生成中");
+  if (repo.listSubjectsForVideo(videoId).some((s) => s.resId === resId)) throw new UserError("该图片已是主体");
+  return repo.createSubject({ videoId, resId, name: subjectNameFrom(r.name) });
+}
+
+/** Segment edits with the 全局主体 rules: ticked subjects belong to the video, and subjects + refs stay within 6. */
+export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "videoId">>): Segment {
+  const seg = repo.getSegment(id);
+  if (!seg) throw new UserError("片段不存在", 404);
+  if (patch.subj || patch.refs) {
+    const own = new Set(repo.listSubjectsForVideo(seg.videoId).map((s) => s.id));
+    if (patch.subj?.some((x) => !own.has(x))) throw new UserError("主体不属于这个视频");
+    const subj = (patch.subj ?? seg.subj).filter((x) => own.has(x));
+    if (subj.length + (patch.refs ?? seg.refs).length > 6) throw new UserError("全局主体 + 片段素材最多 6 个");
+  }
+  return repo.updateSegment(id, patch)!;
 }

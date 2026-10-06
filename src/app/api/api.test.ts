@@ -16,6 +16,8 @@ import * as cancel from "./queue/cancel/route";
 import * as resource from "./resources/[id]/route";
 import * as segment from "./segments/[id]/route";
 import * as segTake from "./segments/[id]/take/route";
+import * as subjectId from "./subjects/[id]/route";
+import * as videoSubjects from "./videos/[id]/subjects/route";
 import * as settings from "./settings/route";
 import * as state from "./state/route";
 import * as faceswap from "./tools/faceswap/route";
@@ -183,5 +185,41 @@ describe("API — 历史片段 (design v11)", () => {
     expect((await call(segTake.POST, { params: { id: s.id }, body: { takeId: "tk_nope" } })).status).toBe(404);
     await call(segment.DELETE, { method: "DELETE", params: { id: s.id } });
     for (const f of [t1.file, t1.thumb!, t2.file, t2.thumb!]) expect(fs.existsSync(dataPath(f))).toBe(false);
+  });
+});
+
+describe("API — 全局主体 (design v15)", () => {
+  const img = (packId: string, name: string, type: "image" | "audio" = "image") => repo.createResource({ packId, type, source: "upload", name, status: "ready", file: `files/uploads/${name}` });
+  it("adds image resources as video subjects (named from the file), edits and deletes them, and lists them in state", async () => {
+    const p = repo.createPack();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = img(p.id, "阿离_正面.png");
+    const r = await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: a.id } });
+    expect(r.body.subject).toMatchObject({ videoId: v.id, resId: a.id, name: "阿离", description: "", position: 1 });
+    expect((await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: a.id } })).body.error).toBe("该图片已是主体");
+    expect((await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "x.wav", "audio").id } })).body.error).toBe("主体只能是图片");
+    const id = r.body.subject.id;
+    const e = await call(subjectId.PATCH, { method: "PATCH", params: { id }, body: { name: "阿离 · 主角", description: "黑色齐肩短发" } });
+    expect(e.body.subject).toMatchObject({ name: "阿离 · 主角", description: "黑色齐肩短发" });
+    expect((await call(subjectId.PATCH, { method: "PATCH", params: { id }, body: { name: "  " } })).status).toBe(400);
+    expect((await call(state.GET, { method: "GET" })).body.subjects.map((x: { id: string }) => x.id)).toEqual([id]);
+    await call(subjectId.DELETE, { method: "DELETE", params: { id } });
+    expect(repo.listSubjects()).toEqual([]);
+  });
+  it("ticks subjects on a segment: only this video's, and subjects + segment refs stay within 6", async () => {
+    const p = repo.createPack();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const other = repo.createVideo({ name: "o", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    const j1 = repo.createSubject({ videoId: v.id, resId: img(p.id, "a.png").id, name: "A" });
+    const j2 = repo.createSubject({ videoId: v.id, resId: img(p.id, "b.png").id, name: "B" });
+    const foreign = repo.createSubject({ videoId: other.id, resId: img(p.id, "c.png").id, name: "C" });
+    const ok = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [j2.id, j1.id] } });
+    expect(ok.body.segment.subj).toEqual([j2.id, j1.id]);
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [foreign.id] } })).body.error).toBe("主体不属于这个视频");
+    const refs = ["d", "e", "f", "g"].map((n) => img(p.id, `${n}.png`).id);
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs } })).status).toBe(200);
+    const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [...refs, img(p.id, "h.png").id] } });
+    expect(bad.body.error).toBe("全局主体 + 片段素材最多 6 个");
   });
 });

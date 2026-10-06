@@ -4,6 +4,7 @@ export * from "./voices";
 export * from "./videos";
 export * from "./segments";
 export * from "./takes";
+export * from "./subjects";
 export * from "./jobs";
 export * from "./exports";
 export * from "./settings";

@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { json, readJson, route, UserError } from "@/lib/http";
-import { removeSegment } from "@/lib/ops";
-import { updateSegment } from "@/lib/repo";
+import { json, readJson, route } from "@/lib/http";
+import { patchSegment, removeSegment } from "@/lib/ops";
 
 type Ctx = { params: Promise<{ id: string }> };
 const Patch = z.object({
@@ -16,11 +15,10 @@ const Patch = z.object({
   refs: z.array(z.string()).max(6, "最多引用 6 个素材").optional(),
   faceFix: z.boolean().optional(),
   motion: z.boolean().optional(),
+  subj: z.array(z.string()).max(6).optional(),
 });
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
-  const segment = updateSegment((await ctx.params).id, await readJson(req, Patch));
-  if (!segment) throw new UserError("片段不存在", 404);
-  return json({ segment });
+  return json({ segment: patchSegment((await ctx.params).id, await readJson(req, Patch)) });
 });
 export const DELETE = route(async (_req: Request, ctx: Ctx) => {
   await removeSegment((await ctx.params).id);

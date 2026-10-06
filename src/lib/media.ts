@@ -34,6 +34,12 @@ export async function makeThumb(srcAbs: string, destAbs: string, kind: "image" |
   }
 }
 
+/** The image as a JPEG that fits 768×768 (for vision models; smaller images keep their size). */
+export async function visionJpeg(srcAbs: string): Promise<Buffer> {
+  const { stdout } = await run(FFMPEG, ["-v", "error", "-i", srcAbs, "-frames:v", "1", "-vf", "scale='min(768,iw)':'min(768,ih)':force_original_aspect_ratio=decrease", "-q:v", "3", "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1"], { encoding: "buffer", maxBuffer: 16 * 1024 * 1024 });
+  return stdout as Buffer;
+}
+
 export async function remuxFaststart(abs: string): Promise<void> {
   const tmp = `${abs}.tmp.mp4`;
   await run(FFMPEG, ["-y", "-v", "error", "-i", abs, "-c", "copy", "-movflags", "+faststart", tmp]);

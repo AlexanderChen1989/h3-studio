@@ -81,10 +81,12 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const prompt = useRewrite ? seg.rewrite!.text : seg.prompt;
   if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
   if (seg.mode === "frames" && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
+  // 全局主体 (design v15): ticked subjects' images come first as Picture 1…k, then the segment's own refs.
+  const subjRes = repo.segmentSubjects(seg).map((s) => ready(s.resId, `主体「${s.name}」`));
   const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];
   if (seg.mode === "ref") {
     const ids = (t: string) => refRes.filter((r) => r.type === t).map((r) => r.id);
-    build(() => checkRefs({ images: ids("image"), videos: ids("video"), audios: ids("audio") }));
+    build(() => checkRefs({ images: [...subjRes.map((r) => r.id), ...ids("image")], videos: ids("video"), audios: ids("audio") }));
   }
 
   const jobId = newId("jb");
@@ -109,6 +111,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
     }
     if (seg.mode === "ref") {
       refs = { images: [], videos: [], audios: [] };
+      for (const [i, r] of subjRes.entries()) refs.images.push(await up.put(r.file, `subj${i}`));
       for (const [i, r] of refRes.entries()) {
         const name = await up.put(r.file, `ref${i}`);
         (r.type === "image" ? refs.images : r.type === "video" ? refs.videos : refs.audios).push(name);
@@ -127,7 +130,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const recipe = recipeFor(settings, `vid_${seg.mode}` as CapKey);
   const fast = recipeFor(settings, "vid_fast");
   const graph = build(() => buildSegmentGraph({
-    mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds) : prompt,
+    mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
     outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention } : undefined,
     motion, refine, preview: true, faceFix: seg.faceFix,

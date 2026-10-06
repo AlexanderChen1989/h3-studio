@@ -10,7 +10,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { segIndex, segStatus, takeHistory } from "../vm";
+import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
 import { cantGenerate } from "./pick";
 import { RewriteBlock } from "./RewriteBlock";
 import { SegmentPreview } from "./SegmentPreview";
@@ -32,6 +32,16 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
   const st = segStatus(seg);
   const hist = takeHistory(state.takes.filter((t) => t.segmentId === seg.id), seg);
+  // 全局主体 (design v15): ticked subjects lead the references and share the 6 slots.
+  const subjects = state.subjects.filter((j) => j.videoId === seg.videoId).sort((a, b) => a.position - b.position);
+  const on = segSubjects(seg, state.subjects);
+  const refTotal = on.length + seg.refs.length;
+  const toggleSubj = (id: string) => {
+    const ids = on.map((j) => j.id);
+    if (ids.includes(id)) return void patchRun({ subj: ids.filter((x) => x !== id) });
+    if (refTotal >= 6) return toast("全局主体 + 片段素材最多 6 个");
+    void patchRun({ subj: [...ids, id] });
+  };
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
@@ -109,7 +119,29 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
 
           {seg.mode === "ref" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>引用素材 · 图片 / 视频 / 音频（最多 6 个）</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <span style={{ color: "var(--color-accent-700)" }}><Icon name="user" size={14} /></span><span style={{ fontSize: 13, fontWeight: 700 }}>全局主体</span>
+                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>跨片段复用 · 勾选后按顺序作为 Picture 1… 插在最前，并作为 Subject 传入 AI 改写</span>
+                  <button className="btn btn-ghost" onClick={() => open({ kind: "subj", videoId: seg.videoId })} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理</button>
+                </div>
+                {subjects.length > 0 ? (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {subjects.map((j) => {
+                      const k = on.findIndex((x) => x.id === j.id);
+                      const r = res(j.resId);
+                      return (
+                        <button key={j.id} onClick={() => toggleSubj(j.id)} title={j.description} style={{ display: "flex", alignItems: "center", gap: 7, padding: "3px 9px 3px 3px", borderRadius: 7, font: "inherit", fontSize: 12, cursor: "pointer", color: "inherit", border: `1px solid ${k >= 0 ? "var(--color-accent)" : "var(--color-divider)"}`, background: k >= 0 ? "var(--color-accent-100)" : "var(--color-bg)" }}>
+                          <span style={{ width: 28, height: 28, borderRadius: 5, overflow: "hidden", flex: "none" }}>{r && <Thumb res={r} size="pick" bare />}</span>
+                          <span style={{ fontWeight: 600 }}>{j.name}</span>
+                          {k >= 0 && <span style={{ fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>P{k + 1}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>本视频还没有全局主体，点「管理」从资源中添加角色或道具</span>}
+              </div>
+              <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {refTotal}/6</span>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: "var(--space-2)" }}>
                 {seg.refs.map((id, i) => {
                   const r = res(id);
@@ -124,12 +156,20 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                     </div>
                   );
                 })}
-                {seg.refs.length < 6 && (
+                {refTotal < 6 && (
                   <div style={{ aspectRatio: "4/3", border: "1px dashed var(--color-neutral-400)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, fontSize: 11, color: "var(--color-neutral-600)", textAlign: "center", padding: 4 }}>
                     <Icon name="plus" /><span>点选资源面板中的素材</span>
                   </div>
                 )}
               </div>
+              {on.length > 0 && (
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11, color: "var(--color-neutral-700)" }}>
+                  <span style={{ marginRight: 2 }}>生成输入顺序</span>
+                  {picOrder(seg, state.subjects, (id) => res(id)?.name).map((p) => (
+                    <span key={p.pic} style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 5, background: p.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: p.subject ? "#fff" : "var(--color-text)" }}><b>{p.pic}</b>{p.label}</span>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -138,6 +178,9 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               <label style={{ margin: 0, flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
                 原始{PROMPT_LABEL[seg.mode]}{rw && !useRw && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 6px" }}>生成使用</span>}
               </label>
+              {rewriteOn && seg.mode === "ref" && on.length > 0 && (
+                <span title="AI 改写时这些主体以 subject_definitions 传入" style={{ fontSize: 11, color: "var(--color-accent-700)", display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><Icon name="user" size={14} />传入 {on.length} 个主体</span>
+              )}
               {rewriteOn && <><select className="input" value={rwModel} onChange={(e) => setRwModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 28, padding: "2px 8px", fontSize: 12 }}>
                 {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}
               </select>
@@ -178,7 +221,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
             {featureOn(state.settings, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>

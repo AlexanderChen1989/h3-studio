@@ -200,6 +200,14 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **全局主体 / subjects** (design v15): `subjects(id, video_id, res_id → resources cascade, position, name,
+  description)`; `segments.subj` is the ordered list of ticked subject ids (stale ids are ignored; deleting a subject
+  unticks it). In 引用 mode the ticked subjects' images are uploaded first (`subj0…`) as Picture 1…k and the segment's
+  `@n` shift after them (`h3RefPrompt(prompt, kinds, lead)`); subjects + refs ≤ 6 (editor, `PATCH /api/segments/[id]`,
+  generation). AI 改写 receives them as `subjects` (`<Subject N>` from `<Picture N>`) ahead of the segment's
+  references. `POST /api/videos/[id]/subjects {resId}`, `PATCH|DELETE /api/subjects/[id]`, and
+  `POST /api/subjects/[id]/describe` (AI 识图: the rewrite model gets the image as a ≤ 768 px JPEG data URL and returns
+  identity notes; a text-only model's error is shown).
 - **历史片段 / takes** (design v11): `segment_takes` keeps every successful generation (file, thumb, the prompt
   actually used, mode, model, duration, gen ratio/res/dims/sig, seed, time; job meta carries prompt/seed/mode/model/
   duration from submit so later edits don't leak in). Finalize appends a take and picks it instead of deleting the

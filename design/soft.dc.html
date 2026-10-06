@@ -304,6 +304,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
           {{ icons.pkgSm }}<span style="flex:none">资源包 {{ video.packCount }}</span>
           <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--color-neutral-600)">{{ video.packNames }}</span>
         </button>
+        <button class="btn btn-secondary" onClick="{{ openSubj }}" title="全局主体：跨片段复用的角色 / 道具参考（点击管理）" style="flex:none;white-space:nowrap;gap:6px;font-weight:500;font-size:13px;padding:6px 10px">{{ icons.userSm }}<span>主体 {{ subjCount }}</span></button>
         <button class="btn btn-secondary" onClick="{{ openOutput }}" title="视频输出 {{ video.ratio }} · {{ video.res }} · {{ videoDims }}（点击修改）" style="flex:none;white-space:nowrap;gap:6px;font-weight:500;font-size:13px;padding:6px 10px">
           <span>{{ video.ratio }}</span><span style="color:var(--color-neutral-400)">·</span><span>{{ video.res }}</span><sc-if value="{{ video.refineOn }}"><span class="tag tag-accent" style="font-size:10px;padding:0 5px">REFINE</span></sc-if>{{ icons.editSm }}
         </button>
@@ -433,7 +434,26 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
 
                 <sc-if value="{{ isRef }}">
                   <div style="display:flex;flex-direction:column;gap:6px">
-                    <span style="font-size:12px;color:var(--color-neutral-700)">引用素材 · 图片 / 视频 / 音频（最多 6 个）</span>
+                    <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-surface)">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <span style="color:var(--color-accent-700)">{{ icons.userSm }}</span><span style="font-size:13px;font-weight:700">全局主体</span>
+                        <span style="font-size:11px;color:var(--color-neutral-600);flex:1 1 200px">跨片段复用 · 勾选后按顺序作为 Picture 1… 插在最前，并作为 Subject 传入 AI 改写</span>
+                        <button class="btn btn-ghost" onClick="{{ openSubj }}" style="font-size:12px;padding:2px 8px;min-height:26px">管理</button>
+                      </div>
+                      <sc-if value="{{ hasSubjects }}" hint-placeholder-val="{{ true }}">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                          <sc-for list="{{ segSubjects }}" as="j" hint-placeholder-count="2">
+                            <button onClick="{{ j.toggle }}" title="{{ j.desc }}" style="display:flex;align-items:center;gap:7px;padding:3px 9px 3px 3px;border-radius:7px;font:inherit;font-size:12px;cursor:pointer;color:inherit;border:1px solid {{ j.border }};background:{{ j.cardBg }}">
+                              <span style="width:28px;height:28px;border-radius:5px;background:{{ j.bg }};color:{{ j.fg }};display:flex;align-items:center;justify-content:center;flex:none">{{ j.iconSm }}</span>
+                              <span style="font-weight:600">{{ j.name }}</span>
+                              <sc-if value="{{ j.on }}"><span style="font-weight:700;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--color-accent);color:#fff">{{ j.tag }}</span></sc-if>
+                            </button>
+                          </sc-for>
+                        </div>
+                      </sc-if>
+                      <sc-if value="{{ noSubjects }}"><span style="font-size:12px;color:var(--color-neutral-600)">本视频还没有全局主体，点「管理」从资源中添加角色或道具</span></sc-if>
+                    </div>
+                    <span style="font-size:12px;color:var(--color-neutral-700)">片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {{ refTotal }}/6</span>
                     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--space-2)">
                       <sc-for list="{{ refList }}" as="r" hint-placeholder-count="2">
                         <div style="display:flex;flex-direction:column;gap:3px;min-width:0">
@@ -447,6 +467,12 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                       </sc-for>
                       <div style="aspect-ratio:4/3;border:1px dashed var(--color-neutral-400);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--color-neutral-600);text-align:center;padding:4px">{{ icons.plus }}<span>点选左侧资源</span></div>
                     </div>
+                    <sc-if value="{{ picOrderShow }}">
+                      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--color-neutral-700)">
+                        <span style="margin-right:2px">生成输入顺序</span>
+                        <sc-for list="{{ picOrder }}" as="p" hint-placeholder-count="3"><span style="display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;background:{{ p.bg }};color:{{ p.fg }}"><b>{{ p.pic }}</b>{{ p.label }}</span></sc-for>
+                      </div>
+                    </sc-if>
                   </div>
                 </sc-if>
 
@@ -454,6 +480,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
                     <label style="margin:0;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap">原始{{ promptLabel }}<sc-if value="{{ rw.usingOrig }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">生成使用</span></sc-if></label>
                     <sc-if value="{{ featRewrite }}" hint-placeholder-val="{{ true }}">
+                    <sc-if value="{{ rwSubjOn }}"><span title="AI 改写时这些主体以 subject_definitions 传入" style="font-size:11px;color:var(--color-accent-700);display:flex;align-items:center;gap:4px;white-space:nowrap">{{ icons.userSm }}传入 {{ rwSubjN }} 个主体</span></sc-if>
                     <select class="input" value="{{ rw.model }}" onChange="{{ rw.onModel }}" title="改写模型" style="width:auto;min-height:28px;padding:2px 8px;font-size:12px"><sc-for list="{{ rw.models }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select>
                     <button class="btn btn-secondary" onClick="{{ rw.run }}" disabled="{{ rw.busy }}" style="font-size:12px;padding:4px 10px;min-height:28px">{{ icons.sparkleSm }}{{ rw.runLabel }}</button>
                     </sc-if>
@@ -1021,6 +1048,51 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     </div>
   </sc-if>
 
+  <sc-if value="{{ mSubj }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(760px,100%);background:var(--color-bg);max-height:92vh;overflow:auto">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">全局主体 · {{ video.name }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="font-size:13px;line-height:1.5;color:var(--color-neutral-700);margin-top:-6px">主体在整个视频内共享。引用模式的片段勾选后，主体图片按勾选顺序作为 Picture 1、2… 插在片段素材之前；AI 改写时写入 subject_definitions（&lt;Subject N&gt; — 名称 + 身份要点），保证跨片段一致。</div>
+        <sc-if value="{{ hasSubjects }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <sc-for list="{{ subjRows }}" as="j" hint-placeholder-count="2">
+              <div style="display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:12px;padding:10px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-surface)">
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <div style="aspect-ratio:1;border-radius:6px;background:{{ j.bg }};color:{{ j.fg }};display:flex;align-items:center;justify-content:center">{{ j.iconSm }}</div>
+                  <span style="font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--color-accent-700);text-align:center">{{ j.sn }}</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+                  <input class="input" value="{{ j.name }}" onChange="{{ j.onName }}" placeholder="主体名称，如 Rabbit / 阿离" style="font-weight:600;min-height:32px;padding:4px 8px">
+                  <div style="position:relative">
+                    <textarea class="input" value="{{ j.desc }}" onChange="{{ j.onDesc }}" placeholder="身份保留要点：轮廓、比例、配色、标志特征…" style="min-height:54px;font-size:12px;width:100%"></textarea>
+                    <sc-if value="{{ j.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 82%,transparent);font-size:12px;color:var(--color-accent-700)">{{ j.spinner }}{{ j.model }} 识图中…</div></sc-if>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span style="font-size:11px;color:var(--color-neutral-600);flex:1;min-width:0">{{ j.file }} · {{ j.usedLabel }}</span>
+                    <button class="btn btn-secondary" onClick="{{ j.aiDesc }}" disabled="{{ j.busy }}" title="由视觉模型分析主体图片，生成身份保留要点（会覆盖当前描述）" style="font-size:12px;padding:3px 9px;min-height:26px">{{ icons.sparkleSm }}{{ j.aiLabel }}</button>
+                  </div>
+                </div>
+                <button class="btn btn-ghost btn-icon" onClick="{{ j.remove }}" title="删除主体（同时从各片段移除）">{{ icons.trash }}</button>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <div class="field"><label>从资源添加主体 · 仅图片</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;max-height:164px;overflow:auto;padding:2px">
+            <sc-for list="{{ subjPool }}" as="r" hint-placeholder-count="8">
+              <button onClick="{{ r.add }}" title="{{ r.name }}" style="position:relative;aspect-ratio:1;padding:0;border:0;border-radius:6px;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;cursor:pointer;outline:{{ r.ring }};outline-offset:1px" style-hover="filter:brightness(0.94)">
+                {{ r.iconSm }}
+                <sc-if value="{{ r.added }}"><span style="position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--color-accent);color:#fff;display:flex;align-items:center;justify-content:center">{{ icons.checkSm }}</span></sc-if>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+        <div class="dialog-actions"><button class="btn btn-primary" onClick="{{ closeModal }}">完成</button></div>
+      </div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{ mExport }}">
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(880px,100%);background:var(--color-bg);max-height:92vh;overflow:auto">
@@ -1157,7 +1229,7 @@ trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-
 eye:['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z','c:12,12,3'],
 text:['M4 7V4h16v3','M9 20h6','M12 4v16'],frames:['r:2,6,8,12','r:14,6,8,12','M10 12h4'],ref:['r:3,3,7,7','r:14,3,7,7','r:3,14,7,7','r:14,14,7,7'],
 loader:['M21 12a9 9 0 1 1-6.2-8.6'],info:['c:12,12,10','M12 16v-4','M12 8h.01'],up:['m18 15-6-6-6 6'],down:['m6 9 6 6 6-6'],arrow:['M5 12h14','m12 5 7 7-7 7'],
-sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
+user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
 function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
 function spin(s){return React.createElement('span',{style:{display:'inline-flex',animation:'spin 1s linear infinite'}},ic('loader',s||18));}
 const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'}};
@@ -1178,12 +1250,12 @@ packs:[
 {id:'p3',name:'配乐与音效',desc:'主题配乐、环境与拟音',res:[R('r13','audio','主题配乐_紧张.mp3','comfy',{wf:'ACE-Step 文生音乐',prompt:'dark synth, tense pulse, 90bpm',dur:'0:45'}),R('r14','audio','脚步声_水洼.wav','upload',{dur:'0:06'}),R('r15','audio','心跳.wav','upload',{dur:'0:10'}),R('r16','audio','旁白_开场.mp3','tts',{voice:'旁白 · 沉稳男声',text:'夜色压低了整座城市。',dur:'0:04'})]},
 {id:'p4',name:'道具与载具',desc:'可复用的道具、车辆与零散音效',res:[R('r17','image','旧式摩托.png','upload',{size:'2048×1365'}),R('r18','image','黑伞.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'black umbrella, studio, isolated',size:'1024×1024'}),R('r19','audio','远处警笛.wav','upload',{dur:'0:12'})]}],
 videos:[
-{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'720P',packs:['p1','p2','p3'],segs:[
+{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'720P',packs:['p1','p2','p3'],subjects:[{id:'sj1',name:'阿离',resId:'r8',desc:'年轻女性，黑色齐肩短发，深色长风衣；脸型、发型与服装配色保持一致'},{id:'sj2',name:'黑伞',resId:'r18',desc:'长柄黑色直伞，哑光伞面，木质弯柄'}],segs:[
 {id:'s1',name:'城市俯瞰',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'雨夜城市航拍，镜头缓慢下压穿过霓虹招牌，湿润路面反射灯光，电影感',refs:[]},
 {id:'s2',name:'街口推进',mode:'frames',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',last:'r1',prompt:'镜头从天台远景推进到街口，雨势渐大',refs:[]},
-{id:'s3',name:'阿离登场',mode:'ref',status:'done',dur:5,ratio:'9:16',model:'MiniMax H3',refs:['r8','r3'],prompt:'@1 撑伞站在 @2 的车流旁，侧身回望，衣角被风吹起'},
+{id:'s3',name:'阿离登场',mode:'ref',status:'done',dur:5,ratio:'9:16',model:'MiniMax H3',refs:['r3'],subj:['sj1','sj2'],prompt:'阿离撑着黑伞站在 @1 的车流旁，侧身回望，衣角被风吹起'},
 {id:'s4',name:'巷口追逐',mode:'frames',status:'running',progress:38,dur:5,ratio:'16:9',model:'MiniMax H3',first:'r10',last:'r7',prompt:'阿离奔入巷口，镜头跟随，水花四溅',refs:[]},
-{id:'s5',name:'回头特写',mode:'ref',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r11','r12'],prompt:'@1 回头，口型与 @2 台词同步，背景霓虹虚化'},
+{id:'s5',name:'回头特写',mode:'ref',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r11','r12'],subj:['sj1'],prompt:'@1 回头，口型与 @2 台词同步，背景霓虹虚化'},
 {id:'s6',name:'片尾标题',mode:'text',status:'failed',dur:5,ratio:'16:9',model:'MiniMax H3 Fast',prompt:'黑底，雨滴落下汇成片名「雨夜追踪」，金属质感',refs:[]}]},
 {id:'v2',name:'城市漫游 · 短片',ratio:'16:9',res:'720P',packs:['p1','p3'],segs:[
 {id:'t1',name:'清晨街道',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'清晨空旷街道，薄雾，第一缕阳光',refs:[]},
@@ -1250,14 +1322,48 @@ class Component extends DCLogic {
   curSeg(){const v=this.video();return v&&(v.segs.find(g=>g.id===this.state.segId)||v.segs[0]);}
   patchSeg(fn){const v=this.video(),g=this.curSeg();if(!g)return;this.setState(s=>({videos:s.videos.map(x=>x.id!==v.id?x:{...x,segs:x.segs.map(y=>y.id===g.id?{...y,...fn(y)}:y)})}));}
   patchVideo(fn){const v=this.video();this.setState(s=>({videos:s.videos.map(x=>x.id===v.id?{...x,...fn(x)}:x)}));}
-  segRefs(g){return g.mode==='frames'?[g.first,g.last].filter(Boolean):g.mode==='ref'?(g.refs||[]):[];}
-  usage(rid){const out=[];this.state.videos.forEach(v=>v.segs.forEach((g,i)=>{if(this.segRefs(g).includes(rid))out.push({label:v.name.split(' · ')[0]+' · '+String(i+1).padStart(2,'0')});}));return out;}
+  segRefs(g,v){const sj=g.mode==='ref'&&v?(g.subj||[]).map(id=>((v.subjects||[]).find(x=>x.id===id)||{}).resId).filter(Boolean):[];return g.mode==='frames'?[g.first,g.last].filter(Boolean):g.mode==='ref'?[...sj,...(g.refs||[])]:[];}
+  subjOn(g){const v=this.video();const L=(v&&v.subjects)||[];return (g.subj||[]).filter(id=>L.some(x=>x.id===id));}
+  subjVals(vd,g){
+    const L=vd.subjects||[];const isRef=!!(g&&g.mode==='ref');const on=g?this.subjOn(g):[];const refs=g?(g.refs||[]):[];
+    const patchSubj=fn=>this.patchVideo(v=>({subjects:fn(v.subjects||[])}));
+    const decR=id=>{const r=this.res(id);return r?{...this.dec(r),iconSm:ic(r.type,14)}:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-600)',iconSm:ic('image',14),name:'资源已删除'};};
+    const segCount=sid=>vd.segs.filter(x=>x.mode==='ref'&&(x.subj||[]).includes(sid)).length;
+    const segSubjects=L.map(sj=>{const d=decR(sj.resId),k=on.indexOf(sj.id);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,name:sj.name||'未命名主体',desc:sj.desc||'',on:k>=0,tag:'P'+(k+1),border:k>=0?'var(--color-accent)':'var(--color-divider)',cardBg:k>=0?'var(--color-accent-100)':'var(--color-bg)',
+      toggle:()=>{if(k>=0)return this.patchSeg(x=>({subj:(x.subj||[]).filter(y=>y!==sj.id)}));if(on.length+refs.length>=6)return this.toast('全局主体 + 片段素材最多 6 个');this.patchSeg(()=>({subj:[...on,sj.id]}));}};});
+    const picOrder=[...on.map(id=>({label:(L.find(x=>x.id===id)||{}).name,bg:'var(--color-accent)',fg:'#fff'})),...refs.map((id,i)=>({label:'@'+(i+1)+' '+((this.res(id)||{}).name||''),bg:'var(--color-neutral-200)',fg:'var(--color-text)'}))].map((p,i)=>({...p,pic:'P'+(i+1)}));
+    const subjPool=this.allRes().filter(r=>r.type==='image'&&r.status==='ready').map(r=>{const added=L.some(x=>x.resId===r.id);return {...this.dec(r),iconSm:ic('image',14),added,ring:added?'2px solid var(--color-accent)':'none',
+      add:()=>{if(added)return this.toast('该图片已是主体');const id='sj'+(++uid);patchSubj(a=>[...a,{id,name:r.name.replace(/\.[^.]+$/,'').replace(/_.*$/,''),resId:r.id,desc:''}]);this.toast('已添加主体：'+r.name);}};});
+    const subjRows=L.map((sj,i)=>{const d=decR(sj.resId);const n=segCount(sj.id);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,file:d.name,name:sj.name,desc:sj.desc||'',sn:'SUBJECT '+(i+1),usedLabel:n?'用于 '+n+' 个片段':'尚未被片段使用',
+      onName:e=>{const val=e.target.value;patchSubj(a=>a.map(x=>x.id===sj.id?{...x,name:val}:x));},onDesc:e=>{const val=e.target.value;patchSubj(a=>a.map(x=>x.id===sj.id?{...x,desc:val}:x));},
+      busy:!!sj.descBusy,spinner:spin(14),model:(this.S().rwModel||'Vision'),aiLabel:sj.descBusy?'识图中…':sj.desc?'AI 重新描述':'AI 识图生成描述',
+      aiDesc:()=>{if(sj.descBusy)return;const vid=vd.id,sid=sj.id,r=this.res(sj.resId)||{};const setSj=o=>this.setState(st=>({videos:st.videos.map(v=>v.id!==vid?v:{...v,subjects:(v.subjects||[]).map(x=>x.id===sid?{...x,...o}:x)})}));setSj({descBusy:true});
+        setTimeout(()=>{const nm=sj.name||'该主体';const txt=r.prompt?nm+'：'+r.prompt.split(',').slice(0,4).join('，')+'；轮廓、比例与配色按图片保持一致，不随镜头变化。':nm+'：整体轮廓与比例、主色与材质、面部 / 表面的标志性特征按图片保持一致；仅提供身份，不作为首帧构图。';setSj({descBusy:false,desc:txt});this.toast('已生成「'+nm+'」的身份描述');},1300);},
+      remove:()=>{this.patchVideo(v=>({subjects:(v.subjects||[]).filter(x=>x.id!==sj.id),segs:v.segs.map(x=>x.subj?{...x,subj:x.subj.filter(y=>y!==sj.id)}:x)}));this.toast('已删除主体 '+sj.name);}};});
+    return {subjCount:L.length,hasSubjects:L.length>0,noSubjects:!L.length,segSubjects,picOrder,picOrderShow:isRef&&on.length>0,refTotal:on.length+refs.length,
+      rwSubjOn:isRef&&on.length>0,rwSubjN:on.length,mSubj:this.state.modal==='subj',openSubj:()=>this.setState({modal:'subj'}),subjRows,subjPool};
+  }
+  rwText(g,src,STYLE){
+    const base=src.replace(/[。.]?$/,'。')+STYLE[g.mode];const v=this.video();const on=this.subjOn(g);if(g.mode!=='ref'||!on.length)return base;
+    const L=v.subjects||[],k=on.length,refs=g.refs||[],P=n=>'<Picture '+n+'>',S=on.map(id=>L.find(x=>x.id===id));
+    let body=src;refs.forEach((_,i)=>{body=body.split('@'+(i+1)).join(P(k+i+1));});S.forEach((sj,i)=>{if(sj.name)body=body.split(sj.name).join('<Subject '+(i+1)+'>');});
+    const defs=S.map((sj,i)=>'<Subject '+(i+1)+'> — '+sj.name+': the subject from '+P(i+1)+' ('+((this.res(sj.resId)||{}).name||'')+'). '+(sj.desc?sj.desc.replace(/[。.]?$/,'。')+' ':'')+'Its identity is retained consistently across the sequence.');
+    const locals=refs.map((id,i)=>P(k+i+1)+' — segment reference @'+(i+1)+' ('+((this.res(id)||{}).name||'')+'), used for this shot only.');
+    const sec=(t,x)=>t+':\n'+x;
+    return [sec('subject_definitions',[...defs,...locals,'No picture is treated as a zero-second frame: subject pictures only supply identity.'].join('\n')),
+      sec('summary','A single continuous '+g.dur+'-second shot. '+body),
+      sec('retention_analysis',S.map((sj,i)=>'Retained from '+P(i+1)+': '+sj.name+' — silhouette, proportions, colouring and markings kept consistent.').join('\n')+'\nRetained from the user description: action order, character count and object count as written.'),
+      sec('detailed_description','[Shot 1] A single continuous '+(v.ratio||'16:9')+', '+g.dur+'-second shot. '+body+' The camera stays steady with a slow, small push-in; lighting and colour stay unified.'),
+      sec('overall_soundscape','Natural, natively generated diegetic sound matching the action.'),
+      sec('non_diegetic_music','N/A')].join('\n\n');
+  }
+  usage(rid){const out=[];this.state.videos.forEach(v=>v.segs.forEach((g,i)=>{if(this.segRefs(g,v).includes(rid))out.push({label:v.name.split(' · ')[0]+' · '+String(i+1).padStart(2,'0')});}));return out;}
   addRes(packId,r){if(r.status==='generating')r={...r,qAt:Date.now()+Math.random()};this.setState(s=>({packs:s.packs.map(p=>p.id===packId?{...p,res:[r,...p.res]}:p)}));}
   pick(id){
     const g=this.curSeg(),r=this.res(id);if(!g||!r)return;
     if(r.status!=='ready')return this.toast('资源仍在生成中');
     if(g.mode==='frames'){if(r.type!=='image')return this.toast('首尾帧仅支持图片');const slot=this.state.slot||(!g.first?'first':!g.last?'last':'last');this.patchSeg(()=>({[slot]:id}));this.setState({slot:null});this.toast((slot==='first'?'已设为首帧：':'已设为尾帧：')+r.name);}
-    else if(g.mode==='ref'){const refs=g.refs||[];if(refs.includes(id)){this.patchSeg(()=>({refs:refs.filter(x=>x!==id)}));return;}if(refs.length>=6)return this.toast('最多引用 6 个素材');this.patchSeg(()=>({refs:[...refs,id]}));}
+    else if(g.mode==='ref'){const refs=g.refs||[];if(refs.includes(id)){this.patchSeg(()=>({refs:refs.filter(x=>x!==id)}));return;}if(refs.length+this.subjOn(g).length>=6)return this.toast('全局主体 + 片段素材最多 6 个');this.patchSeg(()=>({refs:[...refs,id]}));}
     else this.setState({modal:'preview',previewId:id});
   }
   dec(r,used){const T=TYPES[r.type];return {...r,bg:T.bg,fg:T.fg,icon:ic(r.type,26),iconSm:ic(r.type,16),iconLg:ic(r.type,56),badge:r.dur||T.label,typeLabel:T.label,srcShort:{comfy:'AI',tts:'TTS'}[r.src]||'',showSrc:r.src!=='upload',generating:r.status==='generating',progress:Math.round(r.progress||0),spinner:spin(16),metaLine:SRC[r.src]+(r.wf?' · '+r.wf:r.size?' · '+r.size:''),usedOutline:used?'2px solid var(--color-accent)':'none',
@@ -1510,7 +1616,7 @@ class Component extends DCLogic {
     const linkRows=s.packs.map(x=>{const on=vd.packs.includes(x.id);return {name:x.name,counts:counts(x.res),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,toggle:()=>this.patchVideo(v=>({packs:on?v.packs.filter(y=>y!==x.id):[...v.packs,x.id]}))};});
     const close=()=>this.setState({modal:null,playing:null,imgSizeOpen:false});
     return {
-      icons:{swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
+      icons:{userSm:ic('user',14),checkSm:ic('check',11),swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
       spinnerLg:spin(26),nav,queueCount,...(()=>{const T=this.tasks();const curKey=g?'s:'+vd.id+':'+g.id:'';const qi=T.findIndex(t=>t.key===curKey);
         return {featQueue:this.feat('queue'),featRewrite:this.feat('rewrite'),featWfHint:this.feat('wfHint'),featComfyStatus:this.feat('comfyStatus'),wfCurName:g?MODES[g.mode].wf+' · '+this.wf('vid_'+g.mode):'',
           runModeLabel:this.runMode()==='prod'?'PROD':'DEV',runModeBg:this.runMode()==='prod'?'var(--color-neutral-100)':'var(--color-accent-100)',runModeColor:this.runMode()==='prod'?'var(--color-neutral-800)':'var(--color-accent-800)',
@@ -1536,13 +1642,13 @@ class Component extends DCLogic {
       rw:(()=>{const SS=this.S();const RW=SS.models.map(m=>m.name);const model=(s.rwModel&&RW.includes(s.rwModel))?s.rwModel:SS.rwModel;const has=!!(g&&g.rw);const busy=!!(g&&g.rwBusy);const useRw=has&&g.useRw!==false;
         const STYLE={text:'镜头：缓慢推轨，35mm 电影镜头，浅景深；光线：冷色霓虹与湿润路面反光，体积雾；氛围：紧张、克制；主体动作连贯自然，画面稳定，24fps 电影质感。',frames:'运动：从首帧平滑过渡到尾帧，镜头匀速前推并轻微下摇；保持主体与场景一致，避免形变与闪烁；节奏由慢到快，结尾定格在尾帧构图。',ref:'保持 @1 的人物外观与服装一致，场景与运动节奏参考 @2；镜头：中景跟拍，轻微手持感；光线与色调统一，人物动作自然，口型与音频同步。'};
         const run=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const sid=g.id;this.patchSeg(()=>({rwBusy:true}));
-          setTimeout(()=>{const txt=src.replace(/[。.]?$/,'。')+STYLE[g.mode];this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
+          setTimeout(()=>{const txt=this.rwText(g,src,STYLE);this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
         return {models:RW,model,onModel:e=>this.setState({rwModel:e.target.value}),run,busy,runLabel:busy?'改写中…':has?'重新改写':'AI 改写',show:(has||busy)&&this.feat('rewrite'),text:g?g.rw||'':'',
           meta:has?'· '+(g.rwBy||model):'',spinner:spin(14),usingOrig:!useRw,usingRw:useRw,
           origBorder:!useRw&&has?'var(--color-accent)':'var(--color-divider)',rwBorder:useRw?'var(--color-accent)':'var(--color-divider)',
           onText:e=>this.patchSeg(()=>({rw:e.target.value})),clear:()=>this.patchSeg(()=>({rw:'',useRw:false})),
           useOpts:[{label:'原始提示词',checked:!useRw,on:()=>this.patchSeg(()=>({useRw:false}))},{label:'改写提示词',checked:useRw,on:()=>has&&this.patchSeg(()=>({useRw:true}))}]};})(),
-      hasCur:!!cur,noCur:!cur,cur:cur||{},modeOpts,isFrames:mode==='frames',isRef:mode==='ref',frameSlots,refList,
+      hasCur:!!cur,noCur:!cur,cur:cur||{},modeOpts,isFrames:mode==='frames',isRef:mode==='ref',frameSlots,refList,...this.subjVals(vd,g),
       promptLabel:{text:'提示词',frames:'运动 / 镜头描述',ref:'提示词'}[mode],promptPh:{text:'描述画面、主体、动作与镜头运动…',frames:'描述首帧到尾帧之间的运动与镜头变化…',ref:'用 @1 @2 指代引用素材，例如：@1 在 @2 的场景中奔跑'}[mode],
       onName:e=>this.patchSeg(()=>({name:e.target.value})),onPrompt:e=>this.patchSeg(()=>({prompt:e.target.value})),onModel:e=>this.patchSeg(()=>({model:e.target.value})),
       ...(()=>{const P=[5,8,10,15];const custom=!!(g&&(g.durCustom||!P.includes(g.dur)));const clamp=v=>Math.min(15,Math.max(5,Math.round(+v||5)));

@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "../db";
-import { resources, segments } from "../db/schema";
+import { resources, segments, subjects } from "../db/schema";
 import { newId } from "../ids";
 import type { Resource } from "../types";
 
@@ -26,12 +26,15 @@ export function updateResource(id: string, patch: Partial<Omit<Resource, "id">>)
 /** Deletes the row and removes it from every segment's first/last/refs. */
 export function deleteResource(id: string): void {
   getDb().transaction((tx) => {
+    // 全局主体 made from this image go with it (FK cascade); untick them here too.
+    const gone = new Set(tx.select({ id: subjects.id }).from(subjects).where(eq(subjects.resId, id)).all().map((x) => x.id));
     for (const s of tx.select().from(segments).all()) {
-      if (s.firstRes !== id && s.lastRes !== id && !s.refs.includes(id)) continue;
+      if (s.firstRes !== id && s.lastRes !== id && !s.refs.includes(id) && !s.subj.some((x) => gone.has(x))) continue;
       tx.update(segments).set({
         firstRes: s.firstRes === id ? null : s.firstRes,
         lastRes: s.lastRes === id ? null : s.lastRes,
         refs: s.refs.filter((r) => r !== id),
+        subj: s.subj.filter((x) => !gone.has(x)),
       }).where(eq(segments.id, s.id)).run();
     }
     tx.delete(resources).where(eq(resources.id, id)).run();

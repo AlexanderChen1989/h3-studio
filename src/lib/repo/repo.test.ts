@@ -99,3 +99,37 @@ describe("segment takes (历史片段, design v11)", () => {
     expect(repo.listTakes()).toEqual([]);
   });
 });
+
+describe("全局主体 (design v15)", () => {
+  const setup = () => {
+    const pack = repo.createPack();
+    const img = (name: string) => repo.createResource({ packId: pack.id, type: "image", source: "upload", name, status: "ready", file: `files/uploads/${name}` });
+    const video = repo.createVideo({ name: "雨夜追踪", ratio: "16:9", res: "720P" });
+    return { pack, img, video };
+  };
+  it("adds subjects to a video in order, edits and lists them", () => {
+    const { img, video } = setup();
+    const a = repo.createSubject({ videoId: video.id, resId: img("阿离_正面.png").id, name: "阿离" });
+    const b = repo.createSubject({ videoId: video.id, resId: img("黑伞.png").id, name: "黑伞" });
+    expect(repo.listSubjectsForVideo(video.id).map((s) => [s.name, s.position, s.description])).toEqual([["阿离", 1, ""], ["黑伞", 2, ""]]);
+    expect(repo.updateSubject(a.id, { name: "阿离 · 主角", description: "黑色齐肩短发" })).toMatchObject({ name: "阿离 · 主角", description: "黑色齐肩短发" });
+    expect(repo.listSubjects().map((s) => s.id)).toEqual([a.id, b.id]);
+    expect(repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 }).subj).toEqual([]);
+  });
+  it("deleting a subject unticks it in every segment; deleting its image or the video drops it", () => {
+    const { img, video } = setup();
+    const r1 = img("a.png"), r2 = img("b.png");
+    const a = repo.createSubject({ videoId: video.id, resId: r1.id, name: "A" });
+    const b = repo.createSubject({ videoId: video.id, resId: r2.id, name: "B" });
+    const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(seg.id, { subj: [b.id, a.id] });
+    repo.deleteSubject(a.id);
+    expect(repo.getSegment(seg.id)!.subj).toEqual([b.id]);
+    repo.deleteResource(r2.id);
+    expect(repo.listSubjectsForVideo(video.id)).toEqual([]);
+    expect(repo.getSegment(seg.id)!.subj).toEqual([]);
+    repo.createSubject({ videoId: video.id, resId: img("c.png").id, name: "C" });
+    repo.deleteVideo(video.id);
+    expect(repo.listSubjects()).toEqual([]);
+  });
+});

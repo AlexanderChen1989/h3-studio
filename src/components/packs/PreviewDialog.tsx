@@ -24,7 +24,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
   const r = state.resources.find((x) => x.id === resId);
   if (!r) return null;
   const pack = state.packs.find((p) => p.id === r.packId);
-  const usedIn = resourceUsage(r.id, state.videos, state.segments);
+  const usedIn = resourceUsage(r.id, state.videos, state.segments, state.subjects);
   const job = state.jobs.find((j) => j.targetId === r.id);
   const cur = view.v === "video" ? (state.segments.find((s) => s.id === view.seg && s.videoId === view.id) ?? state.segments.find((s) => s.videoId === view.id)) : undefined;
   const canAdd = !!pickResource && !!cur && r.status === "ready" && (cur.mode === "ref" || (cur.mode === "frames" && r.type === "image")) && !segRefs(cur).includes(r.id);

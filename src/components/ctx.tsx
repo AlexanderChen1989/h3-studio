@@ -21,6 +21,7 @@ export type Modal =
   | { kind: "export"; videoId: string }
   | { kind: "faceswap" }
   | { kind: "hist"; segId: string }
+  | { kind: "subj"; videoId: string }
   | { kind: "settings"; tab?: "defaults" | "mode" | "models" | "comfy" };
 
 export type Wb = {

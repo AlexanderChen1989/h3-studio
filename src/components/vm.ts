@@ -3,7 +3,7 @@ import { finalDims, segSig } from "@/lib/video-settings";
 import { MODE_LABEL, MODEL_LABEL, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import type { ImageSizeSpec } from "@/lib/image-size";
 import type { ScriptLine } from "@/lib/tts-script";
-import type { ActiveJob, Resource, Segment, Take, Video } from "@/lib/types";
+import type { ActiveJob, Resource, Segment, Subject, Take, Video } from "@/lib/types";
 
 /** What an editable field shows: the user's draft while focused, the in-flight value until the server catches up. */
 export function syncDraft(s: { focused: boolean; draft: string; incoming: string; pending: string | null }): string {
@@ -71,12 +71,13 @@ export function queueTasks(jobs: ActiveJob[]): QueueTask[] {
 export function segRefs(s: Segment): string[] {
   return s.mode === "frames" ? [s.firstRes, s.lastRes].filter((x): x is string => !!x) : s.mode === "ref" ? s.refs : [];
 }
-export function resourceUsage(resId: string, videos: Video[], segs: Segment[]): string[] {
+/** Segments that use a resource, including 引用 segments ticking a 全局主体 made from it. */
+export function resourceUsage(resId: string, videos: Video[], segs: Segment[], subjects: Subject[] = []): string[] {
   const out: string[] = [];
   for (const v of videos) {
     const vs = segs.filter((s) => s.videoId === v.id).sort((a, b) => a.position - b.position);
     vs.forEach((s, i) => {
-      if (segRefs(s).includes(resId)) out.push(`${v.name.split(" · ")[0]} · ${segIndex(i)}`);
+      if (segRefs(s).includes(resId) || segSubjects(s, subjects).some((j) => j.resId === resId)) out.push(`${v.name.split(" · ")[0]} · ${segIndex(i)}`);
     });
   }
   return out;
@@ -228,3 +229,23 @@ export function takeTime(at: number, now = Date.now()): string {
 }
 
 export const takeMeta = (t: Take): string => [MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims, `${t.durationSec}s`].filter(Boolean).join(" · ");
+
+/** 全局主体 ticked for a 引用 segment that still exist, in tick order (design v15). */
+export function segSubjects(seg: Segment, subjects: Subject[]): Subject[] {
+  if (seg.mode !== "ref") return [];
+  return seg.subj.map((id) => subjects.find((j) => j.id === id && j.videoId === seg.videoId)).filter((j): j is Subject => !!j);
+}
+
+/** 生成输入顺序: subjects take Picture 1…k, then the segment's own references. */
+export function picOrder(seg: Segment, subjects: Subject[], nameOf: (resId: string) => string | undefined): { pic: string; label: string; subject: boolean }[] {
+  const list = [
+    ...segSubjects(seg, subjects).map((j) => ({ label: j.name, subject: true })),
+    ...(seg.mode === "ref" ? seg.refs : []).map((id, i) => ({ label: `@${i + 1} ${nameOf(id) ?? ""}`.trim(), subject: false })),
+  ];
+  return list.map((x, i) => ({ pic: `P${i + 1}`, ...x }));
+}
+
+export function subjectUsage(subjectId: string, segs: Segment[]): string {
+  const n = segs.filter((s) => s.mode === "ref" && s.subj.includes(subjectId)).length;
+  return n ? `用于 ${n} 个片段` : "尚未被片段使用";
+}

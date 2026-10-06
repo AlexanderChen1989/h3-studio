@@ -7,8 +7,9 @@ export function refTags(kinds: RefKind[]): string[] {
   return kinds.map((k) => `<${LABEL[k]} ${++n[k]}>`);
 }
 
-export function h3RefPrompt(prompt: string, kinds: RefKind[]): string {
-  const tags = refTags(kinds);
+/** `@n` → the segment ref's tag; `lead` 全局主体 pictures come first, so the segment's own pictures start after them. */
+export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0): string {
+  const tags = refTags([...Array<RefKind>(lead).fill("image"), ...kinds]).slice(lead);
   return prompt.replace(/@(\d+)/g, (m, d: string) => tags[Number(d) - 1] ?? m);
 }
 

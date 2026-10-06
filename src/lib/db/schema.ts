@@ -88,6 +88,18 @@ export const segments = sqliteTable("segments", {
   seed: integer("seed"),
   /** 历史片段 (design v11): the take used for export; the output columns above are a copy of it. */
   takeId: text("take_id"),
+  /** 全局主体 (design v15): ticked subjects in order; in 引用 mode their images come first as Picture 1…k. */
+  subj: text("subj", { mode: "json" }).$type<string[]>().notNull().default([]),
+});
+/** 全局主体: a character / prop image reused across a video's segments, with identity notes for AI 改写. */
+export const subjects = sqliteTable("subjects", {
+  id: text("id").primaryKey(),
+  videoId: text("video_id").notNull().references(() => videos.id, { onDelete: "cascade" }),
+  resId: text("res_id").notNull().references(() => resources.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  name: text("name").notNull(),
+  description: text("description").notNull().default(""),
+  createdAt: integer("created_at").notNull(),
 });
 /** 历史片段: every successful generation of a segment, newest last. */
 export const segmentTakes = sqliteTable("segment_takes", {

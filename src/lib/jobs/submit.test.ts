@@ -116,6 +116,33 @@ describe("submitSegment — review fixes", () => {
   });
 });
 
+describe("submitSegment — 全局主体 (design v15)", () => {
+  it("puts ticked subjects first as Picture 1…k and shifts the segment's @n after them", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "阿离.png"), b = image(p.id, "黑伞.png"), street = image(p.id, "街口.png");
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const j1 = repo.createSubject({ videoId: v.id, resId: a.id, name: "阿离" });
+    const j2 = repo.createSubject({ videoId: v.id, resId: b.id, name: "黑伞" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { subj: [j2.id, j1.id, "sj_gone"], refs: [street.id], prompt: "阿离撑着黑伞站在 @1 的车流旁" });
+    const job = await submitSegment(s.id);
+    expect(job.remoteInputs).toEqual([`h3v_${job.id}_subj0.png`, `h3v_${job.id}_subj1.png`, `h3v_${job.id}_ref0.png`]);
+    const wf = fake.queued[0].workflow;
+    expect(wf.ri0.inputs.image).toBe(`h3v_${job.id}_subj0.png`);
+    expect(wf.ri2.inputs.image).toBe(`h3v_${job.id}_ref0.png`);
+    expect(String(wf.condition.inputs.prompt)).toContain("阿离撑着黑伞站在 <Picture 3> 的车流旁");
+  });
+  it("a 引用 segment can run on subjects alone", async () => {
+    const p = repo.createPack();
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const j = repo.createSubject({ videoId: v.id, resId: image(p.id, "阿离.png").id, name: "阿离" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { subj: [j.id], prompt: "阿离回头" });
+    const job = await submitSegment(s.id);
+    expect(job.remoteInputs).toEqual([`h3v_${job.id}_subj0.png`]);
+  });
+});
+
 describe("submitImages — 自定义宽 × 高 (design v13)", () => {
   it("generates at the exact width × height, snapped to 32", async () => {
     const p = repo.createPack();
