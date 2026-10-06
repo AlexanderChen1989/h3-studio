@@ -16,9 +16,13 @@ const Patch = z.object({
   faceFix: z.boolean().optional(),
   motion: z.boolean().optional(),
   subj: z.array(z.string()).max(6).optional(),
+  /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
+  rewriteText: z.string().max(24000).optional(),
+  rewriteUse: z.enum(["orig", "rw"]).optional(),
 });
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
-  return json({ segment: patchSegment((await ctx.params).id, await readJson(req, Patch)) });
+  const { rewriteText, rewriteUse, ...patch } = await readJson(req, Patch);
+  return json({ segment: patchSegment((await ctx.params).id, patch, { rewriteText, rewriteUse }) });
 });
 export const DELETE = route(async (_req: Request, ctx: Ctx) => {
   await removeSegment((await ctx.params).id);

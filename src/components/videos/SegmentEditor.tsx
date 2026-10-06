@@ -12,7 +12,7 @@ import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
 import { picOrder, promptTokens, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
 import { cantGenerate } from "./pick";
-import { RewriteBlock } from "./RewriteBlock";
+import { RewriteBusy, RewriteDialog, RewriteNotes, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
 
 const PROMPT_LABEL: Record<SegmentMode, string> = { text: "提示词", frames: "运动 / 镜头描述", ref: "提示词" };
@@ -26,6 +26,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const models = state.settings.models.map((m) => m.name);
   const [rwModel, setRwModel] = useState(state.settings.rwModel || models[0] || "");
   const [busy, setBusy] = useState(false);
+  const [rwOpen, setRwOpen] = useState(false);
+  const [tab, setTab] = useState<"orig" | "rw">("orig");
   const [submitting, setSubmitting] = useState(false);
   const [custom, setCustom] = useState(!DURS.includes(seg.durationSec));
   const [durDraft, setDurDraft] = useState(String(seg.durationSec));
@@ -48,11 +50,20 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const tokens = promptTokens(seg, state.subjects);
-  const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
-  const patchRun = (p: Partial<Segment>) => run(api.patch(`/api/segments/${seg.id}`, p));
+  const patch = (p: Partial<Segment> & RewriteEdit) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
+  // 改写 / 复制改写指令 read the saved prompt, and their click blurs the prompt box first: wait for that save.
+  const promptSave = useRef<Promise<unknown>>(Promise.resolve());
+  const commitPrompt = (prompt: string) => {
+    const p = patch({ prompt });
+    promptSave.current = p.catch(() => undefined);
+    return p;
+  };
+  const patchRun = (p: Partial<Segment> & RewriteEdit) => run(api.patch(`/api/segments/${seg.id}`, p));
   const rewriteOn = featureOn(state.settings, "rewrite");
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
+  // 原始 / 改写 tabs (design v21) appear once there is a rewrite (or one is running).
+  const rwTab = rewriteOn && (rw || busy) ? tab : "orig";
   const wfName = segmentWorkflowName(state.settings, seg.mode, seg.model);
   const generate = async () => {
     if (submitting) return;
@@ -62,11 +73,15 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   };
   const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
   const rewrite = async () => {
-    if (!seg.prompt.trim()) return toast("请先填写原始提示词");
-    if (!rwModel) return toast("请先在「全局设置 → 模型管理」中添加改写模型");
+    if (!rwModel) {
+      toast("请先在「全局设置 → 模型管理」中添加改写模型");
+      return false;
+    }
     setBusy(true);
-    await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel }), "改写完成");
+    await promptSave.current;
+    const out = await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel }), "改写完成");
     setBusy(false);
+    return !!out;
   };
   const remove = async () => {
     if (!confirm(`删除片段「${seg.name}」？${seg.status === "running" ? "正在进行的生成会被终止。" : ""}`)) return;
@@ -180,22 +195,42 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
 
           <div className="field">
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 5 }}>
-              <label style={{ margin: 0, flex: "1 1 auto", minWidth: 0, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
-                原始{PROMPT_LABEL[seg.mode]}{rw && !useRw && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 6px" }}>生成使用</span>}
-              </label>
-              {rewriteOn && seg.mode === "ref" && on.length > 0 && (
-                <span title="AI 改写时这些主体以 subject_definitions 传入" style={{ fontSize: 11, color: "var(--color-accent-700)", display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><Icon name="user" size={14} />传入 {on.length} 个主体</span>
+              <label style={{ margin: 0, display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>{PROMPT_LABEL[seg.mode]}</label>
+              {rewriteOn && (rw || busy) && (
+                <Seg small value={rwTab} onChange={setTab} optStyle={{ padding: "2px 9px", gap: 5 }} options={(["orig", "rw"] as const).map((v) => ({
+                  value: v,
+                  label: <>{v === "orig" ? "原始" : "改写"}{(v === "rw") === useRw && <span title="生成使用此提示词" style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--color-accent)" }} />}</>,
+                }))} />
               )}
-              {rewriteOn && <><select className="input" value={rwModel} onChange={(e) => setRwModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 28, padding: "2px 8px", fontSize: 12 }}>
-                {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}
-              </select>
-              <button className="btn btn-secondary" onClick={rewrite} disabled={busy || !models.length} title={models.length ? "" : "在全局设置 → 模型管理中添加改写模型"} style={{ fontSize: 12, padding: "4px 10px", minHeight: 28 }}>
-                <Icon name="sparkle" size={13} />{busy ? "改写中…" : rw ? "重新改写" : "AI 改写"}
-              </button></>}
+              <span style={{ flex: 1 }} />
+              {rwTab === "rw" && (<>
+                {!busy && !!rw?.warnings.length && <RewriteNotes notes={rw.warnings} />}
+                <button className="btn btn-ghost" onClick={() => void patch({ rewrite: null })} disabled={busy} style={{ fontSize: 12, padding: "2px 6px" }}>清除</button>
+              </>)}
+              {rewriteOn && (
+                <button className="btn btn-secondary" onClick={() => setRwOpen(true)} style={{ fontSize: 12, padding: "4px 10px", minHeight: 28 }}>
+                  <Icon name="sparkle" size={13} />AI 改写
+                </button>
+              )}
             </div>
-            <EditableText key={seg.id} multiline value={seg.prompt} onCommit={(prompt) => patch({ prompt })} delayMs={700} placeholder={PROMPT_PH[seg.mode]} className="input"
-              insertRef={insertPrompt} style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
-            {tokens.length > 0 && (
+            {rwTab === "orig" ? (
+              <EditableText key={seg.id} multiline value={seg.prompt} onCommit={commitPrompt} delayMs={700} placeholder={PROMPT_PH[seg.mode]} className="input"
+                insertRef={insertPrompt} style={{ minHeight: 110, width: "100%" }} />
+            ) : (
+              <div style={{ position: "relative" }}>
+                <EditableText key={seg.id} multiline value={rw?.text ?? ""} onCommit={(t) => patch({ rewriteText: t })} placeholder="改写结果" className="input"
+                  style={{ minHeight: 110, width: "100%", background: "var(--color-accent-100)" }} />
+                {busy && <RewriteBusy model={rwModel} />}
+              </div>
+            )}
+            {rewriteOn && (rw || busy) && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+                <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>生成使用</span>
+                <Seg small value={useRw ? "rw" : "orig"} onChange={(use) => rw && void patchRun({ rewriteUse: use })} optStyle={{ padding: "2px 9px" }}
+                  options={[{ value: "orig", label: "原始提示词" }, { value: "rw", label: "改写提示词", disabled: !rw }]} />
+              </div>
+            )}
+            {rwTab === "orig" && tokens.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 6 }}>
                 <span style={{ fontSize: 11, color: "var(--color-neutral-600)", marginRight: 2 }}>点击插入</span>
                 {tokens.map((t) => (
@@ -208,7 +243,11 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </div>
             )}
           </div>
-          {rewriteOn && (rw || busy) && <RewriteBlock seg={seg} busy={busy} model={rwModel} patch={patch} />}
+          {rwOpen && (
+            <RewriteDialog seg={seg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} subjN={seg.mode === "ref" ? on.length : 0}
+              models={models} model={rwModel} setModel={setRwModel} busy={busy} onRun={rewrite} commitPrompt={commitPrompt} promptSaved={() => promptSave.current}
+              patch={patch} onAdopted={() => { setRwOpen(false); setTab("rw"); }} onClose={() => setRwOpen(false)} />
+          )}
 
           <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "flex-end" }}>
             <div className="field" style={{ flex: "none" }}><label>时长（5–15 秒）</label>

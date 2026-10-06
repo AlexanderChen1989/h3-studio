@@ -128,10 +128,25 @@ export function addSubject(videoId: string, resId: string): Subject {
   return repo.createSubject({ videoId, resId, name: subjectNameFrom(r.name), description: r.description });
 }
 
+type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw" };
+
 /** Segment edits with the 全局主体 rules: ticked subjects belong to the video, and subjects + refs stay within 6. */
-export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "videoId">>): Segment {
+export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "videoId">>, opts: RewriteEdit = {}): Segment {
   const seg = repo.getSegment(id);
   if (!seg) throw new UserError("片段不存在", 404);
+  if (opts.rewriteText !== undefined || opts.rewriteUse) {
+    let rw = patch.rewrite === undefined ? seg.rewrite : patch.rewrite;
+    // A result pasted from any LLM (复制改写指令) becomes the rewrite when there is none yet.
+    if (opts.rewriteText !== undefined) {
+      if (rw) rw = { ...rw, text: opts.rewriteText };
+      else if (opts.rewriteText.trim()) rw = { text: opts.rewriteText, model: "手动", meta: "手动粘贴", warnings: [], use: "orig" };
+    }
+    if (opts.rewriteUse) {
+      if (!rw) throw new UserError("还没有改写结果");
+      rw = { ...rw, use: opts.rewriteUse };
+    }
+    if (rw !== seg.rewrite) patch = { ...patch, rewrite: rw };
+  }
   if (patch.subj || patch.refs) {
     const own = new Set(repo.listSubjectsForVideo(seg.videoId).map((s) => s.id));
     if (patch.subj?.some((x) => !own.has(x))) throw new UserError("主体不属于这个视频");

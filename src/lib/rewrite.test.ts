@@ -3,7 +3,7 @@ import { useTempDataDir } from "@/test/env";
 import { makeImage } from "@/test/media-fixtures";
 import { dataPath } from "./files";
 import * as repo from "./repo";
-import { rewriteSegment } from "./rewrite";
+import { rewriteInstruction, rewriteSegment } from "./rewrite";
 
 useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
@@ -197,5 +197,29 @@ describe("rewriteSegment — describe pictures once, then rewrite from text", ()
     expect(f).toHaveBeenCalledTimes(2);
     expect(repo.getResource(rabbit.id)!.description).toBe("");
     expect(out.rewrite!.warnings[0]).toBe("生成_02.png 自动识图失败（DeepSeek-V3 识图失败：改写模型返回 400：image input is not supported），只按文件名改写；可手动补充描述或换用支持识图的模型。");
+  });
+});
+
+describe("复制改写指令 (design v21)", () => {
+  it("builds a self-contained plain-text instruction for any LLM, without calling a model", async () => {
+    const f = vi.fn();
+    vi.stubGlobal("fetch", f);
+    const s = setup("ref");
+    repo.saveSettings({ ...repo.getSettings(), models: [], rwModel: "" }); // works without any configured model
+    const pack = repo.createPack();
+    const rabbit = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒拟人兔子" });
+    const street = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "街口.png", status: "ready", file: "files/uploads/s.png" });
+    const j = repo.createSubject({ videoId: s.videoId, resId: rabbit.id, name: "兔子", description: "灰色毛绒拟人兔子" });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "@1 站在 @2 旁" });
+    const text = await rewriteInstruction(s.id);
+    expect(f).not.toHaveBeenCalled();
+    expect(text).toContain("你是 MiniMax H3 视频提示词编辑");
+    expect(text).toContain("<Subject N> is the");
+    expect(text).not.toContain("只返回 JSON");
+    expect(text).toContain("subject_definitions, summary, retention_analysis, detailed_description, overall_soundscape, non_diegetic_music");
+    expect(text).toContain("不要输出 JSON");
+    expect(text).toContain('"prompt": "<Subject 1> 站在 <Picture 2> 旁"');
+    expect(text).toContain("<Picture 2>（街口.png）");
+    expect(repo.getResource(street.id)!.description).toBe(""); // nothing is described or saved
   });
 });

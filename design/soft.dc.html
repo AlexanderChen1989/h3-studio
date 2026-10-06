@@ -504,15 +504,53 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
 
                 <div class="field">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
-                    <label style="margin:0;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px;white-space:nowrap">原始{{ promptLabel }}<sc-if value="{{ rw.usingOrig }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">生成使用</span></sc-if></label>
+                    <label style="margin:0;display:flex;align-items:center;gap:6px;white-space:nowrap">{{ promptLabel }}</label>
+                    <sc-if value="{{ rw.show }}">
+                      <div class="seg" style="padding:2px">
+                        <sc-for list="{{ rw.tabs }}" as="o" hint-placeholder-count="2"><label class="seg-opt" style="padding:2px 9px;font-size:12px;gap:5px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}<sc-if value="{{ o.used }}"><span title="生成使用此提示词" style="width:6px;height:6px;border-radius:50%;background:var(--color-accent)"></span></sc-if></label></sc-for>
+                      </div>
+                    </sc-if>
+                    <span style="flex:1"></span>
+                    <sc-if value="{{ rw.tabRw }}">
+                      <sc-if value="{{ rw.hasNotes }}">
+                        <div onMouseEnter="{{ rw.tipOn }}" onMouseLeave="{{ rw.tipOff }}" style="position:relative;display:flex">
+                          <span style="display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:600;cursor:default;color:var(--color-accent-700);background:var(--color-accent-100)">{{ rw.warnIc }}{{ rw.notesN }}</span>
+                          <sc-if value="{{ rw.tipOpen }}">
+                            <div style="position:fixed;left:{{ rw.tipLeft }};top:{{ rw.tipTop }};padding-top:6px;z-index:200;width:{{ rw.tipW }}">
+                              <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-bg);box-shadow:var(--shadow-lg);max-height:280px;overflow-y:auto">
+                                <span style="font-size:12px;font-weight:700">改写提示 · {{ rw.notesN }} 条</span>
+                                <sc-for list="{{ rw.notes }}" as="n" hint-placeholder-count="3">
+                                  <div style="display:flex;gap:6px;font-size:12px;line-height:1.5;color:var(--color-neutral-700)"><span style="flex:none;margin-top:2px;color:var(--color-accent-700)">{{ rw.warnIc }}</span><span style="text-wrap:pretty">{{ n }}</span></div>
+                                </sc-for>
+                              </div>
+                            </div>
+                          </sc-if>
+                        </div>
+                      </sc-if>
+                      <button class="btn btn-ghost" onClick="{{ rw.clear }}" disabled="{{ rw.busy }}" style="font-size:12px;padding:2px 6px">清除</button>
+                    </sc-if>
                     <sc-if value="{{ featRewrite }}" hint-placeholder-val="{{ true }}">
-                    <sc-if value="{{ rwSubjOn }}"><span title="AI 改写时这些主体以 subject_definitions 传入" style="font-size:11px;color:var(--color-accent-700);display:flex;align-items:center;gap:4px;white-space:nowrap">{{ icons.userSm }}传入 {{ rwSubjN }} 个主体</span></sc-if>
-                    <select class="input" value="{{ rw.model }}" onChange="{{ rw.onModel }}" title="改写模型" style="width:auto;min-height:28px;padding:2px 8px;font-size:12px"><sc-for list="{{ rw.models }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select>
-                    <button class="btn btn-secondary" onClick="{{ rw.run }}" disabled="{{ rw.busy }}" style="font-size:12px;padding:4px 10px;min-height:28px">{{ icons.sparkleSm }}{{ rw.runLabel }}</button>
+                    <button class="btn btn-secondary" onClick="{{ rw.open }}" style="font-size:12px;padding:4px 10px;min-height:28px">{{ icons.sparkleSm }}<span>AI 改写</span></button>
                     </sc-if>
                   </div>
-                  <textarea class="input" ref="{{ promptRef }}" value="{{ cur.prompt }}" onChange="{{ onPrompt }}" placeholder="{{ promptPh }}" style="min-height:96px;border-color:{{ rw.origBorder }}"></textarea>
-                  <sc-if value="{{ hasTokens }}">
+                  <sc-if value="{{ rw.tabOrig }}" hint-placeholder-val="{{ true }}">
+                  <textarea class="input" ref="{{ promptRef }}" value="{{ cur.prompt }}" onChange="{{ onPrompt }}" placeholder="{{ promptPh }}" style="min-height:110px"></textarea>
+                  </sc-if>
+                  <sc-if value="{{ rw.tabRw }}">
+                    <div style="position:relative">
+                      <textarea class="input" value="{{ rw.text }}" onChange="{{ rw.onText }}" placeholder="改写结果" style="min-height:110px;width:100%;background:var(--color-accent-100)"></textarea>
+                      <sc-if value="{{ rw.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 80%,transparent);font-size:12px;color:var(--color-accent-700)">{{ rw.spinner }}{{ rw.model }} 改写中…</div></sc-if>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ rw.show }}">
+                    <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+                      <span style="font-size:12px;color:var(--color-neutral-700)">生成使用</span>
+                      <div class="seg" style="padding:2px">
+                        <sc-for list="{{ rw.useOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt" style="padding:2px 9px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ hasTokensOrig }}">
                     <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px">
                       <span style="font-size:11px;color:var(--color-neutral-600);margin-right:2px">点击插入</span>
                       <sc-for list="{{ promptTokens }}" as="t" hint-placeholder-count="3">
@@ -521,15 +559,14 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                     </div>
                   </sc-if>
                 </div>
-                <sc-if value="{{ rw.show }}">
+                <sc-if value="{{ rw.never }}">
                   <div class="field">
                     <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">
-                      <label style="margin:0;flex:1;display:flex;align-items:center;gap:6px">{{ icons.sparkleSm }}AI 改写<span style="font-size:11px;color:var(--color-neutral-600)">{{ rw.meta }}</span><sc-if value="{{ rw.usingRw }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">生成使用</span></sc-if></label>
                       <sc-if value="{{ rw.hasNotes }}">
                         <div onMouseEnter="{{ rw.tipOn }}" onMouseLeave="{{ rw.tipOff }}" style="position:relative;display:flex">
                           <span title="" style="display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:600;cursor:default;color:var(--color-accent-700);background:var(--color-accent-100)">{{ rw.warnIc }}{{ rw.notesN }}</span>
                           <sc-if value="{{ rw.tipOpen }}">
-                            <div style="position:absolute;right:0;top:100%;padding-top:6px;z-index:30;width:min(360px,80vw)">
+                            <div style="position:fixed;left:{{ rw.tipLeft }};top:{{ rw.tipTop }};padding-top:6px;z-index:200;width:{{ rw.tipW }}">
                               <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-bg);box-shadow:var(--shadow-lg);max-height:280px;overflow-y:auto">
                                 <span style="font-size:12px;font-weight:700">改写提示 · {{ rw.notesN }} 条</span>
                                 <sc-for list="{{ rw.notes }}" as="n" hint-placeholder-count="3">
@@ -1107,6 +1144,43 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     </div>
   </sc-if>
 
+  <sc-if value="{{ rw.mOpen }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(1080px,100%);background:var(--color-bg);max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:var(--space-4)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span class="dialog-title" style="flex:1;min-width:200px">AI 改写提示词 · {{ cur.name }}</span>
+          <sc-if value="{{ rwSubjOn }}"><span style="font-size:12px;color:var(--color-accent-700);display:flex;align-items:center;gap:4px;white-space:nowrap">{{ icons.userSm }}含 {{ rwSubjN }} 个主体定义</span></sc-if>
+          <button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--space-4)">
+          <div class="field" style="margin:0">
+            <label>原始{{ promptLabel }}</label>
+            <textarea class="input" value="{{ cur.prompt }}" onChange="{{ onPrompt }}" placeholder="{{ promptPh }}" style="min-height:340px;font-size:13px;line-height:1.55"></textarea>
+          </div>
+          <div class="field" style="margin:0">
+            <div style="display:flex;align-items:center;gap:6px">
+              <label style="margin:0;flex:1">改写结果 <span style="font-weight:400;font-size:11px;color:var(--color-neutral-600)">{{ rw.meta }}</span></label>
+              <sc-if value="{{ rw.hasNotes }}"><span title="{{ rw.notesTip }}" style="display:flex;align-items:center;gap:4px;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:600;cursor:default;color:var(--color-accent-700);background:var(--color-accent-100)">{{ rw.warnIc }}{{ rw.notesN }}</span></sc-if>
+            </div>
+            <div style="position:relative">
+              <textarea class="input" value="{{ rw.text }}" onChange="{{ rw.onText }}" placeholder="点击下方「改写」用所选模型生成；或「复制改写指令」到任意大模型，把结果粘贴到这里" style="min-height:340px;width:100%;font-size:13px;line-height:1.55;background:var(--color-accent-100)"></textarea>
+              <sc-if value="{{ rw.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 80%,transparent);font-size:13px;color:var(--color-accent-700)">{{ rw.spinner }}{{ rw.model }} 改写中…</div></sc-if>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <select class="input" value="{{ rw.model }}" onChange="{{ rw.onModel }}" title="改写模型" style="width:auto;min-height:34px;padding:4px 10px;font-size:13px"><sc-for list="{{ rw.models }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select>
+          <button class="btn btn-secondary" onClick="{{ rw.run }}" disabled="{{ rw.busy }}">{{ icons.sparkleSm }}{{ rw.runLabel }}</button>
+          <button class="btn btn-ghost" onClick="{{ rw.copyMeta }}" title="复制完整改写指令（规则 + 主体定义 + 原始提示词），可粘贴到任意大模型使用">{{ icons.copySm }}复制改写指令</button>
+          <span style="flex:1"></span>
+          <button class="btn btn-ghost" onClick="{{ closeModal }}">取消</button>
+          <button class="btn btn-primary blueprint" onClick="{{ rw.adopt }}" disabled="{{ rw.noText }}">采用改写结果<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
   <sc-if value="{{ mSubj }}">
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(760px,100%);background:var(--color-bg);max-height:92vh;overflow:auto">
@@ -1289,7 +1363,7 @@ trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-
 eye:['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z','c:12,12,3'],
 text:['M4 7V4h16v3','M9 20h6','M12 4v16'],frames:['r:2,6,8,12','r:14,6,8,12','M10 12h4'],ref:['r:3,3,7,7','r:14,3,7,7','r:3,14,7,7','r:14,14,7,7'],
 loader:['M21 12a9 9 0 1 1-6.2-8.6'],info:['c:12,12,10','M12 16v-4','M12 8h.01'],up:['m18 15-6-6-6 6'],down:['m6 9 6 6 6-6'],arrow:['M5 12h14','m12 5 7 7-7 7'],
-user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],warn:['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
+copy:['r:8,8,14,14','M4 16V4a2 2 0 0 1 2-2h10'],user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],warn:['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
 function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
 function spin(s){return React.createElement('span',{style:{display:'inline-flex',animation:'spin 1s linear infinite'}},ic('loader',s||18));}
 const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'}};
@@ -1426,7 +1500,8 @@ class Component extends DCLogic {
       setTimeout(()=>{const n=this._promptEl;if(n){n.focus();n.setSelectionRange(caret,caret);}},0);};
     const tokens=isRef?[...on.map((id,i)=>{const r=this.res((L.find(x=>x.id===id)||{}).resId)||{};return {t:'@'+(i+1),label:'',subj:true,bg:'var(--color-accent)',fg:'#fff',insert:ins('@'+(i+1))};}),
       ...refs.map((id,i)=>({t:'@'+(on.length+i+1),label:'',subj:false,bg:'var(--color-neutral-200)',fg:'var(--color-text)',insert:ins('@'+(on.length+i+1))}))]:[];
-    return {promptRef:this._promptRef||(this._promptRef=el=>{this._promptEl=el;}),promptTokens:tokens,hasTokens:tokens.length>0,subjCount:L.length,hasSubjects:L.length>0,noSubjects:!L.length,segSubjects,picOrder,picOrderShow:isRef&&on.length>0,refTotal:on.length+refs.length,
+    const tabOrig=!(this.state.promptTab==='rw'&&g&&(g.rw||g.rwBusy));
+    return {hasTokensOrig:tokens.length>0&&tabOrig,promptRef:this._promptRef||(this._promptRef=el=>{this._promptEl=el;}),promptTokens:tokens,hasTokens:tokens.length>0,subjCount:L.length,hasSubjects:L.length>0,noSubjects:!L.length,segSubjects,picOrder,picOrderShow:isRef&&on.length>0,refTotal:on.length+refs.length,
       rwSubjOn:isRef&&on.length>0,rwSubjN:on.length,mSubj:this.state.modal==='subj',openSubj:()=>this.setState({modal:'subj'}),subjRows,subjPool};
   }
   mockDesc(hint,r){hint=(hint||'').trim();const fromImg=r.prompt?r.prompt.split(',').map(x=>x.trim()).slice(0,4).join('，'):'整体轮廓与比例、主色与材质、标志性特征';
@@ -1447,6 +1522,22 @@ class Component extends DCLogic {
     n.push('没有提供场景与背景信息，正文未描述环境细节，以免虚构场景；如需指定场景请补充。');
     n.push('无台词、无参考音频，声音全部为原生生成。');
     return n;}
+  rwMeta(g,src,STYLE){
+    const v=this.video();const on=g.mode==='ref'?this.subjOn(g):[];const L=v.subjects||[];const refs=g.mode==='ref'?(g.refs||[]):[];const k=on.length;
+    const pics=[...on.map((id,i)=>{const sj=L.find(x=>x.id===id)||{};const d=this.subjDesc(sj);return '<Picture '+(i+1)+'> = @'+(i+1)+' → <Subject '+(i+1)+'>（全局主体，仅提供身份）'+(d?'：'+d:'：无文字描述，请直接从图片读取身份');}),
+      ...refs.map((id,i)=>'<Picture '+(k+i+1)+'> = @'+(k+i+1)+'（本片段参考素材：'+(TYPES[(this.res(id)||{}).type]||{label:'素材'}).label+'）')];
+    return ['你是视频生成提示词改写助手。请把用户的原始描述改写为结构化英文提示词，严格按以下分段输出，不要输出其它内容：',
+      'subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music',
+      '规则：',
+      '- 原文中的 @N 指代对应 <Picture N>；全局主体统一写成 <Subject N>，并在 subject_definitions 中说明其身份保留要点。',
+      '- 主体图片只提供身份，不作为第 0 秒首帧。',
+      '- 保持原文的动作顺序、角色数量与物体数量；原文未提供的场景信息不要虚构。',
+      '- detailed_description 以 [Shot 1] 开头，写明 '+(v.ratio||'16:9')+'、'+g.dur+' 秒的单一连续镜头。',
+      '- 无台词时 overall_soundscape 仅写原生环境音；non_diegetic_music 无则写 N/A。',
+      '风格参考：'+(STYLE[g.mode]||''),
+      '',pics.length?'输入图片：\n'+pics.join('\n'):'输入图片：无',
+      '','原始描述：',src].join('\n');
+  }
   rwText(g,src,STYLE){
     const base=src.replace(/[。.]?$/,'。')+STYLE[g.mode];const v=this.video();const on=this.subjOn(g);if(g.mode!=='ref'||!on.length)return base;
     const L=v.subjects||[],k=on.length,refs=g.refs||[],P=n=>'<Picture '+n+'>',S=on.map(id=>L.find(x=>x.id===id));
@@ -1729,7 +1820,7 @@ class Component extends DCLogic {
     const linkRows=s.packs.map(x=>{const on=vd.packs.includes(x.id);return {name:x.name,counts:counts(x.res),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,toggle:()=>this.patchVideo(v=>({packs:on?v.packs.filter(y=>y!==x.id):[...v.packs,x.id]}))};});
     const close=()=>this.setState({modal:null,playing:null,imgSizeOpen:false});
     return {
-      icons:{userSm:ic('user',14),checkSm:ic('check',11),swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
+      icons:{copySm:ic('copy',14),userSm:ic('user',14),checkSm:ic('check',11),swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
       spinnerLg:spin(26),nav,queueCount,...(()=>{const T=this.tasks();const curKey=g?'s:'+vd.id+':'+g.id:'';const qi=T.findIndex(t=>t.key===curKey);
         return {featQueue:this.feat('queue'),featRewrite:this.feat('rewrite'),featWfHint:this.feat('wfHint'),featComfyStatus:this.feat('comfyStatus'),wfCurName:g?MODES[g.mode].wf+' · '+this.wf('vid_'+g.mode):'',
           runModeLabel:this.runMode()==='prod'?'PROD':'DEV',runModeBg:this.runMode()==='prod'?'var(--color-neutral-100)':'var(--color-accent-100)',runModeColor:this.runMode()==='prod'?'var(--color-neutral-800)':'var(--color-accent-800)',
@@ -1756,9 +1847,18 @@ class Component extends DCLogic {
         const STYLE={text:'镜头：缓慢推轨，35mm 电影镜头，浅景深；光线：冷色霓虹与湿润路面反光，体积雾；氛围：紧张、克制；主体动作连贯自然，画面稳定，24fps 电影质感。',frames:'运动：从首帧平滑过渡到尾帧，镜头匀速前推并轻微下摇；保持主体与场景一致，避免形变与闪烁；节奏由慢到快，结尾定格在尾帧构图。',ref:'保持 @1 的人物外观与服装一致，场景与运动节奏参考 @2；镜头：中景跟拍，轻微手持感；光线与色调统一，人物动作自然，口型与音频同步。'};
         const run=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const sid=g.id;this.patchSeg(()=>({rwBusy:true}));
           setTimeout(()=>{const txt=this.rwText(g,src,STYLE);this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwNotes:this.rwNotes(g),rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
-        return {models:RW,model,onModel:e=>this.setState({rwModel:e.target.value}),run,busy,runLabel:busy?'改写中…':has?'重新改写':'AI 改写',show:(has||busy)&&this.feat('rewrite'),text:g?g.rw||'':'',
+        const copyMeta=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const t=this.rwMeta(g,src,STYLE);
+          (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>this.toast('改写指令已复制，可粘贴到任意大模型'),()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');this.toast('改写指令已复制');}catch(e){this.toast('复制失败');}ta.remove();});};
+        const tab=has||busy?(s.promptTab||'orig'):'orig';
+        return {never:false,tabOrig:tab==='orig',tabRw:tab==='rw',
+          tabs:[{label:'原始',checked:tab==='orig',used:!useRw,on:()=>this.setState({promptTab:'orig'})},{label:'改写',checked:tab==='rw',used:useRw,on:()=>this.setState({promptTab:'rw'})}],
+          mOpen:s.modal==='rw'&&!!g,open:()=>this.setState({modal:'rw'}),copyMeta,noText:!has||busy,
+          adopt:()=>{this.patchSeg(()=>({useRw:true}));this.setState({modal:null,promptTab:'rw'});this.toast('生成将使用改写提示词');},
+          notesTip:((g&&g.rwNotes)||[]).join('\n'),
+          models:RW,model,onModel:e=>this.setState({rwModel:e.target.value}),run,busy,runLabel:busy?'改写中…':has?'重新改写':'改写',show:(has||busy)&&this.feat('rewrite'),text:g?g.rw||'':'',
           meta:has?'· '+(g.rwBy||model):'',notes:(g&&!busy&&g.rwNotes)||[],hasNotes:!!(g&&!busy&&g.rwNotes&&g.rwNotes.length),notesN:((g&&g.rwNotes)||[]).length,
-          tipOpen:!!s.rwTip,tipOn:()=>this.setState({rwTip:true}),tipOff:()=>this.setState({rwTip:false}),warnIc:ic('warn',14),spinner:spin(14),usingOrig:!useRw,usingRw:useRw,
+          tipOpen:!!s.rwTip,tipOn:e=>{const b=e.currentTarget.getBoundingClientRect();const w=Math.min(360,window.innerWidth*0.8);const left=Math.max(8,Math.min(b.right-w,window.innerWidth-w-8));this.setState({rwTip:{top:b.bottom,left,w}});},
+          tipTop:(s.rwTip&&s.rwTip.top||0)+'px',tipLeft:(s.rwTip&&s.rwTip.left||0)+'px',tipW:(s.rwTip&&s.rwTip.w||360)+'px',tipOff:()=>this.setState({rwTip:false}),warnIc:ic('warn',14),spinner:spin(14),usingOrig:!useRw,usingRw:useRw,
           origBorder:!useRw&&has?'var(--color-accent)':'var(--color-divider)',rwBorder:useRw?'var(--color-accent)':'var(--color-divider)',
           onText:e=>this.patchSeg(()=>({rw:e.target.value})),clear:()=>this.patchSeg(()=>({rw:'',useRw:false})),
           useOpts:[{label:'原始提示词',checked:!useRw,on:()=>this.patchSeg(()=>({useRw:false}))},{label:'改写提示词',checked:useRw,on:()=>has&&this.patchSeg(()=>({useRw:true}))}]};})(),

@@ -77,8 +77,8 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   button `ratio · res` → 视频输出设置 dialog, layout seg A/B/C, 导出拼接). Three layouts exactly as
   the design's `LAYOUTS` table, collapsible 片段 and 资源 panels (rail mode). Resource panel: tabs for
   linked packs + 「其他资源包」, type tabs, pick hint per mode. Segment editor: index, name, status tag,
-  mode seg (文字/首尾帧/引用), first/last slots or ref grid (max 6, `@n` badges), 原始提示词 + rewrite
-  model select + AI 改写, rewrite textarea + 生成使用 (原始/改写), 时长 seg (5/8/10/15s + custom 5–15),
+  mode seg (文字/首尾帧/引用), first/last slots or ref grid (max 6, `@n` badges), 提示词 with 原始/改写 tabs
+  + AI 改写 dialog (design v21) + 生成使用 (原始/改写), 时长 seg (5/8/10/15s + custom 5–15),
   模型 select (3 options), 生成 button + workflow name, 删除片段; preview pane (video player when done,
   queue position / progress / 终止生成 when running, 尚未生成, failure with real error + 重试),
   stale-resolution notice.
@@ -215,6 +215,16 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   fully_preserved - …" with the fixed markers, and a style opening before `[Shot 1]`. `checkReferenceFormat` sends
   wrong definition / retention lines or undefined `<Subject N>` back once; a missing summary prefix is added, and
   "N/A …" music becomes "N/A". AI 识图 descriptions are one comma-separated phrase; colons become commas.
+- **AI 改写 dialog** (design v21): the prompt field shows 原始 / 改写 tabs once a rewrite exists or is running (a dot
+  marks the one generation uses); the 改写 tab edits the rewrite in place and carries 改写提示 + 清除; @N chips show only on
+  原始. 生成使用 sends `PATCH {rewriteUse}`. 「AI 改写」 opens a 1080px dialog: 原始提示词 and 改写结果 side by side, model
+  select, 改写 / 重新改写, 复制改写指令 and 采用改写结果. 复制改写指令 is `GET /api/segments/[id]/rewrite` →
+  `{instruction}`: the same rules and JSON input the model gets (no LLM call, pictures without text listed for the user
+  to attach), asking for plain `字段名:` sections instead of JSON. A result typed or pasted into 改写结果 is saved with
+  `PATCH {rewriteText}`, which creates `{model:"手动", meta:"手动粘贴"}` when there is no rewrite; 采用 sends
+  `{rewriteText, rewriteUse:"rw"}`. Both fields merge onto the stored rewrite, so the box's blur-save and 采用 can land in
+  either order. 改写 / 复制 wait for the prompt box's blur-save first. The 改写提示 popover is position: fixed (placed
+  from the badge's rect) so the editor column and dialog don't clip it.
 - **批量删除** (design v20): the pack page has a 选择 mode (click toggles, checkbox + outline, 已选 n / 全选 / 删除 / 完成,
   counted over the visible filtered resources). 删除 asks 「删除 n 个资源？」 with how many segments use them
   (`batchDeleteNote`, including ticked subjects) and calls `POST /api/resources/delete {ids}` → `removeResources`,
@@ -227,7 +237,7 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   rewrote older prompts (`#n` → `@n`, old `@n` → `@n+k`). 点击插入 chips show just `@N` and insert at the cursor
   (EditableText `insertRef`); tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
   description. The segment preview is a fixed 16:9 stage (video letterboxed).
-- **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the AI 改写 header with a hover / focus
+- **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the 改写 tab header with a hover / focus
   popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
   description (主体 {file} 没有描述，只根据图片保留身份；建议先补充描述。) to the model's own warnings.
 - **图片描述** (design v16): `resources.description`; pack cards show it (or 「AI 自动加描述」), the preview edits it.

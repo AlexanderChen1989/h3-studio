@@ -16,6 +16,7 @@ import * as cancel from "./queue/cancel/route";
 import * as resource from "./resources/[id]/route";
 import * as segment from "./segments/[id]/route";
 import * as segTake from "./segments/[id]/take/route";
+import * as segRewrite from "./segments/[id]/rewrite/route";
 import * as subjectId from "./subjects/[id]/route";
 import * as resourceId from "./resources/[id]/route";
 import * as resourcesDelete from "./resources/delete/route";
@@ -281,5 +282,35 @@ describe("API — 批量删除资源 (design v20)", () => {
     expect(repo.listSubjects()).toEqual([]);
     expect(fs.existsSync(dataPath("files/uploads/a.png"))).toBe(false);
     expect((await call(resourcesDelete.POST, { body: { ids: [] } })).status).toBe(400);
+  });
+});
+
+describe("API — AI 改写 dialog (design v21)", () => {
+  it("switches which prompt generation uses without resending the rewrite, and serves the copy instruction", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "雨夜城市航拍", rewrite: { text: "integrated_multimodal_description:\n[Shot 1] Rainy city.", model: "m", meta: "m", warnings: [], use: "orig" } });
+    const r = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteUse: "rw" } });
+    expect(r.body.segment.rewrite).toMatchObject({ use: "rw", text: "integrated_multimodal_description:\n[Shot 1] Rainy city." });
+    const bare = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: bare.id }, body: { rewriteUse: "rw" } })).body.error).toBe("还没有改写结果");
+    const g = await call(segRewrite.GET, { method: "GET", params: { id: s.id } });
+    expect(g.body.instruction).toContain("integrated_multimodal_description, overall_soundscape, non_diegetic_music");
+    expect(g.body.instruction).toContain('"prompt": "雨夜城市航拍"');
+  });
+
+  it("takes a pasted result from any LLM, and 采用 merges text and use onto the stored rewrite in either order", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    const empty = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "  " } });
+    expect(empty.body.segment.rewrite).toBeNull();
+    const pasted = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "pasted" } });
+    expect(pasted.body.segment.rewrite).toEqual({ text: "pasted", model: "手动", meta: "手动粘贴", warnings: [], use: "orig" });
+    repo.updateSegment(s.id, { rewrite: { text: "ai", model: "m", meta: "m · 3s", warnings: ["w"], use: "orig" } });
+    const adopt = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "edited", rewriteUse: "rw" } });
+    expect(adopt.body.segment.rewrite).toEqual({ text: "edited", model: "m", meta: "m · 3s", warnings: ["w"], use: "rw" });
+    // The box's own blur-save landing after 采用 must not flip use back.
+    const late = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "edited" } });
+    expect(late.body.segment.rewrite.use).toBe("rw");
   });
 });

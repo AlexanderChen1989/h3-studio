@@ -10,6 +10,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
+  get: <T = unknown>(p: string) => send<T>("GET", p),
   post: <T = unknown>(p: string, b?: unknown) => send<T>("POST", p, b ?? {}),
   patch: <T = unknown>(p: string, b: unknown) => send<T>("PATCH", p, b),
   put: <T = unknown>(p: string, b: unknown) => send<T>("PUT", p, b),
