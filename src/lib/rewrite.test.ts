@@ -58,10 +58,10 @@ describe("rewriteSegment — 全局主体 (design v15)", () => {
     repo.updateSubject(j.id, { description: "黑色齐肩短发，深色长风衣" });
     const street = img("街口.png", "雨夜霓虹街口");
     repo.updateResource(street.id, { description: "雨夜霓虹街口，湿润路面" });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "阿离站在 @1 的车流旁" });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "#1 站在 @1 的车流旁" });
     const out = await rewriteSegment(s.id);
     const user = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages[1].content);
-    expect(user.prompt).toBe("阿离站在 <Picture 2> 的车流旁");
+    expect(user.prompt).toBe("<Subject 1> 站在 <Picture 2> 的车流旁");
     expect(user.subjects).toEqual([{ tag: "<Subject 1>", picture: "<Picture 1>", file: "阿离_正面.png", description: "黑色齐肩短发，深色长风衣" }]);
     expect(user.references).toEqual([{ name: "阿离_正面.png", description: "黑色齐肩短发，深色长风衣" }, { name: "街口.png", description: "雨夜霓虹街口，湿润路面" }]);
     expect(user.availableTags.pictures).toEqual(["<Picture 1>", "<Picture 2>"]);

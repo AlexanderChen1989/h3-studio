@@ -15,10 +15,12 @@ type Props = {
   title?: string;
   /** Every keystroke, before the debounced commit (e.g. to send what is typed along with an AI request). */
   onDraft?: (v: string) => void;
+  /** Filled with a function that appends text to what is typed and saves at once (点击插入, design v18). */
+  appendRef?: React.MutableRefObject<((text: string) => void) | null>;
 };
 
 /** Keeps the user's draft while focused / while a save is in flight; commits debounced and on blur. */
-export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyFallback, onDraft, ...rest }: Props) {
+export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyFallback, onDraft, appendRef, ...rest }: Props) {
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -40,6 +42,15 @@ export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyF
     setPending(next);
     Promise.resolve(onCommit(next)).catch(() => setPending(null));
   };
+  if (appendRef) {
+    appendRef.current = (text: string) => {
+      const base = focused ? draft : shown;
+      const next = `${base}${base && !/\s$/.test(base) ? " " : ""}${text} `;
+      setDraft(next);
+      onDraft?.(next);
+      commit(next);
+    };
+  }
   const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const v = e.target.value;
     setDraft(v);

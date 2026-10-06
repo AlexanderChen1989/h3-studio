@@ -150,7 +150,7 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
   let input: VideoRewriteInput;
   try {
     input = VideoRewriteSchema.parse({
-      prompt: seg.mode === "ref" ? h3RefPrompt(seg.prompt, refs.map((r) => r.type), subjects.length) : seg.prompt,
+      prompt: seg.mode === "ref" ? h3RefPrompt(seg.prompt, refs.map((r) => r.type), subjects.length, "subject") : seg.prompt,
       mode: ({ text: "t2v", frames: "keyframes", ref: "reference" } as const)[seg.mode],
       durationSec: seg.durationSec, width: gen.width, height: gen.height,
       quality: seg.model === "standard" ? "normal" : seg.model,

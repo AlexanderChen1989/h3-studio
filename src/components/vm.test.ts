@@ -184,7 +184,7 @@ describe("历史片段 helpers (design v11)", () => {
   });
 });
 
-import { picOrder, segSubjects, subjectDescState, subjectUsage } from "./vm";
+import { picOrder, promptTokens, segSubjects, subjectDescState, subjectUsage } from "./vm";
 import type { Subject } from "@/lib/types";
 
 describe("全局主体 helpers (design v15)", () => {
@@ -197,8 +197,15 @@ describe("全局主体 helpers (design v15)", () => {
   it("shows the generation input order: subjects (by image, design v16) first, then the segment's @n", () => {
     const names: Record<string, string> = { r1: "街口.png", ra: "阿离_正面.png", rb: "黑伞.png" };
     expect(picOrder(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects, (id) => names[id])).toEqual([
-      { pic: "P1", label: "主体 · 黑伞.png", subject: true }, { pic: "P2", label: "主体 · 阿离_正面.png", subject: true }, { pic: "P3", label: "@1 街口.png", subject: false },
+      { pic: "P1", label: "#1 主体 · 黑伞.png", subject: true }, { pic: "P2", label: "#2 主体 · 阿离_正面.png", subject: true }, { pic: "P3", label: "@1 街口.png", subject: false },
     ]);
+  });
+  it("offers 点击插入 tokens: #n for ticked subjects, @n for the segment's references (design v18)", () => {
+    const names: Record<string, string> = { r1: "街口.png", ra: "阿离_正面.png", rb: "黑伞.png" };
+    expect(promptTokens(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects, (id) => names[id])).toEqual([
+      { t: "#1", label: "黑伞", subject: true }, { t: "#2", label: "阿离_正面", subject: true }, { t: "@1", label: "街口", subject: false },
+    ]);
+    expect(promptTokens(seg({ mode: "text", refs: ["r1"] }), subjects, (id) => names[id])).toEqual([]);
   });
   it("tells whether a subject's description still matches its image's (design v16)", () => {
     expect(subjectDescState({ description: "黑色短发" }, { description: "黑色短发" })).toEqual({ custom: false, label: "与资源包描述一致" });

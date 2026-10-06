@@ -7,10 +7,15 @@ export function refTags(kinds: RefKind[]): string[] {
   return kinds.map((k) => `<${LABEL[k]} ${++n[k]}>`);
 }
 
-/** `@n` → the segment ref's tag; `lead` 全局主体 pictures come first, so the segment's own pictures start after them. */
-export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0): string {
+/**
+ * `@n` → the segment ref's tag; `lead` 全局主体 pictures come first, so the segment's own pictures start after them.
+ * `#n` (design v18) → the n-th ticked subject: its picture for generation, or `<Subject n>` for AI 改写.
+ */
+export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects: "picture" | "subject" = "picture"): string {
   const tags = refTags([...Array<RefKind>(lead).fill("image"), ...kinds]).slice(lead);
-  return prompt.replace(/@(\d+)/g, (m, d: string) => tags[Number(d) - 1] ?? m);
+  return prompt
+    .replace(/#(\d+)/g, (m, d: string) => (Number(d) >= 1 && Number(d) <= lead ? (subjects === "subject" ? `<Subject ${Number(d)}>` : `<Picture ${Number(d)}>`) : m))
+    .replace(/@(\d+)/g, (m, d: string) => tags[Number(d) - 1] ?? m);
 }
 
 export function qwenRefPrompt(prompt: string, count: number): string {

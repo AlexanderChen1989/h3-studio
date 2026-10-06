@@ -239,7 +239,7 @@ export function segSubjects(seg: Segment, subjects: Subject[]): Subject[] {
 /** 生成输入顺序: subjects (shown by their image, design v16) take Picture 1…k, then the segment's own references. */
 export function picOrder(seg: Segment, subjects: Subject[], nameOf: (resId: string) => string | undefined): { pic: string; label: string; subject: boolean }[] {
   const list = [
-    ...segSubjects(seg, subjects).map((j) => ({ label: `主体 · ${nameOf(j.resId) ?? ""}`.trim(), subject: true })),
+    ...segSubjects(seg, subjects).map((j, i) => ({ label: `#${i + 1} 主体 · ${nameOf(j.resId) ?? ""}`.trim(), subject: true })),
     ...(seg.mode === "ref" ? seg.refs : []).map((id, i) => ({ label: `@${i + 1} ${nameOf(id) ?? ""}`.trim(), subject: false })),
   ];
   return list.map((x, i) => ({ pic: `P${i + 1}`, ...x }));
@@ -254,4 +254,14 @@ export function subjectUsage(subjectId: string, segs: Segment[]): string {
 export function subjectDescState(subject: { description: string }, res: { description: string } | undefined): { custom: boolean; label: string } {
   const custom = subject.description !== (res?.description ?? "");
   return { custom, label: custom ? "本视频独立描述 · 与资源包不同" : "与资源包描述一致" };
+}
+
+/** 点击插入 (design v18): `#n` for the ticked subjects, `@n` for the segment's own references, labelled by file name. */
+export function promptTokens(seg: Segment, subjects: Subject[], nameOf: (resId: string) => string | undefined): { t: string; label: string; subject: boolean }[] {
+  if (seg.mode !== "ref") return [];
+  const bare = (id: string) => (nameOf(id) ?? "").replace(/\.[^.]+$/, "");
+  return [
+    ...segSubjects(seg, subjects).map((j, i) => ({ t: `#${i + 1}`, label: bare(j.resId), subject: true })),
+    ...seg.refs.map((id, i) => ({ t: `@${i + 1}`, label: bare(id), subject: false })),
+  ];
 }

@@ -200,6 +200,11 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **插入主体 / #n** (design v18): in 引用 mode the prompt refers to the n-th ticked subject as `#n` and to the
+  segment's own references as `@n`. `h3RefPrompt(prompt, kinds, lead, subjects)` maps `#n` (1…lead) to `<Picture n>`
+  for generation and to `<Subject n>` for AI 改写; other `#…` text is left alone. Under the prompt, 点击插入 chips
+  (#n subject / @n reference, by file name) append the token through the prompt box itself (EditableText
+  `appendRef`), so a draft typed just before the click is kept and saved with it.
 - **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the AI 改写 header with a hover / focus
   popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
   description (主体 {file} 没有描述，只根据图片保留身份；建议先补充描述。) to the model's own warnings.

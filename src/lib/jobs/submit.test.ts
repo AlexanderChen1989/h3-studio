@@ -124,13 +124,13 @@ describe("submitSegment — 全局主体 (design v15)", () => {
     const j1 = repo.createSubject({ videoId: v.id, resId: a.id, name: "阿离" });
     const j2 = repo.createSubject({ videoId: v.id, resId: b.id, name: "黑伞" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(s.id, { subj: [j2.id, j1.id, "sj_gone"], refs: [street.id], prompt: "阿离撑着黑伞站在 @1 的车流旁" });
+    repo.updateSegment(s.id, { subj: [j2.id, j1.id, "sj_gone"], refs: [street.id], prompt: "#2 撑着 #1 站在 @1 的车流旁" });
     const job = await submitSegment(s.id);
     expect(job.remoteInputs).toEqual([`h3v_${job.id}_subj0.png`, `h3v_${job.id}_subj1.png`, `h3v_${job.id}_ref0.png`]);
     const wf = fake.queued[0].workflow;
     expect(wf.ri0.inputs.image).toBe(`h3v_${job.id}_subj0.png`);
     expect(wf.ri2.inputs.image).toBe(`h3v_${job.id}_ref0.png`);
-    expect(String(wf.condition.inputs.prompt)).toContain("阿离撑着黑伞站在 <Picture 3> 的车流旁");
+    expect(String(wf.condition.inputs.prompt)).toContain("<Picture 2> 撑着 <Picture 1> 站在 <Picture 3> 的车流旁");
   });
   it("a 引用 segment can run on subjects alone", async () => {
     const p = repo.createPack();

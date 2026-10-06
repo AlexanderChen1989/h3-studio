@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { featureOn, segmentWorkflowName } from "@/lib/run-mode";
 import type { Segment, Video } from "@/lib/types";
@@ -10,7 +10,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
+import { picOrder, promptTokens, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
 import { cantGenerate } from "./pick";
 import { RewriteBlock } from "./RewriteBlock";
 import { SegmentPreview } from "./SegmentPreview";
@@ -36,6 +36,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const subjects = state.subjects.filter((j) => j.videoId === seg.videoId).sort((a, b) => a.position - b.position);
   const on = segSubjects(seg, state.subjects);
   const refTotal = on.length + seg.refs.length;
+  const appendPrompt = useRef<((text: string) => void) | null>(null);
   const toggleSubj = (id: string) => {
     const ids = on.map((j) => j.id);
     if (ids.includes(id)) return void patchRun({ subj: ids.filter((x) => x !== id) });
@@ -44,6 +45,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   };
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
+  const tokens = promptTokens(seg, state.subjects, (id) => res(id)?.name);
   const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
   const patchRun = (p: Partial<Segment>) => run(api.patch(`/api/segments/${seg.id}`, p));
   const rewriteOn = featureOn(state.settings, "rewrite");
@@ -122,7 +124,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <span style={{ color: "var(--color-accent-700)" }}><Icon name="user" size={14} /></span><span style={{ fontSize: 13, fontWeight: 700 }}>全局主体</span>
-                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>跨片段复用 · 勾选后按顺序作为 Picture 1… 插在最前，并作为 Subject 传入 AI 改写</span>
+                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>跨片段复用 · 点选后按顺序编号，提示词里用 #1 #2 指代；片段素材用 @1 @2</span>
                   <button className="btn btn-ghost" onClick={() => open({ kind: "subj", videoId: seg.videoId })} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理</button>
                 </div>
                 {subjects.length > 0 ? (
@@ -134,7 +136,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                         <button key={j.id} onClick={() => toggleSubj(j.id)} title={`${r?.name ?? "资源已删除"}\n${j.description || "（未填写描述）"}`} className="hov-dim"
                           style={{ position: "relative", width: 64, aspectRatio: "1", padding: 0, borderRadius: 7, cursor: "pointer", border: 0, overflow: "hidden", background: "var(--color-neutral-200)", outline: k >= 0 ? "2px solid var(--color-accent)" : "1px solid var(--color-divider)", outlineOffset: 1, opacity: k >= 0 ? 1 : 0.75 }}>
                           {r && <Thumb res={r} size="pick" bare />}
-                          {k >= 0 && <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>P{k + 1}</span>}
+                          {k >= 0 && <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>#{k + 1}</span>}
                         </button>
                       );
                     })}
@@ -189,7 +191,19 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </button></>}
             </div>
             <EditableText key={seg.id} multiline value={seg.prompt} onCommit={(prompt) => patch({ prompt })} delayMs={700} placeholder={PROMPT_PH[seg.mode]} className="input"
-              style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
+              appendRef={appendPrompt} style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
+            {tokens.length > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 6 }}>
+                <span style={{ fontSize: 11, color: "var(--color-neutral-600)", marginRight: 2 }}>点击插入</span>
+                {tokens.map((t) => (
+                  // mousedown would blur the prompt box (saving a stale draft); keep focus and let the box append.
+                  <button key={t.t} className="hov-dim" onMouseDown={(e) => e.preventDefault()} onClick={() => appendPrompt.current?.(t.t)} title={`插入 ${t.t} 到提示词末尾`}
+                    style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", border: 0, borderRadius: 5, font: "inherit", fontSize: 11, cursor: "pointer", background: t.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: t.subject ? "#fff" : "var(--color-text)" }}>
+                    <b>{t.t}</b><span style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           {rewriteOn && (rw || busy) && <RewriteBlock seg={seg} busy={busy} model={rwModel} patch={patch} />}
 

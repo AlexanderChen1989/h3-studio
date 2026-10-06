@@ -13,3 +13,13 @@ describe("prompt tags", () => {
     expect(qwenRefPrompt("@Image 1 风格", 1)).toBe("<image1> 风格");
   });
 });
+
+describe("h3RefPrompt — #n 全局主体 (design v18)", () => {
+  it("maps #n to the n-th ticked subject's picture and shifts the segment's @n after them", () => {
+    expect(h3RefPrompt("#1 撑着 #2 站在 @1 的车流旁，听 @2", ["image", "audio"], 2)).toBe("<Picture 1> 撑着 <Picture 2> 站在 <Picture 3> 的车流旁，听 <Audio 1>");
+  });
+  it("can name subjects as <Subject n> (for AI 改写) and leaves unknown numbers alone", () => {
+    expect(h3RefPrompt("#1 和 #3 以及 #12、颜色 #ff0000", [], 2, "subject")).toBe("<Subject 1> 和 #3 以及 #12、颜色 #ff0000");
+    expect(h3RefPrompt("#1 回头", ["image"], 0)).toBe("#1 回头");
+  });
+});
