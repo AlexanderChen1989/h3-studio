@@ -658,44 +658,40 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     <div class="dialog-backdrop" onClick="{{ closeImgSize }}" style="z-index:55">
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(560px,100%);background:var(--color-bg)">
         <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">比例与分辨率</span><button class="btn btn-ghost btn-icon" onClick="{{ closeImgSize }}">{{ icons.x }}</button></div>
-        <div class="seg" style="align-self:flex-start">
-          <sc-for list="{{ isModeOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
-        </div>
-        <sc-if value="{{ isPreset }}">
-          <div class="field"><label>比例</label>
+        <div class="field"><label>比例</label>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:var(--space-2)">
               <sc-for list="{{ isRatios }}" as="o" hint-placeholder-count="8">
-                <button onClick="{{ o.on }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:8px;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ o.border }};background:{{ o.bg }}">
+                <button onClick="{{ o.on }}" style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 8px;border-radius:8px;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ o.border }};background:{{ o.bg }};opacity:{{ o.op }}">
                   <span style="height:36px;display:flex;align-items:center;justify-content:center"><span style="width:{{ o.w }}px;height:{{ o.h }}px;border-radius:4px;border:1.5px {{ o.bs }} {{ o.line }};background:{{ o.fill }}"></span></span>
                   <span style="font-size:12px;font-weight:600">{{ o.label }}</span>
                 </button>
               </sc-for>
             </div>
           </div>
-          <sc-if value="{{ isNotFollow }}">
-            <div class="field"><label>像素数目</label>
-              <div class="seg"><sc-for list="{{ isMpOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div>
+        <div class="field"><label>尺寸</label>
+          <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)">
+              <sc-for list="{{ isMpOpts }}" as="o" hint-placeholder-count="3">
+                <button onClick="{{ o.on }}" style="padding:8px 4px;border-radius:8px;font:inherit;font-size:13px;font-weight:600;color:inherit;cursor:pointer;border:1px solid {{ o.border }};background:{{ o.bg }}">{{ o.label }}</button>
+              </sc-for>
             </div>
-          </sc-if>
-        </sc-if>
-        <sc-if value="{{ isCustom }}">
-          <div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end">
-            <div class="field"><label>自定义比例（宽 : 高）</label>
-              <div style="display:flex;align-items:center;gap:6px">
-                <input class="input" type="number" min="1" max="99" value="{{ isDraft.cw }}" onChange="{{ onCw }}" style="width:72px;text-align:center">
-                <span style="font-weight:700;color:var(--color-neutral-600)">:</span>
-                <input class="input" type="number" min="1" max="99" value="{{ isDraft.ch }}" onChange="{{ onCh }}" style="width:72px;text-align:center">
-              </div>
-            </div>
-            <div class="field"><label>像素数目（百万像素，如 2 = 2M）</label>
-              <div style="display:flex;align-items:center;gap:6px">
-                <input class="input" type="number" min="0.5" max="4" step="0.1" value="{{ isDraft.cmp }}" onChange="{{ onCmp }}" style="width:96px;text-align:center">
-                <span style="font-size:13px;color:var(--color-neutral-700)">MP</span>
-              </div>
-            </div>
+            <label style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid {{ isCmpRow.border }};background:{{ isCmpRow.bg }}">
+              <input type="radio" checked="{{ isCmpRow.on }}" onChange="{{ isCmpRow.pick }}" style="width:16px;height:16px;accent-color:var(--color-accent)">
+              <span style="font-size:13px;flex:1">自定义像素数目</span>
+              <input class="input" type="number" min="0.5" max="4" step="0.1" value="{{ isDraft.cmp }}" onFocus="{{ isCmpRow.pick }}" onChange="{{ onCmp }}" style="width:84px;min-height:30px;text-align:center">
+              <span style="font-size:13px;color:var(--color-neutral-700);width:22px">MP</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;cursor:pointer;border:1px solid {{ isWhRow.border }};background:{{ isWhRow.bg }}">
+              <input type="radio" checked="{{ isWhRow.on }}" onChange="{{ isWhRow.pick }}" style="width:16px;height:16px;accent-color:var(--color-accent)">
+              <span style="font-size:13px;flex:1">自定义宽 × 高</span>
+              <input class="input" type="number" min="64" max="4096" step="16" value="{{ isDraft.cw }}" onFocus="{{ isWhRow.pick }}" onChange="{{ onCw }}" style="width:84px;min-height:30px;text-align:center">
+              <span style="font-weight:700;color:var(--color-neutral-600)">×</span>
+              <input class="input" type="number" min="64" max="4096" step="16" value="{{ isDraft.ch }}" onFocus="{{ isWhRow.pick }}" onChange="{{ onCh }}" style="width:84px;min-height:30px;text-align:center">
+              <span style="font-size:13px;color:var(--color-neutral-700);width:22px">px</span>
+            </label>
+            <div style="font-size:12px;color:var(--color-neutral-600)">{{ isHint }}</div>
           </div>
-          <div style="font-size:12px;color:var(--color-neutral-600);margin-top:-4px">宽高会按 16 像素对齐；像素数目范围 0.5–4 MP。</div>
-        </sc-if>
+        </div>
         <div style="display:flex;align-items:center;gap:var(--space-4);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
           <span style="width:56px;height:56px;display:flex;align-items:center;justify-content:center;flex:none"><span style="width:{{ isResult.pw }}px;height:{{ isResult.ph }}px;border-radius:5px;border:1.5px solid var(--color-accent);background:var(--color-accent-200)"></span></span>
           <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">
@@ -1307,27 +1303,33 @@ class Component extends DCLogic {
   }
   imgSizeVals(isEdit,tgt){
     const s=this.state,fsM=tgt==='fs',cf=fsM?(s.fs||{}):s.comfy,SRC_L=fsM?'跟随 Body':'跟随原图';
-    const def={mode:'preset',ratio:isEdit?'src':'16:9',mp:1,cw:16,ch:9,cmp:2};
-    const cur={...def,...(cf.sz||{})};if(!isEdit&&cur.ratio==='src'&&cur.mode==='preset')cur.ratio='16:9';
-    const calc=z=>{if(z.mode==='preset'&&z.ratio==='src')return null;const [a,b]=z.mode==='custom'?[+z.cw||1,+z.ch||1]:z.ratio.split(':').map(Number);const mp=z.mode==='custom'?+z.cmp:z.mp;const px=mp*1e6;const w=Math.round(Math.sqrt(px*a/b)/16)*16,h=Math.round(Math.sqrt(px*b/a)/16)*16;return {a,b,w,h,mp:(w*h/1e6).toFixed(2)};};
+    const def={sm:'mp',ratio:isEdit?'src':'16:9',mp:1,cw:1280,ch:720,cmp:2};
+    const norm=z=>{const o={...def,...z};if(!z.sm)o.sm=z.mode==='custom'?'cmp':'mp';if(!(o.cw>=64)){o.cw=1280;o.ch=720;}delete o.mode;return o;};
+    const cur=norm(cf.sz||{});if(!isEdit&&cur.ratio==='src')cur.ratio='16:9';
+    const al=v=>Math.max(16,Math.round((+v||0)/16)*16);
+    const calc=z=>{if(z.sm==='wh'){const w=al(z.cw),h=al(z.ch);const gcd=(x,y)=>y?gcd(y,x%y):x;const k=gcd(w,h);return {a:w/k,b:h/k,w,h,mp:(w*h/1e6).toFixed(2)};}
+      if(z.ratio==='src')return null;const [a,b]=z.ratio.split(':').map(Number);const px=(z.sm==='cmp'?+z.cmp:z.mp)*1e6;const w=al(Math.sqrt(px*a/b)),h=al(Math.sqrt(px*b/a));return {a,b,w,h,mp:(w*h/1e6).toFixed(2)};};
     const shape=(a,b,m)=>({w:Math.round(a>=b?m:m*a/b),h:Math.round(a>=b?m*b/a:m)});
-    const lab=z=>{if(z.mode==='preset'&&z.ratio==='src')return SRC_L;return (z.mode==='custom'?z.cw+':'+z.ch:z.ratio)+' · '+(z.mode==='custom'?z.cmp:z.mp)+'MP';};
+    const lab=z=>{if(z.sm==='wh')return '自定义';if(z.ratio==='src')return SRC_L;return z.ratio+' · '+(z.sm==='cmp'?z.cmp:z.mp)+'MP';};
     const cc=calc(cur),csh=cc?shape(cc.a,cc.b,16):{w:14,h:14};
     const d=s.szDraft?{...cur,...s.szDraft}:cur;const set=x=>this.setState({szDraft:{...d,...x}});
     const dc=calc(d),dsh=dc?shape(dc.a,dc.b,48):{w:40,h:40};
     const ratios=[...(isEdit?['src']:[]),'1:1','16:9','9:16','4:3','3:4','3:2','2:3','21:9'];
-    const num=(v,min,max)=>{const n=parseFloat(v);return isNaN(n)?v:n;};
+    const num=v=>{const n=parseFloat(v);return isNaN(n)?v:n;};
+    const pk=on=>({border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)'});
+    const wh=d.sm==='wh',src=d.ratio==='src',fixR=src?'16:9':d.ratio;
     return {
       comfySize:{label:lab(cur),dims:cc?cc.w+'×'+cc.h:(fsM?'与 Body 一致':'按参考图 @1'),sw:csh.w,sh:csh.h},
       openImgSize:()=>this.setState({imgSizeOpen:true,szDraft:null}),closeImgSize:()=>this.setState({imgSizeOpen:false,szDraft:null}),
       mImgSize:(s.modal==='comfy'||s.modal==='tool:faceswap')&&!!s.imgSizeOpen,isDraft:d,
-      isModeOpts:[['preset','预设'],['custom','自定义']].map(([k,l])=>({label:l,checked:d.mode===k,on:()=>set({mode:k})})),
-      isPreset:d.mode==='preset',isCustom:d.mode==='custom',isNotFollow:d.ratio!=='src',
-      isRatios:ratios.map(r=>{const on=d.ratio===r;const sh=r==='src'?{w:28,h:28}:shape(...r.split(':').map(Number),32);return {label:r==='src'?SRC_L:r,w:sh.w,h:sh.h,bs:r==='src'?'dashed':'solid',border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>set({ratio:r})};}),
-      isMpOpts:[1,2,4].map(m=>({label:m+'MP',checked:d.mp===m,on:()=>set({mp:m})})),
-      onCw:e=>set({cw:num(e.target.value)}),onCh:e=>set({ch:num(e.target.value)}),onCmp:e=>set({cmp:num(e.target.value)}),
+      isRatios:ratios.map(r=>{const on=!wh&&d.ratio===r;const sh=r==='src'?{w:28,h:28}:shape(...r.split(':').map(Number),32);return {label:r==='src'?SRC_L:r,w:sh.w,h:sh.h,bs:r==='src'?'dashed':'solid',op:wh?0.5:1,...pk(on),line:on?'var(--color-accent)':'var(--color-neutral-500)',fill:on?'var(--color-accent-200)':'transparent',on:()=>set({ratio:r,sm:wh?'mp':d.sm})};}),
+      isMpOpts:[1,2,4].map(m=>({label:m+'MP',...pk(!src&&d.sm==='mp'&&d.mp===m),on:()=>set({mp:m,sm:'mp',ratio:fixR})})),
+      isCmpRow:{on:!src&&d.sm==='cmp',...pk(!src&&d.sm==='cmp'),pick:()=>set({sm:'cmp',ratio:fixR})},
+      isWhRow:{on:wh,...pk(wh),pick:()=>set({sm:'wh'})},
+      isHint:wh?'自定义宽高时忽略比例，宽高按 16 像素对齐（64–4096）。':src?SRC_L+'时输出与原图一致；选择尺寸会切换到 16:9。':'按所选比例与像素数目计算，宽高按 16 像素对齐；像素数目 0.5–4 MP。',
+      onCw:e=>set({sm:'wh',cw:num(e.target.value)}),onCh:e=>set({sm:'wh',ch:num(e.target.value)}),onCmp:e=>set({sm:'cmp',ratio:fixR,cmp:num(e.target.value)}),
       isResult:dc?{dims:dc.w+'×'+dc.h,meta:dc.a+':'+dc.b+' · 约 '+dc.mp+' MP',pw:dsh.w,ph:dsh.h}:{dims:SRC_L,meta:fsM?'输出尺寸与 Body 图片一致':'输出尺寸与参考图 @1 一致',pw:40,ph:40},
-      isInvalid:d.mode==='custom'&&(!(d.cw>0)||!(d.ch>0)||!(d.cmp>=0.5&&d.cmp<=4)),
+      isInvalid:(wh&&!(d.cw>=64&&d.cw<=4096&&d.ch>=64&&d.ch<=4096))||(d.sm==='cmp'&&!src&&!(d.cmp>=0.5&&d.cmp<=4)),
       saveImgSize:()=>this.setState(fsM?{fs:{...cf,sz:d},imgSizeOpen:false,szDraft:null}:{comfy:{...cf,sz:d},imgSizeOpen:false,szDraft:null}),
       _sizeLabel:cc?cc.w+'×'+cc.h:null
     };

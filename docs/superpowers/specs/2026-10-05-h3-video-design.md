@@ -87,7 +87,9 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   sub-dialog, 种子), 比例与分辨率, 全局设置 (默认值 / 模型管理 / ComfyUI tabs), TTS 合成语音, 上传,
   上传音色, 关联资源包, 导出拼接, 视频输出设置; toast at bottom center.
 - Copy changes vs. design: 首尾帧 hint becomes「首尾帧图片会按画幅居中裁剪」; image MP options become
-  1MP / 2MP / 2.4MP and custom range 0.5–2.4 MP (Qwen cap); sizes align to 32 px.
+  1MP / 2MP / 2.4MP and custom range 0.5–2.4 MP (Qwen cap); sizes align to 32 px. 比例与分辨率 follows design v13
+  (比例 + 尺寸: MP levels / 自定义像素数目 / 自定义宽 × 高, spec `{sm: mp|cmp|wh, ratio, mp, cmp, cw, ch}`; the old
+  `{mode: preset|custom}` shape is still accepted); 自定义宽 × 高 is 256–4096 a side (design 64) and ≤ 2.4 MP.
 - Additions vs. design: ghost trash buttons「删除资源包」(pack detail header) and「删除视频」(editor top bar),
   each behind a confirm — the prototype has no way to delete them.
 - Empty states (no packs / no videos / no voices / empty pack) use the design's empty-segment style.

@@ -75,7 +75,8 @@ describe("preview helpers", () => {
   });
 });
 
-import { sizeLabel, ttsSummary } from "./vm";
+import { sizeAspect, sizeLabel, ttsSummary } from "./vm";
+import { size } from "@/lib/image-size";
 
 describe("dialog helpers", () => {
   it("summarises TTS scripts like the design", () => {
@@ -84,10 +85,17 @@ describe("dialog helpers", () => {
     expect(ttsSummary([l("旁白", 3)], [])).toBe("1 句 · 独白 · 旁白 · 约 3s");
     expect(ttsSummary([l("旁白", 3)], ["[老陈] 你好"])).toBe("1 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）");
   });
-  it("labels image sizes", () => {
-    expect(sizeLabel({ mode: "preset", ratio: "src", mp: 2 })).toBe("跟随原图");
-    expect(sizeLabel({ mode: "preset", ratio: "16:9", mp: 1 })).toBe("16:9 · 1MP");
-    expect(sizeLabel({ mode: "custom", cw: 2, ch: 1, cmp: 1.5 })).toBe("2:1 · 1.5MP");
+  it("labels image sizes (design v13: 自定义宽 × 高 is 自定义)", () => {
+    expect(sizeLabel(size({ ratio: "src", mp: 2 }))).toBe("跟随原图");
+    expect(sizeLabel(size({ ratio: "16:9", mp: 1 }))).toBe("16:9 · 1MP");
+    expect(sizeLabel(size({ sm: "cmp", ratio: "2:1", cmp: 1.5 }))).toBe("2:1 · 1.5MP");
+    expect(sizeLabel(size({ sm: "wh", ratio: "src", cw: 1024, ch: 1536 }))).toBe("自定义");
+  });
+  it("shapes the size icon from w × h, the source image or the ratio", () => {
+    expect(sizeAspect(size({ sm: "wh", cw: 1024, ch: 1536 }))).toEqual([1024, 1536]);
+    expect(sizeAspect(size({ ratio: "src" }), { width: 640, height: 360 })).toEqual([640, 360]);
+    expect(sizeAspect(size({ ratio: "src" }))).toEqual([1, 1]);
+    expect(sizeAspect(size({ sm: "cmp", ratio: "3:4" }))).toEqual([3, 4]);
   });
 });
 
@@ -121,8 +129,8 @@ describe("FaceSwap picker", () => {
     expect(fsPick({ face: "r1", body: "r2", slot: "face" }, "r2")).toEqual({ face: "r2", body: null, slot: "face" });
   });
   it("labels 跟随 with the caller's wording", () => {
-    expect(sizeLabel({ mode: "preset", ratio: "src", mp: 2 }, "跟随 Body")).toBe("跟随 Body");
-    expect(sizeLabel({ mode: "preset", ratio: "src", mp: 2 })).toBe("跟随原图");
+    expect(sizeLabel(size({ ratio: "src", mp: 2 }), "跟随 Body")).toBe("跟随 Body");
+    expect(sizeLabel(size({ ratio: "src", mp: 2 }))).toBe("跟随原图");
   });
 });
 

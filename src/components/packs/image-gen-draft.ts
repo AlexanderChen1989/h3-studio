@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { imageSize, ImageSizeSpecSchema, type ImageSizeSpec } from "@/lib/image-size";
+import { imageSize, ImageSizeSpecSchema, size, type ImageSizeSpec } from "@/lib/image-size";
 import type { ImageModel } from "@/lib/labels";
 
 export type Wf = "t2i" | "edit";
@@ -9,7 +9,7 @@ export type ImageGenDraft = { wf: Wf; model: ImageModel; prompt: string; refs: s
 export const DRAFT_KEY = "image-gen";
 export const DEFAULT_DRAFT: ImageGenDraft = {
   wf: "t2i", model: "qwen", prompt: "", refs: [], count: 1, seed: "",
-  size: { t2i: { mode: "preset", ratio: "16:9", mp: 1 }, edit: { mode: "preset", ratio: "src", mp: 2 } },
+  size: { t2i: size({ ratio: "16:9", mp: 1 }), edit: size({ ratio: "src", mp: 2 }) },
 };
 
 const SizeSchema = ImageSizeSpecSchema.refine((s) => {

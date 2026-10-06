@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { imageSize, type ImageSizeSpec } from "@/lib/image-size";
+import { imageSize, size as sizeSpec, type ImageSizeSpec } from "@/lib/image-size";
 import { recipeFor } from "@/lib/run-mode";
 import type { Resource } from "@/lib/types";
 import { api } from "../api";
@@ -9,7 +9,7 @@ import { ImageSizeDialog, type SrcText } from "../packs/ImageSizeDialog";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Thumb } from "../ui/Thumb";
-import { fsPick, sizeLabel, type FsPicks, type FsSlot } from "../vm";
+import { fsPick, sizeAspect, sizeLabel, type FsPicks, type FsSlot } from "../vm";
 
 const BODY_SRC: SrcText = { label: "跟随 Body", hint: "按 Body 比例", missing: "输出尺寸与 Body 图片一致" };
 const SLOTS: { k: FsSlot; label: string; pick: string; desc: string }[] = [
@@ -22,7 +22,7 @@ export function FaceSwapDialog() {
   const [picks, setPicks] = useState<FsPicks>({ face: null, body: null, slot: "face" });
   const [packF, setPackF] = useState("all");
   const [outPack, setOutPack] = useState<string | null>(null);
-  const [size, setSize] = useState<ImageSizeSpec>({ mode: "preset", ratio: "src", mp: 2 });
+  const [size, setSize] = useState<ImageSizeSpec>(() => sizeSpec({ ratio: "src", mp: 2 }));
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const all = state.resources.filter((r) => r.type === "image" && r.status === "ready");
@@ -33,7 +33,7 @@ export function FaceSwapDialog() {
   const src = body?.width && body?.height ? { width: body.width, height: body.height } : undefined;
   let dims = "与 Body 一致";
   try { const d = imageSize(size, src); dims = `${d.width}×${d.height}`; } catch { /* needs a Body */ }
-  const [sa, sb] = size.mode === "custom" ? [size.cw, size.ch] : size.ratio === "src" ? (src ? [src.width, src.height] : [1, 1]) : size.ratio.split(":").map(Number);
+  const [sa, sb] = sizeAspect(size, src);
   const sw = Math.round(sa >= sb ? 16 : (16 * sa) / sb), sh = Math.round(sa >= sb ? (16 * sb) / sa : 16);
   // A chosen pack that has since been deleted falls back to Body's pack.
   const outId = outPack && state.packs.some((p) => p.id === outPack) ? outPack : body?.packId;

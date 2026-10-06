@@ -116,6 +116,15 @@ describe("submitSegment — review fixes", () => {
   });
 });
 
+describe("submitImages — 自定义宽 × 高 (design v13)", () => {
+  it("generates at the exact width × height, snapped to 32", async () => {
+    const p = repo.createPack();
+    const r = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "灯塔", count: 1, size: { sm: "wh", ratio: "16:9", mp: 1, cmp: 2, cw: 1024, ch: 1530 } });
+    expect(r[0].meta.size).toBe("1024×1536");
+    expect(fake.queued[0].workflow.latent.inputs).toMatchObject({ width: 1024, height: 1536 });
+  });
+});
+
 describe("submitImages — model choice", () => {
   it("text-to-image can use Krea 2 Turbo; reference edit always uses Qwen", async () => {
     const p = repo.createPack();

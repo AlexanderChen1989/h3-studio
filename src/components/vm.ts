@@ -135,8 +135,17 @@ export function ttsSummary(lines: ScriptLine[], unmatched: string[]): string {
 }
 
 export function sizeLabel(spec: ImageSizeSpec, srcLabel = "跟随原图"): string {
-  if (spec.mode === "preset" && spec.ratio === "src") return srcLabel;
-  return spec.mode === "custom" ? `${spec.cw}:${spec.ch} · ${spec.cmp}MP` : `${spec.ratio} · ${spec.mp}MP`;
+  if (spec.sm === "wh") return "自定义";
+  if (spec.ratio === "src") return srcLabel;
+  return `${spec.ratio} · ${spec.sm === "cmp" ? spec.cmp : spec.mp}MP`;
+}
+
+/** Proportions of the little size icon: the custom w × h, the source image (square until there is one), or the ratio. */
+export function sizeAspect(spec: ImageSizeSpec, src?: { width: number; height: number }): [number, number] {
+  if (spec.sm === "wh") return [spec.cw || 1, spec.ch || 1];
+  if (spec.ratio === "src") return src ? [src.width, src.height] : [1, 1];
+  const [a, b] = spec.ratio.split(":").map(Number);
+  return [a || 1, b || 1];
 }
 
 export function downsample(peaks: number[], n: number): number[] {

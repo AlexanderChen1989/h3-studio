@@ -5,7 +5,7 @@ import { dimsLabel, genDims } from "../dims";
 import { dataPath, extOf } from "../files";
 import { UserError } from "../http";
 import { newId, randomSeed } from "../ids";
-import { imageSize, ImageSizeSpecSchema } from "../image-size";
+import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
 import { imageWorkflowLabel, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import * as repo from "../repo";
@@ -209,7 +209,7 @@ export const FaceSwapSchema = z.object({
   bodyId: z.string(),
   /** 存入资源包; defaults to the Body's pack. */
   packId: z.string().nullish(),
-  size: ImageSizeSpecSchema.default({ mode: "preset", ratio: "src", mp: 2 }),
+  size: ImageSizeSpecSchema.default(size({ ratio: "src", mp: 2 })),
   seed: z.number().int().min(1).max(2 ** 31 - 8).optional(),
 });
 export type FaceSwapInput = z.input<typeof FaceSwapSchema>;

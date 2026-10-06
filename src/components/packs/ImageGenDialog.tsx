@@ -10,7 +10,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon, type IconName } from "../ui/Icon";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { sizeLabel } from "../vm";
+import { sizeAspect, sizeLabel } from "../vm";
 import { DRAFT_KEY, parseDraft, type Wf } from "./image-gen-draft";
 import { ImageSizeDialog } from "./ImageSizeDialog";
 
@@ -46,7 +46,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const spec = size[wf];
   let dims = "按参考图 @1";
   try { const d = imageSize(spec, src); dims = `${d.width}×${d.height}`; } catch { /* needs @1 */ }
-  const [sa, sb] = spec.mode === "custom" ? [spec.cw, spec.ch] : spec.ratio === "src" ? (src ? [src.width, src.height] : [1, 1]) : spec.ratio.split(":").map(Number);
+  const [sa, sb] = sizeAspect(spec, src);
   const sw = Math.round(sa >= sb ? 16 : (16 * sa) / sb), sh = Math.round(sa >= sb ? (16 * sb) / sa : 16);
   const toggle = (id: string) => {
     if (refs.includes(id)) setRefs(refs.filter((x) => x !== id));
