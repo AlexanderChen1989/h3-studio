@@ -12,6 +12,16 @@ function llmReturns(...contents: unknown[]) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+/** A reference-mode answer in the H3 format (MiniMax H3 full-reference guide); override sections per test. */
+function H3_REF(o: Partial<Record<string, string>> = {}) {
+  return {
+    subject_definitions: "<Subject 1> is the grey plush rabbit in <Picture 1>, with upright long ears and cream-white chest fur.",
+    summary: "[reference generation] <Subject 1> eats a carrot.",
+    retention_analysis: "<Subject 1> (appears in [Shot 1]): fully_preserved - grey plush fur, long ears and round black eyes are retained.",
+    detailed_description: "A soft, warm toy-commercial look.\n[Shot 1] <Subject 1> bites a carrot and chews.",
+    overall_soundscape: "Soft crunching.", non_diegetic_music: "N/A", ...o,
+  };
+}
 function setup(mode: "text" | "ref" = "text") {
   repo.saveSettings({ ...repo.getSettings(), models: [{ id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" }], rwModel: "DeepSeek-V3", autoUseRw: true });
   const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
@@ -49,7 +59,7 @@ describe("rewriteSegment", () => {
 
 describe("rewriteSegment — 全局主体 (design v15)", () => {
   it("passes ticked subjects as Subject 1…k from Picture 1…k, before the segment's own references", async () => {
-    const six = { subject_definitions: "<Subject 1>: the subject from <Picture 1> (阿离_正面.png).", summary: "s", retention_analysis: "r", detailed_description: "<Subject 1> stands by the traffic in <Picture 2>.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
+    const six = H3_REF({ subject_definitions: "<Subject 1> is the young woman in <Picture 1>, with short black hair and a dark trench coat.\n<Subject 2> is the rainy neon street in <Picture 2>.", detailed_description: "Cinematic rainy night.\n[Shot 1] <Subject 1> stands by the traffic in <Subject 2>." });
     const fetchMock = llmReturns({ sections: six, changes: [], warnings: [] });
     const s = setup("ref");
     const pack = repo.createPack();
@@ -65,13 +75,13 @@ describe("rewriteSegment — 全局主体 (design v15)", () => {
     expect(user.subjects).toEqual([{ tag: "<Subject 1>", picture: "<Picture 1>", file: "阿离_正面.png", description: "黑色齐肩短发，深色长风衣" }]);
     expect(user.references).toEqual([{ name: "阿离_正面.png", description: "黑色齐肩短发，深色长风衣" }, { name: "街口.png", description: "雨夜霓虹街口，湿润路面" }]);
     expect(user.availableTags.pictures).toEqual(["<Picture 1>", "<Picture 2>"]);
-    expect(out.rewrite!.text).toContain("subject_definitions:\n<Subject 1>: the subject from <Picture 1>");
+    expect(out.rewrite!.text).toContain("subject_definitions:\n<Subject 1> is the young woman in <Picture 1>");
   });
 });
 
 describe("rewriteSegment — 改写提示 (design v17)", () => {
   it("warns first about ticked subjects without a description, then lists the model's own warnings", async () => {
-    const six = { subject_definitions: "<Subject 1>: the subject from <Picture 1> (黑伞.png).", summary: "s", retention_analysis: "r", detailed_description: "<Subject 1> in the rain.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
+    const six = H3_REF({ subject_definitions: "<Subject 1> is the black umbrella in <Picture 1>.", detailed_description: "[Shot 1] <Subject 1> in the rain." });
     llmReturns({ sections: six, changes: [], warnings: ["无台词、无参考音频，声音全部为原生生成。"] });
     const s = setup("ref");
     const pack = repo.createPack();
@@ -80,5 +90,51 @@ describe("rewriteSegment — 改写提示 (design v17)", () => {
     repo.updateSegment(s.id, { subj: [j.id], prompt: "黑伞在雨中" });
     const out = await rewriteSegment(s.id);
     expect(out.rewrite!.warnings).toEqual(["主体 黑伞.png 没有描述，只根据图片保留身份；建议先补充描述。", "无台词、无参考音频，声音全部为原生生成。"]);
+  });
+});
+
+describe("rewriteSegment — H3 full-reference format", () => {
+  const refSegment = () => {
+    const s = setup("ref");
+    const pack = repo.createPack();
+    const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒拟人兔子，竖立长耳" });
+    const j = repo.createSubject({ videoId: s.videoId, resId: r.id, name: "兔子", description: "灰色毛绒拟人兔子，竖立长耳" });
+    repo.updateSegment(s.id, { subj: [j.id], prompt: "#1 咬了一口胡萝卜" });
+    return s;
+  };
+  const sentAt = (f: ReturnType<typeof llmReturns>, i: number) => JSON.parse(f.mock.calls[i][1].body).messages as { role: string; content: string }[];
+
+  it("tells the model the H3 line formats and accepts a standard answer as is", async () => {
+    const f = llmReturns({ sections: H3_REF(), changes: [], warnings: [] });
+    const out = await rewriteSegment(refSegment().id);
+    const system = sentAt(f, 0)[0].content;
+    expect(system).toContain("<Subject N> is the");
+    expect(system).toContain("fully_preserved / partially_preserved / attribute_transfer / weak_reference");
+    expect(system).toContain("[reference generation]");
+    expect(out.rewrite!.text).toContain("summary:\n[reference generation] <Subject 1> eats a carrot.");
+    expect(out.rewrite!.text).toContain("retention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - ");
+  });
+  it("adds the task-type prefix to a summary that lacks it, and keeps 'no music' as a bare N/A", async () => {
+    llmReturns({ sections: H3_REF({ summary: "<Subject 1> eats a carrot.", non_diegetic_music: "N/A — no music was requested." }), changes: [], warnings: [] });
+    const out = await rewriteSegment(refSegment().id);
+    expect(out.rewrite!.text).toContain("summary:\n[reference generation] <Subject 1> eats a carrot.");
+    expect(out.rewrite!.text).toMatch(/non_diegetic_music:\nN\/A$/);
+  });
+  it("sends colon-style subject definitions back to the model once", async () => {
+    const f = llmReturns(
+      { sections: H3_REF({ subject_definitions: "<Subject 1>: the subject from <Picture 1> (生成_02.png). A rabbit character: long ears." }), changes: [], warnings: [] },
+      { sections: H3_REF(), changes: [], warnings: [] },
+    );
+    const out = await rewriteSegment(refSegment().id);
+    expect(JSON.parse(sentAt(f, 1).at(-1)!.content).validationError).toContain("<Subject N> is the");
+    expect(out.rewrite!.text).toContain("<Subject 1> is the grey plush rabbit in <Picture 1>");
+  });
+  it("requires retention lines with a fixed marker and labels defined in subject_definitions", async () => {
+    const f = llmReturns(
+      { sections: H3_REF({ retention_analysis: "<Subject 1> is retained from <Picture 1> as the acting character." }), changes: [], warnings: [] },
+      { sections: H3_REF({ detailed_description: "[Shot 1] <Subject 1> hands a carrot to <Subject 2>." }), changes: [], warnings: [] },
+    );
+    await expect(rewriteSegment(refSegment().id)).rejects.toThrow("<Subject 2> 没有在 subject_definitions 中定义");
+    expect(JSON.parse(sentAt(f, 1).at(-1)!.content).validationError).toContain("fully_preserved");
   });
 });

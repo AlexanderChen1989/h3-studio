@@ -8,10 +8,12 @@ import type { Resource, Subject } from "./types";
 
 const SYSTEM = `你是视频生成的主体身份分析助手。根据图片写「身份保留要点」，供 MiniMax H3 在多个镜头中保持同一角色 / 道具。
 写清能长期不变的特征：人物写性别年龄段、脸型五官、发型发色、服装配色与材质、标志性饰品；物件写轮廓比例、主色与材质、标志细节。
-不写背景、姿势、表情、光线、镜头或动作，不猜测看不清的细节。用中文一到两句，不超过 120 字。
+不写背景、姿势、表情、光线、镜头或动作，不猜测看不清的细节。用中文写成一个以主体类别开头的名词短语，特征之间用逗号分隔，不超过 120 字；不要用冒号，不要写「名称：」前缀或分点列表（AI 改写会把它译成 H3 的「<Subject N> is the … with …」）。
 用户消息里的 requirements 是用户在输入框里已写的内容：非空时把它当作要求和要点，结合图片校正、补充后输出新的完整描述（覆盖原文）；为空时直接根据图片描述。
 只返回 JSON：{"description":"身份保留要点"}`;
 const Result = z.object({ description: z.string().trim().min(1).max(600) });
+/** Colons would read as label separators inside H3 subject definitions; keep the phrase comma-separated. */
+const noColons = (s: string): string => s.replace(/\s*[:：]\s*/g, /[\u3400-\u9fff]/.test(s) ? "，" : ", ").replace(/^[，,\s]+|[，,\s]+$/g, "");
 
 /** Vision call shared by 图片描述 and 全局主体: the rewrite model looks at the image (≤ 768 px JPEG). */
 async function describeImage(r: Resource, hint: string, modelName?: string): Promise<string> {
@@ -29,7 +31,7 @@ async function describeImage(r: Resource, hint: string, modelName?: string): Pro
         { type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpeg.toString("base64")}` } },
       ] },
     ], { timeoutMs: 90_000 });
-    return Result.parse(out).description;
+    return noColons(Result.parse(out).description);
   } catch (e) {
     throw new UserError(`${model.name} 识图失败：${(e as Error).message}`.slice(0, 400), 502);
   }

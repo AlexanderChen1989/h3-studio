@@ -200,6 +200,13 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **H3 full-reference format** (MiniMax H3 Prompt-Writer guide `VIDEO_PROMPT_WRITING_GUIDE_ref_en.md`): AI 改写 in
+  引用 mode writes `subject_definitions` as "<Subject N> is the … in <Picture N>, with …" lines (no colon after the
+  label, no file names; segment reference images become further subjects), a `summary` starting with a task-type
+  prefix such as `[reference generation]`, `retention_analysis` lines "<Subject N> (appears in [Shot 1]):
+  fully_preserved - …" with the fixed markers, and a style opening before `[Shot 1]`. `checkReferenceFormat` sends
+  wrong definition / retention lines or undefined `<Subject N>` back once; a missing summary prefix is added, and
+  "N/A …" music becomes "N/A". AI 识图 descriptions are one comma-separated phrase; colons become commas.
 - **插入主体 / #n** (design v18): in 引用 mode the prompt refers to the n-th ticked subject as `#n` and to the
   segment's own references as `@n`. `h3RefPrompt(prompt, kinds, lead, subjects)` maps `#n` (1…lead) to `<Picture n>`
   for generation and to `<Subject n>` for AI 改写; other `#…` text is left alone. Under the prompt, 点击插入 chips

@@ -37,14 +37,19 @@ export const VIDEO_REWRITE_SYSTEM = `你是 MiniMax H3 视频提示词编辑。�
 H3 规则：
 1. 画面、人物动作、镜头和声音统一写在按播放顺序组织的描述中。镜头移动使用具体方向、幅度和速度；避免冲突镜头和过多动作。严格遵守给定时长和比例，不改分辨率、模型、LoRA、步数或采样设置。
 2. 非引用模式采用 integrated_multimodal_description / overall_soundscape / non_diegetic_music 三段。首帧模式先说明 Picture 1 对应开场零秒；首尾帧都存在时 Picture 2 对应终点；仅有尾帧时 Picture 1 对应终点。不能凭空添加帧锚点。文生视频不得虚构 Picture 标签。
-3. 引用模式采用 subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music 六段。Picture N 按 references 数组顺序从 1 开始，Video N 按已提供的视频数量编号。Subject 标签是从素材抽象出的主体，不等于图片序号。不得引用未提供的图片/视频。引用图默认提供身份/物件/风格，不是零秒首帧；只有用户原文明确要求时才作为帧锚点。
+3. 引用模式采用 subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music 六段，严格按 MiniMax H3 全参考格式：
+   - subject_definitions：每个需要追踪的参考内容单独一行，写成英文句子「<Subject N> is the <主体> in <Picture N>, with <要点>.」；多个来源写「<Subject N> is the woman whose appearance comes from <Picture 1> and whose walking motion comes from <Video 1>.」。标签后不加冒号，不写文件名，特征写成连贯短语，不用冒号或列表。图片只用来定义人物/物件/场景/风格时写进对应 <Subject N> 的定义，不单独写 <Picture N> 行；只有作为首帧/关键帧/尾帧等具体帧锚点时才写「<Picture N> is the first frame of [Shot 1], showing …」。音频写「<Audio N> is the …」。
+   - summary：一段英文，必须以方括号任务类型开头，如 [reference generation]；多种关系用 " + " 组合，可选 keyframe completion / reference generation / video editing / video continuation / audio reuse / audio reference。只用已定义的标签。
+   - retention_analysis：每个标签一行，视觉内容写「<Subject N> (appears in [Shot 1], [Shot 2]): fully_preserved - …」，标记只能是 fully_preserved / partially_preserved / attribute_transfer / weak_reference；音频写「<Audio N>: reference - …」，标记只能是 fully_copy / partially_copy / reference / weak_reference。不写 (Sx)，不加其他说明行。
+   - detailed_description：先用一两句英文交代整体风格与基调，再写 [Shot 1]；生成任务一般 350–500 个英文单词，逐镜写清构图、主体外观与位置、环境与光线、动作与状态变化、镜头运动和声音，在主体首次出现处写明其参考特征。
+   Picture N 按 references 数组顺序从 1 开始，Video N 按已提供的视频数量编号。Subject 标签是从素材抽象出的主体，不等于图片序号。不得引用未提供的图片/视频。引用图默认提供身份/物件/风格，不是零秒首帧；只有用户原文明确要求时才作为帧锚点。
 4. 第一镜写 [Shot 1]，不附时间戳；需要明确切镜才添加后续 [Shot N] At MM:SS.mmm，并使时间递增且小于给定时长。短片优先单镜，不能为追求字数添情节。
 5. 说明文字用英文；对白、歌词、可见文字保持原语言与逐字内容。说话人按发声顺序使用稳定的 (S1)/(S2)，每句写在 <d>[Chinese] 原文</d> 等标签内，语言标签必须准确。已有 <d> 内容必须原样保留；提供的 transcript 中每条台词必须逐字保留，角色名前缀不是台词。
 6. 所有声音由 H3 原生生成，只有引用模式能使用 Audio 标签。availableTags 及 referenceAudios/referenceVideos 是实际映射：视频原声先占用 Audio 编号，独立音频接续编号；绝不能自行重新编号。音频可参考为语音、音乐或音效，按照用户原文决定用途，无单独的口型/配音开关，不提后期覆盖音轨。
 7. 输入音频没有被转写，不能猜测台词、声音细节或说话人；若有明确的 transcript 或 referenceAudios 说明中的对话，保留逐字台词与角色顺序。描述画内说话者及听者反应，不承诺逐音素同步。
 8. 用户明确要原样复用音频时，可表达 audio reuse / fully_copy 的意图；其余按内容、音色、节奏或音乐风格参考描述。不要把参考生成说成波形原样复制保证，也不要无故要求复用。首尾帧模式不能引用 Audio 或 Video；提示词本身可描述原生声音。未要求新增声音时勿添对白或音乐。
 9. 保留环境声、音乐的明确要求；没有要求音乐则写 N/A，不给每个场景强加音乐。引用音频不是硬性同步保证，勿承诺精准口型。禁止 Markdown 代码围栏和额外解释。
-10. subjects 是跨片段复用的全局主体：subjects[i] 的身份来自它的 picture（references 前几项）。subject_definitions 必须按顺序为每个主体写「<Subject N>: the subject from <Picture N> (文件名).」并写入 description 中的身份要点；正文和 retention_analysis 指代该主体时用对应 <Subject N>；主体图片只提供身份，不作为零秒首帧。其余图片是本片段的引用素材，按用户原文用途描述。`;
+10. subjects 是跨片段复用的全局主体：subjects[i] 固定为它的 tag（<Subject i+1>），身份来自它的 picture（references 前几项），description 是中文身份要点，译成英文写进「<Subject N> is the … in <Picture N>, with ….」。其余参考图片若提供人物/物件/场景/风格，从下一个编号起继续定义为 <Subject N>；正文和 retention_analysis 一律用这些标签指代。主体图片只提供身份，不作为零秒首帧。`;
 
 const ResultSchema = z.object({
   sections: z.record(z.string(), z.string().trim().max(16000)),
@@ -94,6 +99,9 @@ function validateRewrite(value: unknown, model: string, input: VideoRewriteInput
     return utterances.includes(text) ? `${speaker}<d>${language || ""} ${text}</d>` : full;
   });
   if (!/\[Shot\s+1\]/i.test(sections[bodyKey])) sections[bodyKey] = `[Shot 1] ${sections[bodyKey]}`;
+  if (input.mode === "reference") checkReferenceFormat(sections, input);
+  // No music is written as a bare N/A, without the model's explanation.
+  if (/^N\/?A\b/i.test(sections.non_diegetic_music)) sections.non_diegetic_music = "N/A";
   const alignment = input.mode !== "keyframes" ? "" : input.firstFrame
     ? `The target video starts from <Picture 1> at 0.00 seconds.${input.lastFrame ? " Its final frame matches <Picture 2>." : ""}\n\n`
     : input.lastFrame ? "The target video's final frame matches <Picture 1>.\n\n" : "";
@@ -126,6 +134,26 @@ function validateRewrite(value: unknown, model: string, input: VideoRewriteInput
     previousCut = time;
   }
   return { ...result, model };
+}
+
+/**
+ * MiniMax H3 full-reference format: definitions are "<Label N> is …" lines, retention lines carry a fixed marker and
+ * every <Subject N> used is defined. A summary without its task-type prefix gets one; other slips go back to the model.
+ */
+function checkReferenceFormat(sections: Record<string, string>, input: VideoRewriteInput): void {
+  const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
+  const defs = lines(sections.subject_definitions);
+  const badDef = defs.find((l) => !/^<(Subject|Picture|Video|Audio) \d+> is\b/.test(l));
+  if (badDef) throw new Error(`subject_definitions 每行须写成「<Subject N> is the … in <Picture N>, with ….」（标签后不加冒号、不写文件名）：${badDef.slice(0, 80)}`);
+  const visual = /^<(Subject|Picture|Video) \d+> \([^)]*\): (fully_preserved|partially_preserved|attribute_transfer|weak_reference) - \S/;
+  const audio = /^<Audio \d+>: (fully_copy|partially_copy|reference|weak_reference) - \S/;
+  const badRet = lines(sections.retention_analysis).find((l) => !visual.test(l) && !audio.test(l));
+  if (badRet) throw new Error(`retention_analysis 每行须写成「<Subject N> (appears in [Shot 1]): fully_preserved - …」，标记只能是 fully_preserved / partially_preserved / attribute_transfer / weak_reference（音频为 fully_copy / partially_copy / reference / weak_reference）：${badRet.slice(0, 80)}`);
+  const defined = new Set(defs.map((l) => l.match(/^<[A-Za-z]+ \d+>/)![0]));
+  for (const m of Object.values(sections).join("\n").matchAll(/<Subject \d+>/g)) {
+    if (!defined.has(m[0])) throw new Error(`${m[0]} 没有在 subject_definitions 中定义`);
+  }
+  if (!/^\[[a-z][a-z +]*\]/.test(sections.summary)) sections.summary = `[reference generation${input.referenceAudioCount ? " + audio reference" : ""}] ${sections.summary}`;
 }
 
 export async function rewriteSegment(segmentId: string, modelName?: string): Promise<Segment> {

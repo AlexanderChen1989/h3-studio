@@ -43,11 +43,17 @@ describe("AI 识图描述 (design v15 / v16)", () => {
     expect(JSON.parse((sent(f).messages[1].content as { text?: string }[])[0].text!).requirements).toBe("强调红色风衣");
   });
   it("a subject's description is this video's own: regenerating it leaves the resource alone", async () => {
-    llm("本视频：红色风衣。");
+    llm("红色风衣，黑色短发。");
     const { r, j } = setup();
     repo.updateResource(r.id, { description: "资源描述" });
-    expect(await describeSubject(j.id, "改成红色风衣")).toMatchObject({ description: "本视频：红色风衣。" });
+    expect(await describeSubject(j.id, "改成红色风衣")).toMatchObject({ description: "红色风衣，黑色短发。" });
     expect(repo.getResource(r.id)!.description).toBe("资源描述");
+  });
+  it("writes the description as one phrase without colons (H3 subject definitions are 'X is the … with …')", async () => {
+    const f = llm("灰色拟人兔子角色：两只直立长耳，内侧浅粉色：圆脸黑眼睛");
+    const { r } = setup();
+    expect((await describeResource(r.id)).description).toBe("灰色拟人兔子角色，两只直立长耳，内侧浅粉色，圆脸黑眼睛");
+    expect((sent(f).messages[0].content as string)).toContain("不要用冒号");
   });
   it("reports a model that cannot read images and keeps the old text", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("image input is not supported", { status: 400 })));
