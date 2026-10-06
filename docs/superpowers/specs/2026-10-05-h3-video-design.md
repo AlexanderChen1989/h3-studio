@@ -202,10 +202,12 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
 - **Global vs. segment pictures**: an image ticked as a 全局主体 cannot also be a segment reference (pick toast,
   subject-tick toast, `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); the resource panel marks
-  ticked subject images as in use. Both kinds are insertable (#n / @n) and treated alike by AI 改写: a picture with a
-  图片描述 (subject: the video's copy) goes as text, one without goes as the image itself (≤ 768 px JPEG part after the
-  JSON, labelled with its <Picture N>), with a 改写提示 per such picture. A model that rejects images (HTTP 4xx) is
-  retried text-only with a warning.
+  ticked subject images as in use. Both kinds are insertable (#n / @n) and treated alike by AI 改写, which always
+  sends text: before the rewrite, each picture with no text (resource 图片描述 empty, and for a subject also its copy
+  empty) is described once by AI 识图 (in parallel, same model) and saved on the resource; an empty subject copy then
+  takes the resource's (「与资源包描述一致」). Images are therefore sent at most once, the wording is shared by every
+  segment, and the text stays editable. 改写提示 notes each generated description; a picture that cannot be described
+  is rewritten by file name with a warning. AI 识图 describes scenes (layout, landmarks) as well as characters / props.
 - **H3 full-reference format** (MiniMax H3 Prompt-Writer guide `VIDEO_PROMPT_WRITING_GUIDE_ref_en.md`): AI 改写 in
   引用 mode writes `subject_definitions` as "<Subject N> is the … in <Picture N>, with …" lines (no colon after the
   label, no file names; segment reference images become further subjects), a `summary` starting with a task-type

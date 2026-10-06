@@ -54,6 +54,7 @@ describe("AI 识图描述 (design v15 / v16)", () => {
     const { r } = setup();
     expect((await describeResource(r.id)).description).toBe("灰色拟人兔子角色，两只直立长耳，内侧浅粉色，圆脸黑眼睛");
     expect((sent(f).messages[0].content as string)).toContain("不要用冒号");
+    expect((sent(f).messages[0].content as string)).toContain("场景或环境");
   });
   it("reports a model that cannot read images and keeps the old text", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(new Response("image input is not supported", { status: 400 })));
