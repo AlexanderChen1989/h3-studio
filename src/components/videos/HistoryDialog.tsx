@@ -73,17 +73,18 @@ function Row({ r, onView, onPick }: { r: TakeRow; onView: () => void; onPick: ()
 function TakeView({ segLabel, r, onBack, onPick }: { segLabel: string; r: TakeRow; onBack: () => void; onPick: () => void }) {
   const t = r.take;
   return (
-    <Dialog width={880} onClose={onBack} z={56}>
+    <Dialog width={880} onClose={onBack} z={56} style={{ maxHeight: "92vh", overflow: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="dialog-title" style={{ flex: 1 }}>{segLabel} · {r.label}</span>
         {r.picked && <span className="tag tag-accent">拼接使用</span>}
         <button className="btn btn-ghost btn-icon" onClick={onBack}><Icon name="x" /></button>
       </div>
-      <div style={{ position: "relative", aspectRatio: "16/9", background: "var(--color-accent-800)", color: "var(--color-accent-200)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <video key={t.id} src={fileUrl(t.file)!} poster={fileUrl(t.thumb) ?? undefined} controls autoPlay style={{ width: "100%", height: "100%", background: "#000" }} />
+      {/* A fixed stage sized to the window: portrait or square takes are letterboxed instead of growing the dialog. */}
+      <div style={{ position: "relative", flex: "none", height: "min(52vh, 495px)", background: "#000" }}>
+        <video key={t.id} src={fileUrl(t.file)!} poster={fileUrl(t.thumb) ?? undefined} controls autoPlay style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
-        <span style={{ color: "var(--color-neutral-800)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{t.prompt}</span>
+        <span style={{ maxHeight: 84, overflowY: "auto", overscrollBehavior: "contain", color: "var(--color-neutral-800)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{t.prompt}</span>
         <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{[takeTime(t.createdAt), MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims].filter(Boolean).join(" · ")}</span>
       </div>
       <div className="dialog-actions">
