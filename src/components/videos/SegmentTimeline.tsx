@@ -22,11 +22,13 @@ export function SegmentTimeline({ L, segs, curId, jobs, collapsed, toggle, onSel
         </button>
       )}
       {!L.tlRail && (
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3)" }}>
-          <button className="btn btn-ghost btn-icon" onClick={toggle} title={collapsed ? "展开片段" : "收起片段"} style={{ width: 26, height: 26, marginLeft: -6 }}><Icon name={toggleIcon} /></button>
+        // Design v14: the whole header row collapses / expands the list; 新片段 keeps its own click.
+        <div className="hov-tint" role="button" aria-expanded={!collapsed} onClick={toggle} title={collapsed ? "展开片段" : "收起片段"}
+          style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "var(--space-2) var(--space-3)", cursor: "pointer", userSelect: "none" }}>
+          <span className="btn btn-ghost btn-icon" style={{ width: 26, height: 26, marginLeft: -6 }}><Icon name={toggleIcon} /></span>
           <h6 style={{ margin: 0 }}>片段</h6>
           <span style={{ fontSize: 12, color: "var(--color-neutral-600)", flex: 1 }}>{segs.length} 个 · {clock(total)}</span>
-          <button className="btn btn-ghost" onClick={onAdd} style={{ fontSize: 12 }}><Icon name="plus" size={14} />新片段</button>
+          <button className="btn btn-ghost" onClick={(e) => { e.stopPropagation(); onAdd(); }} style={{ fontSize: 12 }}><Icon name="plus" size={14} />新片段</button>
         </div>
       )}
       {!collapsed && (

@@ -92,6 +92,8 @@ const LAYOUTS = {
   C: { label: "C", title: "顶部分镜板 · 右侧资源", areas: "'tl tl' 'edit res'", cols: "minmax(0,1fr) 300px", rows: "auto minmax(0,1fr)", tlDir: "row", tlWrap: "wrap", tlOX: "hidden", tlOY: "auto", tlMaxH: "236px", tlBw: "0 0 1px 0", resBw: "0 0 0 1px", cardW: "184px", cardDir: "column", thumbW: "100%" },
 } as const;
 export const LAYOUT_KEYS: LayoutKey[] = ["A", "B", "C"];
+/** Editor layout until the browser remembers another choice: B · 左侧分镜列表 · 右侧资源. */
+export const DEFAULT_LAYOUT: LayoutKey = "B";
 export function editorLayout(key: LayoutKey, resCollapsed: boolean, tlCollapsed: boolean) {
   const L0 = LAYOUTS[key];
   const cols = {

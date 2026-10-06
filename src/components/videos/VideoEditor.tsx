@@ -8,7 +8,7 @@ import { EditableText } from "../ui/EditableText";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
-import { editorLayout, LAYOUT_KEYS, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
+import { DEFAULT_LAYOUT, editorLayout, LAYOUT_KEYS, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
 import { pickPatch } from "./pick";
 import { ResourcePanel } from "./ResourcePanel";
 import { SegmentEditor } from "./SegmentEditor";
@@ -16,7 +16,7 @@ import { SegmentTimeline } from "./SegmentTimeline";
 
 export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
   const { state, go, open, run, toast, setPickResource } = useWb();
-  const [layout, setLayout] = useState<LayoutKey>(() => readPref<LayoutKey>("layout", "A"));
+  const [layout, setLayout] = useState<LayoutKey>(() => readPref<LayoutKey>("layout", DEFAULT_LAYOUT));
   const [resCollapsed, setResCollapsed] = useState(() => readPref("resCollapsed", false));
   const [tlCollapsed, setTlCollapsed] = useState(() => readPref("tlCollapsed", false));
   const [slot, setSlot] = useState<"first" | "last" | null>(null);

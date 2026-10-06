@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
-import { editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
+import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
 
 const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -37,6 +37,7 @@ describe("view models", () => {
     expect(resourceUsage("r1", [video], segs)).toEqual(["雨夜追踪 · 01", "雨夜追踪 · 02"]);
   });
   it("computes editor layouts and name widths", () => {
+    expect(DEFAULT_LAYOUT).toBe("B"); // 左侧分镜列表 · 右侧资源 until the browser remembers another choice
     expect(editorLayout("A", false, false).cols).toBe("288px minmax(0,1fr)");
     expect(editorLayout("A", true, false).cols).toBe("40px minmax(0,1fr)");
     expect(editorLayout("B", false, true)).toMatchObject({ cols: "40px minmax(0,1fr) 288px", tlRail: true });
