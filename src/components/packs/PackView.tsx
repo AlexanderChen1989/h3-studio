@@ -4,7 +4,7 @@ import { SOURCE_LABEL } from "@/lib/labels";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { EditableText } from "../ui/EditableText";
-import { Icon } from "../ui/Icon";
+import { Icon, Spinner } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
@@ -76,11 +76,26 @@ export function PackView({ id }: { id: string }) {
                   <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
                   <div style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{SOURCE_LABEL[r.source]}{r.meta.workflow ? ` · ${r.meta.workflow}` : r.meta.size ? ` · ${r.meta.size}` : ""}</div>
                 </div>
+                {r.type === "image" && r.status === "ready" && <CardDescription id={r.id} text={r.description} />}
               </button>
             );
           })}
         </div>
       </div>
     </div>
+  );
+}
+
+/** 图片描述 on a resource card (design v16): the text, or one click to have AI write it; edit it in the preview. */
+function CardDescription({ id, text }: { id: string; text: string }) {
+  const { describing, describeRes } = useWb();
+  const stop = (e: React.MouseEvent) => e.stopPropagation();
+  if (describing[id]) return <span onClick={stop} style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 5, fontSize: 11, padding: "3px 8px", color: "var(--color-accent-700)", cursor: "default" }}><Spinner size={12} />识图中…</span>;
+  if (text) return <div onClick={stop} title="图片描述（点击缩略图可编辑）" style={{ width: "100%", maxHeight: 50, overflowY: "auto", fontSize: 11, lineHeight: 1.45, color: "var(--color-neutral-700)", padding: "4px 6px", borderRadius: 5, background: "var(--color-neutral-100)", cursor: "default", wordBreak: "break-word" }}>{text}</div>;
+  return (
+    <span role="button" className="hov-tint" onClick={(e) => { stop(e); void describeRes(id, ""); }} title="基于图片自动生成描述"
+      style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 4, fontSize: 11, padding: "3px 8px", borderRadius: 5, border: "1px dashed var(--color-accent)", color: "var(--color-accent-700)", cursor: "pointer" }}>
+      <Icon name="sparkle" size={13} />AI 自动加描述
+    </span>
   );
 }

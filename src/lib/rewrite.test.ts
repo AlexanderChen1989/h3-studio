@@ -49,20 +49,22 @@ describe("rewriteSegment", () => {
 
 describe("rewriteSegment — 全局主体 (design v15)", () => {
   it("passes ticked subjects as Subject 1…k from Picture 1…k, before the segment's own references", async () => {
-    const six = { subject_definitions: "<Subject 1> — 阿离: the woman from <Picture 1>.", summary: "s", retention_analysis: "r", detailed_description: "<Subject 1> stands by the traffic in <Picture 2>.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
+    const six = { subject_definitions: "<Subject 1>: the subject from <Picture 1> (阿离_正面.png).", summary: "s", retention_analysis: "r", detailed_description: "<Subject 1> stands by the traffic in <Picture 2>.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
     const fetchMock = llmReturns({ sections: six, changes: [], warnings: [] });
     const s = setup("ref");
     const pack = repo.createPack();
     const img = (name: string, prompt?: string) => repo.createResource({ packId: pack.id, type: "image", source: "upload", name, status: "ready", file: `files/uploads/${name}`, meta: prompt ? { prompt } : {} });
     const j = repo.createSubject({ videoId: s.videoId, resId: img("阿离_正面.png").id, name: "阿离" });
     repo.updateSubject(j.id, { description: "黑色齐肩短发，深色长风衣" });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [img("街口.png", "雨夜霓虹街口").id], prompt: "阿离站在 @1 的车流旁" });
+    const street = img("街口.png", "雨夜霓虹街口");
+    repo.updateResource(street.id, { description: "雨夜霓虹街口，湿润路面" });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "阿离站在 @1 的车流旁" });
     const out = await rewriteSegment(s.id);
     const user = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages[1].content);
     expect(user.prompt).toBe("阿离站在 <Picture 2> 的车流旁");
-    expect(user.subjects).toEqual([{ tag: "<Subject 1>", picture: "<Picture 1>", name: "阿离", description: "黑色齐肩短发，深色长风衣" }]);
-    expect(user.references.map((r: { name: string }) => r.name)).toEqual(["阿离_正面.png", "街口.png"]);
+    expect(user.subjects).toEqual([{ tag: "<Subject 1>", picture: "<Picture 1>", file: "阿离_正面.png", description: "黑色齐肩短发，深色长风衣" }]);
+    expect(user.references).toEqual([{ name: "阿离_正面.png", description: "黑色齐肩短发，深色长风衣" }, { name: "街口.png", description: "雨夜霓虹街口，湿润路面" }]);
     expect(user.availableTags.pictures).toEqual(["<Picture 1>", "<Picture 2>"]);
-    expect(out.rewrite!.text).toContain("subject_definitions:\n<Subject 1> — 阿离");
+    expect(out.rewrite!.text).toContain("subject_definitions:\n<Subject 1>: the subject from <Picture 1>");
   });
 });

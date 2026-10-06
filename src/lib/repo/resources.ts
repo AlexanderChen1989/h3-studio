@@ -14,7 +14,7 @@ export const getResource = (id: string): Resource | undefined => getDb().select(
 export function createResource(input: NewResource): Resource {
   const row = {
     file: null, thumb: null, width: null, height: null, durationSec: null,
-    meta: {}, jobId: null, createdAt: Date.now(), ...input, id: input.id ?? newId("rs"),
+    meta: {}, jobId: null, description: "", createdAt: Date.now(), ...input, id: input.id ?? newId("rs"),
   } as Resource;
   getDb().insert(resources).values(row).run();
   return row;

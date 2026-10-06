@@ -236,10 +236,10 @@ export function segSubjects(seg: Segment, subjects: Subject[]): Subject[] {
   return seg.subj.map((id) => subjects.find((j) => j.id === id && j.videoId === seg.videoId)).filter((j): j is Subject => !!j);
 }
 
-/** 生成输入顺序: subjects take Picture 1…k, then the segment's own references. */
+/** 生成输入顺序: subjects (shown by their image, design v16) take Picture 1…k, then the segment's own references. */
 export function picOrder(seg: Segment, subjects: Subject[], nameOf: (resId: string) => string | undefined): { pic: string; label: string; subject: boolean }[] {
   const list = [
-    ...segSubjects(seg, subjects).map((j) => ({ label: j.name, subject: true })),
+    ...segSubjects(seg, subjects).map((j) => ({ label: `主体 · ${nameOf(j.resId) ?? ""}`.trim(), subject: true })),
     ...(seg.mode === "ref" ? seg.refs : []).map((id, i) => ({ label: `@${i + 1} ${nameOf(id) ?? ""}`.trim(), subject: false })),
   ];
   return list.map((x, i) => ({ pic: `P${i + 1}`, ...x }));
@@ -248,4 +248,10 @@ export function picOrder(seg: Segment, subjects: Subject[], nameOf: (resId: stri
 export function subjectUsage(subjectId: string, segs: Segment[]): string {
   const n = segs.filter((s) => s.mode === "ref" && s.subj.includes(subjectId)).length;
   return n ? `用于 ${n} 个片段` : "尚未被片段使用";
+}
+
+/** A subject's description is this video's copy of its image's (design v16): has it been changed here? */
+export function subjectDescState(subject: { description: string }, res: { description: string } | undefined): { custom: boolean; label: string } {
+  const custom = subject.description !== (res?.description ?? "");
+  return { custom, label: custom ? "本视频独立描述 · 与资源包不同" : "与资源包描述一致" };
 }

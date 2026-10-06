@@ -200,6 +200,12 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **图片描述** (design v16): `resources.description`; pack cards show it (or 「AI 自动加描述」), the preview edits it.
+  `PATCH /api/resources/[id] {description}`, `POST /api/resources/[id]/describe {hint}` — the vision call sends the
+  box's current text as `requirements`. Subjects have no own name any more: they show their image's file name, copy
+  the image description when added, and `POST /api/subjects/[id]/describe {hint}` rewrites only the video's copy
+  (`恢复资源描述` = PATCH it back). AI 改写 gets subjects as `{tag, picture, file, description}` and prefers
+  `description` for reference images too.
 - **全局主体 / subjects** (design v15): `subjects(id, video_id, res_id → resources cascade, position, name,
   description)`; `segments.subj` is the ordered list of ticked subject ids (stale ids are ignored; deleting a subject
   unticks it). In 引用 mode the ticked subjects' images are uploaded first (`subj0…`) as Picture 1…k and the segment's

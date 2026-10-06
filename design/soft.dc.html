@@ -191,6 +191,11 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <div style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</div>
                   <div style="font-size:11px;color:var(--color-neutral-600)">{{ r.metaLine }}</div>
                 </div>
+                <sc-if value="{{ r.dImg }}">
+                  <sc-if value="{{ r.dHas }}"><div onClick="{{ stop }}" title="图片描述（点击缩略图可编辑）" style="width:100%;max-height:50px;overflow-y:auto;font-size:11px;line-height:1.45;color:var(--color-neutral-700);padding:4px 6px;border-radius:5px;background:var(--color-neutral-100);cursor:default;word-break:break-word">{{ r.dText }}</div></sc-if>
+                  <sc-if value="{{ r.dNone }}"><span onClick="{{ r.dAi }}" title="基于图片自动生成描述" style="align-self:flex-start;display:flex;align-items:center;gap:4px;font-size:11px;padding:3px 8px;border-radius:5px;border:1px dashed var(--color-accent);color:var(--color-accent-700);cursor:pointer" style-hover="background:var(--color-accent-100)">{{ icons.sparkleSm }}AI 自动加描述</span></sc-if>
+                  <sc-if value="{{ r.dBusy }}"><span onClick="{{ stop }}" style="align-self:flex-start;display:flex;align-items:center;gap:5px;font-size:11px;padding:3px 8px;color:var(--color-accent-700)">{{ r.dSpin }}识图中…</span></sc-if>
+                </sc-if>
               </button>
             </sc-for>
           </div>
@@ -443,10 +448,9 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                       <sc-if value="{{ hasSubjects }}" hint-placeholder-val="{{ true }}">
                         <div style="display:flex;gap:6px;flex-wrap:wrap">
                           <sc-for list="{{ segSubjects }}" as="j" hint-placeholder-count="2">
-                            <button onClick="{{ j.toggle }}" title="{{ j.desc }}" style="display:flex;align-items:center;gap:7px;padding:3px 9px 3px 3px;border-radius:7px;font:inherit;font-size:12px;cursor:pointer;color:inherit;border:1px solid {{ j.border }};background:{{ j.cardBg }}">
-                              <span style="width:28px;height:28px;border-radius:5px;background:{{ j.bg }};color:{{ j.fg }};display:flex;align-items:center;justify-content:center;flex:none">{{ j.iconSm }}</span>
-                              <span style="font-weight:600">{{ j.name }}</span>
-                              <sc-if value="{{ j.on }}"><span style="font-weight:700;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--color-accent);color:#fff">{{ j.tag }}</span></sc-if>
+                            <button onClick="{{ j.toggle }}" title="{{ j.name }}{{ j.descTip }}" style="position:relative;width:64px;aspect-ratio:1;padding:0;border-radius:7px;cursor:pointer;background:{{ j.bg }};color:{{ j.fg }};display:flex;align-items:center;justify-content:center;border:0;outline:{{ j.ring }};outline-offset:1px;opacity:{{ j.op }}" style-hover="filter:brightness(0.94)">
+                              {{ j.iconSm }}
+                              <sc-if value="{{ j.on }}"><span style="position:absolute;left:3px;top:3px;font-weight:700;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--color-accent);color:#fff">{{ j.tag }}</span></sc-if>
                             </button>
                           </sc-for>
                         </div>
@@ -615,6 +619,16 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             <sc-for list="{{ pv.kv }}" as="k" hint-placeholder-count="5">
               <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">{{ k.k }}</span><span style="font-size:13px;word-break:break-word">{{ k.v }}</span></div>
             </sc-for>
+            <sc-if value="{{ pv.isImage }}">
+              <div style="display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600);flex:1">图片描述 · 作为全局主体时复用</span>
+                  <button class="btn btn-ghost" onClick="{{ pv.dsc.aiDesc }}" disabled="{{ pv.dsc.busy }}" title="{{ pv.dsc.aiTip }}" style="font-size:12px;padding:2px 8px;min-height:26px">{{ icons.sparkleSm }}{{ pv.dsc.aiLabel }}</button></div>
+                <div style="position:relative">
+                  <textarea class="input" value="{{ pv.dsc.desc }}" onChange="{{ pv.dsc.onDesc }}" placeholder="身份保留要点：轮廓、比例、配色、标志特征…" style="min-height:72px;font-size:12px;width:100%"></textarea>
+                  <sc-if value="{{ pv.dsc.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 82%,transparent);font-size:12px;color:var(--color-accent-700)">{{ pv.dsc.spinner }}{{ pv.dsc.model }} {{ pv.dsc.busyText }}</div></sc-if>
+                </div>
+              </div>
+            </sc-if>
             <div style="display:flex;flex-direction:column;gap:4px">
               <span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">被引用于</span>
               <div style="display:flex;gap:4px;flex-wrap:wrap">
@@ -1053,7 +1067,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(760px,100%);background:var(--color-bg);max-height:92vh;overflow:auto">
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">全局主体 · {{ video.name }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
-        <div style="font-size:13px;line-height:1.5;color:var(--color-neutral-700);margin-top:-6px">主体在整个视频内共享。引用模式的片段勾选后，主体图片按勾选顺序作为 Picture 1、2… 插在片段素材之前；AI 改写时写入 subject_definitions（&lt;Subject N&gt; — 名称 + 身份要点），保证跨片段一致。</div>
+        <div style="font-size:13px;line-height:1.5;color:var(--color-neutral-700);margin-top:-6px">主体在整个视频内共享。引用模式的片段勾选后，主体图片按勾选顺序作为 Picture 1、2… 插在片段素材之前；AI 改写时写入 subject_definitions（&lt;Subject N&gt; + 图片描述）。描述添加时从资源包复制，在此修改或重新生成只影响本视频，保证跨片段一致。</div>
         <sc-if value="{{ hasSubjects }}" hint-placeholder-val="{{ true }}">
           <div style="display:flex;flex-direction:column;gap:8px">
             <sc-for list="{{ subjRows }}" as="j" hint-placeholder-count="2">
@@ -1063,14 +1077,15 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <span style="font-size:10px;font-weight:700;letter-spacing:.04em;color:var(--color-accent-700);text-align:center">{{ j.sn }}</span>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-                  <input class="input" value="{{ j.name }}" onChange="{{ j.onName }}" placeholder="主体名称，如 Rabbit / 阿离" style="font-weight:600;min-height:32px;padding:4px 8px">
+                  <span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ j.file }}</span>
                   <div style="position:relative">
                     <textarea class="input" value="{{ j.desc }}" onChange="{{ j.onDesc }}" placeholder="身份保留要点：轮廓、比例、配色、标志特征…" style="min-height:54px;font-size:12px;width:100%"></textarea>
-                    <sc-if value="{{ j.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 82%,transparent);font-size:12px;color:var(--color-accent-700)">{{ j.spinner }}{{ j.model }} 识图中…</div></sc-if>
+                    <sc-if value="{{ j.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 82%,transparent);font-size:12px;color:var(--color-accent-700)">{{ j.spinner }}{{ j.model }} {{ j.busyText }}</div></sc-if>
                   </div>
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    <span style="font-size:11px;color:var(--color-neutral-600);flex:1;min-width:0">{{ j.file }} · {{ j.usedLabel }}</span>
-                    <button class="btn btn-secondary" onClick="{{ j.aiDesc }}" disabled="{{ j.busy }}" title="由视觉模型分析主体图片，生成身份保留要点（会覆盖当前描述）" style="font-size:12px;padding:3px 9px;min-height:26px">{{ icons.sparkleSm }}{{ j.aiLabel }}</button>
+                    <span style="font-size:11px;color:var(--color-neutral-600);flex:1;min-width:0">{{ j.usedLabel }} · {{ j.stateLabel }}</span>
+                    <sc-if value="{{ j.custom }}"><button class="btn btn-ghost" onClick="{{ j.restore }}" disabled="{{ j.busy }}" title="用资源包中该图片的描述覆盖" style="font-size:12px;padding:3px 8px;min-height:26px">恢复资源描述</button></sc-if>
+                    <button class="btn btn-secondary" onClick="{{ j.aiDesc }}" disabled="{{ j.busy }}" title="{{ j.aiTip }}" style="font-size:12px;padding:3px 9px;min-height:26px">{{ icons.sparkleSm }}{{ j.aiLabel }}</button>
                   </div>
                 </div>
                 <button class="btn btn-ghost btn-icon" onClick="{{ j.remove }}" title="删除主体（同时从各片段移除）">{{ icons.trash }}</button>
@@ -1250,7 +1265,7 @@ packs:[
 {id:'p3',name:'配乐与音效',desc:'主题配乐、环境与拟音',res:[R('r13','audio','主题配乐_紧张.mp3','comfy',{wf:'ACE-Step 文生音乐',prompt:'dark synth, tense pulse, 90bpm',dur:'0:45'}),R('r14','audio','脚步声_水洼.wav','upload',{dur:'0:06'}),R('r15','audio','心跳.wav','upload',{dur:'0:10'}),R('r16','audio','旁白_开场.mp3','tts',{voice:'旁白 · 沉稳男声',text:'夜色压低了整座城市。',dur:'0:04'})]},
 {id:'p4',name:'道具与载具',desc:'可复用的道具、车辆与零散音效',res:[R('r17','image','旧式摩托.png','upload',{size:'2048×1365'}),R('r18','image','黑伞.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'black umbrella, studio, isolated',size:'1024×1024'}),R('r19','audio','远处警笛.wav','upload',{dur:'0:12'})]}],
 videos:[
-{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'720P',packs:['p1','p2','p3'],subjects:[{id:'sj1',name:'阿离',resId:'r8',desc:'年轻女性，黑色齐肩短发，深色长风衣；脸型、发型与服装配色保持一致'},{id:'sj2',name:'黑伞',resId:'r18',desc:'长柄黑色直伞，哑光伞面，木质弯柄'}],segs:[
+{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'720P',packs:['p1','p2','p3'],subjects:[{id:'sj1',name:'阿离',resId:'r8'},{id:'sj2',name:'黑伞',resId:'r18'}],segs:[
 {id:'s1',name:'城市俯瞰',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'雨夜城市航拍，镜头缓慢下压穿过霓虹招牌，湿润路面反射灯光，电影感',refs:[]},
 {id:'s2',name:'街口推进',mode:'frames',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',last:'r1',prompt:'镜头从天台远景推进到街口，雨势渐大',refs:[]},
 {id:'s3',name:'阿离登场',mode:'ref',status:'done',dur:5,ratio:'9:16',model:'MiniMax H3',refs:['r3'],subj:['sj1','sj2'],prompt:'阿离撑着黑伞站在 @1 的车流旁，侧身回望，衣角被风吹起'},
@@ -1261,6 +1276,8 @@ videos:[
 {id:'t1',name:'清晨街道',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'清晨空旷街道，薄雾，第一缕阳光',refs:[]},
 {id:'t2',name:'车流',mode:'ref',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r3'],prompt:'参考 @1 的节奏，白天车流延时',refs2:[]},
 {id:'t3',name:'黄昏天台',mode:'frames',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',prompt:'',refs:[]}]}]};
+DATA.packs.forEach(p=>p.res.forEach(r=>{if(r.id==='r8')r.desc='年轻女性，黑色齐肩短发，深色长风衣；脸型、发型与服装配色保持一致';if(r.id==='r18')r.desc='长柄黑色直伞，哑光伞面，木质弯柄';}));
+DATA.videos.forEach(v=>(v.subjects||[]).forEach(sj=>{DATA.packs.forEach(p=>p.res.forEach(r=>{if(r.id===sj.resId&&sj.desc==null)sj.desc=r.desc||'';}));}));
 const bars=(seed,n,on)=>Array.from({length:n},(_,i)=>({h:Math.round(22+70*Math.abs(Math.sin(seed*1.7+i*0.83)*Math.cos(i*0.37+seed))),c:on&&i<on?'var(--color-accent)':'var(--color-neutral-500)'}));
 const H3_RATIOS=[{r:'21:9',hint:'电影宽银幕'},{r:'16:9',hint:'横屏'},{r:'4:3',hint:'传统横屏'},{r:'1:1',hint:'方形'},{r:'3:4',hint:'竖版'},{r:'9:16',hint:'全屏竖屏'}];
 const RES_PRESETS=[{v:'360P',mp:0.2304,hint:'预览'},{v:'480P',mp:0.4096,hint:'标清'},{v:'720P',mp:0.9216,hint:'高清'}];
@@ -1329,30 +1346,48 @@ class Component extends DCLogic {
     const patchSubj=fn=>this.patchVideo(v=>({subjects:fn(v.subjects||[])}));
     const decR=id=>{const r=this.res(id);return r?{...this.dec(r),iconSm:ic(r.type,14)}:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-600)',iconSm:ic('image',14),name:'资源已删除'};};
     const segCount=sid=>vd.segs.filter(x=>x.mode==='ref'&&(x.subj||[]).includes(sid)).length;
-    const segSubjects=L.map(sj=>{const d=decR(sj.resId),k=on.indexOf(sj.id);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,name:sj.name||'未命名主体',desc:sj.desc||'',on:k>=0,tag:'P'+(k+1),border:k>=0?'var(--color-accent)':'var(--color-divider)',cardBg:k>=0?'var(--color-accent-100)':'var(--color-bg)',
+    const segSubjects=L.map(sj=>{const d=decR(sj.resId),k=on.indexOf(sj.id);const dd=this.subjDesc(sj);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,name:d.name,descTip:dd?'\n'+dd:'\n（未填写描述）',ring:k>=0?'2px solid var(--color-accent)':'1px solid var(--color-divider)',op:k>=0?1:0.75,desc:((this.res(sj.resId)||{}).desc||''),on:k>=0,tag:'P'+(k+1),border:k>=0?'var(--color-accent)':'var(--color-divider)',cardBg:k>=0?'var(--color-accent-100)':'var(--color-bg)',
       toggle:()=>{if(k>=0)return this.patchSeg(x=>({subj:(x.subj||[]).filter(y=>y!==sj.id)}));if(on.length+refs.length>=6)return this.toast('全局主体 + 片段素材最多 6 个');this.patchSeg(()=>({subj:[...on,sj.id]}));}};});
-    const picOrder=[...on.map(id=>({label:(L.find(x=>x.id===id)||{}).name,bg:'var(--color-accent)',fg:'#fff'})),...refs.map((id,i)=>({label:'@'+(i+1)+' '+((this.res(id)||{}).name||''),bg:'var(--color-neutral-200)',fg:'var(--color-text)'}))].map((p,i)=>({...p,pic:'P'+(i+1)}));
+    const picOrder=[...on.map(id=>({label:'主体 · '+((this.res((L.find(x=>x.id===id)||{}).resId)||{}).name||''),bg:'var(--color-accent)',fg:'#fff'})),...refs.map((id,i)=>({label:'@'+(i+1)+' '+((this.res(id)||{}).name||''),bg:'var(--color-neutral-200)',fg:'var(--color-text)'}))].map((p,i)=>({...p,pic:'P'+(i+1)}));
     const subjPool=this.allRes().filter(r=>r.type==='image'&&r.status==='ready').map(r=>{const added=L.some(x=>x.resId===r.id);return {...this.dec(r),iconSm:ic('image',14),added,ring:added?'2px solid var(--color-accent)':'none',
-      add:()=>{if(added)return this.toast('该图片已是主体');const id='sj'+(++uid);patchSubj(a=>[...a,{id,name:r.name.replace(/\.[^.]+$/,'').replace(/_.*$/,''),resId:r.id,desc:''}]);this.toast('已添加主体：'+r.name);}};});
-    const subjRows=L.map((sj,i)=>{const d=decR(sj.resId);const n=segCount(sj.id);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,file:d.name,name:sj.name,desc:sj.desc||'',sn:'SUBJECT '+(i+1),usedLabel:n?'用于 '+n+' 个片段':'尚未被片段使用',
+      add:()=>{if(added)return this.toast('该图片已是主体');const id='sj'+(++uid);patchSubj(a=>[...a,{id,name:r.name.replace(/\.[^.]+$/,'').replace(/_.*$/,''),resId:r.id,desc:r.desc||''}]);this.toast('已添加主体：'+r.name);}};});
+    const subjRows=L.map((sj,i)=>{const d=decR(sj.resId);const n=segCount(sj.id);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,file:d.name,name:sj.name,desc:((this.res(sj.resId)||{}).desc||''),sn:'SUBJECT '+(i+1),usedLabel:n?'用于 '+n+' 个片段':'尚未被片段使用',
       onName:e=>{const val=e.target.value;patchSubj(a=>a.map(x=>x.id===sj.id?{...x,name:val}:x));},onDesc:e=>{const val=e.target.value;patchSubj(a=>a.map(x=>x.id===sj.id?{...x,desc:val}:x));},
-      busy:!!sj.descBusy,spinner:spin(14),model:(this.S().rwModel||'Vision'),aiLabel:sj.descBusy?'识图中…':sj.desc?'AI 重新描述':'AI 识图生成描述',
-      aiDesc:()=>{if(sj.descBusy)return;const vid=vd.id,sid=sj.id,r=this.res(sj.resId)||{};const setSj=o=>this.setState(st=>({videos:st.videos.map(v=>v.id!==vid?v:{...v,subjects:(v.subjects||[]).map(x=>x.id===sid?{...x,...o}:x)})}));setSj({descBusy:true});
-        setTimeout(()=>{const nm=sj.name||'该主体';const txt=r.prompt?nm+'：'+r.prompt.split(',').slice(0,4).join('，')+'；轮廓、比例与配色按图片保持一致，不随镜头变化。':nm+'：整体轮廓与比例、主色与材质、面部 / 表面的标志性特征按图片保持一致；仅提供身份，不作为首帧构图。';setSj({descBusy:false,desc:txt});this.toast('已生成「'+nm+'」的身份描述');},1300);},
+      ...(()=>{const r=this.res(sj.resId)||{};const cur=this.subjDesc(sj);const srcD=r.desc||'';const custom=cur!==srcD;
+        const setSj=o=>{const vid=vd.id;this.setState(st=>({videos:st.videos.map(v=>v.id!==vid?v:{...v,subjects:(v.subjects||[]).map(x=>x.id===sj.id?{...x,...o}:x)})}));};
+        return {desc:cur,busy:!!sj.descBusy,spinner:spin(14),model:'Qwen VL',aiLabel:sj.descBusy?'识图中…':cur?'AI 参考输入重新描述':'AI 识图生成描述',busyText:sj.descBusy&&cur?'参考输入内容 + 识图中…':'识图中…',
+          aiTip:(cur?'以输入框内容作为要求，结合图片重新生成':'输入框为空：直接基于图片生成')+'（仅本视频使用，不改资源包）',
+          onDesc:e=>setSj({desc:e.target.value}),
+          aiDesc:()=>{if(sj.descBusy)return;setSj({descBusy:true});setTimeout(()=>{setSj({descBusy:false,desc:this.mockDesc(cur,r)});this.toast('已生成本视频专用描述');},1300);},
+          custom,stateLabel:custom?'本视频独立描述 · 与资源包不同':'与资源包描述一致',
+          restore:()=>{setSj({desc:srcD});this.toast(srcD?'已恢复资源自带描述':'资源暂无描述，已清空');}};})(),
       remove:()=>{this.patchVideo(v=>({subjects:(v.subjects||[]).filter(x=>x.id!==sj.id),segs:v.segs.map(x=>x.subj?{...x,subj:x.subj.filter(y=>y!==sj.id)}:x)}));this.toast('已删除主体 '+sj.name);}};});
     return {subjCount:L.length,hasSubjects:L.length>0,noSubjects:!L.length,segSubjects,picOrder,picOrderShow:isRef&&on.length>0,refTotal:on.length+refs.length,
       rwSubjOn:isRef&&on.length>0,rwSubjN:on.length,mSubj:this.state.modal==='subj',openSubj:()=>this.setState({modal:'subj'}),subjRows,subjPool};
   }
+  mockDesc(hint,r){hint=(hint||'').trim();const fromImg=r.prompt?r.prompt.split(',').map(x=>x.trim()).slice(0,4).join('，'):'整体轮廓与比例、主色与材质、标志性特征';
+    return hint?hint.replace(/[。；;.\s]+$/,'')+'；图中可见：'+fromImg+'。按上述要求保留身份，不随镜头变化。':fromImg+'；轮廓、比例与配色按图片保持一致，不随镜头变化。';}
+  subjDesc(sj){const r=this.res(sj.resId)||{};return sj.desc!=null?sj.desc:(r.desc||'');}
+  patchRes(id,o){this.setState(st=>({packs:st.packs.map(p=>p.res.some(r=>r.id===id)?{...p,res:p.res.map(r=>r.id===id?{...r,...o}:r)}:p)}));}
+  resDescVals(r,alias){
+    if(!r)return {desc:'',busy:false,aiLabel:'AI 识图生成描述',onDesc:()=>{},aiDesc:()=>{},spinner:null,model:''};
+    const id=r.id;
+    return {desc:r.desc||'',busy:!!r.descBusy,spinner:spin(14),model:'Qwen VL',aiLabel:r.descBusy?'识图中…':r.desc?'AI 参考输入重新描述':'AI 识图生成描述',hasDesc:!!r.desc,busyText:r.descBusy&&r.desc?'参考输入内容 + 识图中…':'识图中…',
+      aiTip:r.desc?'以输入框内容作为要求，结合图片重新生成描述（覆盖当前内容）':'输入框为空：直接基于图片生成描述',
+      onDesc:e=>this.patchRes(id,{desc:e.target.value}),
+      aiDesc:()=>{if(r.descBusy)return;this.patchRes(id,{descBusy:true});
+        setTimeout(()=>{const txt=this.mockDesc(r.desc,r);this.patchRes(id,{descBusy:false,desc:txt});this.toast('描述已保存到资源「'+r.name+'」');},1300);}};
+  }
   rwText(g,src,STYLE){
     const base=src.replace(/[。.]?$/,'。')+STYLE[g.mode];const v=this.video();const on=this.subjOn(g);if(g.mode!=='ref'||!on.length)return base;
     const L=v.subjects||[],k=on.length,refs=g.refs||[],P=n=>'<Picture '+n+'>',S=on.map(id=>L.find(x=>x.id===id));
-    let body=src;refs.forEach((_,i)=>{body=body.split('@'+(i+1)).join(P(k+i+1));});S.forEach((sj,i)=>{if(sj.name)body=body.split(sj.name).join('<Subject '+(i+1)+'>');});
-    const defs=S.map((sj,i)=>'<Subject '+(i+1)+'> — '+sj.name+': the subject from '+P(i+1)+' ('+((this.res(sj.resId)||{}).name||'')+'). '+(sj.desc?sj.desc.replace(/[。.]?$/,'。')+' ':'')+'Its identity is retained consistently across the sequence.');
+    let body=src;refs.forEach((_,i)=>{body=body.split('@'+(i+1)).join(P(k+i+1));});
+    const defs=S.map((sj,i)=>'<Subject '+(i+1)+'>: the subject from '+P(i+1)+' ('+((this.res(sj.resId)||{}).name||'')+'). '+(this.subjDesc(sj)?this.subjDesc(sj).replace(/[。.]?$/,'。')+' ':'')+'Its identity is retained consistently across the sequence.');
     const locals=refs.map((id,i)=>P(k+i+1)+' — segment reference @'+(i+1)+' ('+((this.res(id)||{}).name||'')+'), used for this shot only.');
     const sec=(t,x)=>t+':\n'+x;
     return [sec('subject_definitions',[...defs,...locals,'No picture is treated as a zero-second frame: subject pictures only supply identity.'].join('\n')),
       sec('summary','A single continuous '+g.dur+'-second shot. '+body),
-      sec('retention_analysis',S.map((sj,i)=>'Retained from '+P(i+1)+': '+sj.name+' — silhouette, proportions, colouring and markings kept consistent.').join('\n')+'\nRetained from the user description: action order, character count and object count as written.'),
+      sec('retention_analysis',S.map((sj,i)=>'Retained from '+P(i+1)+': <Subject '+(i+1)+'> — silhouette, proportions, colouring and markings kept consistent.').join('\n')+'\nRetained from the user description: action order, character count and object count as written.'),
       sec('detailed_description','[Shot 1] A single continuous '+(v.ratio||'16:9')+', '+g.dur+'-second shot. '+body+' The camera stays steady with a slow, small push-in; lighting and colour stay unified.'),
       sec('overall_soundscape','Natural, natively generated diegetic sound matching the action.'),
       sec('non_diegetic_music','N/A')].join('\n\n');
@@ -1549,7 +1584,7 @@ class Component extends DCLogic {
       onPackName:e=>patchPack({name:e.target.value}),onPackNameBlur:e=>{if(!e.target.value.trim())patchPack({name:'未命名资源包'});},onPackDesc:e=>patchPack({desc:e.target.value}),noVideos:!pvids.length,videos:pvids.map(v=>({name:v.name,open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}))};
     const typeOpts=[['all','全部'],['image','图片'],['video','视频'],['audio','音频']].map(([k,l])=>({label:l,count:k==='all'?pk.res.length:pk.res.filter(r=>r.type===k).length,checked:s.typeF===k,on:()=>this.setState({typeF:k})}));
     const srcOpts=[['all','全部来源'],['upload','上传'],['comfy','ComfyUI'],['tts','TTS']].map(([k,l])=>({label:l,checked:s.srcF===k,on:()=>this.setState({srcF:k})}));
-    const packRes=pk.res.filter(r=>(s.typeF==='all'||r.type===s.typeF)&&(s.srcF==='all'||r.src===s.srcF)).map(r=>this.dec(r));
+    const packRes=pk.res.filter(r=>(s.typeF==='all'||r.type===s.typeF)&&(s.srcF==='all'||r.src===s.srcF)).map(r=>{const d=this.dec(r);const dv=this.resDescVals(r);return {...d,dImg:r.type==='image'&&r.status==='ready',dHas:!!r.desc&&!r.descBusy,dNone:!r.desc&&!r.descBusy,dBusy:!!r.descBusy,dText:r.desc||'',dSpin:spin(12),dAi:e=>{e.stopPropagation();dv.aiDesc();}};});
     const voiceRows=s.voices.map((v,i)=>({...v,bars:bars(i+1,24,s.playing===v.id?14:0),playIcon:ic(s.playing===v.id?'pause':'play',14),play:()=>this.setState({playing:s.playing===v.id?null:v.id}),useTts:()=>this.setState({modal:'tts',tts:{...s.tts,voices:(s.tts.voices||[]).includes(v.id)?s.tts.voices:[...(s.tts.voices||[]),v.id]}}),remove:()=>{this.setState({voices:s.voices.filter(x=>x.id!==v.id)});this.toast('已删除音色 '+v.name);}}));
     const vsum=v=>{const done=v.segs.filter(g=>g.status==='done').length;return v.segs.length+' 个片段 · 已完成 '+done+' · '+clock(v.segs.reduce((a,g)=>a+g.dur,0));};
     const videoCards=s.videos.map(v=>({name:v.name,summary:vsum(v),packs:v.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name})),strip:v.segs.map((g,i)=>{const d=this.segDec(g,i);return {bg:d.bg,bs:d.bs};}),open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}));
@@ -1577,7 +1612,7 @@ class Component extends DCLogic {
     let pv={};
     if(pr){const d=this.dec(pr);const kv=[{k:'来源',v:SRC[pr.src]},pr.wf&&{k:'ComfyUI 工作流',v:pr.wf},pr.prompt&&{k:'提示词',v:pr.prompt},pr.voice&&{k:'音色',v:pr.voice},pr.text&&{k:'合成文本',v:pr.text},(pr.size||pr.dur)&&{k:pr.size?'尺寸':'时长',v:pr.size||pr.dur},{k:'所属资源包',v:pr.packName}].filter(Boolean);
       const u=this.usage(pr.id);const canAdd=view==='video'&&g&&(g.mode==='ref'||(g.mode==='frames'&&pr.type==='image'))&&!used.includes(pr.id);
-      pv={...d,kv,...(()=>{const p=Math.round(pr.progress||0),st=pr.type==='image'?20:8;return {pvBlur:'blur('+Math.max(0,Math.round((100-p)/6))+'px)',pvOp:(0.35+0.65*p/100).toFixed(2),pvStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,pvWait:!p,pvLive:p>0};})(),usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
+      pv={...d,kv,dsc:this.resDescVals(pr),...(()=>{const p=Math.round(pr.progress||0),st=pr.type==='image'?20:8;return {pvBlur:'blur('+Math.max(0,Math.round((100-p)/6))+'px)',pvOp:(0.35+0.65*p/100).toFixed(2),pvStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,pvWait:!p,pvLive:p>0};})(),usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
         add:()=>{this.pick(pr.id);this.setState({modal:null});},download:()=>this.toast('开始下载 '+pr.name),remove:()=>{this.setState(st=>({modal:null,packs:st.packs.map(x=>({...x,res:x.res.filter(r=>r.id!==pr.id)}))}));this.toast('已删除 '+pr.name);}};}
     const wf=WFS.find(w=>w.id===s.comfy.wf);
     const cf=s.comfy,cRefs=cf.refs||[],isEdit=cf.wf==='edit';

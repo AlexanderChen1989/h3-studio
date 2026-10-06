@@ -16,6 +16,8 @@ export type Resource = {
   id: string; packId: string; type: ResourceType; source: ResourceSource; name: string;
   file: string | null; thumb: string | null; width: number | null; height: number | null; durationSec: number | null;
   status: ResourceStatus; meta: ResourceMeta; jobId: string | null; createdAt: number;
+  /** 图片描述 (design v16): identity notes, copied into a 全局主体 when one is added. */
+  description: string;
 };
 export type Voice = {
   id: string; name: string; lang: string; refFile: string; refText: string;

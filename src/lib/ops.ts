@@ -113,7 +113,7 @@ export function addSubject(videoId: string, resId: string): Subject {
   if (r.type !== "image") throw new UserError("主体只能是图片");
   if (r.status !== "ready") throw new UserError("图片仍在生成中");
   if (repo.listSubjectsForVideo(videoId).some((s) => s.resId === resId)) throw new UserError("该图片已是主体");
-  return repo.createSubject({ videoId, resId, name: subjectNameFrom(r.name) });
+  return repo.createSubject({ videoId, resId, name: subjectNameFrom(r.name), description: r.description });
 }
 
 /** Segment edits with the 全局主体 rules: ticked subjects belong to the video, and subjects + refs stay within 6. */

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { clock } from "@/lib/dims";
 import { TYPE_LABEL } from "@/lib/labels";
 import type { ActiveJob, ResourceType } from "@/lib/types";
@@ -8,6 +8,7 @@ import { api } from "../api";
 import { useWb } from "../ctx";
 import { AudioBars } from "../ui/AudioBars";
 import { copyText } from "../ui/clipboard";
+import { EditableText } from "../ui/EditableText";
 import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { TYPE_VISUAL } from "../ui/Thumb";
@@ -67,6 +68,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
               </div>
             </div>
           ))}
+          {r.type === "image" && r.status === "ready" && <ImageDescription id={r.id} text={r.description} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={KV_LABEL}>被引用于</span>
             <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
@@ -130,6 +132,36 @@ function LiveView({ type, job }: { type: ResourceType; job?: ActiveJob }) {
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** 图片描述 · 作为全局主体时复用 (design v16): editable; AI uses what the box says as requirements. */
+function ImageDescription({ id, text }: { id: string; text: string }) {
+  const { state, run, describing, describeRes } = useWb();
+  const [draft, setDraft] = useState(text);
+  useEffect(() => setDraft(text), [text]);
+  const busy = !!describing[id];
+  const model = state.settings.rwModel || state.settings.models[0]?.name || "Vision";
+  const has = !!draft.trim();
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ ...KV_LABEL, flex: 1 }}>图片描述 · 作为全局主体时复用</span>
+        <button className="btn btn-ghost" onClick={() => void describeRes(id, draft)} disabled={busy}
+          title={has ? "以输入框内容作为要求，结合图片重新生成描述（覆盖当前内容）" : "输入框为空：直接基于图片生成描述"} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>
+          <Icon name="sparkle" size={13} />{busy ? "识图中…" : has ? "AI 参考输入重新描述" : "AI 识图生成描述"}
+        </button>
+      </div>
+      <div style={{ position: "relative" }}>
+        <EditableText key={id} multiline value={text} delayMs={700} onDraft={setDraft} onCommit={(description) => run(api.patch(`/api/resources/${id}`, { description }))}
+          placeholder="身份保留要点：轮廓、比例、配色、标志特征…" className="input" style={{ minHeight: 72, fontSize: 12, width: "100%" }} />
+        {busy && (
+          <div style={{ position: "absolute", inset: 0, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "color-mix(in srgb,var(--color-surface) 82%,transparent)", fontSize: 12, color: "var(--color-accent-700)" }}>
+            <Spinner size={14} />{model} {has ? "参考输入内容 + 识图中…" : "识图中…"}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

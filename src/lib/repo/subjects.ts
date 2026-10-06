@@ -9,9 +9,10 @@ export const listSubjectsForVideo = (videoId: string): Subject[] =>
   getDb().select().from(subjects).where(eq(subjects.videoId, videoId)).orderBy(asc(subjects.position)).all();
 export const getSubject = (id: string): Subject | undefined => getDb().select().from(subjects).where(eq(subjects.id, id)).get();
 
-export function createSubject(input: { videoId: string; resId: string; name: string }): Subject {
+/** `description` is this video's copy of the image description (design v16): editing it never touches the resource. */
+export function createSubject(input: { videoId: string; resId: string; name: string; description?: string }): Subject {
   const position = listSubjectsForVideo(input.videoId).reduce((m, s) => Math.max(m, s.position), 0) + 1;
-  const row: Subject = { id: newId("sj"), ...input, position, description: "", createdAt: Date.now() };
+  const row: Subject = { id: newId("sj"), ...input, position, description: input.description ?? "", createdAt: Date.now() };
   getDb().insert(subjects).values(row).run();
   return row;
 }

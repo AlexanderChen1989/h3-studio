@@ -3,10 +3,8 @@ import { json, readJson, route, UserError } from "@/lib/http";
 import { deleteSubject, updateSubject } from "@/lib/repo";
 
 type Ctx = { params: Promise<{ id: string }> };
-const Patch = z.object({
-  name: z.string().trim().min(1, "主体名称不能为空").max(60).optional(),
-  description: z.string().max(2000).optional(),
-});
+/** A subject is its image (no separate name since design v16); only this video's description is editable. */
+const Patch = z.object({ description: z.string().max(2000).optional() });
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
   const subject = updateSubject((await ctx.params).id, await readJson(req, Patch));
   if (!subject) throw new UserError("主体不存在", 404);

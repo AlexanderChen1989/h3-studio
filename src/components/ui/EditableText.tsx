@@ -13,10 +13,12 @@ type Props = {
   placeholder?: string;
   autoFocus?: boolean;
   title?: string;
+  /** Every keystroke, before the debounced commit (e.g. to send what is typed along with an AI request). */
+  onDraft?: (v: string) => void;
 };
 
 /** Keeps the user's draft while focused / while a save is in flight; commits debounced and on blur. */
-export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyFallback, ...rest }: Props) {
+export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyFallback, onDraft, ...rest }: Props) {
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -41,6 +43,7 @@ export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyF
   const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const v = e.target.value;
     setDraft(v);
+    onDraft?.(v);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { if (v.trim() || !emptyFallback) commit(v); }, delayMs);
   };

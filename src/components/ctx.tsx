@@ -38,6 +38,9 @@ export type Wb = {
   /** Registered by the video editor: applies a resource to the current segment. */
   pickResource: ((resId: string) => void) | null;
   setPickResource: (fn: ((resId: string) => void) | null) => void;
+  /** 图片描述 · AI 识图 in flight, shared by the pack grid and the preview (design v16). */
+  describing: Record<string, boolean>;
+  describeRes: (resId: string, hint: string) => Promise<void>;
 };
 
 export const WbContext = createContext<Wb | null>(null);

@@ -26,6 +26,8 @@ export const resources = sqliteTable("resources", {
   status: text("status", { enum: ["ready", "generating", "failed"] }).notNull(),
   meta: text("meta", { mode: "json" }).$type<ResourceMeta>().notNull().$defaultFn(() => ({})),
   jobId: text("job_id"),
+  /** 图片描述 (design v16): identity notes for images, copied into a 全局主体 when one is added. */
+  description: text("description").notNull().default(""),
   createdAt: integer("created_at").notNull(),
 });
 export const voices = sqliteTable("voices", {

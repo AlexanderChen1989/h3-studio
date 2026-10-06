@@ -184,7 +184,7 @@ describe("历史片段 helpers (design v11)", () => {
   });
 });
 
-import { picOrder, segSubjects, subjectUsage } from "./vm";
+import { picOrder, segSubjects, subjectDescState, subjectUsage } from "./vm";
 import type { Subject } from "@/lib/types";
 
 describe("全局主体 helpers (design v15)", () => {
@@ -194,11 +194,16 @@ describe("全局主体 helpers (design v15)", () => {
     expect(segSubjects(seg({ mode: "ref", subj: ["j2", "gone", "j1", "jx"] }), subjects).map((s) => s.id)).toEqual(["j2", "j1"]);
     expect(segSubjects(seg({ mode: "text", subj: ["j1"] }), subjects)).toEqual([]);
   });
-  it("shows the generation input order: subjects first, then the segment's @n", () => {
-    const names: Record<string, string> = { r1: "街口.png" };
+  it("shows the generation input order: subjects (by image, design v16) first, then the segment's @n", () => {
+    const names: Record<string, string> = { r1: "街口.png", ra: "阿离_正面.png", rb: "黑伞.png" };
     expect(picOrder(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects, (id) => names[id])).toEqual([
-      { pic: "P1", label: "黑伞", subject: true }, { pic: "P2", label: "阿离", subject: true }, { pic: "P3", label: "@1 街口.png", subject: false },
+      { pic: "P1", label: "主体 · 黑伞.png", subject: true }, { pic: "P2", label: "主体 · 阿离_正面.png", subject: true }, { pic: "P3", label: "@1 街口.png", subject: false },
     ]);
+  });
+  it("tells whether a subject's description still matches its image's (design v16)", () => {
+    expect(subjectDescState({ description: "黑色短发" }, { description: "黑色短发" })).toEqual({ custom: false, label: "与资源包描述一致" });
+    expect(subjectDescState({ description: "红色风衣" }, { description: "黑色短发" })).toEqual({ custom: true, label: "本视频独立描述 · 与资源包不同" });
+    expect(subjectDescState({ description: "" }, undefined)).toEqual({ custom: false, label: "与资源包描述一致" });
   });
   it("counts the 引用 segments that use a subject", () => {
     const segs = [seg({ id: "a", mode: "ref", subj: ["j1"] }), seg({ id: "b", mode: "text", subj: ["j1"] }), seg({ id: "c", mode: "ref", subj: ["j1", "j2"] })];

@@ -26,7 +26,7 @@ export const VideoRewriteSchema = z.object({
   referenceVideos: z.array(z.object({name: z.string().max(300), description: z.string().max(2400).default(""), audioLabel: z.string().max(30).default("")})).max(3).default([]),
   referenceAudios: z.array(z.object({name: z.string().max(300), description: z.string().max(8000).default(""), label: z.string().max(30)})).max(3).default([]),
   // 全局主体 (design v15): video-wide subjects ticked for this segment; their pictures lead references.
-  subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), name: z.string().max(60), description: z.string().max(2000).default("") })).max(6).default([]),
+  subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(6).default([]),
 });
 export type VideoRewriteInput = z.infer<typeof VideoRewriteSchema>;
 
@@ -44,7 +44,7 @@ H3 规则：
 7. 输入音频没有被转写，不能猜测台词、声音细节或说话人；若有明确的 transcript 或 referenceAudios 说明中的对话，保留逐字台词与角色顺序。描述画内说话者及听者反应，不承诺逐音素同步。
 8. 用户明确要原样复用音频时，可表达 audio reuse / fully_copy 的意图；其余按内容、音色、节奏或音乐风格参考描述。不要把参考生成说成波形原样复制保证，也不要无故要求复用。首尾帧模式不能引用 Audio 或 Video；提示词本身可描述原生声音。未要求新增声音时勿添对白或音乐。
 9. 保留环境声、音乐的明确要求；没有要求音乐则写 N/A，不给每个场景强加音乐。引用音频不是硬性同步保证，勿承诺精准口型。禁止 Markdown 代码围栏和额外解释。
-10. subjects 是跨片段复用的全局主体：subjects[i] 的身份来自它的 picture（references 前几项）。subject_definitions 必须按顺序为每个主体写「<Subject N> — 名称: the subject from <Picture N>…」并写入 description 中的身份要点；正文提到该主体名称时用对应 <Subject N> 指代；主体图片只提供身份，不作为零秒首帧。其余图片是本片段的引用素材，按用户原文用途描述。`;
+10. subjects 是跨片段复用的全局主体：subjects[i] 的身份来自它的 picture（references 前几项）。subject_definitions 必须按顺序为每个主体写「<Subject N>: the subject from <Picture N> (文件名).」并写入 description 中的身份要点；正文和 retention_analysis 指代该主体时用对应 <Subject N>；主体图片只提供身份，不作为零秒首帧。其余图片是本片段的引用素材，按用户原文用途描述。`;
 
 const ResultSchema = z.object({
   sections: z.record(z.string(), z.string().trim().max(16000)),
@@ -138,7 +138,8 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
   if (!model.key) throw new UserError(`模型 ${model.name} 未配置 API Key`);
   const video = repo.getVideo(seg.videoId)!;
   const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r) => !!r) : [];
-  const describe = (r: { name: string; meta: { prompt?: string; text?: string } }) => ({ name: r.name, description: r.meta.prompt ?? r.meta.text ?? "" });
+  // 图片描述 (design v16) first, then what the resource was generated from.
+  const describe = (r: { name: string; description: string; meta: { prompt?: string; text?: string } }) => ({ name: r.name, description: r.description || r.meta.prompt || r.meta.text || "" });
   // 全局主体 lead the pictures (Picture 1…k), so the segment's own @n shift after them, as in generation.
   const subjects = repo.segmentSubjects(seg).map((s) => ({ s, r: repo.getResource(s.resId) })).filter((x) => !!x.r);
   const gen = videoDims(video.ratio, video.res);
@@ -154,7 +155,7 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
       durationSec: seg.durationSec, width: gen.width, height: gen.height,
       quality: seg.model === "standard" ? "normal" : seg.model,
       references: [...subjects.map(({ s, r }) => ({ name: r!.name, description: s.description || describe(r!).description })), ...refs.filter((r) => r.type === "image").map(describe)],
-      subjects: subjects.map(({ s }, i) => ({ tag: `<Subject ${i + 1}>`, picture: `<Picture ${i + 1}>`, name: s.name, description: s.description })),
+      subjects: subjects.map(({ s, r }, i) => ({ tag: `<Subject ${i + 1}>`, picture: `<Picture ${i + 1}>`, file: r!.name, description: s.description })),
       firstFrame: first?.name ?? "", lastFrame: last?.name ?? "",
       referenceVideoCount: videos.length, referenceAudioCount: audios.length,
       referenceVideos: videos.map((r) => ({ ...describe(r), audioLabel: "" })),

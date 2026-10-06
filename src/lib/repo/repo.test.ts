@@ -133,3 +133,16 @@ describe("全局主体 (design v15)", () => {
     expect(repo.listSubjects()).toEqual([]);
   });
 });
+
+describe("图片描述 (design v16)", () => {
+  it("images start with an empty description that can be edited; a subject keeps its own copy", () => {
+    const pack = repo.createPack();
+    const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "a.png", status: "ready", file: "files/uploads/a.png" });
+    expect(r.description).toBe("");
+    expect(repo.updateResource(r.id, { description: "黑色齐肩短发" })!.description).toBe("黑色齐肩短发");
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const j = repo.createSubject({ videoId: video.id, resId: r.id, name: "a", description: "黑色齐肩短发" });
+    repo.updateSubject(j.id, { description: "本视频：换成红色风衣" });
+    expect(repo.getResource(r.id)!.description).toBe("黑色齐肩短发");
+  });
+});

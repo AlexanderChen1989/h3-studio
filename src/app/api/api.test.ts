@@ -17,6 +17,7 @@ import * as resource from "./resources/[id]/route";
 import * as segment from "./segments/[id]/route";
 import * as segTake from "./segments/[id]/take/route";
 import * as subjectId from "./subjects/[id]/route";
+import * as resourceId from "./resources/[id]/route";
 import * as videoSubjects from "./videos/[id]/subjects/route";
 import * as settings from "./settings/route";
 import * as state from "./state/route";
@@ -199,9 +200,8 @@ describe("API — 全局主体 (design v15)", () => {
     expect((await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: a.id } })).body.error).toBe("该图片已是主体");
     expect((await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "x.wav", "audio").id } })).body.error).toBe("主体只能是图片");
     const id = r.body.subject.id;
-    const e = await call(subjectId.PATCH, { method: "PATCH", params: { id }, body: { name: "阿离 · 主角", description: "黑色齐肩短发" } });
-    expect(e.body.subject).toMatchObject({ name: "阿离 · 主角", description: "黑色齐肩短发" });
-    expect((await call(subjectId.PATCH, { method: "PATCH", params: { id }, body: { name: "  " } })).status).toBe(400);
+    const e = await call(subjectId.PATCH, { method: "PATCH", params: { id }, body: { description: "黑色齐肩短发" } });
+    expect(e.body.subject).toMatchObject({ name: "阿离", description: "黑色齐肩短发" });
     expect((await call(state.GET, { method: "GET" })).body.subjects.map((x: { id: string }) => x.id)).toEqual([id]);
     await call(subjectId.DELETE, { method: "DELETE", params: { id } });
     expect(repo.listSubjects()).toEqual([]);
@@ -221,5 +221,18 @@ describe("API — 全局主体 (design v15)", () => {
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs } })).status).toBe(200);
     const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [...refs, img(p.id, "h.png").id] } });
     expect(bad.body.error).toBe("全局主体 + 片段素材最多 6 个");
+  });
+});
+
+describe("API — 图片描述 (design v16)", () => {
+  it("edits an image's description; a new subject copies it", async () => {
+    const p = repo.createPack();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const r = repo.createResource({ packId: p.id, type: "image", source: "upload", name: "黑伞.png", status: "ready", file: "files/uploads/u.png" });
+    const e = await call(resourceId.PATCH, { method: "PATCH", params: { id: r.id }, body: { description: "长柄黑色直伞，木质弯柄" } });
+    expect(e.body.resource).toMatchObject({ id: r.id, description: "长柄黑色直伞，木质弯柄" });
+    const j = (await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: r.id } })).body.subject;
+    expect(j.description).toBe("长柄黑色直伞，木质弯柄");
+    expect((await call(resourceId.PATCH, { method: "PATCH", params: { id: "rs_nope" }, body: { description: "x" } })).status).toBe(404);
   });
 });

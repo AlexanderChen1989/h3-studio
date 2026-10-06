@@ -7,12 +7,14 @@ import { Dialog } from "../ui/Dialog";
 import { EditableText } from "../ui/EditableText";
 import { Icon, Spinner } from "../ui/Icon";
 import { Thumb } from "../ui/Thumb";
-import { subjectUsage } from "../vm";
+import { subjectDescState, subjectUsage } from "../vm";
 
 /** 全局主体 · {video} (design v15): video-wide character / prop references and their identity notes. */
 export function SubjectsDialog({ videoId }: { videoId: string }) {
   const { state, close, run, toast } = useWb();
   const [busy, setBusy] = useState<Record<string, boolean>>({});
+  /** What each description box says right now (may be ahead of the saved text while typing). */
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const video = state.videos.find((v) => v.id === videoId);
   if (!video) return null;
   const list = state.subjects.filter((j) => j.videoId === videoId).sort((a, b) => a.position - b.position);
@@ -24,10 +26,12 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
     if (list.some((j) => j.resId === r.id)) return toast("该图片已是主体");
     void run(api.post(`/api/videos/${videoId}/subjects`, { resId: r.id }), `已添加主体：${r.name}`);
   };
-  const patch = (id: string, p: Partial<Pick<Subject, "name" | "description">>) => run(api.patch(`/api/subjects/${id}`, p));
+  const patch = (id: string, p: Pick<Subject, "description">, ok?: string) => run(api.patch(`/api/subjects/${id}`, p), ok);
+  const textOf = (j: Subject) => drafts[j.id] ?? j.description;
   const describe = async (j: Subject) => {
     setBusy((b) => ({ ...b, [j.id]: true }));
-    await run(api.post(`/api/subjects/${j.id}/describe`, {}), `已生成「${j.name}」的身份描述`);
+    const out = await run(api.post(`/api/subjects/${j.id}/describe`, { hint: textOf(j) }), "已生成本视频专用描述");
+    if (out) setDrafts(({ [j.id]: _, ...rest }) => rest);
     setBusy((b) => ({ ...b, [j.id]: false }));
   };
   return (
@@ -37,13 +41,15 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
         <button className="btn btn-ghost btn-icon" onClick={close}><Icon name="x" /></button>
       </div>
       <div style={{ fontSize: 13, lineHeight: 1.5, color: "var(--color-neutral-700)", marginTop: -6 }}>
-        主体在整个视频内共享。引用模式的片段勾选后，主体图片按勾选顺序作为 Picture 1、2… 插在片段素材之前；AI 改写时写入 subject_definitions（&lt;Subject N&gt; — 名称 + 身份要点），保证跨片段一致。
+        主体在整个视频内共享。引用模式的片段勾选后，主体图片按勾选顺序作为 Picture 1、2… 插在片段素材之前；AI 改写时写入 subject_definitions（&lt;Subject N&gt; + 图片描述）。描述添加时从资源包复制，在此修改或重新生成只影响本视频，保证跨片段一致。
       </div>
       {list.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {list.map((j, i) => {
             const r = res(j.resId);
             const b = !!busy[j.id];
+            const cur = textOf(j);
+            const st = subjectDescState({ description: cur }, r);
             return (
               <div key={j.id} style={{ display: "grid", gridTemplateColumns: "84px minmax(0,1fr) auto", gap: 12, padding: 10, borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -51,21 +57,25 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
                   <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: ".04em", color: "var(--color-accent-700)", textAlign: "center" }}>SUBJECT {i + 1}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-                  <EditableText key={`${j.id}-n`} value={j.name} emptyFallback={j.name} onCommit={(name) => patch(j.id, { name })} placeholder="主体名称，如 Rabbit / 阿离" className="input"
-                    style={{ fontWeight: 600, minHeight: 32, padding: "4px 8px" }} />
+                  <span title={r?.name} style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r?.name ?? "资源已删除"}</span>
                   <div style={{ position: "relative" }}>
-                    <EditableText key={`${j.id}-d`} multiline value={j.description} delayMs={700} onCommit={(description) => patch(j.id, { description })} placeholder="身份保留要点：轮廓、比例、配色、标志特征…" className="input"
+                    <EditableText key={`${j.id}-d`} multiline value={j.description} delayMs={700} onDraft={(v) => setDrafts((d) => ({ ...d, [j.id]: v }))} onCommit={(description) => patch(j.id, { description })} placeholder="身份保留要点：轮廓、比例、配色、标志特征…" className="input"
                       style={{ minHeight: 54, fontSize: 12, width: "100%" }} />
                     {b && (
                       <div style={{ position: "absolute", inset: 0, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: "color-mix(in srgb,var(--color-surface) 82%,transparent)", fontSize: 12, color: "var(--color-accent-700)" }}>
-                        <Spinner size={14} />{model} 识图中…
+                        <Spinner size={14} />{model} {cur.trim() ? "参考输入内容 + 识图中…" : "识图中…"}
                       </div>
                     )}
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: 1, minWidth: 0 }}>{r?.name ?? "资源已删除"} · {subjectUsage(j.id, segs)}</span>
-                    <button className="btn btn-secondary" onClick={() => void describe(j)} disabled={b} title="由视觉模型分析主体图片，生成身份保留要点（会覆盖当前描述）" style={{ fontSize: 12, padding: "3px 9px", minHeight: 26 }}>
-                      <Icon name="sparkle" size={13} />{b ? "识图中…" : j.description ? "AI 重新描述" : "AI 识图生成描述"}
+                    <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: 1, minWidth: 0 }}>{subjectUsage(j.id, segs)} · {st.label}</span>
+                    {st.custom && (
+                      <button className="btn btn-ghost" disabled={b} title="用资源包中该图片的描述覆盖" style={{ fontSize: 12, padding: "3px 8px", minHeight: 26 }}
+                        onClick={() => { setDrafts(({ [j.id]: _, ...rest }) => rest); void patch(j.id, { description: r?.description ?? "" }, r?.description ? "已恢复资源自带描述" : "资源暂无描述，已清空"); }}>恢复资源描述</button>
+                    )}
+                    <button className="btn btn-secondary" onClick={() => void describe(j)} disabled={b}
+                      title={`${cur.trim() ? "以输入框内容作为要求，结合图片重新生成" : "输入框为空：直接基于图片生成"}（仅本视频使用，不改资源包）`} style={{ fontSize: 12, padding: "3px 9px", minHeight: 26 }}>
+                      <Icon name="sparkle" size={13} />{b ? "识图中…" : cur.trim() ? "AI 参考输入重新描述" : "AI 识图生成描述"}
                     </button>
                   </div>
                 </div>

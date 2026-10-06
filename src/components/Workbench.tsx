@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./api";
 import { WbContext, viewFromQuery, viewToQuery, type Modal, type View, type Wb } from "./ctx";
 import { Header } from "./Header";
 import { Spinner } from "./ui/Icon";
@@ -42,12 +43,19 @@ export function Workbench() {
     }
   }, [refresh, toast]);
   const setPickResource = useCallback((fn: ((resId: string) => void) | null) => setPickResourceState(() => fn), []);
+  const [describing, setDescribing] = useState<Record<string, boolean>>({});
+  const describeRes = useCallback(async (resId: string, hint: string) => {
+    setDescribing((d) => ({ ...d, [resId]: true }));
+    const out = await run(api.post<{ resource: { name: string } }>(`/api/resources/${resId}/describe`, { hint }));
+    if (out) toast(`描述已保存到资源「${out.resource.name}」`);
+    setDescribing((d) => { const n = { ...d }; delete n[resId]; return n; });
+  }, [run, toast]);
 
   const ctx: Wb | null = useMemo(() => state && ({
     state, refresh, view, go, modal, open: setModal, close: () => setModal(null), toast, run,
     lastPackId: lastPackId && state.packs.some((p) => p.id === lastPackId) ? lastPackId : state.packs[0]?.id ?? null,
-    pickResource, setPickResource,
-  }), [state, refresh, view, go, modal, toast, run, lastPackId, pickResource, setPickResource]);
+    pickResource, setPickResource, describing, describeRes,
+  }), [state, refresh, view, go, modal, toast, run, lastPackId, pickResource, setPickResource, describing, describeRes]);
 
   if (!ctx) {
     return (

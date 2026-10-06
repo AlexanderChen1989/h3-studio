@@ -131,10 +131,10 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                       const k = on.findIndex((x) => x.id === j.id);
                       const r = res(j.resId);
                       return (
-                        <button key={j.id} onClick={() => toggleSubj(j.id)} title={j.description} style={{ display: "flex", alignItems: "center", gap: 7, padding: "3px 9px 3px 3px", borderRadius: 7, font: "inherit", fontSize: 12, cursor: "pointer", color: "inherit", border: `1px solid ${k >= 0 ? "var(--color-accent)" : "var(--color-divider)"}`, background: k >= 0 ? "var(--color-accent-100)" : "var(--color-bg)" }}>
-                          <span style={{ width: 28, height: 28, borderRadius: 5, overflow: "hidden", flex: "none" }}>{r && <Thumb res={r} size="pick" bare />}</span>
-                          <span style={{ fontWeight: 600 }}>{j.name}</span>
-                          {k >= 0 && <span style={{ fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>P{k + 1}</span>}
+                        <button key={j.id} onClick={() => toggleSubj(j.id)} title={`${r?.name ?? "资源已删除"}\n${j.description || "（未填写描述）"}`} className="hov-dim"
+                          style={{ position: "relative", width: 64, aspectRatio: "1", padding: 0, borderRadius: 7, cursor: "pointer", border: 0, overflow: "hidden", background: "var(--color-neutral-200)", outline: k >= 0 ? "2px solid var(--color-accent)" : "1px solid var(--color-divider)", outlineOffset: 1, opacity: k >= 0 ? 1 : 0.75 }}>
+                          {r && <Thumb res={r} size="pick" bare />}
+                          {k >= 0 && <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>P{k + 1}</span>}
                         </button>
                       );
                     })}
