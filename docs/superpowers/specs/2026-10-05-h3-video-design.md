@@ -203,8 +203,9 @@ Model files (on video-pc under `models/…/minimaxh3/`):
 - **插入主体 / #n** (design v18): in 引用 mode the prompt refers to the n-th ticked subject as `#n` and to the
   segment's own references as `@n`. `h3RefPrompt(prompt, kinds, lead, subjects)` maps `#n` (1…lead) to `<Picture n>`
   for generation and to `<Subject n>` for AI 改写; other `#…` text is left alone. Under the prompt, 点击插入 chips
-  (#n subject / @n reference, by file name) append the token through the prompt box itself (EditableText
-  `appendRef`), so a draft typed just before the click is kept and saved with it.
+  (#n subject / @n reference, by file name) insert the token at the cursor (over a selection; at the end until the
+  box has been used) through the prompt box itself (EditableText `insertRef`, spacing by `insertToken`), so a draft
+  typed just before the click is kept and saved with it, and the cursor ends up after the tag.
 - **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the AI 改写 header with a hover / focus
   popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
   description (主体 {file} 没有描述，只根据图片保留身份；建议先补充描述。) to the model's own warnings.

@@ -36,7 +36,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const subjects = state.subjects.filter((j) => j.videoId === seg.videoId).sort((a, b) => a.position - b.position);
   const on = segSubjects(seg, state.subjects);
   const refTotal = on.length + seg.refs.length;
-  const appendPrompt = useRef<((text: string) => void) | null>(null);
+  const insertPrompt = useRef<((text: string) => void) | null>(null);
   const toggleSubj = (id: string) => {
     const ids = on.map((j) => j.id);
     if (ids.includes(id)) return void patchRun({ subj: ids.filter((x) => x !== id) });
@@ -191,13 +191,13 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </button></>}
             </div>
             <EditableText key={seg.id} multiline value={seg.prompt} onCommit={(prompt) => patch({ prompt })} delayMs={700} placeholder={PROMPT_PH[seg.mode]} className="input"
-              appendRef={appendPrompt} style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
+              insertRef={insertPrompt} style={{ minHeight: 96, width: "100%", borderColor: rw && !useRw ? "var(--color-accent)" : "var(--color-divider)" }} />
             {tokens.length > 0 && (
               <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 6 }}>
                 <span style={{ fontSize: 11, color: "var(--color-neutral-600)", marginRight: 2 }}>点击插入</span>
                 {tokens.map((t) => (
-                  // mousedown would blur the prompt box (saving a stale draft); keep focus and let the box append.
-                  <button key={t.t} className="hov-dim" onMouseDown={(e) => e.preventDefault()} onClick={() => appendPrompt.current?.(t.t)} title={`插入 ${t.t} 到提示词末尾`}
+                  // mousedown would blur the prompt box (saving a stale draft); keep focus and the cursor, and let the box insert.
+                  <button key={t.t} className="hov-dim" onMouseDown={(e) => e.preventDefault()} onClick={() => insertPrompt.current?.(t.t)} title={`在光标处插入 ${t.t}`}
                     style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", border: 0, borderRadius: 5, font: "inherit", fontSize: 11, cursor: "pointer", background: t.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: t.subject ? "#fff" : "var(--color-text)" }}>
                     <b>{t.t}</b><span style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.label}</span>
                   </button>

@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { insertToken } from "./insert-token";
 import { syncDraft } from "../vm";
 
 type Props = {
@@ -15,12 +16,12 @@ type Props = {
   title?: string;
   /** Every keystroke, before the debounced commit (e.g. to send what is typed along with an AI request). */
   onDraft?: (v: string) => void;
-  /** Filled with a function that appends text to what is typed and saves at once (点击插入, design v18). */
-  appendRef?: React.MutableRefObject<((text: string) => void) | null>;
+  /** Filled with a function that inserts a tag at the cursor (end until the box was used) and saves at once (点击插入). */
+  insertRef?: React.MutableRefObject<((text: string) => void) | null>;
 };
 
 /** Keeps the user's draft while focused / while a save is in flight; commits debounced and on blur. */
-export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyFallback, onDraft, appendRef, ...rest }: Props) {
+export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyFallback, onDraft, insertRef, ...rest }: Props) {
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -42,13 +43,27 @@ export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyF
     setPending(next);
     Promise.resolve(onCommit(next)).catch(() => setPending(null));
   };
-  if (appendRef) {
-    appendRef.current = (text: string) => {
+  const el = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  /** The cursor only means something once the box has been used; before that, tags go at the end. */
+  const used = useRef(false);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current === null || !el.current) return;
+    el.current.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+  if (insertRef) {
+    insertRef.current = (text: string) => {
       const base = focused ? draft : shown;
-      const next = `${base}${base && !/\s$/.test(base) ? " " : ""}${text} `;
-      setDraft(next);
-      onDraft?.(next);
-      commit(next);
+      const node = el.current;
+      const start = used.current && node ? Math.min(node.selectionStart ?? base.length, base.length) : base.length;
+      const end = used.current && node ? Math.min(node.selectionEnd ?? start, base.length) : start;
+      const next = insertToken(base, text, start, end);
+      used.current = true;
+      caret.current = next.caret;
+      setDraft(next.value);
+      onDraft?.(next.value);
+      commit(next.value);
     };
   }
   const onChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -62,7 +77,8 @@ export function EditableText({ value, onCommit, multiline, delayMs = 500, emptyF
     ...rest,
     value: shown,
     onChange,
-    onFocus: () => { setDraft(shown); setFocused(true); },
+    ref: el,
+    onFocus: () => { used.current = true; setDraft(shown); setFocused(true); },
     onBlur: () => { setFocused(false); commit(draft); },
   };
   return multiline ? <textarea {...props} /> : <input {...props} />;
