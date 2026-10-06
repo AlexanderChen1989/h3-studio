@@ -68,3 +68,17 @@ describe("rewriteSegment — 全局主体 (design v15)", () => {
     expect(out.rewrite!.text).toContain("subject_definitions:\n<Subject 1>: the subject from <Picture 1>");
   });
 });
+
+describe("rewriteSegment — 改写提示 (design v17)", () => {
+  it("warns first about ticked subjects without a description, then lists the model's own warnings", async () => {
+    const six = { subject_definitions: "<Subject 1>: the subject from <Picture 1> (黑伞.png).", summary: "s", retention_analysis: "r", detailed_description: "<Subject 1> in the rain.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
+    llmReturns({ sections: six, changes: [], warnings: ["无台词、无参考音频，声音全部为原生生成。"] });
+    const s = setup("ref");
+    const pack = repo.createPack();
+    const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "黑伞.png", status: "ready", file: "files/uploads/u.png" });
+    const j = repo.createSubject({ videoId: s.videoId, resId: r.id, name: "黑伞" });
+    repo.updateSegment(s.id, { subj: [j.id], prompt: "黑伞在雨中" });
+    const out = await rewriteSegment(s.id);
+    expect(out.rewrite!.warnings).toEqual(["主体 黑伞.png 没有描述，只根据图片保留身份；建议先补充描述。", "无台词、无参考音频，声音全部为原生生成。"]);
+  });
+});

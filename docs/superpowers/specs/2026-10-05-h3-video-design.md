@@ -200,6 +200,9 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
+- **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the AI 改写 header with a hover / focus
+  popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
+  description (主体 {file} 没有描述，只根据图片保留身份；建议先补充描述。) to the model's own warnings.
 - **图片描述** (design v16): `resources.description`; pack cards show it (or 「AI 自动加描述」), the preview edits it.
   `PATCH /api/resources/[id] {description}`, `POST /api/resources/[id]/describe {hint}` — the vision call sends the
   box's current text as `requirements`. Subjects have no own name any more: they show their image's file name, copy

@@ -170,8 +170,10 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
   } catch (e) {
     throw new UserError((e as Error).message, 502);
   }
+  // 改写提示 (design v17): a subject without a description only keeps its identity from the picture.
+  const notes = subjects.filter(({ s }) => !s.description.trim()).map(({ r }) => `主体 ${r!.name} 没有描述，只根据图片保留身份；建议先补充描述。`);
   const rewrite: SegmentRewrite = {
-    text: result.prompt, model: model.name, warnings: result.warnings,
+    text: result.prompt, model: model.name, warnings: [...notes, ...result.warnings],
     meta: `${model.name}${result.changes.length ? ` · ${result.changes.length} 处修改` : ""}`,
     use: settings.autoUseRw ? "rw" : seg.rewrite?.use ?? "orig",
   };

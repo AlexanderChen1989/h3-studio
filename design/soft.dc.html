@@ -495,6 +495,21 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                   <div class="field">
                     <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px">
                       <label style="margin:0;flex:1;display:flex;align-items:center;gap:6px">{{ icons.sparkleSm }}AI 改写<span style="font-size:11px;color:var(--color-neutral-600)">{{ rw.meta }}</span><sc-if value="{{ rw.usingRw }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">生成使用</span></sc-if></label>
+                      <sc-if value="{{ rw.hasNotes }}">
+                        <div onMouseEnter="{{ rw.tipOn }}" onMouseLeave="{{ rw.tipOff }}" style="position:relative;display:flex">
+                          <span title="" style="display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;font-size:12px;font-weight:600;cursor:default;color:var(--color-accent-700);background:var(--color-accent-100)">{{ rw.warnIc }}{{ rw.notesN }}</span>
+                          <sc-if value="{{ rw.tipOpen }}">
+                            <div style="position:absolute;right:0;top:100%;padding-top:6px;z-index:30;width:min(360px,80vw)">
+                              <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-bg);box-shadow:var(--shadow-lg);max-height:280px;overflow-y:auto">
+                                <span style="font-size:12px;font-weight:700">改写提示 · {{ rw.notesN }} 条</span>
+                                <sc-for list="{{ rw.notes }}" as="n" hint-placeholder-count="3">
+                                  <div style="display:flex;gap:6px;font-size:12px;line-height:1.5;color:var(--color-neutral-700)"><span style="flex:none;margin-top:2px;color:var(--color-accent-700)">{{ rw.warnIc }}</span><span style="text-wrap:pretty">{{ n }}</span></div>
+                                </sc-for>
+                              </div>
+                            </div>
+                          </sc-if>
+                        </div>
+                      </sc-if>
                       <button class="btn btn-ghost" onClick="{{ rw.clear }}" disabled="{{ rw.busy }}" style="font-size:12px;padding:2px 6px">清除</button>
                     </div>
                     <div style="position:relative">
@@ -1244,7 +1259,7 @@ trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-
 eye:['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z','c:12,12,3'],
 text:['M4 7V4h16v3','M9 20h6','M12 4v16'],frames:['r:2,6,8,12','r:14,6,8,12','M10 12h4'],ref:['r:3,3,7,7','r:14,3,7,7','r:3,14,7,7','r:14,14,7,7'],
 loader:['M21 12a9 9 0 1 1-6.2-8.6'],info:['c:12,12,10','M12 16v-4','M12 8h.01'],up:['m18 15-6-6-6 6'],down:['m6 9 6 6 6-6'],arrow:['M5 12h14','m12 5 7 7-7 7'],
-user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
+user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],warn:['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
 function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
 function spin(s){return React.createElement('span',{style:{display:'inline-flex',animation:'spin 1s linear infinite'}},ic('loader',s||18));}
 const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'}};
@@ -1378,6 +1393,11 @@ class Component extends DCLogic {
       aiDesc:()=>{if(r.descBusy)return;this.patchRes(id,{descBusy:true});
         setTimeout(()=>{const txt=this.mockDesc(r.desc,r);this.patchRes(id,{descBusy:false,desc:txt});this.toast('描述已保存到资源「'+r.name+'」');},1300);}};
   }
+  rwNotes(g){const n=[];const on=g.mode==='ref'?this.subjOn(g):[];const v=this.video();
+    on.forEach(id=>{const sj=(v.subjects||[]).find(x=>x.id===id);if(sj&&!this.subjDesc(sj))n.push('主体 '+((this.res(sj.resId)||{}).name||'')+' 没有描述，只根据图片保留身份；建议先补充描述。');});
+    n.push('没有提供场景与背景信息，正文未描述环境细节，以免虚构场景；如需指定场景请补充。');
+    n.push('无台词、无参考音频，声音全部为原生生成。');
+    return n;}
   rwText(g,src,STYLE){
     const base=src.replace(/[。.]?$/,'。')+STYLE[g.mode];const v=this.video();const on=this.subjOn(g);if(g.mode!=='ref'||!on.length)return base;
     const L=v.subjects||[],k=on.length,refs=g.refs||[],P=n=>'<Picture '+n+'>',S=on.map(id=>L.find(x=>x.id===id));
@@ -1677,9 +1697,10 @@ class Component extends DCLogic {
       rw:(()=>{const SS=this.S();const RW=SS.models.map(m=>m.name);const model=(s.rwModel&&RW.includes(s.rwModel))?s.rwModel:SS.rwModel;const has=!!(g&&g.rw);const busy=!!(g&&g.rwBusy);const useRw=has&&g.useRw!==false;
         const STYLE={text:'镜头：缓慢推轨，35mm 电影镜头，浅景深；光线：冷色霓虹与湿润路面反光，体积雾；氛围：紧张、克制；主体动作连贯自然，画面稳定，24fps 电影质感。',frames:'运动：从首帧平滑过渡到尾帧，镜头匀速前推并轻微下摇；保持主体与场景一致，避免形变与闪烁；节奏由慢到快，结尾定格在尾帧构图。',ref:'保持 @1 的人物外观与服装一致，场景与运动节奏参考 @2；镜头：中景跟拍，轻微手持感；光线与色调统一，人物动作自然，口型与音频同步。'};
         const run=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const sid=g.id;this.patchSeg(()=>({rwBusy:true}));
-          setTimeout(()=>{const txt=this.rwText(g,src,STYLE);this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
+          setTimeout(()=>{const txt=this.rwText(g,src,STYLE);this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwNotes:this.rwNotes(g),rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
         return {models:RW,model,onModel:e=>this.setState({rwModel:e.target.value}),run,busy,runLabel:busy?'改写中…':has?'重新改写':'AI 改写',show:(has||busy)&&this.feat('rewrite'),text:g?g.rw||'':'',
-          meta:has?'· '+(g.rwBy||model):'',spinner:spin(14),usingOrig:!useRw,usingRw:useRw,
+          meta:has?'· '+(g.rwBy||model):'',notes:(g&&!busy&&g.rwNotes)||[],hasNotes:!!(g&&!busy&&g.rwNotes&&g.rwNotes.length),notesN:((g&&g.rwNotes)||[]).length,
+          tipOpen:!!s.rwTip,tipOn:()=>this.setState({rwTip:true}),tipOff:()=>this.setState({rwTip:false}),warnIc:ic('warn',14),spinner:spin(14),usingOrig:!useRw,usingRw:useRw,
           origBorder:!useRw&&has?'var(--color-accent)':'var(--color-divider)',rwBorder:useRw?'var(--color-accent)':'var(--color-divider)',
           onText:e=>this.patchSeg(()=>({rw:e.target.value})),clear:()=>this.patchSeg(()=>({rw:'',useRw:false})),
           useOpts:[{label:'原始提示词',checked:!useRw,on:()=>this.patchSeg(()=>({useRw:false}))},{label:'改写提示词',checked:useRw,on:()=>has&&this.patchSeg(()=>({useRw:true}))}]};})(),
