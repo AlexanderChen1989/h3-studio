@@ -12,6 +12,10 @@ describe("点击插入 at the cursor", () => {
     expect(insertToken("站在 的车流旁", "@1", 2, 2)).toEqual({ value: "站在 @1 的车流旁", caret: 6 });
     expect(insertToken("站在的车流旁", "@1", 2, 2)).toEqual({ value: "站在 @1 的车流旁", caret: 6 });
   });
+  it("always leaves a space after the tag, even before punctuation or a line break, so typing stays apart from it", () => {
+    expect(insertToken("雨夜街口，镜头横移", "@1", 4, 4)).toEqual({ value: "雨夜街口 @1 ，镜头横移", caret: "雨夜街口 @1 ".length });
+    expect(insertToken("第一行\n第二行", "@2", 3, 3)).toEqual({ value: "第一行 @2 \n第二行", caret: "第一行 @2 ".length });
+  });
   it("appends at the end (the old behaviour) and replaces a selection", () => {
     expect(insertToken("人物站在", "#1", 4, 4)).toEqual({ value: "人物站在 #1 ", caret: 8 });
     expect(insertToken("", "#1", 0, 0)).toEqual({ value: "#1 ", caret: 3 });

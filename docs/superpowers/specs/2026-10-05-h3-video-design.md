@@ -237,7 +237,7 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   renumbers the prompt (`renumberRefs`) whenever subjects / references change, dropping the tags of removed items, unless
   the patch sets the prompt. A one-time data migration (`runDataMigrations`, settings key `migration:unified-refs`)
   rewrote older prompts (`#n` → `@n`, old `@n` → `@n+k`). 点击插入 chips show just `@N` and insert at the cursor
-  (EditableText `insertRef`); tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
+  (EditableText `insertRef`), always followed by a space with the cursor after it, even before punctuation; tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
   description. The segment preview is a fixed 16:9 stage (video letterboxed).
 - **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the 改写 tab header with a hover / focus
   popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
