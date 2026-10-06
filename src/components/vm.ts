@@ -262,3 +262,10 @@ export function promptTokens(seg: Segment, subjects: Subject[]): { t: string; su
   const k = segSubjects(seg, subjects).length;
   return [...Array.from({ length: k }, () => true), ...seg.refs.map(() => false)].map((subject, i) => ({ t: `@${i + 1}`, subject }));
 }
+
+/** 批量删除 confirm (design v20): how many segments use any of the chosen resources (directly or via a ticked subject). */
+export function batchDeleteNote(ids: string[], segs: Segment[], subjects: Subject[]): string {
+  const chosen = new Set(ids);
+  const n = segs.filter((s) => segRefs(s).some((id) => chosen.has(id)) || segSubjects(s, subjects).some((j) => chosen.has(j.resId))).length;
+  return n ? `其中有资源被 ${n} 个片段引用，删除后这些片段会移除对应引用。` : "这些资源未被任何片段引用。";
+}

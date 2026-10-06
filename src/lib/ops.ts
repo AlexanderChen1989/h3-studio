@@ -64,6 +64,17 @@ export async function removeResource(id: string): Promise<void> {
   }
 }
 
+/** 批量删除: like removeResource for each id (cancels generation, removes files, unlinks segments and subjects). */
+export async function removeResources(ids: string[]): Promise<number> {
+  let deleted = 0;
+  for (const id of new Set(ids)) {
+    if (!repo.getResource(id)) continue;
+    await removeResource(id);
+    deleted++;
+  }
+  return deleted;
+}
+
 export async function removeSegment(id: string): Promise<void> {
   const s = repo.getSegment(id);
   if (!s) throw new UserError("片段不存在", 404);

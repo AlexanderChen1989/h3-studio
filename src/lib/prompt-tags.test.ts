@@ -29,6 +29,7 @@ describe("renumberRefs — 增删时自动重排 (design v19)", () => {
     expect(renumberRefs("@1 撑着 @2 站在 @3 旁", ["s:a", "s:b", "r:x"], ["s:b", "r:x"])).toBe("撑着 @1 站在 @2 旁");
     expect(renumberRefs("@1 站在 @2 旁", ["s:a", "r:x"], ["s:a", "s:b", "r:x"])).toBe("@1 站在 @3 旁");
     expect(renumberRefs("@1 和 @7", ["r:x"], ["s:a", "r:x"])).toBe("@2 和 @7");
+    expect(renumberRefs("  @1  不变", ["r:x"], ["r:x"])).toBe("  @1  不变"); // same order: untouched
   });
 });
 

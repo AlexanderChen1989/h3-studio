@@ -174,13 +174,35 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                 <label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label>
               </sc-for>
             </div>
-            <span style="margin-left:auto;font-size:12px;color:var(--color-neutral-600)">点击缩略图预览</span>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:8px;flex:none">
+              <sc-if value="{{ selBar.off }}">
+                <span style="font-size:12px;color:var(--color-neutral-600)">点击缩略图预览</span>
+                <button class="btn btn-secondary" onClick="{{ selBar.enter }}" style="font-size:13px">{{ icons.checkSm }}选择</button>
+              </sc-if>
+              <sc-if value="{{ selBar.on }}">
+                <span style="font-size:13px;color:var(--color-neutral-700);white-space:nowrap">已选 <b>{{ selBar.n }}</b> 个</span>
+                <button class="btn btn-ghost" onClick="{{ selBar.toggleAll }}" style="font-size:13px">{{ selBar.allLabel }}</button>
+                <button class="btn btn-secondary" onClick="{{ selBar.ask }}" disabled="{{ selBar.none }}" style="font-size:13px;color:var(--color-danger,#b4443c)">{{ icons.trash }}删除</button>
+                <button class="btn btn-ghost" onClick="{{ selBar.exit }}" style="font-size:13px">完成</button>
+              </sc-if>
+            </div>
           </div>
+          <sc-if value="{{ selBar.confirm }}">
+            <div class="dialog-backdrop" onClick="{{ selBar.cancel }}" style="z-index:50">
+              <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(420px,100%);background:var(--color-bg)">
+                <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+                <span class="dialog-title">删除 {{ selBar.n }} 个资源？</span>
+                <div class="dialog-body" style="font-size:14px;line-height:1.55;color:var(--color-neutral-700)">{{ selBar.usedNote }} 此操作无法撤销。</div>
+                <div class="dialog-actions"><button class="btn btn-ghost" onClick="{{ selBar.cancel }}">取消</button><button class="btn btn-primary" onClick="{{ selBar.doDel }}">删除</button></div>
+              </div>
+            </div>
+          </sc-if>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax({{ thumbSize }}px,1fr));gap:var(--space-4)">
             <sc-for list="{{ packRes }}" as="r" hint-placeholder-count="10">
               <button onClick="{{ r.open }}" style="display:flex;flex-direction:column;gap:6px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0" style-hover="color:var(--color-accent-700)">
-                <div style="position:relative;width:100%;aspect-ratio:4/3;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider)">
+                <div style="position:relative;width:100%;aspect-ratio:4/3;background:{{ r.bg }};color:{{ r.fg }};display:flex;align-items:center;justify-content:center;border:1px solid var(--color-divider);outline:{{ r.selRing }};outline-offset:2px">
                   {{ r.icon }}
+                  <sc-if value="{{ r.selMode }}"><span style="position:absolute;right:5px;top:5px;width:20px;height:20px;border-radius:4px;border:1.5px solid {{ r.selBorder }};background:{{ r.selBox }};color:#fff;display:flex;align-items:center;justify-content:center;z-index:2">{{ r.checkIc }}</span></sc-if>
                   <sc-if value="{{ r.showSrc }}"><span style="position:absolute;left:4px;top:4px;font-size:9px;letter-spacing:.06em;padding:1px 5px;background:var(--color-bg);color:var(--color-accent-800)">{{ r.srcShort }}</span></sc-if>
                   <span style="position:absolute;right:4px;bottom:4px;font-size:10px;padding:1px 5px;background:color-mix(in srgb,var(--color-neutral-900) 72%,transparent);color:var(--color-bg)">{{ r.badge }}</span>
                   <sc-if value="{{ r.generating }}">
@@ -1350,6 +1372,11 @@ class Component extends DCLogic {
     s.videos.forEach(v=>v.segs.forEach((g,i)=>{if(g.status==='running')out.push({key:'s:'+v.id+':'+g.id,qAt:g.qAt||0,kind:'片段',name:String(i+1).padStart(2,'0')+' '+g.name,where:v.name,wf:MODES[g.mode].wf+' · '+this.wf('vid_'+g.mode),progress:Math.round(g.progress||0)});}));
     return out.sort((a,b)=>a.qAt-b.qAt);
   }
+  delResIds(ids){ids=new Set(ids);
+    this.setState(st=>({sel:[],selMode:false,delSel:false,packs:st.packs.map(p=>({...p,res:p.res.filter(r=>!ids.has(r.id))})),
+      videos:st.videos.map(v=>{const subj=(v.subjects||[]).filter(x=>!ids.has(x.resId));const sids=new Set(subj.map(x=>x.id));
+        return {...v,subjects:subj,segs:v.segs.map(g=>({...g,first:ids.has(g.first)?null:g.first,last:ids.has(g.last)?null:g.last,refs:(g.refs||[]).filter(x=>!ids.has(x)),subj:g.subj?g.subj.filter(x=>sids.has(x)):g.subj}))};})}));
+    this.toast('已删除 '+ids.size+' 个资源');}
   cancelTask(key,silent){
     if(key.startsWith('r:')){const id=key.slice(2);this.setState(st=>({packs:st.packs.map(p=>({...p,res:p.res.filter(r=>r.id!==id)}))}));}
     else{const [,vid,sid]=key.split(':');this.setState(st=>({videos:st.videos.map(v=>v.id!==vid?v:{...v,segs:v.segs.map(g=>g.id===sid?{...g,status:'draft',progress:0,stopped:true}:g)})}));}
@@ -1626,7 +1653,16 @@ class Component extends DCLogic {
       onPackName:e=>patchPack({name:e.target.value}),onPackNameBlur:e=>{if(!e.target.value.trim())patchPack({name:'未命名资源包'});},onPackDesc:e=>patchPack({desc:e.target.value}),noVideos:!pvids.length,videos:pvids.map(v=>({name:v.name,open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}))};
     const typeOpts=[['all','全部'],['image','图片'],['video','视频'],['audio','音频']].map(([k,l])=>({label:l,count:k==='all'?pk.res.length:pk.res.filter(r=>r.type===k).length,checked:s.typeF===k,on:()=>this.setState({typeF:k})}));
     const srcOpts=[['all','全部来源'],['upload','上传'],['comfy','ComfyUI'],['tts','TTS']].map(([k,l])=>({label:l,checked:s.srcF===k,on:()=>this.setState({srcF:k})}));
-    const packRes=pk.res.filter(r=>(s.typeF==='all'||r.type===s.typeF)&&(s.srcF==='all'||r.src===s.srcF)).map(r=>{const d=this.dec(r);const dv=this.resDescVals(r);return {...d,dImg:r.type==='image'&&r.status==='ready',dHas:!!r.desc&&!r.descBusy,dNone:!r.desc&&!r.descBusy,dBusy:!!r.descBusy,dText:r.desc||'',dSpin:spin(12),dAi:e=>{e.stopPropagation();dv.aiDesc();}};});
+    const packRes=pk.res.filter(r=>(s.typeF==='all'||r.type===s.typeF)&&(s.srcF==='all'||r.src===s.srcF)).map(r=>{const d=this.dec(r);const dv=this.resDescVals(r);const sel=s.selMode&&(s.sel||[]).includes(r.id);return {...d,selMode:!!s.selMode,sel,selRing:sel?'2px solid var(--color-accent)':'none',
+      selBox:sel?'var(--color-accent)':'var(--color-bg)',selBorder:sel?'var(--color-accent)':'var(--color-neutral-500)',checkIc:ic('check',12),
+      open:s.selMode?()=>this.setState(st=>{const a=st.sel||[];return {sel:a.includes(r.id)?a.filter(x=>x!==r.id):[...a,r.id]};}):d.open,dImg:r.type==='image'&&r.status==='ready',dHas:!!r.desc&&!r.descBusy,dNone:!r.desc&&!r.descBusy,dBusy:!!r.descBusy,dText:r.desc||'',dSpin:spin(12),dAi:e=>{e.stopPropagation();dv.aiDesc();}};});
+    const visIds=packRes.map(r=>r.id),selN=(s.sel||[]).filter(x=>visIds.includes(x)).length,allSel=visIds.length>0&&selN===visIds.length;
+    const usedN=(()=>{const ids=new Set((s.sel||[]));let n=0;s.videos.forEach(v=>v.segs.forEach(g=>{if([g.first,g.last,...(g.refs||[])].some(x=>ids.has(x)))n++;}));return n;})();
+    const selBar={on:!!s.selMode,off:!s.selMode,n:selN,none:selN===0,allLabel:allSel?'取消全选':'全选',
+      enter:()=>this.setState({selMode:true,sel:[]}),exit:()=>this.setState({selMode:false,sel:[],delSel:false}),
+      toggleAll:()=>this.setState({sel:allSel?[]:visIds}),ask:()=>{if(selN)this.setState({delSel:true});},cancel:()=>this.setState({delSel:false}),
+      confirm:s.delSel,usedNote:usedN?'其中有资源被 '+usedN+' 个片段引用，删除后这些片段会移除对应引用。':'这些资源未被任何片段引用。',
+      doDel:()=>this.delResIds((s.sel||[]).filter(x=>visIds.includes(x)))};
     const voiceRows=s.voices.map((v,i)=>({...v,bars:bars(i+1,24,s.playing===v.id?14:0),playIcon:ic(s.playing===v.id?'pause':'play',14),play:()=>this.setState({playing:s.playing===v.id?null:v.id}),useTts:()=>this.setState({modal:'tts',tts:{...s.tts,voices:(s.tts.voices||[]).includes(v.id)?s.tts.voices:[...(s.tts.voices||[]),v.id]}}),remove:()=>{this.setState({voices:s.voices.filter(x=>x.id!==v.id)});this.toast('已删除音色 '+v.name);}}));
     const vsum=v=>{const done=v.segs.filter(g=>g.status==='done').length;return v.segs.length+' 个片段 · 已完成 '+done+' · '+clock(v.segs.reduce((a,g)=>a+g.dur,0));};
     const videoCards=s.videos.map(v=>({name:v.name,summary:vsum(v),packs:v.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name})),strip:v.segs.map((g,i)=>{const d=this.segDec(g,i);return {bg:d.bg,bs:d.bs};}),open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}));
@@ -1707,7 +1743,7 @@ class Component extends DCLogic {
       goPacks:go('packs'),goVideos:go('videos'),goVoices:go('voices'),
       newPack:()=>{const id='p'+(++uid);this.setState(st=>({packs:[...st.packs,{id,name:'未命名资源包',desc:'',res:[]}],view:'pack',packId:id}));},
       newVideo:()=>{const id='v'+(++uid),sid='s'+(++uid);this.setState(st=>({videos:[...st.videos,{id,name:'未命名视频',ratio:'16:9',res:'720P',packs:[],segs:[{id:sid,name:'片段 1',mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}],view:'video',videoId:id,segId:sid}));},
-      packCards,pack,typeOpts,srcOpts,packRes,voiceRows,videoCards,video,L,
+      packCards,pack,typeOpts,srcOpts,packRes,selBar,voiceRows,videoCards,video,L,
       layoutOpts:Object.keys(LAYOUTS).map(k=>({label:LAYOUTS[k].label,title:LAYOUTS[k].title,checked:lk===k,on:()=>this.setState({layout:k})})),
       segCards,segCount:vd.segs.length,totalDur:clock(vd.segs.reduce((a,x)=>a+x.dur,0)),
       addSeg:()=>{const sid='s'+(++uid);this.patchVideo(v=>({segs:[...v.segs,{id:sid,name:'片段 '+(v.segs.length+1),mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}));this.setState({segId:sid});},

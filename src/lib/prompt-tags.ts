@@ -25,6 +25,7 @@ export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects
  * to the new one; the tag of a removed item is dropped. Numbers beyond the old list are left alone.
  */
 export function renumberRefs(prompt: string, oldKeys: string[], newKeys: string[]): string {
+  if (oldKeys.length === newKeys.length && oldKeys.every((k, i) => k === newKeys[i])) return prompt;
   return prompt
     .replace(/@(\d+)/g, (m, d: string) => {
       const key = oldKeys[Number(d) - 1];

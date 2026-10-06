@@ -18,6 +18,7 @@ import * as segment from "./segments/[id]/route";
 import * as segTake from "./segments/[id]/take/route";
 import * as subjectId from "./subjects/[id]/route";
 import * as resourceId from "./resources/[id]/route";
+import * as resourcesDelete from "./resources/delete/route";
 import * as videoSubjects from "./videos/[id]/subjects/route";
 import * as settings from "./settings/route";
 import * as state from "./state/route";
@@ -256,5 +257,29 @@ describe("API — 增删时自动重排 (design v19)", () => {
     expect(await patch({ refs: [car.id, street.id] })).toBe("@1 站在 @4 旁");
     expect(await patch({ subj: [b.id] })).toBe("站在 @3 旁");
     expect(await patch({ refs: [car.id], prompt: "我自己写的 @2" })).toBe("我自己写的 @2"); // an explicit prompt wins
+  });
+});
+
+describe("API — 批量删除资源 (design v20)", () => {
+  it("deletes the chosen resources with their files and takes them out of segments and subjects", async () => {
+    const p = repo.createPack();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const mk = (n: string) => {
+      const file = `files/uploads/${n}`;
+      fs.mkdirSync(path.dirname(dataPath(file)), { recursive: true });
+      fs.writeFileSync(dataPath(file), "x");
+      return repo.createResource({ packId: p.id, type: "image", source: "upload", name: n, status: "ready", file });
+    };
+    const a = mk("a.png"), b = mk("b.png"), keep = mk("keep.png");
+    const j = repo.createSubject({ videoId: v.id, resId: a.id, name: "a" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [b.id, keep.id] });
+    const r = await call(resourcesDelete.POST, { body: { ids: [a.id, b.id, "rs_gone"] } });
+    expect(r.body).toEqual({ deleted: 2 });
+    expect(repo.listPackResources(p.id).map((x) => x.id)).toEqual([keep.id]);
+    expect(repo.getSegment(s.id)).toMatchObject({ refs: [keep.id], subj: [] });
+    expect(repo.listSubjects()).toEqual([]);
+    expect(fs.existsSync(dataPath("files/uploads/a.png"))).toBe(false);
+    expect((await call(resourcesDelete.POST, { body: { ids: [] } })).status).toBe(400);
   });
 });

@@ -1,13 +1,15 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SOURCE_LABEL } from "@/lib/labels";
 import { api } from "../api";
 import { useWb } from "../ctx";
+import { Dialog } from "../ui/Dialog";
 import { EditableText } from "../ui/EditableText";
 import { Icon, Spinner } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
+import { batchDeleteNote } from "../vm";
 
 type TypeF = "all" | "image" | "video" | "audio";
 type SrcF = "all" | "upload" | "comfy" | "tts";
@@ -16,6 +18,11 @@ export function PackView({ id }: { id: string }) {
   const { state, go, open, run } = useWb();
   const [typeF, setTypeF] = useState<TypeF>("all");
   const [srcF, setSrcF] = useState<SrcF>("all");
+  // 批量删除 (design v20): selection mode on the visible (filtered) resources.
+  const [selMode, setSelMode] = useState(false);
+  const [sel, setSel] = useState<string[]>([]);
+  const [askDel, setAskDel] = useState(false);
+  useEffect(() => { setSelMode(false); setSel([]); setAskDel(false); }, [id]);
   const pack = state.packs.find((p) => p.id === id);
   if (!pack) return <div style={{ padding: 32, color: "var(--color-neutral-600)" }}>资源包不存在。<button className="btn btn-ghost" onClick={() => go({ v: "packs" })}>返回资源包</button></div>;
   const res = state.resources.filter((r) => r.packId === id);
@@ -28,6 +35,16 @@ export function PackView({ id }: { id: string }) {
   };
   const jobOf = (rid: string) => state.jobs.find((j) => j.targetId === rid);
   const count = (t: TypeF) => (t === "all" ? res.length : res.filter((r) => r.type === t).length);
+  const visIds = shown.map((r) => r.id);
+  const chosen = sel.filter((x) => visIds.includes(x));
+  const allSel = visIds.length > 0 && chosen.length === visIds.length;
+  const exitSel = () => { setSelMode(false); setSel([]); setAskDel(false); };
+  const toggle = (rid: string) => setSel((a) => (a.includes(rid) ? a.filter((x) => x !== rid) : [...a, rid]));
+  const deleteChosen = async () => {
+    const n = chosen.length;
+    setAskDel(false);
+    if (await run(api.post("/api/resources/delete", { ids: chosen }), `已删除 ${n} 个资源`)) exitSel();
+  };
   return (
     <div style={{ flex: 1, overflow: "auto", padding: "var(--space-6) var(--space-8) var(--space-8)" }}>
       <div style={{ maxWidth: 1280, margin: "0 auto" }}>
@@ -59,7 +76,21 @@ export function PackView({ id }: { id: string }) {
         <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap", alignItems: "center", paddingBottom: "var(--space-3)", marginBottom: "var(--space-4)", borderBottom: "1px solid var(--color-divider)" }}>
           <Seg<TypeF> value={typeF} onChange={setTypeF} options={(["all", "image", "video", "audio"] as const).map((t) => ({ value: t, label: { all: "全部", image: "图片", video: "视频", audio: "音频" }[t], count: count(t) }))} />
           <Seg<SrcF> value={srcF} onChange={setSrcF} options={[{ value: "all", label: "全部来源" }, { value: "upload", label: "上传" }, { value: "comfy", label: "ComfyUI" }, { value: "tts", label: "TTS" }]} />
-          <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--color-neutral-600)" }}>点击缩略图预览</span>
+          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flex: "none" }}>
+            {!selMode ? (
+              <>
+                <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>点击缩略图预览</span>
+                <button className="btn btn-secondary" onClick={() => { setSelMode(true); setSel([]); }} style={{ fontSize: 13 }}><Icon name="check" size={11} />选择</button>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 13, color: "var(--color-neutral-700)", whiteSpace: "nowrap" }}>已选 <b>{chosen.length}</b> 个</span>
+                <button className="btn btn-ghost" onClick={() => setSel(allSel ? [] : visIds)} style={{ fontSize: 13 }}>{allSel ? "取消全选" : "全选"}</button>
+                <button className="btn btn-secondary" onClick={() => chosen.length && setAskDel(true)} disabled={!chosen.length} style={{ fontSize: 13, color: "var(--color-danger,#b4443c)" }}><Icon name="trash" />删除</button>
+                <button className="btn btn-ghost" onClick={exitSel} style={{ fontSize: 13 }}>完成</button>
+              </>
+            )}
+          </div>
         </div>
         {res.length === 0 && (
           <div style={{ padding: "48px 16px", border: "1.5px dashed var(--color-neutral-400)", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, color: "var(--color-neutral-600)", fontSize: 13 }}>
@@ -69,9 +100,18 @@ export function PackView({ id }: { id: string }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(132px,1fr))", gap: "var(--space-4)" }}>
           {shown.map((r) => {
             const job = jobOf(r.id);
+            const on = selMode && sel.includes(r.id);
             return (
-              <button key={r.id} className="hov-accent" onClick={() => open({ kind: "preview", resId: r.id })} style={{ display: "flex", flexDirection: "column", gap: 6, padding: 0, border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0 }}>
-                <Thumb res={r} size="grid" progress={job?.progress} onCancel={job ? () => run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求") : undefined} />
+              <button key={r.id} className="hov-accent" onClick={() => (selMode ? toggle(r.id) : open({ kind: "preview", resId: r.id }))} aria-pressed={selMode ? on : undefined}
+                style={{ display: "flex", flexDirection: "column", gap: 6, padding: 0, border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0 }}>
+                <Thumb res={r} size="grid" progress={job?.progress} onCancel={job ? () => run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求") : undefined}
+                  style={selMode ? { outline: on ? "2px solid var(--color-accent)" : "none", outlineOffset: 2 } : undefined}>
+                  {selMode && (
+                    <span style={{ position: "absolute", right: 5, top: 5, width: 20, height: 20, borderRadius: 4, border: `1.5px solid ${on ? "var(--color-accent)" : "var(--color-neutral-500)"}`, background: on ? "var(--color-accent)" : "var(--color-bg)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }}>
+                      {on && <Icon name="check" size={12} />}
+                    </span>
+                  )}
+                </Thumb>
                 <div style={{ minWidth: 0, width: "100%" }}>
                   <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
                   <div style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{SOURCE_LABEL[r.source]}{r.meta.workflow ? ` · ${r.meta.workflow}` : r.meta.size ? ` · ${r.meta.size}` : ""}</div>
@@ -81,6 +121,16 @@ export function PackView({ id }: { id: string }) {
             );
           })}
         </div>
+        {askDel && (
+          <Dialog width={420} onClose={() => setAskDel(false)}>
+            <span className="dialog-title">删除 {chosen.length} 个资源？</span>
+            <div style={{ fontSize: 14, lineHeight: 1.55, color: "var(--color-neutral-700)" }}>{batchDeleteNote(chosen, state.segments, state.subjects)} 此操作无法撤销。</div>
+            <div className="dialog-actions">
+              <button className="btn btn-ghost" onClick={() => setAskDel(false)}>取消</button>
+              <button className="btn btn-primary" onClick={() => void deleteChosen()}>删除</button>
+            </div>
+          </Dialog>
+        )}
       </div>
     </div>
   );

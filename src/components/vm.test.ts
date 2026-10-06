@@ -221,3 +221,14 @@ describe("全局主体 helpers (design v15)", () => {
     expect(resourceUsage("ra", [video], segs)).toEqual([]);
   });
 });
+
+import { batchDeleteNote } from "./vm";
+
+describe("批量删除 note (design v20)", () => {
+  const sj = { id: "j1", videoId: "v", resId: "ra", position: 1, name: "a", description: "", createdAt: 0 };
+  it("counts the segments that use any chosen resource, including through a ticked subject", () => {
+    const segs = [seg({ id: "s1", mode: "ref", refs: ["rb"] }), seg({ id: "s2", mode: "ref", subj: ["j1"] }), seg({ id: "s3", mode: "frames", firstRes: "rb" }), seg({ id: "s4", mode: "ref", refs: ["rz"] })];
+    expect(batchDeleteNote(["ra", "rb"], segs, [sj])).toBe("其中有资源被 3 个片段引用，删除后这些片段会移除对应引用。");
+    expect(batchDeleteNote(["rq"], segs, [sj])).toBe("这些资源未被任何片段引用。");
+  });
+});

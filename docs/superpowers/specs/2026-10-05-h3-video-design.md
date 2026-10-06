@@ -215,6 +215,10 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   fully_preserved - …" with the fixed markers, and a style opening before `[Shot 1]`. `checkReferenceFormat` sends
   wrong definition / retention lines or undefined `<Subject N>` back once; a missing summary prefix is added, and
   "N/A …" music becomes "N/A". AI 识图 descriptions are one comma-separated phrase; colons become commas.
+- **批量删除** (design v20): the pack page has a 选择 mode (click toggles, checkbox + outline, 已选 n / 全选 / 删除 / 完成,
+  counted over the visible filtered resources). 删除 asks 「删除 n 个资源？」 with how many segments use them
+  (`batchDeleteNote`, including ticked subjects) and calls `POST /api/resources/delete {ids}` → `removeResources`,
+  the single-delete path for each id. Deleting a resource or a subject renumbers 引用 prompts' @N like unticking does.
 - **Unified @N** (design v19, replacing v18's #n): in 引用 mode the ticked subjects and the segment's references share
   one numbering, subjects first — `@1…@k` subjects, `@k+1…` references. `h3RefPrompt(prompt, kinds, lead, subjects)`
   maps subject `@n` to `<Picture n>` for generation and `<Subject n>` for AI 改写. `PATCH /api/segments/[id]`

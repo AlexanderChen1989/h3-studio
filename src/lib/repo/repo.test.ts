@@ -166,3 +166,34 @@ describe("one-time move to @N (design v19)", () => {
     expect(repo.getSegment(plain.id)!.prompt).toBe("@1 回头");
   });
 });
+
+describe("deleting keeps @N right (design v19 numbering)", () => {
+  const setup = () => {
+    const pack = repo.createPack();
+    const img = (n: string) => repo.createResource({ packId: pack.id, type: "image", source: "upload", name: n, status: "ready", file: `files/uploads/${n}` });
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = repo.createSubject({ videoId: video.id, resId: img("a.png").id, name: "a" });
+    const x = img("x.png"), y = img("y.png");
+    const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(seg.id, { subj: [a.id], refs: [x.id, y.id], prompt: "@1 拿着 @2 站在 @3 旁" });
+    const frames = repo.createSegment({ videoId: video.id, mode: "frames", model: "fast", durationSec: 5 });
+    repo.updateSegment(frames.id, { firstRes: x.id, prompt: "邮箱 a@2 不是标签" });
+    return { a, x, y, seg, frames };
+  };
+  it("removes a deleted resource's tag and shifts the later ones", () => {
+    const { x, seg, frames } = setup();
+    repo.deleteResource(x.id);
+    expect(repo.getSegment(seg.id)).toMatchObject({ refs: [expect.any(String)], prompt: "@1 拿着 站在 @2 旁" });
+    expect(repo.getSegment(frames.id)!.prompt).toBe("邮箱 a@2 不是标签"); // only 引用 prompts are renumbered
+  });
+  it("does the same when a subject goes, directly or with its image", () => {
+    const { a, seg } = setup();
+    repo.deleteSubject(a.id);
+    expect(repo.getSegment(seg.id)!.prompt).toBe("拿着 @1 站在 @2 旁");
+  });
+  it("…and when the subject's image is deleted", () => {
+    const { a, seg } = setup();
+    repo.deleteResource(a.resId);
+    expect(repo.getSegment(seg.id)).toMatchObject({ subj: [], prompt: "拿着 @1 站在 @2 旁" });
+  });
+});
