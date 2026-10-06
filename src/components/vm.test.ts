@@ -194,18 +194,16 @@ describe("全局主体 helpers (design v15)", () => {
     expect(segSubjects(seg({ mode: "ref", subj: ["j2", "gone", "j1", "jx"] }), subjects).map((s) => s.id)).toEqual(["j2", "j1"]);
     expect(segSubjects(seg({ mode: "text", subj: ["j1"] }), subjects)).toEqual([]);
   });
-  it("shows the generation input order: subjects (by image, design v16) first, then the segment's @n", () => {
-    const names: Record<string, string> = { r1: "街口.png", ra: "阿离_正面.png", rb: "黑伞.png" };
-    expect(picOrder(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects, (id) => names[id])).toEqual([
-      { pic: "P1", label: "#1 主体 · 黑伞.png", subject: true }, { pic: "P2", label: "#2 主体 · 阿离_正面.png", subject: true }, { pic: "P3", label: "@1 街口.png", subject: false },
+  it("shows the generation input order as one @N sequence, subjects first (design v19)", () => {
+    expect(picOrder(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects)).toEqual([
+      { pic: "P1", label: "@1", subject: true }, { pic: "P2", label: "@2", subject: true }, { pic: "P3", label: "@3", subject: false },
     ]);
   });
-  it("offers 点击插入 tokens: #n for ticked subjects, @n for the segment's references (design v18)", () => {
-    const names: Record<string, string> = { r1: "街口.png", ra: "阿离_正面.png", rb: "黑伞.png" };
-    expect(promptTokens(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects, (id) => names[id])).toEqual([
-      { t: "#1", label: "黑伞", subject: true }, { t: "#2", label: "阿离_正面", subject: true }, { t: "@1", label: "街口", subject: false },
+  it("offers 点击插入 tokens in the same @N sequence (design v19)", () => {
+    expect(promptTokens(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects)).toEqual([
+      { t: "@1", subject: true }, { t: "@2", subject: true }, { t: "@3", subject: false },
     ]);
-    expect(promptTokens(seg({ mode: "text", refs: ["r1"] }), subjects, (id) => names[id])).toEqual([]);
+    expect(promptTokens(seg({ mode: "text", refs: ["r1"] }), subjects)).toEqual([]);
   });
   it("tells whether a subject's description still matches its image's (design v16)", () => {
     expect(subjectDescState({ description: "黑色短发" }, { description: "黑色短发" })).toEqual({ custom: false, label: "与资源包描述一致" });

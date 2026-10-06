@@ -202,7 +202,7 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
 - **Global vs. segment pictures**: an image ticked as a 全局主体 cannot also be a segment reference (pick toast,
   subject-tick toast, `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); the resource panel marks
-  ticked subject images as in use. Both kinds are insertable (#n / @n) and treated alike by AI 改写, which always
+  ticked subject images as in use. Both kinds are insertable (@N) and treated alike by AI 改写, which always
   sends text: before the rewrite, each picture with no text (resource 图片描述 empty, and for a subject also its copy
   empty) is described once by AI 识图 (in parallel, same model) and saved on the resource; an empty subject copy then
   takes the resource's (「与资源包描述一致」). Images are therefore sent at most once, the wording is shared by every
@@ -215,12 +215,14 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   fully_preserved - …" with the fixed markers, and a style opening before `[Shot 1]`. `checkReferenceFormat` sends
   wrong definition / retention lines or undefined `<Subject N>` back once; a missing summary prefix is added, and
   "N/A …" music becomes "N/A". AI 识图 descriptions are one comma-separated phrase; colons become commas.
-- **插入主体 / #n** (design v18): in 引用 mode the prompt refers to the n-th ticked subject as `#n` and to the
-  segment's own references as `@n`. `h3RefPrompt(prompt, kinds, lead, subjects)` maps `#n` (1…lead) to `<Picture n>`
-  for generation and to `<Subject n>` for AI 改写; other `#…` text is left alone. Under the prompt, 点击插入 chips
-  (#n subject / @n reference, by file name) insert the token at the cursor (over a selection; at the end until the
-  box has been used) through the prompt box itself (EditableText `insertRef`, spacing by `insertToken`), so a draft
-  typed just before the click is kept and saved with it, and the cursor ends up after the tag.
+- **Unified @N** (design v19, replacing v18's #n): in 引用 mode the ticked subjects and the segment's references share
+  one numbering, subjects first — `@1…@k` subjects, `@k+1…` references. `h3RefPrompt(prompt, kinds, lead, subjects)`
+  maps subject `@n` to `<Picture n>` for generation and `<Subject n>` for AI 改写. `PATCH /api/segments/[id]`
+  renumbers the prompt (`renumberRefs`) whenever subjects / references change, dropping the tags of removed items, unless
+  the patch sets the prompt. A one-time data migration (`runDataMigrations`, settings key `migration:unified-refs`)
+  rewrote older prompts (`#n` → `@n`, old `@n` → `@n+k`). 点击插入 chips show just `@N` and insert at the cursor
+  (EditableText `insertRef`); tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
+  description. The segment preview is a fixed 16:9 stage (video letterboxed).
 - **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the AI 改写 header with a hover / focus
   popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
   description (主体 {file} 没有描述，只根据图片保留身份；建议先补充描述。) to the model's own warnings.

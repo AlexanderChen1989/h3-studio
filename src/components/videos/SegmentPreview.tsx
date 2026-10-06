@@ -14,7 +14,8 @@ export function SegmentPreview({ seg, video, index, job, submitting, onCancel, o
   const pos = job?.queuePos ?? null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", minWidth: 0 }}>
-      <div className="blueprint" style={{ aspectRatio: video.ratio.replace(":", "/"), maxHeight: "60vh", background: seg.status === "done" ? "#000" : vis.bg, color: vis.fg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, borderStyle: vis.bs, overflow: "hidden" }}>
+      {/* A fixed 16:9 stage (design): portrait / square takes are letterboxed instead of growing the preview. */}
+      <div className="blueprint" style={{ aspectRatio: "16/9", background: seg.status === "done" ? "#000" : vis.bg, color: vis.fg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 13, borderStyle: vis.bs, overflow: "hidden" }}>
         <Corners />
         {seg.status === "done" && seg.outputFile && (
           <video key={seg.outputFile} src={fileUrl(seg.outputFile)!} poster={fileUrl(seg.thumb) ?? undefined} controls style={{ width: "100%", height: "100%", objectFit: "contain" }} />

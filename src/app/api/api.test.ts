@@ -240,3 +240,21 @@ describe("API — 图片描述 (design v16)", () => {
     expect((await call(resourceId.PATCH, { method: "PATCH", params: { id: "rs_nope" }, body: { description: "x" } })).status).toBe(404);
   });
 });
+
+describe("API — 增删时自动重排 (design v19)", () => {
+  it("renumbers the prompt's @N when subjects are ticked / unticked or references added / removed", async () => {
+    const p = repo.createPack();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const img = (n: string) => repo.createResource({ packId: p.id, type: "image", source: "upload", name: n, status: "ready", file: `files/uploads/${n}` });
+    const a = repo.createSubject({ videoId: v.id, resId: img("a.png").id, name: "a" });
+    const b = repo.createSubject({ videoId: v.id, resId: img("b.png").id, name: "b" });
+    const street = img("street.png"), car = img("car.png");
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { subj: [a.id], refs: [street.id], prompt: "@1 站在 @2 旁" });
+    const patch = async (body: object) => (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body })).body.segment.prompt;
+    expect(await patch({ subj: [a.id, b.id] })).toBe("@1 站在 @3 旁");
+    expect(await patch({ refs: [car.id, street.id] })).toBe("@1 站在 @4 旁");
+    expect(await patch({ subj: [b.id] })).toBe("站在 @3 旁");
+    expect(await patch({ refs: [car.id], prompt: "我自己写的 @2" })).toBe("我自己写的 @2"); // an explicit prompt wins
+  });
+});

@@ -2,6 +2,7 @@ import { cancelJob } from "./comfy/tracker";
 import { dataPath, extOf, mediaKind, moveFile, removeFiles, uploadRel } from "./files";
 import { UserError } from "./http";
 import { newId } from "./ids";
+import { renumberRefs } from "./prompt-tags";
 import { audioPeaks, makeThumb, probe } from "./media";
 import * as repo from "./repo";
 import type { Resource, Segment, Subject, Video, Voice } from "./types";
@@ -128,6 +129,12 @@ export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "vi
     if (subj.length + refs.length > 6) throw new UserError("全局主体 + 片段素材最多 6 个");
     const subjRes = new Set(repo.listSubjectsForVideo(seg.videoId).filter((j) => subj.includes(j.id)).map((j) => j.resId));
     if (refs.some((id) => subjRes.has(id))) throw new UserError("同一图片不能既是全局主体又是片段素材");
+    // 增删时自动重排 (design v19): the prompt's @N follow their subject / reference unless the patch sets the prompt itself.
+    if (patch.prompt === undefined) {
+      const keys = (sj: string[], rf: string[]) => [...sj.filter((x) => own.has(x)).map((x) => `s:${x}`), ...rf.map((x) => `r:${x}`)];
+      const prompt = renumberRefs(seg.prompt, keys(seg.subj, seg.refs), keys(subj, refs));
+      if (prompt !== seg.prompt) patch = { ...patch, prompt };
+    }
   }
   return repo.updateSegment(id, patch)!;
 }

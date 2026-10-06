@@ -146,3 +146,23 @@ describe("图片描述 (design v16)", () => {
     expect(repo.getResource(r.id)!.description).toBe("黑色齐肩短发");
   });
 });
+
+import { unifyRefPrompts } from "../db/data-migrations";
+import { getDb } from "../db";
+
+describe("one-time move to @N (design v19)", () => {
+  it("rewrites 引用 prompts that used #n for subjects; others are left as they are", () => {
+    const pack = repo.createPack();
+    const img = (n: string) => repo.createResource({ packId: pack.id, type: "image", source: "upload", name: n, status: "ready", file: `files/uploads/${n}` });
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = repo.createSubject({ videoId: video.id, resId: img("a.png").id, name: "a" });
+    const b = repo.createSubject({ videoId: video.id, resId: img("b.png").id, name: "b" });
+    const withSubj = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(withSubj.id, { subj: [b.id, a.id, "sj_gone"], refs: [img("s.png").id], prompt: "#2 撑着 #1 站在 @1 的车流旁" });
+    const plain = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(plain.id, { refs: [img("x.png").id], prompt: "@1 回头" });
+    expect(unifyRefPrompts(getDb())).toBe(1);
+    expect(repo.getSegment(withSubj.id)!.prompt).toBe("@2 撑着 @1 站在 @3 的车流旁");
+    expect(repo.getSegment(plain.id)!.prompt).toBe("@1 回头");
+  });
+});

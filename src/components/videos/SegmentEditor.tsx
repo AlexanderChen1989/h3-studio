@@ -47,7 +47,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   };
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
-  const tokens = promptTokens(seg, state.subjects, (id) => res(id)?.name);
+  const tokens = promptTokens(seg, state.subjects);
   const patch = (p: Partial<Segment>) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
   const patchRun = (p: Partial<Segment>) => run(api.patch(`/api/segments/${seg.id}`, p));
   const rewriteOn = featureOn(state.settings, "rewrite");
@@ -126,7 +126,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <span style={{ color: "var(--color-accent-700)" }}><Icon name="user" size={14} /></span><span style={{ fontSize: 13, fontWeight: 700 }}>全局主体</span>
-                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>跨片段复用 · 点选后按顺序编号，提示词里用 #1 #2 指代；片段素材用 @1 @2</span>
+                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>跨片段复用 · 与下方片段素材统一编号（主体在前），提示词里都用 @N 指代；增删时自动重排</span>
                   <button className="btn btn-ghost" onClick={() => open({ kind: "subj", videoId: seg.videoId })} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理</button>
                 </div>
                 {subjects.length > 0 ? (
@@ -134,11 +134,13 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                     {subjects.map((j) => {
                       const k = on.findIndex((x) => x.id === j.id);
                       const r = res(j.resId);
+                      const desc = j.description.trim() || r?.description.trim() || "";
                       return (
-                        <button key={j.id} onClick={() => toggleSubj(j.id)} title={`${r?.name ?? "资源已删除"}\n${j.description || "（未填写描述）"}`} className="hov-dim"
+                        <button key={j.id} onClick={() => toggleSubj(j.id)} title={`${r?.name ?? "资源已删除"}\n${desc || "无描述：AI 改写前会先识图生成描述（存入资源并复制到本视频）"}`} className="hov-dim"
                           style={{ position: "relative", width: 64, aspectRatio: "1", padding: 0, borderRadius: 7, cursor: "pointer", border: 0, overflow: "hidden", background: "var(--color-neutral-200)", outline: k >= 0 ? "2px solid var(--color-accent)" : "1px solid var(--color-divider)", outlineOffset: 1, opacity: k >= 0 ? 1 : 0.75 }}>
                           {r && <Thumb res={r} size="pick" bare />}
-                          {k >= 0 && <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>#{k + 1}</span>}
+                          {k >= 0 && <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>@{k + 1}</span>}
+                          {!desc && <span style={{ position: "absolute", left: 3, right: 3, bottom: 3, fontSize: 9, padding: "1px 0", borderRadius: 3, background: "rgba(0,0,0,.55)", color: "#fff", textAlign: "center" }}>无描述 · 仅图</span>}
                         </button>
                       );
                     })}
@@ -153,10 +155,9 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                   return (
                     <div key={id} style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
                       <Thumb res={r} size="pick" aspect="4/3" bare style={{ border: "1px solid var(--color-divider)" }}>
-                        <span style={{ position: "absolute", left: 4, top: 4, fontFamily: "var(--font-heading)", fontWeight: 600, fontSize: 12, padding: "0 5px", background: "var(--color-accent)", color: "var(--color-bg)" }}>@{i + 1}</span>
+                        <span style={{ position: "absolute", left: 4, top: 4, fontFamily: "var(--font-heading)", fontWeight: 600, fontSize: 12, padding: "0 5px", background: "var(--color-accent)", color: "var(--color-bg)" }}>@{on.length + i + 1}</span>
                         <button onClick={() => void patchRun({ refs: seg.refs.filter((x) => x !== id) })} style={{ position: "absolute", right: 4, top: 4, width: 20, height: 20, padding: 0, border: 0, background: "var(--color-bg)", color: "var(--color-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={12} /></button>
                       </Thumb>
-                      <span style={{ fontSize: 11, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
                     </div>
                   );
                 })}
@@ -169,7 +170,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               {on.length > 0 && (
                 <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11, color: "var(--color-neutral-700)" }}>
                   <span style={{ marginRight: 2 }}>生成输入顺序</span>
-                  {picOrder(seg, state.subjects, (id) => res(id)?.name).map((p) => (
+                  {picOrder(seg, state.subjects).map((p) => (
                     <span key={p.pic} style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 5, background: p.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: p.subject ? "#fff" : "var(--color-text)" }}><b>{p.pic}</b>{p.label}</span>
                   ))}
                 </div>
@@ -201,7 +202,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                   // mousedown would blur the prompt box (saving a stale draft); keep focus and the cursor, and let the box insert.
                   <button key={t.t} className="hov-dim" onMouseDown={(e) => e.preventDefault()} onClick={() => insertPrompt.current?.(t.t)} title={`在光标处插入 ${t.t}`}
                     style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", border: 0, borderRadius: 5, font: "inherit", fontSize: 11, cursor: "pointer", background: t.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: t.subject ? "#fff" : "var(--color-text)" }}>
-                    <b>{t.t}</b><span style={{ maxWidth: 120, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.label}</span>
+                    <b>{t.t}</b>
                   </button>
                 ))}
               </div>

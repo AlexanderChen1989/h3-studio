@@ -8,14 +8,41 @@ export function refTags(kinds: RefKind[]): string[] {
 }
 
 /**
- * `@n` → the segment ref's tag; `lead` 全局主体 pictures come first, so the segment's own pictures start after them.
- * `#n` (design v18) → the n-th ticked subject: its picture for generation, or `<Subject n>` for AI 改写.
+ * 引用 mode (design v19): one @N sequence — the `lead` ticked 全局主体 first (@1…@k), then the segment's own references.
+ * Subjects become their picture for generation, or `<Subject n>` for AI 改写; references keep their media tags.
  */
 export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects: "picture" | "subject" = "picture"): string {
-  const tags = refTags([...Array<RefKind>(lead).fill("image"), ...kinds]).slice(lead);
+  const tags = refTags([...Array<RefKind>(lead).fill("image"), ...kinds]);
+  return prompt.replace(/@(\d+)/g, (m, d: string) => {
+    const n = Number(d);
+    if (n >= 1 && n <= lead && subjects === "subject") return `<Subject ${n}>`;
+    return tags[n - 1] ?? m;
+  });
+}
+
+/**
+ * 增删时自动重排 (design v19): `@n` follows its item (keyed e.g. "s:<subject id>" / "r:<resource id>") from the old order
+ * to the new one; the tag of a removed item is dropped. Numbers beyond the old list are left alone.
+ */
+export function renumberRefs(prompt: string, oldKeys: string[], newKeys: string[]): string {
   return prompt
-    .replace(/#(\d+)/g, (m, d: string) => (Number(d) >= 1 && Number(d) <= lead ? (subjects === "subject" ? `<Subject ${Number(d)}>` : `<Picture ${Number(d)}>`) : m))
-    .replace(/@(\d+)/g, (m, d: string) => tags[Number(d) - 1] ?? m);
+    .replace(/@(\d+)/g, (m, d: string) => {
+      const key = oldKeys[Number(d) - 1];
+      if (!key) return m;
+      const j = newKeys.indexOf(key);
+      return j < 0 ? "" : `@${j + 1}`;
+    })
+    .replace(/ {2,}/g, " ")
+    .replace(/^ +/, "");
+}
+
+/** Prompts written before design v19: `#n` was the n-th ticked subject and `@n` the n-th segment reference. */
+export function toUnifiedRefs(prompt: string, subjects: number, refs: number): string {
+  return prompt.replace(/([#@])(\d+)/g, (m, sign: string, d: string) => {
+    const n = Number(d);
+    if (sign === "#") return n >= 1 && n <= subjects ? `@${n}` : m;
+    return n >= 1 && n <= refs ? `@${n + subjects}` : m;
+  });
 }
 
 export function qwenRefPrompt(prompt: string, count: number): string {

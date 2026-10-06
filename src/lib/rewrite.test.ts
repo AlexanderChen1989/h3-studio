@@ -70,7 +70,7 @@ describe("rewriteSegment — 全局主体 (design v15)", () => {
     repo.updateSubject(j.id, { description: "黑色齐肩短发，深色长风衣" });
     const street = img("街口.png", "雨夜霓虹街口");
     repo.updateResource(street.id, { description: "雨夜霓虹街口，湿润路面" });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "#1 站在 @1 的车流旁" });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "@1 站在 @2 的车流旁" });
     const out = await rewriteSegment(s.id);
     const user = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages[1].content);
     expect(user.prompt).toBe("<Subject 1> 站在 <Picture 2> 的车流旁");
@@ -102,7 +102,7 @@ describe("rewriteSegment — H3 full-reference format", () => {
     const pack = repo.createPack();
     const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒拟人兔子，竖立长耳" });
     const j = repo.createSubject({ videoId: s.videoId, resId: r.id, name: "兔子", description: "灰色毛绒拟人兔子，竖立长耳" });
-    repo.updateSegment(s.id, { subj: [j.id], prompt: "#1 咬了一口胡萝卜" });
+    repo.updateSegment(s.id, { subj: [j.id], prompt: "@1 咬了一口胡萝卜" });
     return s;
   };
   const sentAt = (f: ReturnType<typeof llmReturns>, i: number) => JSON.parse(f.mock.calls[i][1].body).messages as { role: string; content: string }[];
@@ -153,7 +153,7 @@ describe("rewriteSegment — describe pictures once, then rewrite from text", ()
     const rabbit = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/rabbit.png", description: rabbitDesc });
     const street = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "街口.png", status: "ready", file: "files/uploads/street.png", description: "雨夜霓虹街口，湿润路面" });
     const j = repo.createSubject({ videoId: s.videoId, resId: rabbit.id, name: "兔子", description: subjectDesc });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "#1 站在 @1" });
+    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "@1 站在 @2" });
     return { s, rabbit, j };
   };
   const bodies = (f: ReturnType<typeof vi.fn>) => f.mock.calls.map((c) => JSON.parse(c[1].body) as { messages: { content: unknown }[] });
