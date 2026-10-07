@@ -38,7 +38,7 @@ export const SeedVR2Schema = z.object({
 export type SeedVR2Cfg = z.infer<typeof SeedVR2Schema>;
 export const DEF_SV: SeedVR2Cfg = {
   scale: 2, seed: 959948902156062, randSeed: false, sampler: "euler", scheduler: "simple", denoise: 1, color: "lab",
-  split: true, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
+  split: false, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
 };
 
 /** Refine · 精修放大: learned latent upscale + a low-denoise second pass, or SeedVR2 on the decoded frames (`method`). */

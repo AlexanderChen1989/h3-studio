@@ -38,10 +38,10 @@ describe("video Motion / Refine settings", () => {
 
 describe("Refine · SeedVR2 (design v23, workflow utility_seedvr2_3b_int8_upscale_video)", () => {
   const sv = (x: Partial<typeof DEF_SV> = {}) => ({ ...DEF_REFINE, on: true, method: "seedvr2" as const, sv: { ...DEF_SV, ...x } });
-  it("defaults to the reference workflow's parameters with split_latent on, and fills in what an older video lacks", () => {
+  it("defaults to the reference workflow's parameters (split_latent off, as in the workflow), and fills in what an older video lacks", () => {
     expect(DEF_SV).toEqual({
       scale: 2, seed: 959948902156062, randSeed: false, sampler: "euler", scheduler: "simple", denoise: 1, color: "lab",
-      split: true, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
+      split: false, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
     });
     expect(vRefine({ refine: { on: true, method: "seedvr2", sv: { scale: 3 } } as never }).sv).toEqual({ ...DEF_SV, scale: 3 });
   });
@@ -55,7 +55,7 @@ describe("Refine · SeedVR2 (design v23, workflow utility_seedvr2_3b_int8_upscal
   });
   it("signs every SeedVR2 parameter (random seed as R), and leaves latent signatures as they were", () => {
     expect(segSig({ refine: sv() }, { motion: true }, 0)).toBe(
-      "m0|sv2/959948902156062/euler/simple/1/lab/1/0/seedvr2/seedvr2_3b_int8_convrot.safetensors/seedvr2/seedvr2_ema_vae_fp16.safetensors");
+      "m0|sv2/959948902156062/euler/simple/1/lab/0/0/seedvr2/seedvr2_3b_int8_convrot.safetensors/seedvr2/seedvr2_ema_vae_fp16.safetensors");
     expect(segSig({ refine: sv({ randSeed: true, seed: 5 }) }, { motion: true }, 0)).toContain("m0|sv2/R/euler");
     expect(segSig({ refine: { ...DEF_REFINE, on: true, sv: { ...DEF_SV, scale: 3 } } }, { motion: true }, 0)).toBe("m0|r1.5/4/0.3");
   });
