@@ -59,6 +59,11 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 - Refine · 精修放大（默认关，1.5× · 4 步 · denoise 0.3）：`MMH3LatentUpscaleWithModelParams` + `MMH3UltimateUpscale` 用 video-pc 上的
   `minimax_h3_latent_upscaler_3d_conv_v1_bf16` 在 latent 里放大到 32 对齐的精修画布，再用同一模型按精修尺寸重建的条件做一遍低噪采样；
   声音保留第一遍的结果。交付尺寸 = 输出尺寸 × Scale（取 8 的倍数，居中裁剪）。
+  另一种方法「SeedVR2 放大」（设计 v23）照 video-pc 上的 `utility_seedvr2_3b_int8_upscale_video`：在解码、Motion 剪头和人脸修复之后，
+  对交付的帧做 `ResizeImageMaskNode`（× scale_multiplier，lanczos）→ `SeedVR2Preprocess` → 分块 VAE 编码 →（split_latent 时
+  `SeedVR2TemporalChunk` / `Merge` 按时间分块）→ `SeedVR2Conditioning` + 1 步 `KSampler` → 分块解码 → `SeedVR2PostProcessing` 调色，
+  再居中裁剪到输出尺寸 × scale_multiplier。默认 2×、denoise 1、euler / simple、lab、split_latent 开；种子可固定或每次随机。
+  模型只列 video-pc 已安装的 `seedvr2_3b_int8_convrot`（默认）/ `seedvr2_7b_int8_convrot` 与 `seedvr2_ema_vae_fp16`。
 - 实时预览：采样模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，每步 16 帧、512px 动画 mp4/webp），
   ComfyUI 通过 `kj_preview_override` 事件发给本应用的 client_id；tracker 按当前执行的 prompt 记下最新一帧，
   `/api/jobs/[id]/preview` 提供给片段预览区的 LIVE 视图（Step / 帧 / 时间进度）。taeh3 在 video-pc 的 `models/vae_approx/`。

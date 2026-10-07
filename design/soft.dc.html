@@ -1313,16 +1313,53 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider)">
             <button onClick="{{ outRefine.toggle }}" style="display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
-              <span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:700;font-size:14px">Refine · 精修放大</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">生成后直接在 latent 中放大并精修，输出更高分辨率</span></span>
+              <span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:700;font-size:14px">Refine · 精修放大</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">生成后放大并精修，输出更高分辨率 · Latent 或 SeedVR2</span></span>
               <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ outRefine.swbg }};transition:background .15s;flex:none"><span style="position:absolute;top:2px;left:{{ outRefine.swx }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm);transition:left .15s"></span></span>
             </button>
             <sc-if value="{{ outRefine.on }}">
+              <div style="display:flex;flex-direction:column;gap:4px">
+                <div class="seg" style="padding:2px;align-self:flex-start">
+                  <sc-for list="{{ outSV.methods }}" as="o" hint-placeholder-count="2"><label class="seg-opt" style="padding:3px 10px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
+                </div>
+                <span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">{{ outSV.methodHint }}</span>
+              </div>
+            </sc-if>
+            <sc-if value="{{ outSV.isSV }}"><sc-if value="{{ outRefine.on }}">
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                <div class="field"><label>scale_multiplier</label><input class="input" type="number" min="1" max="4" step="0.25" value="{{ outSV.scale.v }}" onChange="{{ outSV.scale.ch }}" onBlur="{{ outSV.scale.bl }}"></div>
+                <div class="field"><label>denoise</label><input class="input" type="number" min="0" max="1" step="0.05" value="{{ outSV.denoise.v }}" onChange="{{ outSV.denoise.ch }}" onBlur="{{ outSV.denoise.bl }}"></div>
+              </div>
+              <button class="btn btn-ghost" onClick="{{ outSV.toggleAdv }}" style="align-self:flex-start;font-size:12px;padding:2px 6px;min-height:24px">{{ outSV.advLabel }}</button>
+              <sc-if value="{{ outSV.adv }}">
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                <div class="field"><label>sampler_name</label><select class="input" value="{{ outSV.sampler.v }}" onChange="{{ outSV.sampler.ch }}"><sc-for list="{{ outSV.sampler.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                <div class="field"><label>scheduler</label><select class="input" value="{{ outSV.scheduler.v }}" onChange="{{ outSV.scheduler.ch }}"><sc-for list="{{ outSV.scheduler.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                <div class="field" style="grid-column:1/-1"><label>color_correction_method</label><select class="input" value="{{ outSV.color.v }}" onChange="{{ outSV.color.ch }}"><sc-for list="{{ outSV.color.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                <div class="field" style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:6px">seed<span style="flex:1"></span>
+                    <button class="btn btn-ghost" onClick="{{ outSV.toggleRand }}" style="font-size:11px;padding:0 6px;min-height:22px">{{ outSV.randLabel }}</button></label>
+                  <div style="display:flex;gap:6px"><input class="input" type="number" min="0" step="1" value="{{ outSV.seed.v }}" onChange="{{ outSV.seed.ch }}" onBlur="{{ outSV.seed.bl }}" disabled="{{ outSV.seedDis }}" style="flex:1;min-width:0">
+                    <button class="btn btn-secondary btn-icon" onClick="{{ outSV.reroll }}" disabled="{{ outSV.seedDis }}" title="随机一个种子">{{ icons.dice }}</button></div>
+                </div>
+              </div>
+                <div style="display:flex;flex-direction:column;gap:8px">
+                  <button onClick="{{ outSV.toggleSplit }}" style="display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
+                    <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:12px;font-weight:600">split_latent</span><span style="font-size:11px;color:var(--color-neutral-600)">按时间分块处理，降低显存占用</span></span>
+                    <span style="position:relative;width:34px;height:20px;border-radius:10px;background:{{ outSV.splitBg }};flex:none"><span style="position:absolute;top:2px;left:{{ outSV.splitX }};width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm)"></span></span>
+                  </button>
+                  <sc-if value="{{ outSV.split }}"><div class="field"><label>split_latent_temporal_overlap</label><input class="input" type="number" min="0" max="16" step="1" value="{{ outSV.overlap.v }}" onChange="{{ outSV.overlap.ch }}" onBlur="{{ outSV.overlap.bl }}"></div></sc-if>
+                  <div class="field"><label>unet_name</label><select class="input" value="{{ outSV.unet.v }}" onChange="{{ outSV.unet.ch }}" style="font-size:12px"><sc-for list="{{ outSV.unet.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                  <div class="field"><label>vae_name</label><select class="input" value="{{ outSV.vae.v }}" onChange="{{ outSV.vae.ch }}" style="font-size:12px"><sc-for list="{{ outSV.vae.opts }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                  <button class="btn btn-ghost" onClick="{{ outSV.reset }}" style="align-self:flex-start;font-size:12px;padding:2px 6px;min-height:24px">恢复默认参数</button>
+                </div>
+              </sc-if>
+            </sc-if></sc-if>
+            <sc-if value="{{ outSV.isLatent }}"><sc-if value="{{ outRefine.on }}">
               <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
                 <div class="field"><label>Scale</label><input class="input" type="number" min="1" max="2" step="0.05" value="{{ outRefine.scaleV }}" onChange="{{ outRefine.onScale }}" onBlur="{{ outRefine.onScaleBlur }}"></div>
                 <div class="field"><label>Steps</label><input class="input" type="number" min="1" max="20" step="1" value="{{ outRefine.stepsV }}" onChange="{{ outRefine.onSteps }}" onBlur="{{ outRefine.onStepsBlur }}"></div>
                 <div class="field"><label>Denoise</label><input class="input" type="number" min="0" max="1" step="0.05" value="{{ outRefine.denoiseV }}" onChange="{{ outRefine.onDenoise }}" onBlur="{{ outRefine.onDenoiseBlur }}"></div>
               </div>
-            </sc-if>
+            </sc-if></sc-if>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:var(--space-3);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
@@ -1363,7 +1400,7 @@ trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-
 eye:['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z','c:12,12,3'],
 text:['M4 7V4h16v3','M9 20h6','M12 4v16'],frames:['r:2,6,8,12','r:14,6,8,12','M10 12h4'],ref:['r:3,3,7,7','r:14,3,7,7','r:3,14,7,7','r:14,14,7,7'],
 loader:['M21 12a9 9 0 1 1-6.2-8.6'],info:['c:12,12,10','M12 16v-4','M12 8h.01'],up:['m18 15-6-6-6 6'],down:['m6 9 6 6 6-6'],arrow:['M5 12h14','m12 5 7 7-7 7'],
-copy:['r:8,8,14,14','M4 16V4a2 2 0 0 1 2-2h10'],user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],warn:['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
+dice:['r:3,3,18,18','c:8,8,1','c:16,16,1','c:16,8,1','c:8,16,1'],copy:['r:8,8,14,14','M4 16V4a2 2 0 0 1 2-2h10'],user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],warn:['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
 function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
 function spin(s){return React.createElement('span',{style:{display:'inline-flex',animation:'spin 1s linear infinite'}},ic('loader',s||18));}
 const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'}};
@@ -1407,12 +1444,15 @@ const dims=(r,res)=>{const d=dimsWH(r,res);return d.w+'×'+d.h;};
 const CAPS=[{k:'img_t2i_qwen',g:'图片',l:'文生图 · Qwen Image 2.1'},{k:'img_t2i_krea',g:'图片',l:'文生图 · Krea 2 Turbo'},{k:'img_edit',g:'图片',l:'引用编辑 · Qwen Image 2.1'},{k:'tts',g:'TTS',l:'语音合成（独白 / 对话）'},{k:'vid_text',g:'视频',l:'H3 · 文生视频'},{k:'vid_frames',g:'视频',l:'H3 · 首尾帧生视频'},{k:'vid_ref',g:'视频',l:'H3 · 参考生视频'},{k:'faceswap',g:'功能',l:'FaceSwap'}];
 const FEATS=[{k:'tools',l:'功能分页',d:'顶栏「功能」：FaceSwap 等独立工作流'},{k:'queue',l:'任务队列',d:'顶栏队列入口与终止任务'},{k:'rewrite',l:'提示词 AI 改写',d:'片段编辑器中的改写入口'},{k:'krea',l:'Krea 2 Turbo 生图',d:'文生图模型可选项'},{k:'wfHint',l:'工作流名称提示',d:'生成按钮旁显示所用工作流'},{k:'comfyStatus',l:'ComfyUI 连接状态',d:'顶栏服务状态与模型标签'}];
 const TOOLS=[{id:'faceswap',name:'FaceSwap',ic:'image',cap:'faceswap',desc:'把一张图的脸部替换到另一张图的人物身上，结果存回 Body 所在资源包',io:'2 张图片 → 1 张图片'}];
-const DEF_MOTION={on:true,ctx:22,actx:22},DEF_REFINE={on:false,scale:1.5,steps:4,denoise:0.3};
-const vMotion=v=>({...DEF_MOTION,...((v&&v.motion)||{})}),vRefine=v=>({...DEF_REFINE,...((v&&v.refine)||{})});
-const vidSig=v=>{const r=vRefine(v);return r.on?'r'+r.scale+'/'+r.steps+'/'+r.denoise:'r0';};
+const DEF_MOTION={on:true,ctx:22,actx:22},DEF_REFINE={on:false,method:'latent',scale:1.5,steps:4,denoise:0.3};
+const DEF_SV={scale:2,seed:959948902156062,randSeed:false,sampler:'euler',scheduler:'simple',denoise:1,color:'lab',split:true,overlap:0,unet:'seedvr2/seedvr2_3b_int8_convrot.safetensors',vae:'seedvr2/seedvr2_ema_vae_fp16.safetensors'};
+const SV_OPTS={sampler:['euler','euler_ancestral','heun','dpmpp_2m','dpmpp_sde','uni_pc'],scheduler:['simple','normal','karras','exponential','sgm_uniform','beta'],color:['lab','wavelet','adain','none'],
+  unet:['seedvr2/seedvr2_3b_int8_convrot.safetensors','seedvr2/seedvr2_3b_fp16.safetensors','seedvr2/seedvr2_7b_fp8_e4m3fn.safetensors','seedvr2/seedvr2_7b_sharp_fp16.safetensors'],vae:['seedvr2/seedvr2_ema_vae_fp16.safetensors','seedvr2/seedvr2_ema_vae_bf16.safetensors']};
+const vMotion=v=>({...DEF_MOTION,...((v&&v.motion)||{})}),vRefine=v=>{const r={...DEF_REFINE,...((v&&v.refine)||{})};return {...r,sv:{...DEF_SV,...(r.sv||{})}};};
+const vidSig=v=>{const r=vRefine(v);if(!r.on)return 'r0';if(r.method==='seedvr2'){const s=r.sv;return 'sv'+[s.scale,s.randSeed?'R':s.seed,s.sampler,s.scheduler,s.denoise,s.color,s.split?1:0,s.overlap,s.unet,s.vae].join('/');}return 'r'+r.scale+'/'+r.steps+'/'+r.denoise;};
 const segSig=(v,g,i)=>{const m=vMotion(v);return (i>0&&g.motion!==false?'m'+m.ctx+'/'+m.actx:'m0')+'|'+vidSig(v);};
 const DEF_SIG=vidSig({});
-const finalWH=(ratio,res,rf)=>{const d=dimsWH(ratio,res);if(!rf||!rf.on)return d;const k=+rf.scale||1;return {w:Math.round(d.w*k/8)*8,h:Math.round(d.h*k/8)*8};};
+const finalWH=(ratio,res,rf)=>{const d=dimsWH(ratio,res);if(!rf||!rf.on)return d;const k=rf.method==='seedvr2'?(+(rf.sv||DEF_SV).scale||1):(+rf.scale||1);return {w:Math.round(d.w*k/8)*8,h:Math.round(d.h*k/8)*8};};
 const DEF_SETTINGS={runMode:'dev',
   wfMap:{img_t2i_qwen:{dev:'dev/qwen_image_t2i_fp8.json',prod:'prod/qwen_image_t2i_bf16.json'},img_t2i_krea:{dev:'dev/krea2_turbo_t2i.json',prod:'prod/krea2_turbo_t2i.json'},img_edit:{dev:'dev/qwen_image_edit_fp8.json',prod:'prod/qwen_image_edit_bf16.json'},tts:{dev:'dev/tts_indextts2_local.json',prod:'prod/tts_minimax_speech.json'},vid_text:{dev:'dev/h3_t2v_fast.json',prod:'prod/h3_t2v.json'},vid_frames:{dev:'dev/h3_flf2v_fast.json',prod:'prod/h3_flf2v.json'},vid_ref:{dev:'dev/h3_ref2v_fast.json',prod:'prod/h3_ref2v.json'},faceswap:{dev:'dev/faceswap_reactor.json',prod:'prod/faceswap_reactor.json'}},
   features:{tools:{dev:true,prod:false},queue:{dev:true,prod:true},rewrite:{dev:true,prod:true},krea:{dev:true,prod:false},wfHint:{dev:true,prod:false},comfyStatus:{dev:true,prod:false}},
@@ -1584,7 +1624,19 @@ class Component extends DCLogic {
       ch:e=>{const raw=e.target.value,n=parseFloat(raw);const ok=!isNaN(n)&&n>=min&&n<=max;this.setState(st=>({outND:{...(st.outND||{}),[key]:raw}}));if(ok)setter({[key]:dec?Math.round(n*100)/100:Math.round(n)});},
       bl:e=>{setter({[key]:nf(e.target.value,min,max,dec)});this.setState(st=>{const o={...(st.outND||{})};delete o[key];return {outND:o};});}});
     const hC=numH('ctx',mo,setM,1,64),hA=numH('actx',mo,setM,1,64),hS=numH('scale',rf,setR,1,2,true),hT=numH('steps',rf,setR,1,20),hD=numH('denoise',rf,setR,0,1,true);
-    return {
+    const sv=rf.sv||DEF_SV,setSV=x=>setR({sv:{...sv,...x}});
+    const svN=(key,min,max,dec)=>{const h=numH('sv_'+key,{['sv_'+key]:sv[key]},o=>setSV({[key]:o['sv_'+key]}),min,max,dec);return {v:h.val,ch:h.ch,bl:h.bl};};
+    const svSel=(key)=>({v:sv[key],opts:SV_OPTS[key].map(o=>({v:o,label:o})),ch:e=>setSV({[key]:e.target.value})});
+    const isSV=rf.method==='seedvr2';
+    const outSV={isSV,isLatent:!isSV,methods:[['latent','Latent 精修'],['seedvr2','SeedVR2 放大']].map(([k,l])=>({label:l,checked:rf.method===k,on:()=>setR({method:k})})),
+      methodHint:isSV?'生成后对解码视频做 SeedVR2 超分精修，细节与清晰度更好，耗时更长':'生成后直接在 latent 中放大并精修，速度快',
+      scale:svN('scale',1,4,true),seed:svN('seed',0,1e15),denoise:svN('denoise',0,1,true),overlap:svN('overlap',0,16),
+      sampler:svSel('sampler'),scheduler:svSel('scheduler'),color:svSel('color'),unet:svSel('unet'),vae:svSel('vae'),
+      rand:sv.randSeed,fixed:!sv.randSeed,seedDis:!!sv.randSeed,toggleRand:()=>setSV({randSeed:!sv.randSeed}),randLabel:sv.randSeed?'每次随机':'固定种子',reroll:()=>setSV({seed:Math.floor(Math.random()*1e15)}),
+      split:sv.split,...(o=>({splitBg:o.swbg,splitX:o.swx}))(sw(sv.split)),toggleSplit:()=>setSV({split:!sv.split}),
+      adv:!!s.svAdv,toggleAdv:()=>this.setState({svAdv:!s.svAdv}),advLabel:s.svAdv?'收起高级设置':'高级设置 · 采样 / 种子 / 调色 / 模型',
+      reset:()=>setR({sv:{...DEF_SV}})};
+    return {outSV,
       outMotion:{...mo,ctxV:hC.val,actxV:hA.val,onCtx:hC.ch,onCtxBlur:hC.bl,onActx:hA.ch,onActxBlur:hA.bl},
       outRefine:{...rf,...sw(rf.on),toggle:()=>setR({on:!rf.on}),scaleV:hS.val,stepsV:hT.val,denoiseV:hD.val,onScale:hS.ch,onScaleBlur:hS.bl,onSteps:hT.ch,onStepsBlur:hT.bl,onDenoise:hD.ch,onDenoiseBlur:hD.bl},
       outFinal:rf.on?fwh.w+'×'+fwh.h:'',outRefineOn:!!rf.on,outMotionCount:(()=>{const n=vd.segs.filter((g,i)=>i>0&&g.motion!==false).length;return n+' / '+Math.max(0,vd.segs.length-1)+' 个片段衔接前序';})(),
@@ -1820,7 +1872,7 @@ class Component extends DCLogic {
     const linkRows=s.packs.map(x=>{const on=vd.packs.includes(x.id);return {name:x.name,counts:counts(x.res),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'transparent',box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,toggle:()=>this.patchVideo(v=>({packs:on?v.packs.filter(y=>y!==x.id):[...v.packs,x.id]}))};});
     const close=()=>this.setState({modal:null,playing:null,imgSizeOpen:false});
     return {
-      icons:{copySm:ic('copy',14),userSm:ic('user',14),checkSm:ic('check',11),swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
+      icons:{dice:ic('dice',16),copySm:ic('copy',14),userSm:ic('user',14),checkSm:ic('check',11),swap:ic('fwd',16),pkgSm:ic('pkg',14),gear:ic('gear',15),sparkleSm:ic('sparkle',13),stopSm:ic('stop',12),editSm:ic('edit',13),film:ic('film',16),plus:ic('plus',16),plusSm:ic('plus',14),upload:ic('upload',16),download:ic('download',16),mic:ic('mic',16),workflow:ic('workflow',16),workflowSm:ic('workflow',13),link:ic('link',14),back:ic('back',16),trash:ic('trash',15),x:ic('x',18),xSm:ic('x',13),eyeSm:ic('eye',12),infoSm:ic('info',13),image:ic('image',20),arrow:ic('arrow',18),play:ic('play',22),sparkle:ic('sparkle',16),check:ic('check',16),up:ic('up',14),down:ic('down',14)},
       spinnerLg:spin(26),nav,queueCount,...(()=>{const T=this.tasks();const curKey=g?'s:'+vd.id+':'+g.id:'';const qi=T.findIndex(t=>t.key===curKey);
         return {featQueue:this.feat('queue'),featRewrite:this.feat('rewrite'),featWfHint:this.feat('wfHint'),featComfyStatus:this.feat('comfyStatus'),wfCurName:g?MODES[g.mode].wf+' · '+this.wf('vid_'+g.mode):'',
           runModeLabel:this.runMode()==='prod'?'PROD':'DEV',runModeBg:this.runMode()==='prod'?'var(--color-neutral-100)':'var(--color-accent-100)',runModeColor:this.runMode()==='prod'?'var(--color-neutral-800)':'var(--color-accent-800)',

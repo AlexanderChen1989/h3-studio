@@ -6,6 +6,7 @@ import { setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
 import * as repo from "../repo";
+import { DEF_REFINE, DEF_SV } from "../video-settings";
 import { submitFaceSwap, submitImages, submitSegment, submitTts } from "./submit";
 
 useTempDataDir();
@@ -365,6 +366,25 @@ describe("submitSegment — Motion / Refine", () => {
     expect(wf.refineSigmas.inputs).toMatchObject({ steps: 4, denoise: 0.3 });
     expect(wf.outFit.inputs).toMatchObject({ width: 1920, height: 1080 });
     expect(j).toMatchObject({ samplerNode: "sample,refineSample", meta: { genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" } });
+  });
+  it("Refine · SeedVR2: upscales decoded frames by scale_multiplier with the fixed seed, or a fresh one each time", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    repo.updateVideo(v.id, { refine: { ...DEF_REFINE, on: true, method: "seedvr2", sv: { ...DEF_SV, scale: 1.5, seed: 42 } } });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "x" });
+    const j = await submitSegment(s.id);
+    const wf = fake.queued[0].workflow;
+    expect(wf.refineSample).toBeUndefined();
+    expect(wf.condition.inputs).toMatchObject({ width: 1280, height: 736 });
+    expect(wf.svResize.inputs["resize_type.multiplier"]).toBe(1.5);
+    expect(wf.svSample.inputs.seed).toBe(42);
+    expect(wf.outFit.inputs).toMatchObject({ width: 1920, height: 1080 });
+    expect(j).toMatchObject({ samplerNode: "sample,svSample", meta: { genDims: "1920×1080" } });
+    expect(j.meta.genSig).toMatch(/^m0\|sv1\.5\/42\//);
+    repo.updateVideo(v.id, { refine: { ...DEF_REFINE, on: true, method: "seedvr2", sv: { ...DEF_SV, randSeed: true, seed: 42 } } });
+    repo.updateSegment(s.id, { status: "draft" });
+    await submitSegment(s.id);
+    expect(fake.queued[1].workflow.svSample.inputs.seed).not.toBe(42);
   });
 });
 

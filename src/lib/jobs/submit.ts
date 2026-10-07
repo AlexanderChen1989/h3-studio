@@ -124,7 +124,10 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   }
   const gen = genDims(video.ratio, video.res);
   const final = finalDims(video.ratio, video.res, video.refine);
-  const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
+  const rf = video.refine;
+  const refine = rf.on && rf.method === "latent" ? { ...refineCanvas(gen, final), steps: rf.steps, denoise: rf.denoise } : undefined;
+  const { randSeed, ...sv } = rf.sv;
+  const seedvr2 = rf.on && rf.method === "seedvr2" ? { ...sv, seed: randSeed ? randomSeed() : sv.seed } : undefined;
   const seed = randomSeed();
   const settings = repo.getSettings();
   const recipe = recipeFor(settings, `vid_${seg.mode}` as CapKey);
@@ -133,7 +136,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
     outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention } : undefined,
-    motion, refine, preview: true, faceFix: seg.faceFix,
+    motion, refine, seedvr2, preview: true, faceFix: seg.faceFix,
   }));
   const promptId = await queue(client, up, graph);
   const idx = index + 1;

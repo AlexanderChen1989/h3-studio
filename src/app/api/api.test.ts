@@ -138,6 +138,10 @@ describe("API — video Motion / Refine", () => {
     expect(bad.body.error).toContain("audio_context_length");
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, scale: 3, steps: 4, denoise: 0.3 } } })).status).toBe(400);
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: {} })).status).toBe(200);
+    const sv = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, method: "seedvr2", scale: 1.5, steps: 4, denoise: 0.3, sv: { scale: 3, seed: 1, randSeed: false, sampler: "heun", scheduler: "karras", denoise: 0.8, color: "wavelet", split: false, overlap: 2, unet: "seedvr2/seedvr2_7b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors" } } } });
+    expect(sv.status).toBe(200);
+    expect(sv.body.video.refine).toMatchObject({ on: true, method: "seedvr2", sv: { scale: 3, sampler: "heun", split: false, unet: "seedvr2/seedvr2_7b_int8_convrot.safetensors" } });
+    expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, method: "seedvr2", scale: 1.5, steps: 4, denoise: 0.3, sv: { ...sv.body.video.refine.sv, unet: "seedvr2/seedvr2_7b_fp8_e4m3fn.safetensors" } } } })).status).toBe(400);
   });
 });
 
