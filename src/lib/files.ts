@@ -57,6 +57,39 @@ export function removeFiles(rels: (string | null | undefined)[]): void {
   for (const r of rels) if (r) fs.rmSync(dataPath(r), { force: true });
 }
 
+/**
+ * Bytes start…end of a file as a web stream that reads only when pulled. `Readable.toWeb(fs.createReadStream())` keeps
+ * a flow scheduled after a pull, so a browser hanging up mid-video (seek, close) made it enqueue into the cancelled
+ * stream: uncaught "Invalid state: Controller is already closed".
+ */
+export function fileStream(abs: string, start: number, end: number, chunk = 64 * 1024): ReadableStream<Uint8Array> {
+  let fh: fs.promises.FileHandle | undefined;
+  let pos = start;
+  let done = false;
+  const close = async () => {
+    done = true;
+    const h = fh;
+    fh = undefined;
+    await h?.close();
+  };
+  return new ReadableStream<Uint8Array>({
+    async start() { fh = await fs.promises.open(abs, "r"); },
+    async pull(controller) {
+      const want = Math.min(chunk, end + 1 - pos);
+      const buf = new Uint8Array(Math.max(0, want));
+      const { bytesRead } = want > 0 && fh ? await fh.read(buf, 0, want, pos) : { bytesRead: 0 };
+      if (done) return; // cancelled while reading
+      if (!bytesRead) {
+        await close();
+        return controller.close();
+      }
+      pos += bytesRead;
+      controller.enqueue(bytesRead === want ? buf : buf.subarray(0, bytesRead));
+    },
+    cancel: close,
+  });
+}
+
 export function parseRange(header: string | null, size: number): { start: number; end: number } | "invalid" | null {
   if (!header) return null;
   const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim());

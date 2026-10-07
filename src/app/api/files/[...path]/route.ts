@@ -1,7 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { dataDir, dataPath, parseRange } from "@/lib/files";
+import { dataDir, dataPath, fileStream, parseRange } from "@/lib/files";
 
 const TYPES: Record<string, string> = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
@@ -35,7 +34,7 @@ async function serve(req: Request, ctx: Ctx, head: boolean): Promise<Response> {
   const { start, end } = range ?? { start: 0, end: stat.size - 1 };
   headers.set("content-length", String(end - start + 1));
   if (range) headers.set("content-range", `bytes ${start}-${end}/${stat.size}`);
-  const body = head ? null : (Readable.toWeb(fs.createReadStream(abs, { start, end })) as ReadableStream);
+  const body = head ? null : fileStream(abs, start, end);
   return new Response(body, { status: range ? 206 : 200, headers });
 }
 
