@@ -20,12 +20,26 @@ export function unifyRefPrompts(db: Db): number {
   return changed;
 }
 
-const DONE = "migration:unified-refs";
+/** Fast moved to ErosMax beta6 (h3director.json): switch a Fast choice saved before that, in both run modes. */
+export function switchFastToErosMax6(db: Db): void {
+  const row = db.select().from(settings).where(eq(settings.key, "app")).get();
+  const app = row?.value as { workflows?: Record<string, unknown> } | undefined;
+  if (!app?.workflows) return;
+  const workflows = { ...app.workflows, vid_fast: { dev: "fast-erosmax6", prod: "fast-erosmax6" } };
+  db.update(settings).set({ value: { ...app, workflows } }).where(eq(settings.key, "app")).run();
+}
+
+const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
+  { key: "migration:unified-refs", run: unifyRefPrompts },
+  { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
+];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {
-  if (db.select().from(settings).where(eq(settings.key, DONE)).get()) return;
-  db.transaction((tx) => {
-    unifyRefPrompts(tx as unknown as Db);
-    tx.insert(settings).values({ key: DONE, value: true }).run();
-  });
+  for (const m of MIGRATIONS) {
+    if (db.select().from(settings).where(eq(settings.key, m.key)).get()) continue;
+    db.transaction((tx) => {
+      m.run(tx as unknown as Db);
+      tx.insert(settings).values({ key: m.key, value: true }).run();
+    });
+  }
 }

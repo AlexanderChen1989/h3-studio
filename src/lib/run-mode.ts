@@ -1,11 +1,14 @@
 import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from "./labels";
-import type { AttentionBackend } from "./workflows/h3";
+import type { AttentionBackend, SparseAttention } from "./workflows/h3";
 import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
 export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
-export type Recipe = { id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number; weights?: "int8" | "w6a8"; attention?: AttentionBackend; ttsModel?: string };
+export type Recipe = {
+  id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
+  weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; shift?: { video: number; audio: number }; ttsModel?: string;
+};
 export type ModeMap<T> = { dev: T; prod: T };
 export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
 
@@ -49,6 +52,11 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_fast: [
     { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
     { id: "fast-erosmax", label: "Fast · ErosMax beta4 · pytorch attention", short: "ErosMax", unet: H3.erosMax, attention: "pytorch attention" },
+    // h3director.json: VSA sparse attention + comfy kitchen attention, 8 steps lcm / simple, shift 12 / 3.
+    {
+      id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 8 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: "comfy kitchen attention",
+      sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 8, sampler: "lcm", shift: { video: 12, audio: 3 },
+    },
   ],
   faceswap: [
     { id: "headswap-bf16", label: "HeadSwap · Qwen 2.1 BF16（headswap.json）", short: "HeadSwap BF16", unet: HEADSWAP.unet },
@@ -73,7 +81,7 @@ export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
   vid_text: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_frames: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_ref: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_fast: { dev: "fast-fused", prod: "fast-fused" },
+  vid_fast: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
   faceswap: { dev: "headswap-bf16", prod: "headswap-bf16" },
 };
 export const DEFAULT_FEATURES: Record<FeatKey, ModeMap<boolean>> = {

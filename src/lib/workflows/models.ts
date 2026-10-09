@@ -11,6 +11,8 @@ export const H3 = {
   fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
   /** REF2VA-based few-step LoRA merge (same layout as the fused model); MiniMax_Extender.json runs it at 4 steps. */
   erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",
+  /** 8-step turbo ErosMax used by h3director.json (named 10Eros_Max_h3_8stepTURBO_beta6_int8 there); run with VSA sparse attention. */
+  erosMax6: "minimaxh3/h3ErosMax_beta6.safetensors",
   /** latent_upscale_models/: the learned H3 3D latent upscaler the Extender's Refine uses (loaded by MMH3 UltimateUpscale). */
   latentUpscaler: "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
 } as const;

@@ -38,15 +38,19 @@ describe("run mode", () => {
     expect(DEFAULT_FEATURES.tools).toEqual({ dev: true, prod: false });
     expect(mergeRunMode({}).features.tools).toEqual({ dev: true, prod: false });
   });
-  it("H3 Fast has its own base-model row shared by all three modes: fused (default) or ErosMax beta4 + pytorch attention", () => {
+  it("H3 Fast has its own base-model row shared by all three modes: ErosMax beta6 (default), fused, or ErosMax beta4", () => {
     expect(CAPS.find((c) => c.k === "vid_fast")).toMatchObject({ g: "视频" });
     expect(CAPS.map((c) => c.k).indexOf("vid_fast")).toBe(CAPS.map((c) => c.k).indexOf("vid_ref") + 1);
-    expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax"]);
+    expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax", "fast-erosmax6"]);
     expect(RECIPES.vid_fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
-    expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-fused", prod: "fast-fused" });
+    expect(RECIPES.vid_fast[2]).toMatchObject({
+      unet: "minimaxh3/h3ErosMax_beta6.safetensors", attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 },
+      steps: 8, sampler: "lcm", shift: { video: 12, audio: 3 }, short: "ErosMax β6",
+    });
+    expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
     const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
     expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
-    expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · 融合");
+    expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · ErosMax β6");
     const eros = { ...s, workflows: { ...DEFAULT_WORKFLOWS, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" } } };
     expect(segmentWorkflowName(eros, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · ErosMax");
   });

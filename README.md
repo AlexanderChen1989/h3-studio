@@ -45,7 +45,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 
 ## 工作流对照
 
-| 片段模式 | MiniMax H3（标准 20 步） / Turbo（8 步 LoRA） | MiniMax H3 Fast（4 步融合模型） |
+| 片段模式 | MiniMax H3（标准 20 步） / Turbo（8 步 LoRA） | MiniMax H3 Fast（ErosMax beta6 · 8 步） |
 |---|---|---|
 | 文字 | FL2VA + `MiniMaxH3ImageToVideo`（仅提示词） | 同节点，fused 模型 + 4 个手动 sigma |
 | 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
@@ -73,7 +73,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   两处 LIVE 画面用同一套固定深色，浅色 / 深色主题下一致（设计 v22）。
 - 人脸修复（片段勾选）：生成、Refine、Motion 剪头之后，用 video-pc 上的 `h3v_face_refine` 节点（`H3VFaceRefine`）调用
   MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 按脸裁剪（`auto_capped_768`：脸 × 2.5 取 32 的倍数，
-  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（Fast 档 4 步，标准 / 加速 8 步）
+  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（Fast 档按模型步数：ErosMax beta6 8 步，融合 / beta4 4 步；标准 / 加速 8 步）
   → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
   节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
 - 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
@@ -108,13 +108,17 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | Qwen 文生图 / 引用编辑 | 12 步（快速） | 25 步 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 标准 / Turbo 权重 | W6A8（16 GB，省显存） | INT8（21 GB） |
-| H3 Fast 基础模型（文字 / 首尾帧 / 引用共用） | 融合模型 refdelta turbo8（可换 ErosMax beta4 · pytorch attention） | 同左 |
+| H3 Fast 基础模型（文字 / 首尾帧 / 引用共用） | ErosMax beta6 · VSA · 8 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4） | 同左 |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 显示的模块 | 全部 | 隐藏「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态 |
 
 每项都能在设置里按模式改，选项只列 video-pc 上实际存在的模型和参数。H3 Fast 不受标准 / Turbo 的权重设置影响，只看「H3 · Fast 基础模型」：
-选 ErosMax 时照 video-pc 的 `MiniMax_Extender.json`，`UNETLoader(h3ErosMax_beta4) → ModelAttentionBackend(pytorch attention)`，4 步 euler / simple，CFG 1。
+默认 ErosMax beta6 照 video-pc 的 `h3director.json`：`UNETLoader(h3ErosMax_beta6) → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0)
+→ ModelAttentionBackend(comfy kitchen attention) → MiniMaxH3SigmaShift(12 / 3)`，`BasicScheduler` simple 8 步 + lcm，CFG 1
+（工作流里的文件名是 `10Eros_Max_h3_8stepTURBO_beta6_int8`，video-pc 上实际是 `h3ErosMax_beta6.safetensors`）。
+选 ErosMax beta4 时照 `MiniMax_Extender.json`，`UNETLoader(h3ErosMax_beta4) → ModelAttentionBackend(pytorch attention)`，4 步 euler / simple。
+已保存的 Fast 选择会被一次性数据迁移（`migration:fast-erosmax6`）切到 beta6，之后可在设置里改回。
 被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词，隐藏「功能」分页后 FaceSwap 请求会被拒绝。
 顶栏 DEV / PROD 徽标点击即可切换。
 

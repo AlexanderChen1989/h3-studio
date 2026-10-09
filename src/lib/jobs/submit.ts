@@ -135,7 +135,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const graph = build(() => buildSegmentGraph({
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-    outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention } : undefined,
+    outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention, sparse: fast.sparse, steps: fast.steps, sampler: fast.sampler, shift: fast.shift } : undefined,
     motion, refine, seedvr2, preview: true, faceFix: seg.faceFix,
   }));
   const promptId = await queue(client, up, graph);

@@ -5,8 +5,13 @@ import { addReferenceInputs, checkRefs, refPrefix, type RefInputs } from "./refe
 import type { Graph, Link, Workflow } from "./types";
 
 export type AttentionBackend = "pytorch attention" | "comfy kitchen attention";
-/** Fast-tier base model, shared by all three segment modes. */
-export type FastModel = { unet: string; attention?: AttentionBackend };
+/** BlockSparseAttention "vsa": each query cube keeps keepPercent of the video cubes between start and end of sampling. */
+export type SparseAttention = { keepPercent: number; start: number; end: number };
+/** Fast-tier base model, shared by all three segment modes; sampling defaults to 4 steps euler without a sigma shift. */
+export type FastModel = {
+  unet: string; attention?: AttentionBackend; sparse?: SparseAttention;
+  steps?: number; sampler?: string; shift?: { video: number; audio: number };
+};
 
 export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
@@ -159,18 +164,34 @@ function buildFast(): Built {
 }
 
 /**
- * Fast tier on another merged few-step model (ErosMax), mirroring video-pc MiniMax_Extender.json:
- * UNETLoader → ModelAttentionBackend → 4 steps euler / simple, CFG 1.
+ * Fast tier on another merged few-step model (ErosMax). beta4 mirrors video-pc MiniMax_Extender.json: UNETLoader →
+ * ModelAttentionBackend → 4 steps euler / simple, CFG 1. beta6 mirrors h3director.json: UNETLoader → BlockSparseAttention
+ * (vsa) → ModelAttentionBackend → MiniMaxH3SigmaShift, sigmas from BasicScheduler on the shifted model (Director core_sampling).
  */
 function buildMergedFast(m: FastModel): Built {
-  const model: Link = m.attention ? ["attention", 0] : ["model", 0];
-  const wf: Workflow = {
-    model: { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } },
-    guider: { class_type: "BasicGuider", inputs: { model, conditioning: ["condition", 0] } },
-    sampler: { class_type: "KSamplerSelect", inputs: { sampler_name: "euler" } },
-    sigmas: { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: 4, denoise: 1 } },
-  };
-  if (m.attention) wf.attention = { class_type: "ModelAttentionBackend", inputs: { model: ["model", 0], attention: m.attention } };
+  const wf: Workflow = { model: { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } } };
+  let model: Link = ["model", 0];
+  if (m.sparse) {
+    wf.sparse = {
+      class_type: "BlockSparseAttention",
+      inputs: {
+        model, selection: "vsa", "selection.keep_percent": m.sparse.keepPercent, start_percent: m.sparse.start, end_percent: m.sparse.end,
+        dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: false,
+      },
+    };
+    model = ["sparse", 0];
+  }
+  if (m.attention) {
+    wf.attention = { class_type: "ModelAttentionBackend", inputs: { model, attention: m.attention } };
+    model = ["attention", 0];
+  }
+  if (m.shift) {
+    wf.shift = { class_type: "MiniMaxH3SigmaShift", inputs: { model, shift_video: m.shift.video, shift_audio: m.shift.audio } };
+    model = ["shift", 0];
+  }
+  wf.guider = { class_type: "BasicGuider", inputs: { model, conditioning: ["condition", 0] } };
+  wf.sampler = { class_type: "KSamplerSelect", inputs: { sampler_name: m.sampler ?? "euler" } };
+  wf.sigmas = { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: m.steps ?? 4, denoise: 1 } };
   return { wf, model, withRefPrefix: false };
 }
 
@@ -180,7 +201,7 @@ const FACE_SEAM_FADE = 12;
 /**
  * Director face-refine defaults (MiniMaxH3DirectorFaceRefine), applied by the H3VFaceRefine wrapper node, except two
  * speedups: the canvas follows the face (auto_capped_768: face × crop_factor on the 32 grid, 512–768) instead of a fixed
- * 768², and the 4-step distilled Fast models refine in 4 steps instead of 8.
+ * 768², and Fast models refine in their own step count (4 for the 4-step distilled ones, 8 for ErosMax beta6).
  */
 function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link): Link {
   const refs = a.mode === "ref" ? (a.refs?.images ?? []).slice(0, 3) : [];
@@ -189,7 +210,7 @@ function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link
     inputs: {
       images, model, clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: a.prompt, seed: a.seed,
       detector: "face_yolov8m.pt", confidence: 0.35, crop_factor: 2.5, canvas_mode: "auto_capped_768", canvas_width: 768, canvas_height: 768,
-      select: "largest_face", denoise: 0.4, steps: a.model === "fast" ? 4 : 8, sampler: "euler", scheduler: "simple", shift_video: 12, shift_audio: 3,
+      select: "largest_face", denoise: 0.4, steps: a.model === "fast" ? (a.fastModel?.steps ?? 4) : 8, sampler: "euler", scheduler: "simple", shift_video: 12, shift_audio: 3,
       paste_region: "face_only", mask_dilation: 16, feather: 24, colour_match: 1, blend: 1,
       fade_head: a.motion ? FACE_SEAM_FADE : 0, fade_tail: 0,
       ...Object.fromEntries(refs.map((_, i) => [`ref_image_${i + 1}`, [`ri${i}`, 0]])),
