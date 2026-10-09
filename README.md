@@ -69,12 +69,14 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   种子可固定或每次随机，参数记在浏览器本地；模型只列 video-pc 已安装的 `seedvr2_3b_int8_convrot`（默认）/ `seedvr2_7b_int8_convrot`
   / `seedvr2_7b_sharp_int8_convrot` / `seedvr2_7b_sharp_nvfp4`（NVFP4，需 Blackwell，video-pc 的 5090 可用）与 `seedvr2_ema_vae_fp16`。设计 v23 的「Refine · SeedVR2」已取消：一次性数据迁移把选了 SeedVR2 的 Refine 关掉，
   并把它生成的版本改记为后处理版本（`migration:seedvr2-post`）。
-- 图片超分（设计 v25，图片预览弹窗「超分 · SeedVR2」）：选模型（同上四个）和倍数 ×1.5 / ×2 / ×3 / ×4，照 video-pc 上的
-  `utility_seedvr2_3b_int8_upscale_image`：`LoadImage` → `JoinImageWithAlpha`（保留透明）→ 同一条 SeedVR2 链（单帧，VAE 分块
-  512/128/4096/8）→ 居中裁剪到原尺寸 × 倍数（8 的倍数）→ `SaveImage`。结果另存为新图片 `<原名>_sv<k>x.png`（重名加 `_2`…），
-  放进原图所在资源包、列在原图后面（`meta.upscaleOf`），带上原图的提示词和图片描述，原图不动；其余参数用工作流默认值
-  （固定种子、euler / simple、denoise 1、lab）。放大后最长边上限 8192 像素（5090 实测 2048² ×4 约 29 秒），超出的倍数置灰；
-  同一张图超分完成前不能再提交。模型和倍数记在浏览器本地。
+- 图片超分（设计 v25，图片预览弹窗「超分 · SeedVR2」）：选模型（同上四个，默认 `seedvr2_7b_int8_convrot`）、调色
+  （lab / wavelet / adain / none，默认 lab）和倍数 ×1.5 / ×2 / ×3 / ×4，照 video-pc 上的 `utility_seedvr2_7b_int8_upscale_image`：
+  `LoadImage` → `JoinImageWithAlpha`（保留透明）→ 同一条 SeedVR2 链（单帧，VAE 分块 512/128/4096/8）→ 居中裁剪到原尺寸 × 倍数
+  （8 的倍数）→ `SaveImage`。参考工作流是 ×1 精修后再用 `JWImageResizeByLongerSide` 双三次缩到最长边 2048；这里按设计让
+  SeedVR2 直接在目标倍数上出细节，不做这一步。每次随机种子（同工作流的 randomize），记在新图片上；其余 euler / simple、
+  denoise 1。结果另存为新图片 `<原名>_sv<k>x.png`（重名加 `_2`…），放进原图所在资源包、列在原图后面（`meta.upscaleOf`），
+  带上原图的提示词和图片描述，原图不动。放大后最长边上限 8192 像素（5090 实测 2048² ×4 约 29 秒），超出的倍数置灰；
+  同一张图超分完成前不能再提交。模型、调色和倍数记在浏览器本地。
 - 实时预览：第一遍采样的模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，512px 动画 mp4/webp），
   每步解码整段（`preview_frames` 取最大值 1024，24fps，和成片一样长）。taeh3 只能解整段或开头 N 个 latent 帧，
   原先的 16 帧只覆盖开头约 2 秒。代价实测：480×480·10s 每步 1.9s→2.5s，720P·10s 每步 8.1s→10.2s。Refine 第二遍不挂预览

@@ -446,9 +446,9 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
     const p = repo.createPack();
     const a = image(p.id, "street.png");
     repo.updateResource(a.id, { description: "红伞，黑色长发", meta: { prompt: "雨夜街口", seed: 3 } });
-    const r = await submitUpscale({ resId: a.id, model: nvfp4, scale: 2 });
+    const r = await submitUpscale({ resId: a.id, model: nvfp4, scale: 2, color: "wavelet" });
     expect(r).toMatchObject({ packId: p.id, type: "image", source: "comfy", name: "street_sv2x.png", status: "generating", description: "红伞，黑色长发" });
-    expect(r.meta).toEqual({ workflow: "SeedVR2 超分 · seedvr2_7b_sharp_nvfp4", prompt: "雨夜街口", size: "1280×720", refIds: [a.id], upscaleOf: a.id });
+    expect(r.meta).toEqual({ workflow: "SeedVR2 超分 · seedvr2_7b_sharp_nvfp4", prompt: "雨夜街口", seed: expect.any(Number), size: "1280×720", refIds: [a.id], upscaleOf: a.id });
     const job = repo.listActiveJobs()[0];
     expect(job).toMatchObject({ kind: "image", targetId: r.id, workflowName: "SeedVR2 超分 · seedvr2_7b_sharp_nvfp4", label: "street_sv2x.png", whereLabel: p.name, samplerNode: "svSample" });
     expect(job.remoteInputs).toEqual([`h3v_${job.id}_src.png`]);
@@ -456,19 +456,23 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
     expect(wf.src.inputs.image).toBe(`h3v_${job.id}_src.png`);
     expect(wf.svUnet.inputs.unet_name).toBe(nvfp4);
     expect(wf.svResize.inputs["resize_type.multiplier"]).toBe(2);
-    expect(wf.svSample.inputs).toMatchObject({ seed: DEF_SV.seed, sampler_name: "euler", scheduler: "simple", denoise: 1 });
-    expect(wf.svPost.inputs.color_correction_method).toBe("lab");
+    // utility_seedvr2_7b_int8_upscale_image randomises its seed on every run; the take records the one it used.
+    expect(wf.svSample.inputs).toMatchObject({ seed: r.meta.seed, sampler_name: "euler", scheduler: "simple", denoise: 1 });
+    expect(wf.svPost.inputs.color_correction_method).toBe("wavelet");
     expect(wf.fit.inputs).toMatchObject({ width: 1280, height: 720 });
     expect(wf.save.inputs.filename_prefix).toBe(`h3v/${job.id}`);
     expect(repo.listPackResources(p.id).map((x) => x.id)).toEqual([a.id, r.id]);
     repo.updateResource(r.id, { status: "ready" });
-    expect((await submitUpscale({ resId: a.id, model: nvfp4, scale: 2 })).name).toBe("street_sv2x_2.png");
+    const again = await submitUpscale({ resId: a.id, model: nvfp4, scale: 2 });
+    expect(again.name).toBe("street_sv2x_2.png");
+    expect(again.meta.seed).not.toBe(r.meta.seed);
   });
   it("keeps the 8-pixel grid (×1.5 of 640×360 is 960×544) and names any source as a PNG", async () => {
     const p = repo.createPack();
     const a = image(p.id, "photo.jpg");
     const r = await submitUpscale({ resId: a.id, model: SV_UNET0, scale: 1.5 });
     expect(r).toMatchObject({ name: "photo_sv1.5x.png", meta: { size: "960×544" } });
+    expect(fake.queued[0].workflow.svPost.inputs.color_correction_method).toBe("lab");
     expect(fake.queued[0].workflow.fit.inputs).toMatchObject({ width: 960, height: 544 });
   });
   it("refuses what it cannot upscale: another kind, one already upscaling, beyond 8192 px, unknown model or scale", async () => {
@@ -480,6 +484,7 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
     await expect(submitUpscale({ resId: big.id, model: SV_UNET0, scale: 3 })).rejects.toThrow("8192");
     await expect(submitUpscale({ resId: a.id, model: "seedvr2/seedvr2_3b_fp16.safetensors" as never, scale: 2 })).rejects.toThrow();
     await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2.5 as never })).rejects.toThrow();
+    await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2, color: "vivid" as never })).rejects.toThrow();
     expect(fake.queued).toHaveLength(0);
     await submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2 });
     await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 4 })).rejects.toThrow("正在超分");

@@ -257,12 +257,15 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
 export const UpscaleSchema = z.object({
   model: z.enum(SV_OPTS.unet),
   scale: z.number().refine((k) => (UP_SCALES as readonly number[]).includes(k), `倍数须为 ${UP_SCALES.map((k) => `×${k}`).join(" / ")}`),
+  /** color_correction_method of SeedVR2PostProcessing; lab as in utility_seedvr2_7b_int8_upscale_image. */
+  color: z.enum(SV_OPTS.color).default("lab"),
 });
 export type UpscaleInput = z.input<typeof UpscaleSchema> & { resId: string };
 
 /**
- * 图片超分 (design v25): SeedVR2 on a ready image (the workflow's defaults, chosen model and multiplier); the result is a
- * new image `<name>_sv<k>x.png` listed right after the source in its pack, which stays as it is.
+ * 图片超分 (design v25): SeedVR2 on a ready image with the chosen model, multiplier and colour correction, otherwise
+ * utility_seedvr2_7b_int8_upscale_image's settings (euler / simple, denoise 1, a new random seed each run). The result is
+ * a new image `<name>_sv<k>x.png` listed right after the source in its pack, which stays as it is.
  */
 export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = comfyClient()): Promise<Resource> {
   const { resId } = raw;
@@ -282,14 +285,15 @@ export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = com
   let name = `${stem}.png`;
   for (let i = 2; taken.has(name); i++) name = `${stem}_${i}.png`;
   const jobId = newId("jb");
+  const seed = randomSeed();
   const res = repo.createResource({
     packId: pack.id, type: "image", source: "comfy", name, status: "generating", jobId, description: src.description,
-    meta: { workflow: label, ...(src.meta.prompt ? { prompt: src.meta.prompt } : {}), size: dimsLabel(out), refIds: [src.id], upscaleOf: src.id },
+    meta: { workflow: label, ...(src.meta.prompt ? { prompt: src.meta.prompt } : {}), seed, size: dimsLabel(out), refIds: [src.id], upscaleOf: src.id },
   });
   const up = new Uploader(client, jobId);
   try {
     const image = await up.put(src.file, "src");
-    const graph = build(() => buildImageUpscaleGraph({ image, sv: { ...DEF_SV, scale: input.scale, unet: input.model }, ...out, outputPrefix: `h3v/${jobId}` }));
+    const graph = build(() => buildImageUpscaleGraph({ image, sv: { ...DEF_SV, seed, scale: input.scale, unet: input.model, color: input.color }, ...out, outputPrefix: `h3v/${jobId}` }));
     const promptId = await queue(client, up, graph);
     repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
   } catch (e) {

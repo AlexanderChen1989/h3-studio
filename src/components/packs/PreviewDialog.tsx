@@ -171,15 +171,19 @@ function ImageDescription({ id, text }: { id: string; text: string }) {
 }
 
 const UP_KEY = "h3studio-img-up";
-type UpCfg = { model: (typeof SV_OPTS.unet)[number]; scale: number };
-/** The last model and multiplier stay in this browser (localStorage), like 后处理's parameters. */
+type UpCfg = { model: (typeof SV_OPTS.unet)[number]; scale: number; color: (typeof SV_OPTS.color)[number] };
+/**
+ * Defaults follow utility_seedvr2_7b_int8_upscale_image (7B int8, lab); the last choices stay in this browser
+ * (localStorage), like 后处理's parameters.
+ */
 function loadUp(): UpCfg {
-  const def: UpCfg = { model: SV_OPTS.unet[0], scale: 2 };
+  const def: UpCfg = { model: "seedvr2/seedvr2_7b_int8_convrot.safetensors", scale: 2, color: "lab" };
   try {
     const x = JSON.parse(localStorage.getItem(UP_KEY) ?? "{}") as Partial<UpCfg>;
     return {
       model: SV_OPTS.unet.find((m) => m === x.model) ?? def.model,
       scale: UP_SCALES.find((k) => k === x.scale) ?? def.scale,
+      color: SV_OPTS.color.find((c) => c === x.color) ?? def.color,
     };
   } catch {
     return def;
@@ -213,11 +217,19 @@ function UpscaleCard({ r }: { r: Resource }) {
           {src ? dimsLabel(src) : "—"} → <b style={{ color: "var(--color-accent-800)" }}>{src ? dimsLabel(scaleDims(src, cfg.scale)) : "—"}</b>
         </span>
       </div>
-      <div className="field">
-        <label>模型</label>
-        <select className="input" value={cfg.model} onChange={(e) => setCfg({ model: e.target.value as UpCfg["model"] })} disabled={busy} style={{ fontSize: 12 }}>
-          {SV_OPTS.unet.map((m) => <option key={m} value={m}>{svModelLabel(m)}</option>)}
-        </select>
+      <div style={{ display: "flex", gap: 8 }}>
+        <div className="field" style={{ flex: 2, minWidth: 0 }}>
+          <label>模型</label>
+          <select className="input" value={cfg.model} onChange={(e) => setCfg({ model: e.target.value as UpCfg["model"] })} disabled={busy} style={{ fontSize: 12 }}>
+            {SV_OPTS.unet.map((m) => <option key={m} value={m}>{svModelLabel(m)}</option>)}
+          </select>
+        </div>
+        <div className="field" style={{ flex: 1, minWidth: 0 }}>
+          <label title="color_correction_method：放大后对照原图调色">调色</label>
+          <select className="input" value={cfg.color} onChange={(e) => setCfg({ color: e.target.value as UpCfg["color"] })} disabled={busy} style={{ fontSize: 12 }}>
+            {SV_OPTS.color.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <Seg small value={cfg.scale} onChange={(scale) => setCfg({ scale })} optStyle={{ padding: "3px 10px" }}
@@ -226,7 +238,7 @@ function UpscaleCard({ r }: { r: Resource }) {
           {busy ? <><Spinner size={14} />超分中…</> : <><Icon name="sparkle" size={14} />超分</>}
         </button>
       </div>
-      <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>结果另存为新图片，放在原图旁，原图保留。</span>
+      <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>结果另存为新图片，放在原图旁，原图保留。每次随机种子。</span>
     </div>
   );
 }
