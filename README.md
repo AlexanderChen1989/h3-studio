@@ -67,7 +67,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   如果期间没有改选别的版本就自动设为拼接使用；失败或终止不影响原片段。放大版本按它生成时的尺寸和设置判断是否过期，
   导出时以选中版本里最大的尺寸为准，其余片段放大到同一尺寸。默认 2×、denoise 1、euler / simple、lab、split_latent 关（同工作流），
   种子可固定或每次随机，参数记在浏览器本地；模型只列 video-pc 已安装的 `seedvr2_3b_int8_convrot`（默认）/ `seedvr2_7b_int8_convrot`
-  与 `seedvr2_ema_vae_fp16`。设计 v23 的「Refine · SeedVR2」已取消：一次性数据迁移把选了 SeedVR2 的 Refine 关掉，
+  / `seedvr2_7b_sharp_nvfp4`（NVFP4，需 Blackwell，video-pc 的 5090 可用）与 `seedvr2_ema_vae_fp16`。设计 v23 的「Refine · SeedVR2」已取消：一次性数据迁移把选了 SeedVR2 的 Refine 关掉，
   并把它生成的版本改记为后处理版本（`migration:seedvr2-post`）。
 - 实时预览：第一遍采样的模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，512px 动画 mp4/webp），
   每步解码整段（`preview_frames` 取最大值 1024，24fps，和成片一样长）。taeh3 只能解整段或开头 N 个 latent 帧，

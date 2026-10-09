@@ -51,13 +51,14 @@ describe("Refine is latent only; SeedVR2 is a 后处理 step (design v24)", () =
     });
   });
   it("only offers the SeedVR2 models installed on video-pc", () => {
-    expect(SV_OPTS.unet).toEqual(["seedvr2/seedvr2_3b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors"]);
+    expect(SV_OPTS.unet).toEqual(["seedvr2/seedvr2_3b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors"]);
     expect(SV_OPTS.vae).toEqual(["seedvr2/seedvr2_ema_vae_fp16.safetensors"]);
   });
   it("validates 后处理 parameters against the nodes: models, colors and ranges must be ones ComfyUI takes", () => {
     const sv = (x: Partial<typeof DEF_SV> = {}) => ({ ...DEF_SV, ...x });
     expect(SeedVR2Schema.safeParse(sv()).success).toBe(true);
     expect(SeedVR2Schema.safeParse(sv({ denoise: 0 })).success).toBe(true);
+    expect(SeedVR2Schema.safeParse(sv({ unet: "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors" as never })).success).toBe(true);
     expect(SeedVR2Schema.safeParse(sv({ scale: 4.5 })).success).toBe(false);
     expect(SeedVR2Schema.safeParse(sv({ overlap: 17 })).success).toBe(false);
     expect(SeedVR2Schema.safeParse(sv({ color: "foo" as never })).success).toBe(false);
