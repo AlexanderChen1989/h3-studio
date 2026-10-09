@@ -1,9 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { pastedFiles } from "./paste";
 
 const ACCEPT = ".png,.jpg,.jpeg,.webp,.mp4,.mov,.webm,.wav,.mp3,.m4a,.flac";
 
@@ -33,6 +34,17 @@ export function UploadDialog({ packId }: { packId: string }) {
     }
   };
   const pick = () => input.current?.click();
+  const onPaste = useEffectEvent((e: ClipboardEvent) => {
+    const files = [...(e.clipboardData?.files ?? [])];
+    if (!files.length) return;
+    e.preventDefault();
+    void send(pastedFiles(files, new Date()));
+  });
+  useEffect(() => {
+    const handle = (e: ClipboardEvent) => onPaste(e);
+    document.addEventListener("paste", handle);
+    return () => document.removeEventListener("paste", handle);
+  }, []);
   return (
     <Dialog width={520} onClose={close}>
       <div style={{ display: "flex", alignItems: "center" }}>
@@ -47,7 +59,7 @@ export function UploadDialog({ packId }: { packId: string }) {
         style={{ border: `1.5px dashed ${over ? "var(--color-accent)" : "var(--color-neutral-400)"}`, borderRadius: 8, background: over ? "var(--color-accent-100)" : "var(--color-neutral-100)", padding: "var(--space-8) var(--space-4)", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, color: "var(--color-neutral-700)", fontSize: 13, textAlign: "center" }}
       >
         <Icon name="upload" />
-        {status ? <span>{status}</span> : <span>拖拽文件到此处，或 <a href="#" onClick={(e) => { e.preventDefault(); pick(); }}>选择文件</a></span>}
+        {status ? <span>{status}</span> : <span>拖拽或粘贴文件到此处，或 <a href="#" onClick={(e) => { e.preventDefault(); pick(); }}>选择文件</a></span>}
         <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>图片 PNG/JPG · 视频 MP4/MOV · 音频 WAV/MP3，单个不超过 500MB</span>
       </div>
       <div className="dialog-actions">

@@ -93,6 +93,9 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   `{mode: preset|custom}` shape is still accepted); 自定义宽 × 高 is 256–4096 a side (design 64) and ≤ 2.4 MP.
 - Additions vs. design: ghost trash buttons「删除资源包」(pack detail header) and「删除视频」(editor top bar),
   each behind a confirm — the prototype has no way to delete them.
+- 上传 also takes a paste anywhere while the dialog is open (clipboard files only; text is ignored) and uploads at once
+  like a drop. Clipboard images arrive as `image.png` or nameless, so they are renamed `粘贴_YYYYMMDD-HHMMSS[_n].<ext>`;
+  files copied from Finder keep their names. The hint reads「拖拽或粘贴文件到此处，或 选择文件」.
 - Empty states (no packs / no videos / no voices / empty pack) use the design's empty-segment style.
 
 ## 4. Data model (SQLite, `data/app.sqlite`)
