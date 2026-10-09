@@ -69,9 +69,15 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
   种子可固定或每次随机，参数记在浏览器本地；模型只列 video-pc 已安装的 `seedvr2_3b_int8_convrot`（默认）/ `seedvr2_7b_int8_convrot`
   与 `seedvr2_ema_vae_fp16`。设计 v23 的「Refine · SeedVR2」已取消：一次性数据迁移把选了 SeedVR2 的 Refine 关掉，
   并把它生成的版本改记为后处理版本（`migration:seedvr2-post`）。
-- 实时预览：采样模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，每步 16 帧、512px 动画 mp4/webp），
-  ComfyUI 通过 `kj_preview_override` 事件发给本应用的 client_id；tracker 按当前执行的 prompt 记下最新一帧，
-  `/api/jobs/[id]/preview` 提供给片段预览区的 LIVE 视图（Step / 帧 / 时间进度）。taeh3 在 video-pc 的 `models/vae_approx/`。
+- 实时预览：第一遍采样的模型挂 KJNodes `ModelPreviewOverrideKJ`（`taeh3.safetensors` 小 VAE，512px 动画 mp4/webp），
+  每步解码整段（`preview_frames` 取最大值 1024，24fps，和成片一样长）。taeh3 只能解整段或开头 N 个 latent 帧，
+  原先的 16 帧只覆盖开头约 2 秒。代价实测：480×480·10s 每步 1.9s→2.5s，720P·10s 每步 8.1s→10.2s。Refine 第二遍不挂预览
+  （高分辨率整段解码太贵），画面停在第一遍最后一步。
+  ComfyUI 通过 `kj_preview_override` 事件发给本应用的 client_id；tracker 按当前执行的 prompt 记下最新一帧（WebSocket
+  中途重连错过 `execution_start` 时，从 progress 事件认出 prompt），`/api/jobs/[id]/preview` 提供给片段预览区的 LIVE 视图
+  （Step / 帧 / 时间进度）。页面把每步的片子整段取成 blob 再换上，从上一段播到的位置接着放（预览接口不支持 Range，
+  直接流式播放没法跳转）。taeh3 在 video-pc 的 `models/vae_approx/`。
+  ComfyUI WebSocket 握手失败时 Node 只发 error 不发 close，tracker 两者都当断开处理并重连；连接中超过 15 秒也重来。
   生图（文生图 / 引用编辑 / FaceSwap）用 ComfyUI 自带的逐步预览（`--preview-method auto`，WebSocket 二进制 JPEG，最长边 512），
   tracker 按当前 prompt 和最近一次 progress 记下最新一帧；资源预览弹窗生成中先显示「等待 ComfyUI 返回预览…」，开始采样后显示
   LIVE 画面与 Step / 百分比（设计 v10）。片段只用 KJ 动画预览，不收这些默认预览。

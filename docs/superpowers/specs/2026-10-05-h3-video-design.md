@@ -277,9 +277,12 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   previous output. `segments.take_id` is the picked take and the segment's output columns are its copy, so export,
   Motion chaining and stale checks are unchanged; `POST /api/segments/[id]/take {takeId}` picks another one (clears a
   re-roll error). Migration 0005 turns each existing output into v1. Deleting a segment removes every take's files.
-- **Live preview / 人脸修复** (design v8): every sampling model is wrapped in KJNodes `ModelPreviewOverrideKJ`
-  (taeh3 tiny VAE, 16 frames, 512 px, 12 fps; emits `kj_preview_override` to our client_id with no prompt id, so the
-  tracker attributes it to the prompt it saw `execution_start` for). `GET /api/jobs/[id]/preview` serves the latest
+- **Live preview / 人脸修复** (design v8): the first-pass sampling model is wrapped in KJNodes `ModelPreviewOverrideKJ`
+  (taeh3 tiny VAE, 512 px; `preview_frames` 1024 = the whole take at 24 fps, since taeh3 decodes either the whole clip
+  or only a prefix; Refine's pass is not wrapped. Emits `kj_preview_override` to our client_id with no prompt id, so the
+  tracker attributes it to the prompt it saw `execution_start` — or, after a mid-run reconnect, `progress` — for). The
+  segment LIVE view fetches each step's clip into a blob URL and resumes at the previous clip's playhead. A failed
+  WebSocket handshake (Node fires only `error`) or one pending over 15 s makes the tracker reconnect. `GET /api/jobs/[id]/preview` serves the latest
   bytes; `/api/state` jobs carry `preview {mime,w,h,step,total,at}`. `segments.face_fix` adds `H3VFaceRefine`
   (custom node `h3v_face_refine` on video-pc wrapping ComfyUI_MiniMaxH3_Director/director/face_refine with Director
   defaults except canvas `auto_capped_768` (face-sized, 512–768, instead of a fixed 768²) and the Fast model's own step count (4 on the 4-step ones, 8 on beta6)

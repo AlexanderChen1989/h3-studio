@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
-import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
+import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
 
 const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -154,6 +154,13 @@ describe("LIVE preview labels (design v8)", () => {
   it("shows the sampler step from the preview and frame / time progress of the take", () => {
     expect(liveLabels(50, 5, { step: 2, total: 4 })).toEqual({ step: "Step 2/4", frame: "帧 60/120", time: "0:02 / 0:05", blur: "blur(7px)", opacity: "0.65" });
     expect(liveLabels(10, 8, null)).toMatchObject({ step: "等待预览", frame: "帧 19/192", time: "0:00 / 0:08" });
+  });
+
+  it("carries the live preview's playhead over to the next step's clip instead of restarting it", () => {
+    expect(previewResumeAt({ t: 3.2, at: 1000 }, 1500, 10)).toBeCloseTo(3.7);
+    expect(previewResumeAt({ t: 9.8, at: 1000 }, 1500, 10)).toBeCloseTo(0.3);
+    expect(previewResumeAt(null, 1500, 10)).toBe(0);
+    expect(previewResumeAt({ t: 2, at: 0 }, 500, NaN)).toBe(0);
   });
 });
 

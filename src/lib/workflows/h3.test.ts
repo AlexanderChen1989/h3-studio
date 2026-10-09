@@ -234,15 +234,17 @@ describe("buildSegmentGraph — Refine · 精修放大", () => {
 });
 
 describe("buildSegmentGraph — live preview", () => {
-  it("patches the sampling model with KJ preview override (animated TAEH3 frames) for both passes", () => {
+  // TAEH3 can only decode a prefix of the clip short of all of it, so the preview asks for every frame (KJ's max).
+  it("previews the whole clip in real time on the first pass; Refine samples without it (high-res decodes are costly)", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, preview: true, refine: { width: 1920, height: 1088, steps: 4, denoise: 0.3 }, width: 1280, height: 736 });
     expect(wf.preview).toEqual({
       class_type: "ModelPreviewOverrideKJ",
-      inputs: { model: ["lora", 0], max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 16, preview_fps: 12, tiny_vae: "taeh3.safetensors" },
+      inputs: { model: ["lora", 0], max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 1024, preview_fps: 24, tiny_vae: "taeh3.safetensors" },
     });
     expect(wf.guider.inputs.model).toEqual(["preview", 0]);
     expect(wf.sigmas.inputs.model).toEqual(["preview", 0]);
-    expect(wf.refineSample.inputs.model).toEqual(["preview", 0]);
+    expect(wf.refineSample.inputs.model).toEqual(["lora", 0]);
+    expect(wf.refineSigmas.inputs.model).toEqual(["lora", 0]);
     const fast = buildSegmentGraph({ ...base, model: "fast", preview: true }).workflow;
     expect(fast.preview.inputs.model).toEqual(["shift", 0]);
     expect(fast.guider.inputs.model).toEqual(["preview", 0]);

@@ -218,9 +218,11 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   const { wf, model: baseModel, withRefPrefix } = a.model !== "fast" ? buildStandardOrTurbo(a) : fm && fm.unet !== H3.fast ? buildMergedFast(fm) : buildFast();
   let model = baseModel;
   if (a.preview) {
+    // TAEH3 decodes either the whole clip or only its first N latent frames, so ask for every frame (KJ's max):
+    // the preview then plays the full take at its own 24 fps. Costs ~+0.6 s/step at 480², ~+2 s/step at 720P.
     wf.preview = {
       class_type: "ModelPreviewOverrideKJ",
-      inputs: { model: baseModel, max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 16, preview_fps: 12, tiny_vae: "taeh3.safetensors" },
+      inputs: { model: baseModel, max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 1024, preview_fps: 24, tiny_vae: "taeh3.safetensors" },
     };
     model = ["preview", 0];
     wf.guider.inputs.model = model;
@@ -229,7 +231,8 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   commonTail(wf, a);
   addCondition(wf, a, "condition", a.width, a.height, withRefPrefix);
   wf.guider.inputs.conditioning = addMotion(wf, a, "condition", ["condition", 1], { shift: "shiftGuides", motion: "motion" });
-  if (a.refine) addRefine(wf, a, model, withRefPrefix);
+  // Refine samples without the preview: whole-clip decodes at its canvas would cost seconds a step.
+  if (a.refine) addRefine(wf, a, baseModel, withRefPrefix);
   let images: Link = ["decode", 0];
   if (a.motion) {
     // Drop the pinned head (the previous take's tail) from picture and sound alike.

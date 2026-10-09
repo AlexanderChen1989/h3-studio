@@ -1,11 +1,12 @@
 "use client";
+import { useEffect, useRef, useState } from "react";
 import { MODEL_LABEL } from "@/lib/labels";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { LIVE } from "../ui/live";
-import { liveLabels, outputLabel, segStatus, staleReason, TONE_VISUAL } from "../vm";
+import { liveLabels, outputLabel, previewResumeAt, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
 export function SegmentPreview({ seg, video, index, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; index: number; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
   const vis = TONE_VISUAL[segStatus(seg).tone];
@@ -72,7 +73,7 @@ function LiveView({ seg, job, progress }: { seg: Segment; job?: ActiveJob; progr
   return (
     <>
       <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: LIVE.stage, color: LIVE.text, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        {src && p?.mime.startsWith("video/") && <video key={src} src={src} autoPlay loop muted playsInline style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
+        {src && p?.mime.startsWith("video/") && <LiveClip src={src} />}
         {src && !p?.mime.startsWith("video/") && <img src={src} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}
         {!src && (
           <>
@@ -91,5 +92,30 @@ function LiveView({ seg, job, progress }: { seg: Segment; job?: ActiveJob; progr
         </span>
       </div>
     </>
+  );
+}
+
+/**
+ * Each step sends the whole take; the newer clip resumes where the last one was playing instead of from 0:00.
+ * Clips are fetched whole into blob URLs: the preview endpoint serves no byte ranges, so a streamed clip could
+ * not seek, and the old clip keeps playing until the new one is ready.
+ */
+function LiveClip({ src }: { src: string }) {
+  const last = useRef<{ t: number; at: number } | null>(null);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetch(src).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (live && b) setUrl(URL.createObjectURL(b)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [src]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  if (!url) return null;
+  return (
+    <video
+      src={url} autoPlay loop muted playsInline style={{ width: "100%", height: "100%", objectFit: "contain" }}
+      // A new src resets the playhead to 0 (with a timeupdate) before its metadata loads: keep the old position.
+      onTimeUpdate={(e) => { if (e.currentTarget.readyState >= 1) last.current = { t: e.currentTarget.currentTime, at: performance.now() }; }}
+      onLoadedMetadata={(e) => { e.currentTarget.currentTime = previewResumeAt(last.current, performance.now(), e.currentTarget.duration); }}
+    />
   );
 }

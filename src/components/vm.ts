@@ -205,6 +205,15 @@ export function liveLabels(progress: number, durationSec: number, preview?: { st
   };
 }
 
+/**
+ * Where the live preview resumes when the next step's clip replaces it: the old playhead carried on by the
+ * time since it was read, looped like the player, so a long take is seen through rather than its first seconds.
+ */
+export function previewResumeAt(saved: { t: number; at: number } | null, now: number, duration: number): number {
+  if (!saved || !(duration > 0)) return 0;
+  return (saved.t + (now - saved.at) / 1000) % duration;
+}
+
 /** `post`: 后处理 tag with the version it was made from, e.g. "SeedVR2 ×2 · 源 v1" (design v24). */
 export type TakeRow = { take: Take; label: string; latest: boolean; picked: boolean; post: string | null };
 /**
