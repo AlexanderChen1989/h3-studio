@@ -124,23 +124,45 @@ describe("全局主体 (design v15)", () => {
     expect(repo.listSubjectsForVideo(video.id).map((s) => [s.name, s.position, s.description])).toEqual([["阿离", 1, ""], ["黑伞", 2, ""]]);
     expect(repo.updateSubject(a.id, { name: "阿离 · 主角", description: "黑色齐肩短发" })).toMatchObject({ name: "阿离 · 主角", description: "黑色齐肩短发" });
     expect(repo.listSubjects().map((s) => s.id)).toEqual([a.id, b.id]);
-    expect(repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 }).subj).toEqual([]);
   });
-  it("deleting a subject unticks it in every segment; deleting its image or the video drops it", () => {
+  it("every 引用 segment uses all of the video's subjects in list order (design v27); other modes use none", () => {
     const { img, video } = setup();
     const r1 = img("a.png"), r2 = img("b.png");
     const a = repo.createSubject({ videoId: video.id, resId: r1.id, name: "A" });
     const b = repo.createSubject({ videoId: video.id, resId: r2.id, name: "B" });
     const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(seg.id, { subj: [b.id, a.id] });
+    const frames = repo.createSegment({ videoId: video.id, mode: "frames", model: "fast", durationSec: 5 });
+    expect(repo.segmentSubjects(repo.getSegment(seg.id)!).map((j) => j.id)).toEqual([a.id, b.id]);
+    expect(repo.segmentSubjects(repo.getSegment(frames.id)!)).toEqual([]);
     repo.deleteSubject(a.id);
-    expect(repo.getSegment(seg.id)!.subj).toEqual([b.id]);
+    expect(repo.segmentSubjects(repo.getSegment(seg.id)!).map((j) => j.id)).toEqual([b.id]);
     repo.deleteResource(r2.id);
     expect(repo.listSubjectsForVideo(video.id)).toEqual([]);
-    expect(repo.getSegment(seg.id)!.subj).toEqual([]);
     repo.createSubject({ videoId: video.id, resId: img("c.png").id, name: "C" });
     repo.deleteVideo(video.id);
     expect(repo.listSubjects()).toEqual([]);
+  });
+  it("adding a subject moves each 引用 prompt's references up one; other modes' prompts stay", () => {
+    const { img, video } = setup();
+    const a = repo.createSubject({ videoId: video.id, resId: img("a.png").id, name: "A" });
+    const x = img("x.png"), y = img("y.png");
+    const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(seg.id, { refs: [x.id, y.id], prompt: "@1 拿着 @2 站在 @3 旁" });
+    const frames = repo.createSegment({ videoId: video.id, mode: "frames", model: "fast", durationSec: 5 });
+    repo.updateSegment(frames.id, { prompt: "邮箱 a@2 不是标签" });
+    const b = repo.createSubject({ videoId: video.id, resId: img("b.png").id, name: "B" });
+    expect(repo.getSegment(seg.id)).toMatchObject({ refs: [x.id, y.id], prompt: "@1 拿着 @3 站在 @4 旁" });
+    expect(repo.segmentSubjects(repo.getSegment(seg.id)!).map((j) => j.id)).toEqual([a.id, b.id]);
+    expect(repo.getSegment(frames.id)!.prompt).toBe("邮箱 a@2 不是标签");
+  });
+  it("an image that becomes a subject leaves the segment references, its @N following it", () => {
+    const { img, video } = setup();
+    repo.createSubject({ videoId: video.id, resId: img("a.png").id, name: "A" });
+    const x = img("x.png"), y = img("y.png");
+    const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(seg.id, { refs: [x.id, y.id], prompt: "@1 看着 @2 和 @3" });
+    repo.createSubject({ videoId: video.id, resId: y.id, name: "Y" });
+    expect(repo.getSegment(seg.id)).toMatchObject({ refs: [x.id], prompt: "@1 看着 @3 和 @2" });
   });
 });
 
@@ -157,7 +179,7 @@ describe("图片描述 (design v16)", () => {
   });
 });
 
-import { unifyRefPrompts } from "../db/data-migrations";
+import { allSubjectsInRefSegments, unifyRefPrompts } from "../db/data-migrations";
 import { getDb } from "../db";
 
 describe("one-time move to @N (design v19)", () => {
@@ -177,6 +199,26 @@ describe("one-time move to @N (design v19)", () => {
   });
 });
 
+describe("one-time move to all subjects in every 引用 segment (design v27)", () => {
+  it("renumbers prompts written against ticked subjects, folds a subject's image out of the references and drops the ticks", () => {
+    const pack = repo.createPack();
+    const img = (n: string) => repo.createResource({ packId: pack.id, type: "image", source: "upload", name: n, status: "ready", file: `files/uploads/${n}` });
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = repo.createSubject({ videoId: video.id, resId: img("a.png").id, name: "a" });
+    const b = repo.createSubject({ videoId: video.id, resId: img("b.png").id, name: "b" });
+    const c = repo.createSubject({ videoId: video.id, resId: img("c.png").id, name: "c" });
+    const x = img("x.png"), y = img("y.png");
+    const mk = (mode: "ref" | "frames", patch: object) => repo.updateSegment(repo.createSegment({ videoId: video.id, mode, model: "fast", durationSec: 5 }).id, patch)!;
+    const ticked = mk("ref", { subj: [c.id, a.id, "sj_gone"], refs: [x.id], prompt: "@1 牵着 @2 走过 @3" });
+    const unticked = mk("ref", { refs: [y.id, b.resId], prompt: "@1 里有 @2" });
+    const frames = mk("frames", { subj: [a.id], prompt: "@1 不动" });
+    allSubjectsInRefSegments(getDb());
+    expect(repo.getSegment(ticked.id)).toMatchObject({ subj: [], refs: [x.id], prompt: "@3 牵着 @1 走过 @4" });
+    expect(repo.getSegment(unticked.id)).toMatchObject({ subj: [], refs: [y.id], prompt: "@4 里有 @2" });
+    expect(repo.getSegment(frames.id)).toMatchObject({ subj: [], prompt: "@1 不动" });
+  });
+});
+
 describe("deleting keeps @N right (design v19 numbering)", () => {
   const setup = () => {
     const pack = repo.createPack();
@@ -185,7 +227,7 @@ describe("deleting keeps @N right (design v19 numbering)", () => {
     const a = repo.createSubject({ videoId: video.id, resId: img("a.png").id, name: "a" });
     const x = img("x.png"), y = img("y.png");
     const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(seg.id, { subj: [a.id], refs: [x.id, y.id], prompt: "@1 拿着 @2 站在 @3 旁" });
+    repo.updateSegment(seg.id, { refs: [x.id, y.id], prompt: "@1 拿着 @2 站在 @3 旁" });
     const frames = repo.createSegment({ videoId: video.id, mode: "frames", model: "fast", durationSec: 5 });
     repo.updateSegment(frames.id, { firstRes: x.id, prompt: "邮箱 a@2 不是标签" });
     return { a, x, y, seg, frames };
@@ -204,7 +246,7 @@ describe("deleting keeps @N right (design v19 numbering)", () => {
   it("…and when the subject's image is deleted", () => {
     const { a, seg } = setup();
     repo.deleteResource(a.resId);
-    expect(repo.getSegment(seg.id)).toMatchObject({ subj: [], prompt: "拿着 @1 站在 @2 旁" });
+    expect(repo.getSegment(seg.id)!.prompt).toBe("拿着 @1 站在 @2 旁");
   });
 });
 

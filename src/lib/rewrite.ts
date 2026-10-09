@@ -26,7 +26,7 @@ export const VideoRewriteSchema = z.object({
   referenceAudioCount: z.number().int().min(0).max(6).default(0),
   referenceVideos: z.array(z.object({name: z.string().max(300), description: z.string().max(2400).default(""), audioLabel: z.string().max(30).default("")})).max(3).default([]),
   referenceAudios: z.array(z.object({name: z.string().max(300), description: z.string().max(8000).default(""), label: z.string().max(30)})).max(3).default([]),
-  // 全局主体 (design v15): video-wide subjects ticked for this segment; their pictures lead references.
+  // 全局主体 (design v15, v27): all of the video's subjects, in list order; their pictures lead references.
   subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(6).default([]),
 });
 export type VideoRewriteInput = z.infer<typeof VideoRewriteSchema>;
@@ -175,17 +175,17 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ 
   // 图片描述 (design v16) first, then what the resource was generated from.
   const describe = (r: { name: string; description: string; meta: { prompt?: string; text?: string } }) => ({ name: r.name, description: r.description || r.meta.prompt || r.meta.text || "" });
   // 全局主体 lead the pictures (Picture 1…k), so the segment's own @n shift after them, as in generation.
-  const ticked = repo.segmentSubjects(seg).map((s) => ({ s, r: repo.getResource(s.resId) })).filter((x) => !!x.r);
+  const subjs = repo.segmentSubjects(seg).map((s) => ({ s, r: repo.getResource(s.resId) })).filter((x) => !!x.r);
   const imageRefs = refs.filter((r) => r.type === "image");
   // Every picture, global or local, reaches the rewrite as text. A picture with none is described once by AI 识图
   // and kept on the resource (so it is never sent again); an empty subject copy then takes the resource's.
   const missing = new Map(
-    [...ticked.filter(({ s, r }) => !s.description.trim() && !r!.description.trim()).map(({ r }) => r!), ...imageRefs.filter((r) => !r.description.trim())]
+    [...subjs.filter(({ s, r }) => !s.description.trim() && !r!.description.trim()).map(({ r }) => r!), ...imageRefs.filter((r) => !r.description.trim())]
       .map((r) => [r.id, r] as const),
   );
   const failed = new Map<string, string>();
   if (describeWith) await Promise.all([...missing.values()].map((r) => fillResourceDescription(r, describeWith.name).catch((e: Error) => void failed.set(r.id, e.message))));
-  const subjects = ticked.map(({ s, r }) => {
+  const subjects = subjs.map(({ s, r }) => {
     const res = repo.getResource(r!.id) ?? r!;
     const own = !s.description.trim() && res.description.trim() ? repo.updateSubject(s.id, { description: res.description })! : s;
     return { s: own, r: res };

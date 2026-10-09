@@ -201,17 +201,18 @@ import type { Subject } from "@/lib/types";
 describe("全局主体 helpers (design v15)", () => {
   const sj = (id: string, name: string, resId: string, position: number, videoId = "v"): Subject => ({ id, videoId, resId, position, name, description: "", createdAt: 0 });
   const subjects = [sj("j1", "阿离", "ra", 1), sj("j2", "黑伞", "rb", 2), sj("jx", "别的", "rc", 1, "other")];
-  it("keeps the segment's ticked subjects that still exist, in tick order", () => {
-    expect(segSubjects(seg({ mode: "ref", subj: ["j2", "gone", "j1", "jx"] }), subjects).map((s) => s.id)).toEqual(["j2", "j1"]);
-    expect(segSubjects(seg({ mode: "text", subj: ["j1"] }), subjects)).toEqual([]);
+  it("gives every 引用 segment all of its video's subjects in list order (design v27)", () => {
+    const shuffled = [sj("j2", "黑伞", "rb", 2), sj("jx", "别的", "rc", 1, "other"), sj("j1", "阿离", "ra", 1)];
+    expect(segSubjects(seg({ mode: "ref" }), shuffled).map((s) => s.id)).toEqual(["j1", "j2"]);
+    expect(segSubjects(seg({ mode: "text" }), subjects)).toEqual([]);
   });
   it("shows the generation input order as one @N sequence, subjects first (design v19)", () => {
-    expect(picOrder(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects)).toEqual([
+    expect(picOrder(seg({ mode: "ref", refs: ["r1"] }), subjects)).toEqual([
       { pic: "P1", label: "@1", subject: true }, { pic: "P2", label: "@2", subject: true }, { pic: "P3", label: "@3", subject: false },
     ]);
   });
   it("offers 点击插入 tokens in the same @N sequence (design v19)", () => {
-    expect(promptTokens(seg({ mode: "ref", subj: ["j2", "j1"], refs: ["r1"] }), subjects)).toEqual([
+    expect(promptTokens(seg({ mode: "ref", refs: ["r1"] }), subjects)).toEqual([
       { t: "@1", subject: true }, { t: "@2", subject: true }, { t: "@3", subject: false },
     ]);
     expect(promptTokens(seg({ mode: "text", refs: ["r1"] }), subjects)).toEqual([]);
@@ -221,14 +222,14 @@ describe("全局主体 helpers (design v15)", () => {
     expect(subjectDescState({ description: "红色风衣" }, { description: "黑色短发" })).toEqual({ custom: true, label: "本视频独立描述 · 与资源包不同" });
     expect(subjectDescState({ description: "" }, undefined)).toEqual({ custom: false, label: "与资源包描述一致" });
   });
-  it("counts the 引用 segments that use a subject", () => {
-    const segs = [seg({ id: "a", mode: "ref", subj: ["j1"] }), seg({ id: "b", mode: "text", subj: ["j1"] }), seg({ id: "c", mode: "ref", subj: ["j1", "j2"] })];
-    expect(subjectUsage("j1", segs)).toBe("用于 2 个片段");
-    expect(subjectUsage("j9", segs)).toBe("尚未被片段使用");
+  it("labels a subject with its fixed @N and the 引用 segments that all use it (design v27)", () => {
+    const segs = [seg({ id: "a", mode: "ref" }), seg({ id: "b", mode: "text" }), seg({ id: "c", mode: "ref" })];
+    expect(subjectUsage(0, segs)).toBe("@1 · 全部 2 个引用片段");
+    expect(subjectUsage(1, [])).toBe("@2 · 全部 0 个引用片段");
   });
-  it("counts a subject's image as used by the segments that tick it", () => {
-    const segs = [seg({ id: "a", position: 1, mode: "ref", subj: ["j1"] }), seg({ id: "b", position: 2, mode: "ref", refs: ["rb"] })];
-    expect(resourceUsage("ra", [video], segs, subjects)).toEqual(["雨夜追踪 · 01"]);
+  it("counts a subject's image as used by every 引用 segment of its video", () => {
+    const segs = [seg({ id: "a", position: 1, mode: "ref" }), seg({ id: "b", position: 2, mode: "ref", refs: ["rb"] }), seg({ id: "c", position: 3, mode: "text" })];
+    expect(resourceUsage("ra", [video], segs, subjects)).toEqual(["雨夜追踪 · 01", "雨夜追踪 · 02"]);
     expect(resourceUsage("ra", [video], segs)).toEqual([]);
   });
 });
@@ -237,9 +238,10 @@ import { batchDeleteNote } from "./vm";
 
 describe("批量删除 note (design v20)", () => {
   const sj = { id: "j1", videoId: "v", resId: "ra", position: 1, name: "a", description: "", createdAt: 0 };
-  it("counts the segments that use any chosen resource, including through a ticked subject", () => {
-    const segs = [seg({ id: "s1", mode: "ref", refs: ["rb"] }), seg({ id: "s2", mode: "ref", subj: ["j1"] }), seg({ id: "s3", mode: "frames", firstRes: "rb" }), seg({ id: "s4", mode: "ref", refs: ["rz"] })];
+  it("counts the segments that use any chosen resource, including through the video's subjects", () => {
+    const segs = [seg({ id: "s1", mode: "ref", refs: ["rb"] }), seg({ id: "s2", mode: "ref" }), seg({ id: "s3", mode: "frames", firstRes: "rb" }), seg({ id: "s4", mode: "frames", refs: ["rz"] })];
     expect(batchDeleteNote(["ra", "rb"], segs, [sj])).toBe("其中有资源被 3 个片段引用，删除后这些片段会移除对应引用。");
+    expect(batchDeleteNote(["ra"], segs, [sj])).toBe("其中有资源被 2 个片段引用，删除后这些片段会移除对应引用。");
     expect(batchDeleteNote(["rq"], segs, [sj])).toBe("这些资源未被任何片段引用。");
   });
 });

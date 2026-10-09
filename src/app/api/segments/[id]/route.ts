@@ -15,7 +15,6 @@ const Patch = z.object({
   refs: z.array(z.string()).max(6, "最多引用 6 个素材").optional(),
   faceFix: z.boolean().optional(),
   motion: z.boolean().optional(),
-  subj: z.array(z.string()).max(6).optional(),
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
   rewriteText: z.string().max(24000).optional(),
   rewriteUse: z.enum(["orig", "rw"]).optional(),

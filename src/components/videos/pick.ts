@@ -3,7 +3,7 @@ import type { Resource, Segment } from "@/lib/types";
 export type PickResult = { patch?: Partial<Segment>; toast?: string; preview?: boolean };
 
 /** Port of the design's pick(): what clicking a resource does for the current segment. */
-/** `subjRes`: images of the 全局主体 ticked for the segment, in order — they share the 6 slots and cannot be picked again. */
+/** `subjRes`: images of the video's 全局主体 (all of them in 引用 mode, design v27) — they share the 6 slots and cannot be picked again. */
 export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | null, lookup: (id: string) => Resource | undefined = () => undefined, subjRes: string[] = []): PickResult {
   if (seg.mode === "text") return { preview: true };
   if (r.status !== "ready") return { toast: "资源仍在生成中" };

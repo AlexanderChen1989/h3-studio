@@ -18,7 +18,7 @@ export function ResourcePanel({ L, video, cur, collapsed, toggle, onPick }: { L:
   const tabId = tab === "other" || (tab && video.packIds.includes(tab)) ? tab : linked[0]?.id ?? "other";
   const pool = state.resources.filter((r) => (tabId === "other" ? !video.packIds.includes(r.packId) : r.packId === tabId));
   const shown = pool.filter((r) => typeF === "all" || r.type === typeF);
-  // A ticked 全局主体 is in use too (and cannot be picked again as a segment reference).
+  // A 全局主体 is in use too (and cannot be picked again as a segment reference).
   const used = cur ? [...segRefs(cur), ...segSubjects(cur, state.subjects).map((j) => j.resId)] : [];
   const expandIcon = L.resLeft ? "fwd" : "back";
   const collapseIcon = L.resLeft ? "back" : "fwd";

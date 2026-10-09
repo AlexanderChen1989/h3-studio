@@ -24,7 +24,7 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
   const model = state.settings.rwModel || state.settings.models[0]?.name || "Vision";
   const add = (r: Resource) => {
     if (list.some((j) => j.resId === r.id)) return toast("该图片已是主体");
-    void run(api.post(`/api/videos/${videoId}/subjects`, { resId: r.id }), `已添加主体：${r.name}`);
+    void run(api.post(`/api/videos/${videoId}/subjects`, { resId: r.id }), `已添加主体 @${list.length + 1} · 所有引用片段自动使用`);
   };
   const patch = (id: string, p: Pick<Subject, "description">, ok?: string) => run(api.patch(`/api/subjects/${id}`, p), ok);
   const textOf = (j: Subject) => drafts[j.id] ?? j.description;
@@ -41,7 +41,7 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
         <button className="btn btn-ghost btn-icon" onClick={close}><Icon name="x" /></button>
       </div>
       <div style={{ fontSize: 13, lineHeight: 1.5, color: "var(--color-neutral-700)", marginTop: -6 }}>
-        主体在整个视频内共享。引用模式的片段勾选后，主体图片按勾选顺序作为 Picture 1、2… 插在片段素材之前；AI 改写时写入 subject_definitions（&lt;Subject N&gt; + 图片描述）。描述添加时从资源包复制，在此修改或重新生成只影响本视频，保证跨片段一致。
+        主体在整个视频内共享，添加后所有引用模式片段自动使用，按此列表顺序固定为 @1、@2…（Picture 1、2…），插在片段素材之前；增删会同步重排各片段提示词编号；AI 改写时写入 subject_definitions（&lt;Subject N&gt; + 图片描述）。描述添加时从资源包复制，在此修改或重新生成只影响本视频，保证跨片段一致。
       </div>
       {list.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -68,7 +68,7 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
                     )}
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: 1, minWidth: 0 }}>{subjectUsage(j.id, segs)} · {st.label}</span>
+                    <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: 1, minWidth: 0 }}>{subjectUsage(i, segs)} · {st.label}</span>
                     {st.custom && (
                       <button className="btn btn-ghost" disabled={b} title="用资源包中该图片的描述覆盖" style={{ fontSize: 12, padding: "3px 8px", minHeight: 26 }}
                         onClick={() => { setDrafts(({ [j.id]: _, ...rest }) => rest); void patch(j.id, { description: r?.description ?? "" }, r?.description ? "已恢复资源自带描述" : "资源暂无描述，已清空"); }}>恢复资源描述</button>
@@ -79,7 +79,7 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
                     </button>
                   </div>
                 </div>
-                <button className="btn btn-ghost btn-icon" onClick={() => void run(api.del(`/api/subjects/${j.id}`), `已删除主体 ${j.name}`)} title="删除主体（同时从各片段移除）"><Icon name="trash" /></button>
+                <button className="btn btn-ghost btn-icon" onClick={() => void run(api.del(`/api/subjects/${j.id}`), "已移除主体 · 引用片段编号已重排")} title="删除主体（同时从各片段移除）"><Icon name="trash" /></button>
               </div>
             );
           })}

@@ -90,7 +90,7 @@ export const segments = sqliteTable("segments", {
   seed: integer("seed"),
   /** 历史片段 (design v11): the take used for export; the output columns above are a copy of it. */
   takeId: text("take_id"),
-  /** 全局主体 (design v15): ticked subjects in order; in 引用 mode their images come first as Picture 1…k. */
+  /** Per-segment 全局主体 ticks (design v15). Unused since design v27 (every 引用 segment uses all subjects); read only by the data migrations. */
   subj: text("subj", { mode: "json" }).$type<string[]>().notNull().default([]),
   /** 后处理 (design v24): copies of the picked take's post tag and pre-upscale size. */
   genPost: text("gen_post"),

@@ -83,7 +83,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   const prompt = useRewrite ? seg.rewrite!.text : seg.prompt;
   if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
   if (seg.mode === "frames" && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
-  // 全局主体 (design v15): ticked subjects' images come first as Picture 1…k, then the segment's own refs.
+  // 全局主体 (design v15, v27): all of the video's subjects' images come first as Picture 1…k, then the segment's own refs.
   const subjRes = repo.segmentSubjects(seg).map((s) => ready(s.resId, `主体「${s.name}」`));
   const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];
   if (seg.mode === "ref") {

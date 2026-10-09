@@ -232,9 +232,10 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   source × k on the 8 grid → SaveImage; the workflow's ×1 + JWImageResizeByLongerSide 2048 tail is not used, the
   multiplier is the design's) with a new random seed per run (the workflow randomises) and euler / simple / denoise 1. Resource lists put an upscale right after its
   source (newest first, recursively; `besideSources`).
-- **Global vs. segment pictures**: an image ticked as a 全局主体 cannot also be a segment reference (pick toast,
-  subject-tick toast, `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); the resource panel marks
-  ticked subject images as in use. Both kinds are insertable (@N) and treated alike by AI 改写, which always
+- **Global vs. segment pictures**: a 全局主体's image cannot also be a segment reference (pick toast,
+  `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); adding a subject whose image is already a
+  引用 segment's reference moves it out of the references, its @N following it to the subject. The resource panel marks
+  subject images as in use. Both kinds are insertable (@N) and treated alike by AI 改写, which always
   sends text: before the rewrite, each picture with no text (resource 图片描述 empty, and for a subject also its copy
   empty) is described once by AI 识图 (in parallel, same model) and saved on the resource; an empty subject copy then
   takes the resource's (「与资源包描述一致」). Images are therefore sent at most once, the wording is shared by every
@@ -261,18 +262,18 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   from the badge's rect) so the editor column and dialog don't clip it.
 - **批量删除** (design v20): the pack page has a 选择 mode (click toggles, checkbox + outline, 已选 n / 全选 / 删除 / 完成,
   counted over the visible filtered resources). 删除 asks 「删除 n 个资源？」 with how many segments use them
-  (`batchDeleteNote`, including ticked subjects) and calls `POST /api/resources/delete {ids}` → `removeResources`,
-  the single-delete path for each id. Deleting a resource or a subject renumbers 引用 prompts' @N like unticking does.
-- **Unified @N** (design v19, replacing v18's #n): in 引用 mode the ticked subjects and the segment's references share
+  (`batchDeleteNote`, including segments that use them as subjects) and calls `POST /api/resources/delete {ids}` →
+  `removeResources`, the single-delete path for each id. Deleting a resource or a subject renumbers 引用 prompts' @N.
+- **Unified @N** (design v19, replacing v18's #n): in 引用 mode the video's subjects and the segment's references share
   one numbering, subjects first — `@1…@k` subjects, `@k+1…` references. `h3RefPrompt(prompt, kinds, lead, subjects)`
   maps subject `@n` to `<Picture n>` for generation and `<Subject n>` for AI 改写. `PATCH /api/segments/[id]`
-  renumbers the prompt (`renumberRefs`) whenever subjects / references change, dropping the tags of removed items, unless
-  the patch sets the prompt. A one-time data migration (`runDataMigrations`, settings key `migration:unified-refs`)
+  renumbers the prompt (`renumberRefs`, keys from `refKeys`) whenever references change, dropping the tags of removed items,
+  unless the patch sets the prompt; adding or deleting a subject renumbers every 引用 prompt of the video. A one-time data migration (`runDataMigrations`, settings key `migration:unified-refs`)
   rewrote older prompts (`#n` → `@n`, old `@n` → `@n+k`). 点击插入 chips show just `@N` and insert at the cursor
   (EditableText `insertRef`), always followed by a space with the cursor after it, even before punctuation; tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
   description. The segment preview is a fixed 16:9 stage (video letterboxed).
 - **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the 改写 tab header with a hover / focus
-  popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each ticked subject without a
+  popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each subject without a
   description (主体 {file} 没有描述，只根据图片保留身份；建议先补充描述。) to the model's own warnings.
 - **图片描述** (design v16): `resources.description`; pack cards show it (or 「AI 自动加描述」), the preview edits it.
   `PATCH /api/resources/[id] {description}`, `POST /api/resources/[id]/describe {hint}` — the vision call sends the
@@ -280,11 +281,17 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   the image description when added, and `POST /api/subjects/[id]/describe {hint}` rewrites only the video's copy
   (`恢复资源描述` = PATCH it back). AI 改写 gets subjects as `{tag, picture, file, description}` and prefers
   `description` for reference images too.
-- **全局主体 / subjects** (design v15): `subjects(id, video_id, res_id → resources cascade, position, name,
-  description)`; `segments.subj` is the ordered list of ticked subject ids (stale ids are ignored; deleting a subject
-  unticks it). In 引用 mode the ticked subjects' images are uploaded first (`subj0…`) as Picture 1…k and the segment's
-  `@n` shift after them (`h3RefPrompt(prompt, kinds, lead)`); subjects + refs ≤ 6 (editor, `PATCH /api/segments/[id]`,
-  generation). AI 改写 receives them as `subjects` (`<Subject N>` from `<Picture N>`) ahead of the segment's
+- **全局主体 / subjects** (design v15, v27): `subjects(id, video_id, res_id → resources cascade, position, name,
+  description)`. Design v27 drops per-segment ticks: every 引用 segment uses all of its video's subjects in `position`
+  order (`segmentSubjects` / `segSubjects`), fixed as `@1…@N`; the editor's subject chips all show their `@N` and open
+  the 管理 dialog (hint「所有引用片段自动使用 · 按主体顺序固定为 @1…@N，片段素材接在其后；仅在「管理」中增删」). The
+  dialog labels each subject「@i · 全部 n 个引用片段」, toasts「已添加主体 @N · 所有引用片段自动使用」/「已移除主体 · 引用片段编号已重排」,
+  and `POST /api/videos/[id]/subjects` refuses a subject that would give any 引用 segment more than 6 inputs
+  (「有引用片段将超过 6 个素材，请先减少其片段素材」). `segments.subj` (the old ticks) is no longer read or written; the
+  data migration `migration:all-subjects` renumbered 引用 prompts from the ticked order to all subjects, moved subject
+  images out of segment references, and cleared it. In 引用 mode the subjects' images are uploaded first (`subj0…`) as
+  Picture 1…k and the segment's `@n` shift after them (`h3RefPrompt(prompt, kinds, lead)`); subjects + refs ≤ 6
+  (editor, `PATCH /api/segments/[id]`, adding a subject, generation). AI 改写 receives them as `subjects` (`<Subject N>` from `<Picture N>`) ahead of the segment's
   references. `POST /api/videos/[id]/subjects {resId}`, `PATCH|DELETE /api/subjects/[id]`, and
   `POST /api/subjects/[id]/describe` (AI 识图: the rewrite model gets the image as a ≤ 768 px JPEG data URL and returns
   identity notes; a text-only model's error is shown).

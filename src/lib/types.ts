@@ -36,7 +36,7 @@ export type Segment = {
   faceFix: boolean; motion: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
   /** 历史片段: the picked take; outputFile … genSig are a copy of it. */
   takeId: string | null;
-  /** 全局主体 ticked for this segment, in order (used in 引用 mode). */
+  /** Retired per-segment 全局主体 ticks: since design v27 every 引用 segment uses all of its video's subjects. */
   subj: string[];
   /** 后处理 (design v24): copies of the picked take's post tag and generated size. */
   genPost: string | null; genBaseDims: string | null;

@@ -60,7 +60,7 @@ describe("rewriteSegment", () => {
 });
 
 describe("rewriteSegment — 全局主体 (design v15)", () => {
-  it("passes ticked subjects as Subject 1…k from Picture 1…k, before the segment's own references", async () => {
+  it("passes the video's subjects as Subject 1…k from Picture 1…k, before the segment's own references", async () => {
     const six = H3_REF({ subject_definitions: "<Subject 1> is the young woman in <Picture 1>, with short black hair and a dark trench coat.\n<Subject 2> is the rainy neon street in <Picture 2>.", detailed_description: "Cinematic rainy night.\n[Shot 1] <Subject 1> stands by the traffic in <Subject 2>." });
     const fetchMock = llmReturns({ sections: six, changes: [], warnings: [] });
     const s = setup("ref");
@@ -70,7 +70,7 @@ describe("rewriteSegment — 全局主体 (design v15)", () => {
     repo.updateSubject(j.id, { description: "黑色齐肩短发，深色长风衣" });
     const street = img("街口.png", "雨夜霓虹街口");
     repo.updateResource(street.id, { description: "雨夜霓虹街口，湿润路面" });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "@1 站在 @2 的车流旁" });
+    repo.updateSegment(s.id, { refs: [street.id], prompt: "@1 站在 @2 的车流旁" });
     const out = await rewriteSegment(s.id);
     const user = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages[1].content);
     expect(user.prompt).toBe("<Subject 1> 站在 <Picture 2> 的车流旁");
@@ -89,8 +89,8 @@ describe("rewriteSegment — 改写提示 (design v17)", () => {
     const pack = repo.createPack();
     makeImage(dataPath("files/uploads/u.png"), "640x480");
     const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "黑伞.png", status: "ready", file: "files/uploads/u.png" });
-    const j = repo.createSubject({ videoId: s.videoId, resId: r.id, name: "黑伞" });
-    repo.updateSegment(s.id, { subj: [j.id], prompt: "黑伞在雨中" });
+    repo.createSubject({ videoId: s.videoId, resId: r.id, name: "黑伞" });
+    repo.updateSegment(s.id, { prompt: "黑伞在雨中" });
     const out = await rewriteSegment(s.id);
     expect(out.rewrite!.warnings).toEqual(["已为 黑伞.png 自动生成图片描述（资源与本视频），可在资源或主体中修改。", "无台词、无参考音频，声音全部为原生生成。"]);
   });
@@ -101,8 +101,8 @@ describe("rewriteSegment — H3 full-reference format", () => {
     const s = setup("ref");
     const pack = repo.createPack();
     const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒拟人兔子，竖立长耳" });
-    const j = repo.createSubject({ videoId: s.videoId, resId: r.id, name: "兔子", description: "灰色毛绒拟人兔子，竖立长耳" });
-    repo.updateSegment(s.id, { subj: [j.id], prompt: "@1 咬了一口胡萝卜" });
+    repo.createSubject({ videoId: s.videoId, resId: r.id, name: "兔子", description: "灰色毛绒拟人兔子，竖立长耳" });
+    repo.updateSegment(s.id, { prompt: "@1 咬了一口胡萝卜" });
     return s;
   };
   const sentAt = (f: ReturnType<typeof llmReturns>, i: number) => JSON.parse(f.mock.calls[i][1].body).messages as { role: string; content: string }[];
@@ -153,7 +153,7 @@ describe("rewriteSegment — describe pictures once, then rewrite from text", ()
     const rabbit = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/rabbit.png", description: rabbitDesc });
     const street = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "街口.png", status: "ready", file: "files/uploads/street.png", description: "雨夜霓虹街口，湿润路面" });
     const j = repo.createSubject({ videoId: s.videoId, resId: rabbit.id, name: "兔子", description: subjectDesc });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "@1 站在 @2" });
+    repo.updateSegment(s.id, { refs: [street.id], prompt: "@1 站在 @2" });
     return { s, rabbit, j };
   };
   const bodies = (f: ReturnType<typeof vi.fn>) => f.mock.calls.map((c) => JSON.parse(c[1].body) as { messages: { content: unknown }[] });
@@ -209,8 +209,8 @@ describe("复制改写指令 (design v21)", () => {
     const pack = repo.createPack();
     const rabbit = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒拟人兔子" });
     const street = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "街口.png", status: "ready", file: "files/uploads/s.png" });
-    const j = repo.createSubject({ videoId: s.videoId, resId: rabbit.id, name: "兔子", description: "灰色毛绒拟人兔子" });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [street.id], prompt: "@1 站在 @2 旁" });
+    repo.createSubject({ videoId: s.videoId, resId: rabbit.id, name: "兔子", description: "灰色毛绒拟人兔子" });
+    repo.updateSegment(s.id, { refs: [street.id], prompt: "@1 站在 @2 旁" });
     const text = await rewriteInstruction(s.id);
     expect(f).not.toHaveBeenCalled();
     expect(text).toContain("你是 MiniMax H3 视频提示词编辑");

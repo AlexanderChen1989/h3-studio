@@ -244,10 +244,10 @@ export function takeTime(at: number, now = Date.now()): string {
 
 export const takeMeta = (t: Take): string => [MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims, `${t.durationSec}s`].filter(Boolean).join(" · ");
 
-/** 全局主体 ticked for a 引用 segment that still exist, in tick order (design v15). */
+/** Every 引用 segment uses all of its video's 全局主体, in list order (design v27); other modes use none. */
 export function segSubjects(seg: Segment, subjects: Subject[]): Subject[] {
   if (seg.mode !== "ref") return [];
-  return seg.subj.map((id) => subjects.find((j) => j.id === id && j.videoId === seg.videoId)).filter((j): j is Subject => !!j);
+  return subjects.filter((j) => j.videoId === seg.videoId).sort((a, b) => a.position - b.position);
 }
 
 /** 生成输入顺序: subjects (shown by their image, design v16) take Picture 1…k, then the segment's own references. */
@@ -259,9 +259,9 @@ export function picOrder(seg: Segment, subjects: Subject[]): { pic: string; labe
   return list.map((x, i) => ({ pic: `P${i + 1}`, label: `@${i + 1}`, ...x }));
 }
 
-export function subjectUsage(subjectId: string, segs: Segment[]): string {
-  const n = segs.filter((s) => s.mode === "ref" && s.subj.includes(subjectId)).length;
-  return n ? `用于 ${n} 个片段` : "尚未被片段使用";
+/** The `index`-th subject is @index+1 in every 引用 segment of the video (design v27). */
+export function subjectUsage(index: number, segs: Segment[]): string {
+  return `@${index + 1} · 全部 ${segs.filter((s) => s.mode === "ref").length} 个引用片段`;
 }
 
 /** A subject's description is this video's copy of its image's (design v16): has it been changed here? */
@@ -270,14 +270,14 @@ export function subjectDescState(subject: { description: string }, res: { descri
   return { custom, label: custom ? "本视频独立描述 · 与资源包不同" : "与资源包描述一致" };
 }
 
-/** 点击插入 (design v19): one @N sequence — the ticked subjects first, then the segment's own references. */
+/** 点击插入 (design v19): one @N sequence — the video's subjects first, then the segment's own references. */
 export function promptTokens(seg: Segment, subjects: Subject[]): { t: string; subject: boolean }[] {
   if (seg.mode !== "ref") return [];
   const k = segSubjects(seg, subjects).length;
   return [...Array.from({ length: k }, () => true), ...seg.refs.map(() => false)].map((subject, i) => ({ t: `@${i + 1}`, subject }));
 }
 
-/** 批量删除 confirm (design v20): how many segments use any of the chosen resources (directly or via a ticked subject). */
+/** 批量删除 confirm (design v20): how many segments use any of the chosen resources (directly or via a 引用 segment's subjects). */
 export function batchDeleteNote(ids: string[], segs: Segment[], subjects: Subject[]): string {
   const chosen = new Set(ids);
   const n = segs.filter((s) => segRefs(s).some((id) => chosen.has(id)) || segSubjects(s, subjects).some((j) => chosen.has(j.resId))).length;

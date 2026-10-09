@@ -34,19 +34,11 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
   const st = segStatus(seg);
   const hist = takeHistory(state.takes.filter((t) => t.segmentId === seg.id), seg);
-  // 全局主体 (design v15): ticked subjects lead the references and share the 6 slots.
-  const subjects = state.subjects.filter((j) => j.videoId === seg.videoId).sort((a, b) => a.position - b.position);
+  // 全局主体 (design v27): every 引用 segment uses all of them as @1…@N, before its own references, sharing the 6 slots.
   const on = segSubjects(seg, state.subjects);
   const refTotal = on.length + seg.refs.length;
   const insertPrompt = useRef<((text: string) => void) | null>(null);
-  const toggleSubj = (id: string) => {
-    const ids = on.map((j) => j.id);
-    if (ids.includes(id)) return void patchRun({ subj: ids.filter((x) => x !== id) });
-    const asRef = seg.refs.indexOf(subjects.find((j) => j.id === id)?.resId ?? "");
-    if (asRef >= 0) return toast(`该图片已在片段素材中（@${asRef + 1}），请先移除`);
-    if (refTotal >= 6) return toast("全局主体 + 片段素材最多 6 个");
-    void patchRun({ subj: [...ids, id] });
-  };
+  const openSubjects = () => open({ kind: "subj", videoId: seg.videoId });
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const tokens = promptTokens(seg, state.subjects);
@@ -141,20 +133,19 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <span style={{ color: "var(--color-accent-700)" }}><Icon name="user" size={14} /></span><span style={{ fontSize: 13, fontWeight: 700 }}>全局主体</span>
-                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>跨片段复用 · 与下方片段素材统一编号（主体在前），提示词里都用 @N 指代；增删时自动重排</span>
-                  <button className="btn btn-ghost" onClick={() => open({ kind: "subj", videoId: seg.videoId })} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理</button>
+                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>所有引用片段自动使用 · 按主体顺序固定为 @1…@N，片段素材接在其后；仅在「管理」中增删</span>
+                  <button className="btn btn-ghost" onClick={openSubjects} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理</button>
                 </div>
-                {subjects.length > 0 ? (
+                {on.length > 0 ? (
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {subjects.map((j) => {
-                      const k = on.findIndex((x) => x.id === j.id);
+                    {on.map((j, k) => {
                       const r = res(j.resId);
                       const desc = j.description.trim() || r?.description.trim() || "";
                       return (
-                        <button key={j.id} onClick={() => toggleSubj(j.id)} title={`${r?.name ?? "资源已删除"}\n${desc || "无描述：AI 改写前会先识图生成描述（存入资源并复制到本视频）"}`} className="hov-dim"
-                          style={{ position: "relative", width: 64, aspectRatio: "1", padding: 0, borderRadius: 7, cursor: "pointer", border: 0, overflow: "hidden", background: "var(--color-neutral-200)", outline: k >= 0 ? "2px solid var(--color-accent)" : "1px solid var(--color-divider)", outlineOffset: 1, opacity: k >= 0 ? 1 : 0.75 }}>
+                        <button key={j.id} onClick={openSubjects} title={`${r?.name ?? "资源已删除"}\n${desc || "无描述：AI 改写前会先识图生成描述（存入资源并复制到本视频）"}`} className="hov-dim"
+                          style={{ position: "relative", width: 64, aspectRatio: "1", padding: 0, borderRadius: 7, cursor: "pointer", border: 0, overflow: "hidden", background: "var(--color-neutral-200)", outline: "2px solid var(--color-accent)", outlineOffset: 1 }}>
                           {r && <Thumb res={r} size="pick" bare />}
-                          {k >= 0 && <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>@{k + 1}</span>}
+                          <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>@{k + 1}</span>
                           {!desc && <span style={{ position: "absolute", left: 3, right: 3, bottom: 3, fontSize: 9, padding: "1px 0", borderRadius: 3, background: "rgba(0,0,0,.55)", color: "#fff", textAlign: "center" }}>无描述 · 仅图</span>}
                         </button>
                       );

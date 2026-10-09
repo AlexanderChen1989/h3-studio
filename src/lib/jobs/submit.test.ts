@@ -1,3 +1,4 @@
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
@@ -120,16 +121,18 @@ describe("submitSegment — review fixes", () => {
 });
 
 describe("submitSegment — 全局主体 (design v15)", () => {
-  it("puts ticked subjects first as Picture 1…k and shifts the segment's @n after them", async () => {
+  it("puts all of the video's subjects first as Picture 1…k in list order, then the segment's references (design v27)", async () => {
     const p = repo.createPack();
     const a = image(p.id, "阿离.png"), b = image(p.id, "黑伞.png"), street = image(p.id, "街口.png");
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const j1 = repo.createSubject({ videoId: v.id, resId: a.id, name: "阿离" });
-    const j2 = repo.createSubject({ videoId: v.id, resId: b.id, name: "黑伞" });
+    repo.createSubject({ videoId: v.id, resId: a.id, name: "阿离" });
+    repo.createSubject({ videoId: v.id, resId: b.id, name: "黑伞" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(s.id, { subj: [j2.id, j1.id, "sj_gone"], refs: [street.id], prompt: "@2 撑着 @1 站在 @3 的车流旁" });
+    repo.updateSegment(s.id, { refs: [street.id], prompt: "@2 撑着 @1 站在 @3 的车流旁" });
     const job = await submitSegment(s.id);
     expect(job.remoteInputs).toEqual([`h3v_${job.id}_subj0.png`, `h3v_${job.id}_subj1.png`, `h3v_${job.id}_ref0.png`]);
+    const sent = fake.calls.filter((c) => c.method === "upload").map((c) => path.basename(String(c.args[0])));
+    expect(sent).toEqual(["阿离.png", "黑伞.png", "街口.png"]);
     const wf = fake.queued[0].workflow;
     expect(wf.ri0.inputs.image).toBe(`h3v_${job.id}_subj0.png`);
     expect(wf.ri2.inputs.image).toBe(`h3v_${job.id}_ref0.png`);
@@ -138,9 +141,9 @@ describe("submitSegment — 全局主体 (design v15)", () => {
   it("a 引用 segment can run on subjects alone", async () => {
     const p = repo.createPack();
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const j = repo.createSubject({ videoId: v.id, resId: image(p.id, "阿离.png").id, name: "阿离" });
+    repo.createSubject({ videoId: v.id, resId: image(p.id, "阿离.png").id, name: "阿离" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(s.id, { subj: [j.id], prompt: "阿离回头" });
+    repo.updateSegment(s.id, { prompt: "阿离回头" });
     const job = await submitSegment(s.id);
     expect(job.remoteInputs).toEqual([`h3v_${job.id}_subj0.png`]);
   });

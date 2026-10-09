@@ -217,25 +217,24 @@ describe("API — 全局主体 (design v15)", () => {
     await call(subjectId.DELETE, { method: "DELETE", params: { id } });
     expect(repo.listSubjects()).toEqual([]);
   });
-  it("ticks subjects on a segment: only this video's, and subjects + segment refs stay within 6", async () => {
+  it("a 引用 segment's references share the 6 slots with all of the video's subjects (design v27)", async () => {
     const p = repo.createPack();
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const other = repo.createVideo({ name: "o", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    const j1 = repo.createSubject({ videoId: v.id, resId: img(p.id, "a.png").id, name: "A" });
-    const j2 = repo.createSubject({ videoId: v.id, resId: img(p.id, "b.png").id, name: "B" });
-    const foreign = repo.createSubject({ videoId: other.id, resId: img(p.id, "c.png").id, name: "C" });
-    const ok = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [j2.id, j1.id] } });
-    expect(ok.body.segment.subj).toEqual([j2.id, j1.id]);
-    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [foreign.id] } })).body.error).toBe("主体不属于这个视频");
+    const j1 = (await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "a.png").id } })).body.subject;
+    await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "b.png").id } });
     const refs = ["d", "e", "f", "g"].map((n) => img(p.id, `${n}.png`).id);
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs } })).status).toBe(200);
     const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [...refs, img(p.id, "h.png").id] } });
     expect(bad.body.error).toBe("全局主体 + 片段素材最多 6 个");
-    // the same image cannot be both a ticked subject and a segment reference, either way round
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [j1.resId] } })).body.error).toBe("同一图片不能既是全局主体又是片段素材");
-    await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [j2.id], refs: [j1.resId] } });
-    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { subj: [j2.id, j1.id] } })).body.error).toBe("同一图片不能既是全局主体又是片段素材");
+    // a third subject would give this segment 7 inputs; a segment in another mode does not count
+    repo.updateSegment(repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 }).id, { refs: [...refs, img(p.id, "i.png").id] });
+    const third = await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "c.png").id } });
+    expect(third.body.error).toBe("有引用片段将超过 6 个素材，请先减少其片段素材");
+    // …unless the new subject is one of its references: that reference becomes the subject
+    expect((await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: refs[0] } })).status).toBe(200);
+    expect(repo.getSegment(s.id)!.refs).toEqual(refs.slice(1));
   });
 });
 
@@ -253,19 +252,21 @@ describe("API — 图片描述 (design v16)", () => {
 });
 
 describe("API — 增删时自动重排 (design v19)", () => {
-  it("renumbers the prompt's @N when subjects are ticked / unticked or references added / removed", async () => {
+  it("renumbers the prompt's @N when subjects are added / removed or references added / removed", async () => {
     const p = repo.createPack();
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const img = (n: string) => repo.createResource({ packId: p.id, type: "image", source: "upload", name: n, status: "ready", file: `files/uploads/${n}` });
-    const a = repo.createSubject({ videoId: v.id, resId: img("a.png").id, name: "a" });
-    const b = repo.createSubject({ videoId: v.id, resId: img("b.png").id, name: "b" });
+    repo.createSubject({ videoId: v.id, resId: img("a.png").id, name: "a" });
     const street = img("street.png"), car = img("car.png");
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(s.id, { subj: [a.id], refs: [street.id], prompt: "@1 站在 @2 旁" });
+    repo.updateSegment(s.id, { refs: [street.id], prompt: "@1 站在 @2 旁" });
+    const prompt = () => repo.getSegment(s.id)!.prompt;
     const patch = async (body: object) => (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body })).body.segment.prompt;
-    expect(await patch({ subj: [a.id, b.id] })).toBe("@1 站在 @3 旁");
+    const b = (await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img("b.png").id } })).body.subject;
+    expect(prompt()).toBe("@1 站在 @3 旁");
     expect(await patch({ refs: [car.id, street.id] })).toBe("@1 站在 @4 旁");
-    expect(await patch({ subj: [b.id] })).toBe("站在 @3 旁");
+    await call(subjectId.DELETE, { method: "DELETE", params: { id: b.id } });
+    expect(prompt()).toBe("@1 站在 @3 旁");
     expect(await patch({ refs: [car.id], prompt: "我自己写的 @2" })).toBe("我自己写的 @2"); // an explicit prompt wins
   });
 });
@@ -281,13 +282,13 @@ describe("API — 批量删除资源 (design v20)", () => {
       return repo.createResource({ packId: p.id, type: "image", source: "upload", name: n, status: "ready", file });
     };
     const a = mk("a.png"), b = mk("b.png"), keep = mk("keep.png");
-    const j = repo.createSubject({ videoId: v.id, resId: a.id, name: "a" });
+    repo.createSubject({ videoId: v.id, resId: a.id, name: "a" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(s.id, { subj: [j.id], refs: [b.id, keep.id] });
+    repo.updateSegment(s.id, { refs: [b.id, keep.id] });
     const r = await call(resourcesDelete.POST, { body: { ids: [a.id, b.id, "rs_gone"] } });
     expect(r.body).toEqual({ deleted: 2 });
     expect(repo.listPackResources(p.id).map((x) => x.id)).toEqual([keep.id]);
-    expect(repo.getSegment(s.id)).toMatchObject({ refs: [keep.id], subj: [] });
+    expect(repo.getSegment(s.id)!.refs).toEqual([keep.id]);
     expect(repo.listSubjects()).toEqual([]);
     expect(fs.existsSync(dataPath("files/uploads/a.png"))).toBe(false);
     expect((await call(resourcesDelete.POST, { body: { ids: [] } })).status).toBe(400);

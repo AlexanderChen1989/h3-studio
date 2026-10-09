@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { dimsLabel, parseDims, videoDims, type Ratio, type Res } from "../dims";
-import { toUnifiedRefs } from "../prompt-tags";
+import { refKeys, renumberRefs, toUnifiedRefs } from "../prompt-tags";
 import { scaleDims, vRefine } from "../video-settings";
 import type { Db } from "./index";
 import { segments, segmentTakes, settings, subjects, videos } from "./schema";
@@ -20,6 +20,26 @@ export function unifyRefPrompts(db: Db): number {
     changed++;
   }
   return changed;
+}
+
+/**
+ * Design v27 drops the per-segment ticks: every 引用 segment uses all of its video's subjects in list order. Renumber the
+ * 引用 prompts written against the ticked ones, move a subject's image out of the references (its @N following it to
+ * the subject), and clear the ticks, which nothing reads any more.
+ */
+export function allSubjectsInRefSegments(db: Db): void {
+  for (const s of db.select().from(segments).all()) {
+    let patch: { subj: string[]; refs?: string[]; prompt?: string } = { subj: [] };
+    if (s.mode === "ref") {
+      const own = db.select().from(subjects).where(eq(subjects.videoId, s.videoId)).orderBy(asc(subjects.position)).all();
+      const byRes = new Map(own.map((j) => [j.resId, j.id]));
+      const ticked = s.subj.filter((id) => own.some((j) => j.id === id));
+      const was = [...ticked.map((x) => `s:${x}`), ...s.refs.map((r) => (byRes.has(r) ? `s:${byRes.get(r)}` : `r:${r}`))];
+      const refs = s.refs.filter((r) => !byRes.has(r));
+      patch = { ...patch, refs, prompt: renumberRefs(s.prompt, was, refKeys(own.map((j) => j.id), refs)) };
+    }
+    if (s.subj.length || patch.prompt !== undefined) db.update(segments).set(patch).where(eq(segments.id, s.id)).run();
+  }
 }
 
 /** Fast moved to ErosMax beta6 (h3director.json): switch a Fast choice saved before that, in both run modes. */
@@ -60,6 +80,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
   { key: "migration:seedvr2-post", run: seedvr2ToPost },
+  { key: "migration:all-subjects", run: allSubjectsInRefSegments },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

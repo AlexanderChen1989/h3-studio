@@ -8,7 +8,7 @@ export function refTags(kinds: RefKind[]): string[] {
 }
 
 /**
- * 引用 mode (design v19): one @N sequence — the `lead` ticked 全局主体 first (@1…@k), then the segment's own references.
+ * 引用 mode (design v19): one @N sequence — the video's `lead` 全局主体 first (@1…@k), then the segment's own references.
  * Subjects become their picture for generation, or `<Subject n>` for AI 改写; references keep their media tags.
  */
 export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects: "picture" | "subject" = "picture"): string {
@@ -36,6 +36,9 @@ export function renumberRefs(prompt: string, oldKeys: string[], newKeys: string[
     .replace(/ {2,}/g, " ")
     .replace(/^ +/, "");
 }
+
+/** renumberRefs keys for a 引用 prompt: the video's subjects, then the segment's own references (design v27). */
+export const refKeys = (subjectIds: string[], refs: string[]): string[] => [...subjectIds.map((x) => `s:${x}`), ...refs.map((x) => `r:${x}`)];
 
 /** Prompts written before design v19: `#n` was the n-th ticked subject and `@n` the n-th segment reference. */
 export function toUnifiedRefs(prompt: string, subjects: number, refs: number): string {
