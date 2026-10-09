@@ -3,7 +3,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
@@ -163,7 +163,7 @@ import type { Take } from "@/lib/types";
 describe("历史片段 helpers (design v11)", () => {
   const tk = (id: string, createdAt: number, p: Partial<Take> = {}): Take => ({
     id, segmentId: "s", jobId: null, file: `files/segments/${id}.mp4`, thumb: null, prompt: "雨夜", mode: "text", model: "turbo",
-    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, ...p,
+    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, ...p,
   });
   it("numbers takes v1…vn oldest first, lists them newest first, and marks the latest and the one used for export", () => {
     const h = takeHistory([tk("c", 3), tk("a", 1), tk("b", 2)], seg({ takeId: "a" }));
@@ -171,6 +171,10 @@ describe("历史片段 helpers (design v11)", () => {
     expect(h.rows.map((r) => [r.take.id, r.label, r.latest, r.picked])).toEqual([["c", "v3", true, false], ["b", "v2", false, false], ["a", "v1", false, true]]);
     expect(takeHistory([tk("a", 1), tk("b", 2)], seg({ takeId: null })).pickLabel).toBe("v2");
     expect(takeHistory([], seg({}))).toMatchObject({ count: 0, pickLabel: "", rows: [] });
+  });
+  it("tags a 后处理 take with the version it was made from (design v24)", () => {
+    const h = takeHistory([tk("a", 1), tk("b", 2, { post: "SeedVR2 ×2", sourceTakeId: "a" }), tk("c", 3, { post: "SeedVR2 ×2" })], seg({}));
+    expect(h.rows.map((r) => [r.label, r.post])).toEqual([["v3", "SeedVR2 ×2"], ["v2", "SeedVR2 ×2 · 源 v1"], ["v1", null]]);
   });
   it("times a take like the design: 今天 / 昨天 HH:MM, else the date", () => {
     const now = new Date(2026, 9, 6, 12, 0).getTime();
@@ -230,5 +234,13 @@ describe("批量删除 note (design v20)", () => {
     const segs = [seg({ id: "s1", mode: "ref", refs: ["rb"] }), seg({ id: "s2", mode: "ref", subj: ["j1"] }), seg({ id: "s3", mode: "frames", firstRes: "rb" }), seg({ id: "s4", mode: "ref", refs: ["rz"] })];
     expect(batchDeleteNote(["ra", "rb"], segs, [sj])).toBe("其中有资源被 3 个片段引用，删除后这些片段会移除对应引用。");
     expect(batchDeleteNote(["rq"], segs, [sj])).toBe("这些资源未被任何片段引用。");
+  });
+});
+
+describe("后处理 takes (design v24)", () => {
+  it("are judged by the size they were generated at, not the upscaled one", () => {
+    expect(staleReason(seg({ status: "done", genDims: "2560×1440", genBaseDims: "1280×720", genPost: "SeedVR2 ×2" }), video, 0)).toBeNull();
+    expect(staleReason(seg({ status: "done", genDims: "2560×1440", genBaseDims: "1344×768", genPost: "SeedVR2 ×2" }), video, 0)).toBe("dims");
+    expect(staleReason(seg({ status: "done", genDims: "2560×1440", genBaseDims: "1280×720", genSig: "m0|r1.5/4/0.3" }), video, 0)).toBe("sig");
   });
 });

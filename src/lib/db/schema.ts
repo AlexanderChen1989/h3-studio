@@ -92,6 +92,9 @@ export const segments = sqliteTable("segments", {
   takeId: text("take_id"),
   /** 全局主体 (design v15): ticked subjects in order; in 引用 mode their images come first as Picture 1…k. */
   subj: text("subj", { mode: "json" }).$type<string[]>().notNull().default([]),
+  /** 后处理 (design v24): copies of the picked take's post tag and pre-upscale size. */
+  genPost: text("gen_post"),
+  genBaseDims: text("gen_base_dims"),
 });
 /** 全局主体: a character / prop image reused across a video's segments, with identity notes for AI 改写. */
 export const subjects = sqliteTable("subjects", {
@@ -121,10 +124,14 @@ export const segmentTakes = sqliteTable("segment_takes", {
   genSig: text("gen_sig"),
   seed: integer("seed"),
   createdAt: integer("created_at").notNull(),
+  /** 后处理 (design v24): e.g. "SeedVR2 ×2"; the take it was made from; that take's generated size (compared with the video). */
+  post: text("post"),
+  sourceTakeId: text("source_take_id"),
+  baseDims: text("base_dims"),
 });
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),
-  kind: text("kind", { enum: ["segment", "image", "tts"] }).notNull(),
+  kind: text("kind", { enum: ["segment", "image", "tts", "post"] }).notNull(),
   targetId: text("target_id").notNull(),
   promptId: text("prompt_id").notNull(),
   status: text("status", { enum: ["queued", "running", "success", "error", "cancelled"] }).notNull(),

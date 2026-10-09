@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSegmentGraph, type FastModel, type SeedVR2Args, type SegmentGraphArgs } from "./h3";
+import { buildSegmentGraph, type FastModel, type SegmentGraphArgs } from "./h3";
 import { H3 } from "./models";
 
 const base: SegmentGraphArgs = { mode: "text", model: "turbo", prompt: "雨夜城市航拍", width: 1344, height: 768, durationSec: 5, seed: 7, outputPrefix: "h3v/jb_1" };
@@ -230,54 +230,6 @@ describe("buildSegmentGraph — Refine · 精修放大", () => {
   });
   it("rejects a refine canvas H3 cannot patch", () => {
     expect(() => buildSegmentGraph({ ...at720, refine: { ...refine, height: 1080 } })).toThrow("32");
-  });
-});
-
-describe("buildSegmentGraph — Refine · SeedVR2 (design v23, utility_seedvr2_3b_int8_upscale_video)", () => {
-  const sv: SeedVR2Args = {
-    scale: 2, seed: 959948902156062, sampler: "euler", scheduler: "simple", denoise: 1, color: "lab", split: true, overlap: 0,
-    unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
-  };
-  const at720 = { ...base, width: 1280, height: 736, outputSize: { width: 2560, height: 1440 }, seedvr2: sv };
-  const tiles = { tile_size: 512, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
-  it("upscales the decoded frames the way the workflow's subgraph does, then crops to the delivered size", () => {
-    const { workflow: wf, samplerNode } = buildSegmentGraph(at720);
-    expect(samplerNode).toBe("sample,svSample");
-    expect(wf.refineSample).toBeUndefined();
-    expect(wf.decode.inputs.samples).toEqual(["sample", 0]);
-    expect(wf.svResize).toEqual({ class_type: "ResizeImageMaskNode", inputs: { input: ["decode", 0], resize_type: "scale by multiplier", "resize_type.multiplier": 2, scale_method: "lanczos" } });
-    expect(wf.svPre).toEqual({ class_type: "SeedVR2Preprocess", inputs: { resized_images: ["svResize", 0] } });
-    expect(wf.svUnet).toEqual({ class_type: "UNETLoader", inputs: { unet_name: sv.unet, weight_dtype: "default" } });
-    expect(wf.svVae).toEqual({ class_type: "VAELoader", inputs: { vae_name: sv.vae } });
-    expect(wf.svEncode).toEqual({ class_type: "VAEEncodeTiled", inputs: { pixels: ["svPre", 0], vae: ["svVae", 0], ...tiles } });
-    expect(wf.svChunk).toEqual({ class_type: "SeedVR2TemporalChunk", inputs: { latent: ["svEncode", 0], temporal_overlap: 0, chunking_mode: "auto" } });
-    expect(wf.svCond).toEqual({ class_type: "SeedVR2Conditioning", inputs: { model: ["svUnet", 0], vae_conditioning: ["svChunk", 0] } });
-    expect(wf.svSample).toEqual({
-      class_type: "KSampler",
-      inputs: { model: ["svUnet", 0], positive: ["svCond", 0], negative: ["svCond", 1], latent_image: ["svChunk", 0], seed: sv.seed, steps: 1, cfg: 1, sampler_name: "euler", scheduler: "simple", denoise: 1 },
-    });
-    expect(wf.svMerge).toEqual({ class_type: "SeedVR2TemporalMerge", inputs: { latents: ["svSample", 0], temporal_overlap: ["svChunk", 1] } });
-    expect(wf.svDecode).toEqual({ class_type: "VAEDecodeTiled", inputs: { samples: ["svMerge", 0], vae: ["svVae", 0], ...tiles } });
-    expect(wf.svPost).toEqual({ class_type: "SeedVR2PostProcessing", inputs: { images: ["svDecode", 0], original_resized_images: ["svResize", 0], color_correction_method: "lab" } });
-    expect(wf.outFit.inputs).toMatchObject({ image: ["svPost", 0], width: 2560, height: 1440, crop: "center" });
-    expect(wf.video.inputs.images).toEqual(["outFit", 0]);
-  });
-  it("without split_latent samples the whole latent in one go", () => {
-    const { workflow: wf } = buildSegmentGraph({ ...at720, seedvr2: { ...sv, split: false, overlap: 4 } });
-    expect(wf.svChunk).toBeUndefined();
-    expect(wf.svMerge).toBeUndefined();
-    expect(wf.svCond.inputs.vae_conditioning).toEqual(["svEncode", 0]);
-    expect(wf.svSample.inputs.latent_image).toEqual(["svEncode", 0]);
-    expect(wf.svDecode.inputs.samples).toEqual(["svSample", 0]);
-  });
-  it("runs after the Motion trim and the face pass, so it upscales exactly the delivered frames", () => {
-    const { workflow: wf, samplerNode } = buildSegmentGraph({ ...at720, faceFix: true, motion: { video: "prev.mp4", ctx: 22, actx: 22 } });
-    expect(samplerNode).toBe("sample,faceFix,svSample");
-    expect(wf.faceFix.inputs.images).toEqual(["trim", 0]);
-    expect(wf.svResize.inputs.input).toEqual(["faceFix", 0]);
-  });
-  it("is one Refine method or the other, never both", () => {
-    expect(() => buildSegmentGraph({ ...at720, refine: { width: 1920, height: 1088, steps: 4, denoise: 0.3 } })).toThrow("Refine");
   });
 });
 

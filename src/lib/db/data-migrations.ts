@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
+import { dimsLabel, parseDims, videoDims, type Ratio, type Res } from "../dims";
 import { toUnifiedRefs } from "../prompt-tags";
+import { scaleDims, vRefine } from "../video-settings";
 import type { Db } from "./index";
-import { segments, settings, subjects } from "./schema";
+import { segments, segmentTakes, settings, subjects, videos } from "./schema";
 
 /**
  * Design v19 numbers 全局主体 and segment references as one @N sequence. Prompts written before it used `#n` for the
@@ -29,9 +31,35 @@ export function switchFastToErosMax6(db: Db): void {
   db.update(settings).set({ value: { ...app, workflows } }).where(eq(settings.key, "app")).run();
 }
 
+/**
+ * Design v24 moved SeedVR2 from Refine to 后处理: a v23 SeedVR2 Refine is switched off (not silently turned into the latent
+ * one), and the takes it made become 后处理 takes of the size they were generated at, so they stay exportable.
+ */
+export function seedvr2ToPost(db: Db): void {
+  for (const v of db.select().from(videos).all()) {
+    const r = v.refine as ({ method?: string } & Record<string, unknown>) | null;
+    if (r?.method === "seedvr2") db.update(videos).set({ refine: { ...vRefine({ refine: r as never }), on: false } }).where(eq(videos.id, v.id)).run();
+  }
+  for (const t of db.select().from(segmentTakes).all()) {
+    const m = /^(.*)\|sv([\d.]+)\//.exec(t.genSig ?? "");
+    if (!m) continue;
+    const k = Number(m[2]);
+    let baseDims: string | null = null;
+    try {
+      if (t.genRatio && t.genRes) baseDims = dimsLabel(videoDims(t.genRatio as Ratio, t.genRes as Res));
+    } catch { /* unknown size scheme: fall back below */ }
+    const d = parseDims(t.genDims);
+    baseDims ??= d ? dimsLabel(scaleDims(d, 1 / k)) : null;
+    const patch = { genSig: `${m[1]}|r0`, post: `SeedVR2 ×${k}`, baseDims };
+    db.update(segmentTakes).set(patch).where(eq(segmentTakes.id, t.id)).run();
+    db.update(segments).set({ genSig: patch.genSig, genPost: patch.post, genBaseDims: baseDims }).where(eq(segments.takeId, t.id)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
+  { key: "migration:seedvr2-post", run: seedvr2ToPost },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

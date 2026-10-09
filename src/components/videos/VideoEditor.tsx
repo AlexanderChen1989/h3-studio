@@ -86,6 +86,9 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
         </button>
         <Seg<LayoutKey> small title="编辑器布局" value={layout} onChange={(k) => { setLayout(k); writePref("layout", k); }} style={{ flex: "none" }}
           options={LAYOUT_KEYS.map((k) => ({ value: k, label: layoutMeta(k).label, title: layoutMeta(k).title }))} />
+        <button className="btn btn-secondary" onClick={() => open({ kind: "post", videoId: id })} title="后处理：对已完成片段做 SeedVR2 超分放大，结果作为片段新版本" style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
+          <Icon name="sparkle" size={13} /><span>后处理</span>
+        </button>
         <PrimaryButton onClick={() => open({ kind: "export", videoId: id })} style={{ flex: "none", whiteSpace: "nowrap" }}><Icon name="download" />导出拼接</PrimaryButton>
         <button className="btn btn-ghost btn-icon" onClick={removeVideo} title="删除视频" style={{ flex: "none", color: "var(--color-neutral-700)" }}><Icon name="trash" /></button>
       </div>

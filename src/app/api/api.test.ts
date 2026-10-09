@@ -6,7 +6,7 @@ import { resetTrackerForTests } from "@/lib/comfy/tracker";
 import * as repo from "@/lib/repo";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
-import { makeAudio, makeImage } from "@/test/media-fixtures";
+import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { dataPath } from "@/lib/files";
 import { call, uploadFixture } from "@/test/routes";
 import * as packId from "./packs/[id]/route";
@@ -27,6 +27,8 @@ import * as faceswap from "./tools/faceswap/route";
 import * as jobPreview from "./jobs/[id]/preview/route";
 import { handleMessage } from "@/lib/comfy/tracker";
 import * as videoId from "./videos/[id]/route";
+import * as videoPost from "./videos/[id]/post/route";
+import { DEF_SV } from "@/lib/video-settings";
 import * as videoSegs from "./videos/[id]/segments/route";
 import * as videos from "./videos/route";
 import * as voices from "./voices/route";
@@ -139,9 +141,9 @@ describe("API — video Motion / Refine", () => {
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, scale: 3, steps: 4, denoise: 0.3 } } })).status).toBe(400);
     expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: {} })).status).toBe(200);
     const sv = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, method: "seedvr2", scale: 1.5, steps: 4, denoise: 0.3, sv: { scale: 3, seed: 1, randSeed: false, sampler: "heun", scheduler: "karras", denoise: 0.8, color: "wavelet", split: false, overlap: 2, unet: "seedvr2/seedvr2_7b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors" } } } });
+    // Design v24: SeedVR2 left Refine for 后处理; a v23 client's method / sv are dropped.
     expect(sv.status).toBe(200);
-    expect(sv.body.video.refine).toMatchObject({ on: true, method: "seedvr2", sv: { scale: 3, sampler: "heun", split: false, unet: "seedvr2/seedvr2_7b_int8_convrot.safetensors" } });
-    expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { refine: { on: true, method: "seedvr2", scale: 1.5, steps: 4, denoise: 0.3, sv: { ...sv.body.video.refine.sv, unet: "seedvr2/seedvr2_7b_fp8_e4m3fn.safetensors" } } } })).status).toBe(400);
+    expect(sv.body.video.refine).toEqual({ on: true, scale: 1.5, steps: 4, denoise: 0.3 });
   });
 });
 
@@ -318,3 +320,20 @@ describe("API — AI 改写 dialog (design v21)", () => {
     expect(late.body.segment.rewrite.use).toBe("rw");
   });
 });
+
+describe("API — 后处理 (design v24)", () => {
+  it("queues SeedVR2 for the chosen finished segments and validates the parameters", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    const rel = `files/segments/${s.id}.mp4`;
+    makeVideo(dataPath(rel), { size: "1280x720" });
+    const t = repo.createTake({ segmentId: s.id, jobId: null, file: rel, thumb: null, prompt: "雨夜", mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    repo.updateSegment(s.id, { status: "done" });
+    repo.pickTake(s.id, t.id);
+    expect((await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], sv: { ...DEF_SV, scale: 5 } } })).status).toBe(400);
+    const ok = await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], sv: DEF_SV } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.jobs[0]).toMatchObject({ kind: "post", targetId: s.id, meta: { post: "SeedVR2 ×2", genDims: "2560×1440" } });
+  });
+});
+

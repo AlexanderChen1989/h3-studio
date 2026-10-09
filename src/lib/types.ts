@@ -36,6 +36,8 @@ export type Segment = {
   takeId: string | null;
   /** 全局主体 ticked for this segment, in order (used in 引用 mode). */
   subj: string[];
+  /** 后处理 (design v24): copies of the picked take's post tag and generated size. */
+  genPost: string | null; genBaseDims: string | null;
 };
 /** 全局主体 (design v15): a video-wide character / prop reference. */
 export type Subject = { id: string; videoId: string; resId: string; position: number; name: string; description: string; createdAt: number };
@@ -44,13 +46,17 @@ export type Take = {
   id: string; segmentId: string; jobId: string | null; file: string; thumb: string | null; prompt: string;
   mode: SegmentMode; model: VideoModel; durationSec: number;
   genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; seed: number | null; createdAt: number;
+  /** 后处理 (design v24): e.g. "SeedVR2 ×2", the take it was made from, and the size it was generated at (vs the video). */
+  post: string | null; sourceTakeId: string | null; baseDims: string | null;
 };
-export type JobKind = "segment" | "image" | "tts";
+export type JobKind = "segment" | "image" | "tts" | "post";
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
 export type JobMeta = {
   genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number;
   /** Segment jobs: what the take is generated with (the prompt is the AI 改写 text when that is used). */
   prompt?: string; seed?: number; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
+  /** 后处理 jobs: the take being upscaled and the tag its result carries. */
+  sourceTakeId?: string; post?: string;
 };
 export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;

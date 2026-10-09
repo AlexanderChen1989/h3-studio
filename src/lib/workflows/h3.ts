@@ -27,8 +27,6 @@ export type SegmentGraphArgs = {
   motion?: MotionArgs;
   /** Refine · 精修放大: learned latent upscale to width×height (see refineCanvas) + a low-denoise second pass. */
   refine?: RefineArgs;
-  /** Refine · SeedVR2 (design v23): upscale the delivered frames by `scale` instead; exclusive with `refine`. */
-  seedvr2?: SeedVR2Args;
   /** Live preview: animated TAEH3 frames each step (KJNodes ModelPreviewOverrideKJ → `kj_preview_override` events). */
   preview?: boolean;
   /** 人脸修复: Director-style face refine on the delivered frames (h3v_face_refine custom node on video-pc). */
@@ -36,10 +34,6 @@ export type SegmentGraphArgs = {
 };
 export type MotionArgs = { video: string; ctx: number; actx: number };
 export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
-export type SeedVR2Args = {
-  scale: number; seed: number; sampler: string; scheduler: string; denoise: number; color: string;
-  split: boolean; overlap: number; unet: string; vae: string;
-};
 
 function validate(a: SegmentGraphArgs): void {
   if (!Number.isInteger(a.durationSec) || a.durationSec < 5 || a.durationSec > 15) throw new Error("时长须为 5–15 秒的整数");
@@ -48,7 +42,6 @@ function validate(a: SegmentGraphArgs): void {
   if (a.mode === "frames" && !a.first) throw new Error("首尾帧模式需要首帧图片");
   if (a.mode === "ref") checkRefs(a.refs ?? { images: [], videos: [], audios: [] });
   if (a.refine && (a.refine.width % 32 || a.refine.height % 32)) throw new Error("Refine 尺寸须为 32 的倍数");
-  if (a.refine && a.seedvr2) throw new Error("Refine 只能选 Latent 或 SeedVR2 其中一种");
 }
 
 function fitFrame(wf: Workflow, id: string, image: string, width: number, height: number, fit = `${id}_fit`): Link {
@@ -219,40 +212,6 @@ function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link
   return ["faceFix", 0];
 }
 
-/** Tiling of the workflow's SeedVR2 VAE encode / decode. */
-const SV_TILES = { tile_size: 512, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
-
-/**
- * Refine · SeedVR2: the subgraph of video-pc's utility_seedvr2_3b_int8_upscale_video, flattened (its video slice and
- * Split Latent switches become plain wiring). Resize by the multiplier → SeedVR2 preprocess → tiled encode →
- * (temporal chunks) → one-step KSampler on SeedVR2 conditioning → (merge) → tiled decode → colour match to the resize.
- */
-function addSeedVR2(wf: Workflow, sv: SeedVR2Args, images: Link): Link {
-  wf.svResize = { class_type: "ResizeImageMaskNode", inputs: { input: images, resize_type: "scale by multiplier", "resize_type.multiplier": sv.scale, scale_method: "lanczos" } };
-  wf.svPre = { class_type: "SeedVR2Preprocess", inputs: { resized_images: ["svResize", 0] } };
-  wf.svUnet = { class_type: "UNETLoader", inputs: { unet_name: sv.unet, weight_dtype: "default" } };
-  wf.svVae = { class_type: "VAELoader", inputs: { vae_name: sv.vae } };
-  wf.svEncode = { class_type: "VAEEncodeTiled", inputs: { pixels: ["svPre", 0], vae: ["svVae", 0], ...SV_TILES } };
-  let latent: Link = ["svEncode", 0];
-  if (sv.split) {
-    wf.svChunk = { class_type: "SeedVR2TemporalChunk", inputs: { latent, temporal_overlap: sv.overlap, chunking_mode: "auto" } };
-    latent = ["svChunk", 0];
-  }
-  wf.svCond = { class_type: "SeedVR2Conditioning", inputs: { model: ["svUnet", 0], vae_conditioning: latent } };
-  wf.svSample = {
-    class_type: "KSampler",
-    inputs: { model: ["svUnet", 0], positive: ["svCond", 0], negative: ["svCond", 1], latent_image: latent, seed: sv.seed, steps: 1, cfg: 1, sampler_name: sv.sampler, scheduler: sv.scheduler, denoise: sv.denoise },
-  };
-  let sampled: Link = ["svSample", 0];
-  if (sv.split) {
-    wf.svMerge = { class_type: "SeedVR2TemporalMerge", inputs: { latents: sampled, temporal_overlap: ["svChunk", 1] } };
-    sampled = ["svMerge", 0];
-  }
-  wf.svDecode = { class_type: "VAEDecodeTiled", inputs: { samples: sampled, vae: ["svVae", 0], ...SV_TILES } };
-  wf.svPost = { class_type: "SeedVR2PostProcessing", inputs: { images: ["svDecode", 0], original_resized_images: ["svResize", 0], color_correction_method: sv.color } };
-  return ["svPost", 0];
-}
-
 export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   validate(a);
   const fm = a.fastModel;
@@ -279,15 +238,13 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
     wf.video.inputs.audio = ["trim", 1];
   }
   if (a.faceFix) images = addFaceFix(wf, a, images, baseModel);
-  // SeedVR2 goes last, on exactly the frames that are delivered; its canvas is the H3 canvas × multiplier.
-  if (a.seedvr2) images = addSeedVR2(wf, a.seedvr2, images);
   const canvas = a.refine ?? a;
   const out = a.outputSize;
-  if (out && (a.seedvr2 || out.width !== canvas.width || out.height !== canvas.height)) {
+  if (out && (out.width !== canvas.width || out.height !== canvas.height)) {
     wf.outFit = { class_type: "ImageScale", inputs: { image: images, width: out.width, height: out.height, upscale_method: "bilinear", crop: "center" } };
     images = ["outFit", 0];
   }
   wf.video.inputs.images = images;
-  const samplers = ["sample", ...(a.refine ? ["refineSample"] : []), ...(a.faceFix ? ["faceFix"] : []), ...(a.seedvr2 ? ["svSample"] : [])];
+  const samplers = ["sample", ...(a.refine ? ["refineSample"] : []), ...(a.faceFix ? ["faceFix"] : [])];
   return { workflow: wf, samplerNode: samplers.join(",") };
 }

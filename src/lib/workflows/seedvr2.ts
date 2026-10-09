@@ -1,0 +1,59 @@
+import type { Graph, Link, Workflow } from "./types";
+
+export type SeedVR2Args = {
+  scale: number; seed: number; sampler: string; scheduler: string; denoise: number; color: string;
+  split: boolean; overlap: number; unet: string; vae: string;
+};
+
+/** Tiling of the workflow's SeedVR2 VAE encode / decode. */
+const SV_TILES = { tile_size: 512, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
+
+/**
+ * The subgraph of video-pc's utility_seedvr2_3b_int8_upscale_video, flattened (its video slice and Split Latent
+ * switches become plain wiring). Resize by the multiplier → SeedVR2 preprocess → tiled encode →
+ * (temporal chunks) → one-step KSampler on SeedVR2 conditioning → (merge) → tiled decode → colour match to the resize.
+ */
+function addSeedVR2(wf: Workflow, sv: SeedVR2Args, images: Link): Link {
+  wf.svResize = { class_type: "ResizeImageMaskNode", inputs: { input: images, resize_type: "scale by multiplier", "resize_type.multiplier": sv.scale, scale_method: "lanczos" } };
+  wf.svPre = { class_type: "SeedVR2Preprocess", inputs: { resized_images: ["svResize", 0] } };
+  wf.svUnet = { class_type: "UNETLoader", inputs: { unet_name: sv.unet, weight_dtype: "default" } };
+  wf.svVae = { class_type: "VAELoader", inputs: { vae_name: sv.vae } };
+  wf.svEncode = { class_type: "VAEEncodeTiled", inputs: { pixels: ["svPre", 0], vae: ["svVae", 0], ...SV_TILES } };
+  let latent: Link = ["svEncode", 0];
+  if (sv.split) {
+    wf.svChunk = { class_type: "SeedVR2TemporalChunk", inputs: { latent, temporal_overlap: sv.overlap, chunking_mode: "auto" } };
+    latent = ["svChunk", 0];
+  }
+  wf.svCond = { class_type: "SeedVR2Conditioning", inputs: { model: ["svUnet", 0], vae_conditioning: latent } };
+  wf.svSample = {
+    class_type: "KSampler",
+    inputs: { model: ["svUnet", 0], positive: ["svCond", 0], negative: ["svCond", 1], latent_image: latent, seed: sv.seed, steps: 1, cfg: 1, sampler_name: sv.sampler, scheduler: sv.scheduler, denoise: sv.denoise },
+  };
+  let sampled: Link = ["svSample", 0];
+  if (sv.split) {
+    wf.svMerge = { class_type: "SeedVR2TemporalMerge", inputs: { latents: sampled, temporal_overlap: ["svChunk", 1] } };
+    sampled = ["svMerge", 0];
+  }
+  wf.svDecode = { class_type: "VAEDecodeTiled", inputs: { samples: sampled, vae: ["svVae", 0], ...SV_TILES } };
+  wf.svPost = { class_type: "SeedVR2PostProcessing", inputs: { images: ["svDecode", 0], original_resized_images: ["svResize", 0], color_correction_method: sv.color } };
+  return ["svPost", 0];
+}
+
+export type PostGraphArgs = { video: string; sv: SeedVR2Args; width: number; height: number; outputPrefix: string };
+
+/**
+ * 后处理 · SeedVR2 (design v24): LoadVideo → SeedVR2 on its frames → crop to width×height (the source × multiplier on
+ * the 8-pixel grid) → CreateVideo with the take's own sound, frame rate and bit depth → SaveVideo, like the workflow.
+ */
+export function buildPostGraph(a: PostGraphArgs): Graph {
+  if (a.width % 8 || a.height % 8) throw new Error("放大后的尺寸须为 8 的倍数");
+  const wf: Workflow = {
+    src: { class_type: "LoadVideo", inputs: { file: a.video } },
+    parts: { class_type: "GetVideoComponents", inputs: { video: ["src", 0] } },
+  };
+  const images = addSeedVR2(wf, a.sv, ["parts", 0]);
+  wf.fit = { class_type: "ImageScale", inputs: { image: images, width: a.width, height: a.height, upscale_method: "bilinear", crop: "center" } };
+  wf.video = { class_type: "CreateVideo", inputs: { images: ["fit", 0], audio: ["parts", 1], fps: ["parts", 2], bit_depth: ["parts", 3] } };
+  wf.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } };
+  return { workflow: wf, samplerNode: "svSample" };
+}

@@ -340,6 +340,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             <label class="seg-opt" title="{{ o.title }}" style="padding:4px 9px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label>
           </sc-for>
         </div>
+        <button class="btn btn-secondary" onClick="{{ openPost }}" title="后处理：对已完成片段做 SeedVR2 超分放大，结果作为片段新版本" style="flex:none;white-space:nowrap;gap:6px;font-weight:500;font-size:13px;padding:6px 10px">{{ icons.sparkleSm }}<span>后处理</span></button>
         <button class="btn btn-primary blueprint" onClick="{{ openExport }}" style="flex:none;white-space:nowrap">{{ icons.download }}导出拼接<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
       </div>
 
@@ -895,7 +896,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                 <span style="position:absolute;right:5px;bottom:4px;font-size:10px">{{ h.durLabel }}</span>
               </button>
               <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-weight:700;font-size:15px">{{ h.label }}</span><sc-if value="{{ h.latest }}"><span class="tag tag-neutral" style="font-size:10px;padding:0 6px">最新</span></sc-if><sc-if value="{{ h.picked }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">拼接使用</span></sc-if><span style="font-size:12px;color:var(--color-neutral-600)">{{ h.at }}</span></div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="font-weight:700;font-size:15px">{{ h.label }}</span><sc-if value="{{ h.latest }}"><span class="tag tag-neutral" style="font-size:10px;padding:0 6px">最新</span></sc-if><sc-if value="{{ h.picked }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">拼接使用</span></sc-if><sc-if value="{{ h.post }}"><span class="tag tag-outline" style="font-size:10px;padding:0 6px">{{ h.post }} · 源 {{ h.src }}</span></sc-if><span style="font-size:12px;color:var(--color-neutral-600)">{{ h.at }}</span></div>
                 <span style="font-size:12px;color:var(--color-neutral-800);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ h.prompt }}</span>
                 <span style="font-size:11px;color:var(--color-neutral-600)">{{ h.modeLabel }} · {{ h.model }} · {{ h.dims }} · {{ h.durLabel }}</span>
               </div>
@@ -904,6 +905,77 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
           </sc-for>
         </div>
         <div style="display:flex;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--color-divider)"><button class="btn btn-primary" onClick="{{ closeModal }}">完成</button></div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ mPost }}">
+    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(1080px,100%);height:min(720px,92vh);background:var(--color-bg);padding:0;gap:0;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:14px 18px;border-bottom:1px solid var(--color-divider)"><span class="dialog-title" style="flex:1">后处理 · SeedVR2 精修放大</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <sc-if value="{{ postNone }}"><div style="flex:1;display:flex;align-items:center;justify-content:center;padding:40px;font-size:13px;color:var(--color-neutral-700)">还没有已完成的片段，生成后再来放大。</div></sc-if>
+        <sc-if value="{{ postHas }}">
+        <div style="flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr)">
+          <div style="display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--color-divider)">
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--color-divider);font-size:12px;color:var(--color-neutral-700)">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" checked="{{ postAll }}" onChange="{{ postToggleAll }}" style="width:15px;height:15px;accent-color:var(--color-accent)">全选</label>
+              <span style="flex:1"></span><span>{{ postSelLabel }}</span>
+            </div>
+            <div style="flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ postRows }}" as="r" hint-placeholder-count="4">
+                <div onClick="{{ r.focus }}" style="display:flex;align-items:center;gap:10px;padding:6px;border-radius:8px;border:1px solid {{ r.border }};background:{{ r.bg }};cursor:pointer">
+                  <input type="checkbox" checked="{{ r.checked }}" onChange="{{ r.toggle }}" onClick="{{ stop }}" style="flex:none;width:15px;height:15px;margin-left:4px;accent-color:var(--color-accent)">
+                  <div style="position:relative;flex:none;width:96px;aspect-ratio:16/9;border-radius:5px;background:var(--color-accent-800);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">{{ icons.play }}<span style="position:absolute;right:4px;bottom:2px;font-size:10px">{{ r.durLabel }}</span></div>
+                  <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+                    <span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.idx }} {{ r.name }}</span>
+                    <span style="font-size:11px;color:var(--color-neutral-600)">{{ r.ver }} · {{ r.dims }}</span>
+                    <sc-if value="{{ r.hasPost }}"><span style="font-size:10px;color:var(--color-accent-800)">已是 {{ r.post }} 版本</span></sc-if>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;min-height:0;overflow:auto;padding:14px 18px;gap:var(--space-3)">
+            <div style="display:flex;align-items:center;gap:8px"><span style="font-weight:700;font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ pf.label }}</span><sc-if value="{{ pf.hasPost }}"><span class="tag tag-outline" style="font-size:10px;padding:0 6px">{{ pf.post }}</span></sc-if>
+              <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;white-space:nowrap"><input type="checkbox" checked="{{ pf.checked }}" onChange="{{ pf.toggle }}" style="width:15px;height:15px;accent-color:var(--color-accent)">{{ pf.selLabel }}</label></div>
+            <div style="position:relative;flex:none;aspect-ratio:16/9;max-height:300px;background:var(--color-accent-800);color:var(--color-accent-200);display:flex;align-items:center;justify-content:center">
+              <div style="width:56px;height:56px;border:1px solid currentColor;border-radius:50%;display:flex;align-items:center;justify-content:center">{{ icons.play }}</div>
+              <div style="position:absolute;left:14px;right:14px;bottom:10px;display:flex;align-items:center;gap:10px;font-size:12px"><span>0:00</span><span style="flex:1;height:2px;background:color-mix(in srgb,currentColor 35%,transparent)"></span><span>{{ pf.durClock }}</span></div>
+            </div>
+            <span style="font-size:12px;color:var(--color-neutral-700);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ pf.prompt }}</span>
+            <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider)">
+              <div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:700;font-size:14px">SeedVR2 · 精修放大</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">对片段当前拼接版本做超分精修，结果作为该片段的新历史版本并自动设为拼接使用，原版本保留。</span></div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                <div class="field"><label>scale_multiplier</label><input class="input" type="number" min="1" max="4" step="0.25" value="{{ psv.scale.v }}" onChange="{{ psv.scale.ch }}" onBlur="{{ psv.scale.bl }}"></div>
+                <div class="field"><label>denoise</label><input class="input" type="number" min="0" max="1" step="0.05" value="{{ psv.denoise.v }}" onChange="{{ psv.denoise.ch }}" onBlur="{{ psv.denoise.bl }}"></div>
+              </div>
+              <button class="btn btn-ghost" onClick="{{ psv.toggleAdv }}" style="align-self:flex-start;font-size:12px;padding:2px 6px;min-height:24px">{{ psv.advLabel }}</button>
+              <sc-if value="{{ psv.adv }}">
+                <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+                  <div class="field"><label>sampler_name</label><select class="input" value="{{ psv.sampler.v }}" onChange="{{ psv.sampler.ch }}"><sc-for list="{{ psv.sampler.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                  <div class="field"><label>scheduler</label><select class="input" value="{{ psv.scheduler.v }}" onChange="{{ psv.scheduler.ch }}"><sc-for list="{{ psv.scheduler.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                  <div class="field"><label>color_correction_method</label><select class="input" value="{{ psv.color.v }}" onChange="{{ psv.color.ch }}"><sc-for list="{{ psv.color.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                  <div class="field"><label style="display:flex;align-items:center;gap:6px">seed<span style="flex:1"></span><button class="btn btn-ghost" onClick="{{ psv.toggleRand }}" style="font-size:11px;padding:0 6px;min-height:22px">{{ psv.randLabel }}</button></label>
+                    <div style="display:flex;gap:6px"><input class="input" type="number" min="0" step="1" value="{{ psv.seed.v }}" onChange="{{ psv.seed.ch }}" onBlur="{{ psv.seed.bl }}" disabled="{{ psv.seedDis }}" style="flex:1;min-width:0"><button class="btn btn-secondary btn-icon" onClick="{{ psv.reroll }}" disabled="{{ psv.seedDis }}" title="随机一个种子">{{ icons.dice }}</button></div>
+                  </div>
+                  <button onClick="{{ psv.toggleSplit }}" style="grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
+                    <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:12px;font-weight:600">split_latent</span><span style="font-size:11px;color:var(--color-neutral-600)">按时间分块处理，降低显存占用</span></span>
+                    <span style="position:relative;width:34px;height:20px;border-radius:10px;background:{{ psv.splitBg }};flex:none"><span style="position:absolute;top:2px;left:{{ psv.splitX }};width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm)"></span></span>
+                  </button>
+                  <sc-if value="{{ psv.split }}"><div class="field" style="grid-column:1/-1"><label>split_latent_temporal_overlap</label><input class="input" type="number" min="0" max="16" step="1" value="{{ psv.overlap.v }}" onChange="{{ psv.overlap.ch }}" onBlur="{{ psv.overlap.bl }}"></div></sc-if>
+                  <div class="field"><label>unet_name</label><select class="input" value="{{ psv.unet.v }}" onChange="{{ psv.unet.ch }}" style="font-size:12px"><sc-for list="{{ psv.unet.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                  <div class="field"><label>vae_name</label><select class="input" value="{{ psv.vae.v }}" onChange="{{ psv.vae.ch }}" style="font-size:12px"><sc-for list="{{ psv.vae.opts }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                </div>
+                <button class="btn btn-ghost" onClick="{{ psv.reset }}" style="align-self:flex-start;font-size:12px;padding:2px 6px;min-height:24px">恢复默认参数</button>
+              </sc-if>
+            </div>
+            <div style="display:flex;align-items:center;gap:var(--space-3);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
+              <div style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size:11px;color:var(--color-neutral-600)">当前尺寸</span><span style="font-size:18px;font-weight:700">{{ pf.dims }}</span></div>
+              <div style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-size:11px;color:var(--color-neutral-600)">放大后</span><span style="font-size:18px;font-weight:700;color:var(--color-accent-800)">{{ pf.out }}</span></div>
+            </div>
+          </div>
+        </div>
+        </sc-if>
+        <div style="display:flex;justify-content:flex-end;gap:var(--space-2);padding:12px 18px;border-top:1px solid var(--color-divider)"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitPost }}" disabled="{{ postNoSel }}">{{ postSubmitLabel }}</button></div>
       </div>
     </div>
   </sc-if>
@@ -1313,53 +1385,16 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:8px;border:1px solid var(--color-divider)">
             <button onClick="{{ outRefine.toggle }}" style="display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
-              <span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:700;font-size:14px">Refine · 精修放大</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">生成后放大并精修，输出更高分辨率 · Latent 或 SeedVR2</span></span>
+              <span style="display:flex;flex-direction:column;gap:2px;flex:1"><span style="font-weight:700;font-size:14px">Refine · 精修放大</span><span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">生成时在 latent 中放大并精修 · 如需 SeedVR2 超分，生成后使用「后处理」</span></span>
               <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ outRefine.swbg }};transition:background .15s;flex:none"><span style="position:absolute;top:2px;left:{{ outRefine.swx }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm);transition:left .15s"></span></span>
             </button>
             <sc-if value="{{ outRefine.on }}">
-              <div style="display:flex;flex-direction:column;gap:4px">
-                <div class="seg" style="padding:2px;align-self:flex-start">
-                  <sc-for list="{{ outSV.methods }}" as="o" hint-placeholder-count="2"><label class="seg-opt" style="padding:3px 10px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
-                </div>
-                <span style="font-size:11px;color:var(--color-neutral-600);line-height:1.45">{{ outSV.methodHint }}</span>
-              </div>
-            </sc-if>
-            <sc-if value="{{ outSV.isSV }}"><sc-if value="{{ outRefine.on }}">
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-                <div class="field"><label>scale_multiplier</label><input class="input" type="number" min="1" max="4" step="0.25" value="{{ outSV.scale.v }}" onChange="{{ outSV.scale.ch }}" onBlur="{{ outSV.scale.bl }}"></div>
-                <div class="field"><label>denoise</label><input class="input" type="number" min="0" max="1" step="0.05" value="{{ outSV.denoise.v }}" onChange="{{ outSV.denoise.ch }}" onBlur="{{ outSV.denoise.bl }}"></div>
-              </div>
-              <button class="btn btn-ghost" onClick="{{ outSV.toggleAdv }}" style="align-self:flex-start;font-size:12px;padding:2px 6px;min-height:24px">{{ outSV.advLabel }}</button>
-              <sc-if value="{{ outSV.adv }}">
-              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-                <div class="field"><label>sampler_name</label><select class="input" value="{{ outSV.sampler.v }}" onChange="{{ outSV.sampler.ch }}"><sc-for list="{{ outSV.sampler.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
-                <div class="field"><label>scheduler</label><select class="input" value="{{ outSV.scheduler.v }}" onChange="{{ outSV.scheduler.ch }}"><sc-for list="{{ outSV.scheduler.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
-                <div class="field" style="grid-column:1/-1"><label>color_correction_method</label><select class="input" value="{{ outSV.color.v }}" onChange="{{ outSV.color.ch }}"><sc-for list="{{ outSV.color.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
-                <div class="field" style="grid-column:1/-1"><label style="display:flex;align-items:center;gap:6px">seed<span style="flex:1"></span>
-                    <button class="btn btn-ghost" onClick="{{ outSV.toggleRand }}" style="font-size:11px;padding:0 6px;min-height:22px">{{ outSV.randLabel }}</button></label>
-                  <div style="display:flex;gap:6px"><input class="input" type="number" min="0" step="1" value="{{ outSV.seed.v }}" onChange="{{ outSV.seed.ch }}" onBlur="{{ outSV.seed.bl }}" disabled="{{ outSV.seedDis }}" style="flex:1;min-width:0">
-                    <button class="btn btn-secondary btn-icon" onClick="{{ outSV.reroll }}" disabled="{{ outSV.seedDis }}" title="随机一个种子">{{ icons.dice }}</button></div>
-                </div>
-              </div>
-                <div style="display:flex;flex-direction:column;gap:8px">
-                  <button onClick="{{ outSV.toggleSplit }}" style="display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-align:left">
-                    <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="font-size:12px;font-weight:600">split_latent</span><span style="font-size:11px;color:var(--color-neutral-600)">按时间分块处理，降低显存占用</span></span>
-                    <span style="position:relative;width:34px;height:20px;border-radius:10px;background:{{ outSV.splitBg }};flex:none"><span style="position:absolute;top:2px;left:{{ outSV.splitX }};width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm)"></span></span>
-                  </button>
-                  <sc-if value="{{ outSV.split }}"><div class="field"><label>split_latent_temporal_overlap</label><input class="input" type="number" min="0" max="16" step="1" value="{{ outSV.overlap.v }}" onChange="{{ outSV.overlap.ch }}" onBlur="{{ outSV.overlap.bl }}"></div></sc-if>
-                  <div class="field"><label>unet_name</label><select class="input" value="{{ outSV.unet.v }}" onChange="{{ outSV.unet.ch }}" style="font-size:12px"><sc-for list="{{ outSV.unet.opts }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
-                  <div class="field"><label>vae_name</label><select class="input" value="{{ outSV.vae.v }}" onChange="{{ outSV.vae.ch }}" style="font-size:12px"><sc-for list="{{ outSV.vae.opts }}" as="o" hint-placeholder-count="2"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
-                  <button class="btn btn-ghost" onClick="{{ outSV.reset }}" style="align-self:flex-start;font-size:12px;padding:2px 6px;min-height:24px">恢复默认参数</button>
-                </div>
-              </sc-if>
-            </sc-if></sc-if>
-            <sc-if value="{{ outSV.isLatent }}"><sc-if value="{{ outRefine.on }}">
               <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
                 <div class="field"><label>Scale</label><input class="input" type="number" min="1" max="2" step="0.05" value="{{ outRefine.scaleV }}" onChange="{{ outRefine.onScale }}" onBlur="{{ outRefine.onScaleBlur }}"></div>
                 <div class="field"><label>Steps</label><input class="input" type="number" min="1" max="20" step="1" value="{{ outRefine.stepsV }}" onChange="{{ outRefine.onSteps }}" onBlur="{{ outRefine.onStepsBlur }}"></div>
                 <div class="field"><label>Denoise</label><input class="input" type="number" min="0" max="1" step="0.05" value="{{ outRefine.denoiseV }}" onChange="{{ outRefine.onDenoise }}" onBlur="{{ outRefine.onDenoiseBlur }}"></div>
               </div>
-            </sc-if></sc-if>
+            </sc-if>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:var(--space-3);padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
@@ -1448,7 +1483,7 @@ const DEF_MOTION={on:true,ctx:22,actx:22},DEF_REFINE={on:false,method:'latent',s
 const DEF_SV={scale:2,seed:959948902156062,randSeed:false,sampler:'euler',scheduler:'simple',denoise:1,color:'lab',split:true,overlap:0,unet:'seedvr2/seedvr2_3b_int8_convrot.safetensors',vae:'seedvr2/seedvr2_ema_vae_fp16.safetensors'};
 const SV_OPTS={sampler:['euler','euler_ancestral','heun','dpmpp_2m','dpmpp_sde','uni_pc'],scheduler:['simple','normal','karras','exponential','sgm_uniform','beta'],color:['lab','wavelet','adain','none'],
   unet:['seedvr2/seedvr2_3b_int8_convrot.safetensors','seedvr2/seedvr2_3b_fp16.safetensors','seedvr2/seedvr2_7b_fp8_e4m3fn.safetensors','seedvr2/seedvr2_7b_sharp_fp16.safetensors'],vae:['seedvr2/seedvr2_ema_vae_fp16.safetensors','seedvr2/seedvr2_ema_vae_bf16.safetensors']};
-const vMotion=v=>({...DEF_MOTION,...((v&&v.motion)||{})}),vRefine=v=>{const r={...DEF_REFINE,...((v&&v.refine)||{})};return {...r,sv:{...DEF_SV,...(r.sv||{})}};};
+const vMotion=v=>({...DEF_MOTION,...((v&&v.motion)||{})}),vRefine=v=>{const r={...DEF_REFINE,...((v&&v.refine)||{}),method:'latent'};return {...r,sv:{...DEF_SV,...(r.sv||{})}};};
 const vidSig=v=>{const r=vRefine(v);if(!r.on)return 'r0';if(r.method==='seedvr2'){const s=r.sv;return 'sv'+[s.scale,s.randSeed?'R':s.seed,s.sampler,s.scheduler,s.denoise,s.color,s.split?1:0,s.overlap,s.unet,s.vae].join('/');}return 'r'+r.scale+'/'+r.steps+'/'+r.denoise;};
 const segSig=(v,g,i)=>{const m=vMotion(v);return (i>0&&g.motion!==false?'m'+m.ctx+'/'+m.actx:'m0')+'|'+vidSig(v);};
 const DEF_SIG=vidSig({});
@@ -1627,7 +1662,7 @@ class Component extends DCLogic {
     const sv=rf.sv||DEF_SV,setSV=x=>setR({sv:{...sv,...x}});
     const svN=(key,min,max,dec)=>{const h=numH('sv_'+key,{['sv_'+key]:sv[key]},o=>setSV({[key]:o['sv_'+key]}),min,max,dec);return {v:h.val,ch:h.ch,bl:h.bl};};
     const svSel=(key)=>({v:sv[key],opts:SV_OPTS[key].map(o=>({v:o,label:o})),ch:e=>setSV({[key]:e.target.value})});
-    const isSV=rf.method==='seedvr2';
+    const isSV=false;
     const outSV={isSV,isLatent:!isSV,methods:[['latent','Latent 精修'],['seedvr2','SeedVR2 放大']].map(([k,l])=>({label:l,checked:rf.method===k,on:()=>setR({method:k})})),
       methodHint:isSV?'生成后对解码视频做 SeedVR2 超分精修，细节与清晰度更好，耗时更长':'生成后直接在 latent 中放大并精修，速度快',
       scale:svN('scale',1,4,true),seed:svN('seed',0,1e15),denoise:svN('denoise',0,1,true),overlap:svN('overlap',0,16),
@@ -1713,6 +1748,39 @@ class Component extends DCLogic {
       swapFs:()=>setF({face:fs.body,body:fs.face}),
       submitFs:()=>{if(!face||!body)return;const outId=(fs.outPack&&s.packs.some(p=>p.id===fs.outPack))?fs.outPack:body.packId;const outName=(s.packs.find(p=>p.id===outId)||{}).name;const base=body.name.replace(/\.[^.]+$/,'');this.addRes(outId,R('r'+(++uid),'image','FaceSwap_'+base+'.png','comfy',{wf:'FaceSwap · '+this.wf('faceswap'),prompt:'Face：'+face.name+' → Body：'+body.name,size:fsSz._sizeLabel||body.size,status:'generating',progress:0}));
         this.setState({modal:null,fs:null});this.toast('FaceSwap 已加入队列 · 存入「'+outName+'」');}
+    };
+  }
+  postVals(vd){
+    const s=this.state,P=s.post||{sel:{},focus:null,sv:{...DEF_SV},nd:{},adv:false};
+    const setP=x=>this.setState(st=>({post:{...(st.post||P),...x}}));
+    const sv=P.sv,setSV=x=>setP({sv:{...sv,...x}});
+    const nf=(v,min,max,dec)=>{const n=parseFloat(v);if(isNaN(n))return min;const c=Math.min(max,Math.max(min,n));return dec?Math.round(c*100)/100:Math.round(c);};
+    const num=(k,min,max,dec)=>({v:(P.nd||{})[k]??sv[k],ch:e=>{const raw=e.target.value,n=parseFloat(raw);const nd={...(P.nd||{}),[k]:raw};if(!isNaN(n)&&n>=min&&n<=max)setP({nd,sv:{...sv,[k]:dec?Math.round(n*100)/100:Math.round(n)}});else setP({nd});},
+      bl:e=>{const nd={...(P.nd||{})};delete nd[k];setP({nd,sv:{...sv,[k]:nf(e.target.value,min,max,dec)}});}});
+    const sel=(k)=>({v:sv[k],opts:SV_OPTS[k].map(o=>({v:o,label:o})),ch:e=>setSV({[k]:e.target.value})});
+    const up=d=>{const m=String(d).match(/(\d+)\D+(\d+)/);if(!m)return d;const k=+sv.scale||1;return Math.round(m[1]*k/8)*8+'×'+Math.round(m[2]*k/8)*8;};
+    const rows=vd.segs.map((g,i)=>{const H=histOf(g,i),pk=pickOf(g,i);return {g,i,H,pk};}).filter(r=>r.pk);
+    const focus=rows.find(r=>r.g.id===P.focus)||rows[0];
+    const chosen=rows.filter(r=>P.sel[r.g.id]);
+    const lab=r=>'v'+(r.H.findIndex(x=>x.id===r.pk.id)+1);
+    return {
+      mPost:s.modal==='post',postNone:!rows.length,postHas:rows.length>0,
+      openPost:()=>this.setState({modal:'post',post:{...P,sel:{},focus:null,nd:{}}}),
+      postRows:rows.map(r=>{const on=!!P.sel[r.g.id],f=focus&&focus.g.id===r.g.id;return {idx:String(r.i+1).padStart(2,'0'),name:r.g.name,ver:lab(r),dims:r.pk.dims,durLabel:r.pk.dur+'s',post:r.pk.post||'',hasPost:!!r.pk.post,checked:on,out:up(r.pk.dims),
+        border:f?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',
+        toggle:()=>setP({sel:{...P.sel,[r.g.id]:!on}}),focus:()=>setP({focus:r.g.id})};}),
+      postAll:rows.length>0&&chosen.length===rows.length,postToggleAll:()=>{const all=chosen.length===rows.length;setP({sel:all?{}:Object.fromEntries(rows.map(r=>[r.g.id,true]))});},
+      postSelLabel:'已选 '+chosen.length+' / '+rows.length,
+      pf:focus?{label:String(focus.i+1).padStart(2,'0')+' '+focus.g.name+' · '+lab(focus),prompt:focus.pk.prompt,dims:focus.pk.dims,out:up(focus.pk.dims),durClock:clock(focus.pk.dur),post:focus.pk.post||'',hasPost:!!focus.pk.post,checked:!!P.sel[focus.g.id],toggle:()=>setP({sel:{...P.sel,[focus.g.id]:!P.sel[focus.g.id]}}),selLabel:P.sel[focus.g.id]?'已选择':'选择此片段'}:null,
+      psv:{scale:num('scale',1,4,true),denoise:num('denoise',0,1,true),seed:num('seed',0,1e15),overlap:num('overlap',0,16),sampler:sel('sampler'),scheduler:sel('scheduler'),color:sel('color'),unet:sel('unet'),vae:sel('vae'),
+        seedDis:!!sv.randSeed,toggleRand:()=>setSV({randSeed:!sv.randSeed}),randLabel:sv.randSeed?'每次随机':'固定种子',reroll:()=>setSV({seed:Math.floor(Math.random()*1e15)}),
+        split:sv.split,splitBg:sv.split?'var(--color-accent)':'var(--color-neutral-300)',splitX:sv.split?'16px':'2px',toggleSplit:()=>setSV({split:!sv.split}),
+        adv:!!P.adv,toggleAdv:()=>setP({adv:!P.adv}),advLabel:P.adv?'收起高级设置':'高级设置 · 采样 / 种子 / 调色 / 模型',reset:()=>setP({sv:{...DEF_SV},nd:{}})},
+      postNoSel:!chosen.length,postSubmitLabel:chosen.length?'放大 '+chosen.length+' 个片段':'请选择片段',
+      submitPost:()=>{if(!chosen.length)return;const tag='SeedVR2 ×'+sv.scale;const ids=Object.fromEntries(chosen.map(r=>[r.g.id,r]));
+        this.setState(st=>({modal:null,post:{...P,sel:{}},videos:st.videos.map(x=>x.id!==vd.id?x:{...x,segs:x.segs.map(y=>{const r=ids[y.id];if(!r)return y;const nid=y.id+'-h'+(++uid);
+          return {...y,hist:[...r.H,{...r.pk,id:nid,at:nowHM(),dims:up(r.pk.dims),post:tag,src:lab(r)}],pick:nid};})})}));
+        this.toast(tag+' 完成 · '+chosen.length+' 个片段新增版本，已设为拼接使用');}
     };
   }
   histVals(g,vd){
@@ -1922,7 +1990,7 @@ class Component extends DCLogic {
           durIsCustom:custom,durCustomVal:g?(g.durDraft??g.dur):'',
           onDurCustom:e=>{const raw=e.target.value;const n=parseInt(raw);this.patchSeg(()=>(n>=5&&n<=15?{dur:n,durDraft:undefined}:{durDraft:raw}));},
           onDurBlur:e=>this.patchSeg(()=>({dur:clamp(e.target.value),durDraft:undefined}))};})(),
-      ...this.histVals(g,vd),
+      ...this.histVals(g,vd),...this.postVals(vd),
       faceFix:!!(g&&g.faceFix),toggleFaceFix:()=>this.patchSeg(x=>({faceFix:!x.faceFix})),
       ...(()=>{const gi=g?vd.segs.findIndex(x=>x.id===g.id):-1;const first=gi<=0;return {segMotion:!first&&g.motion!==false,segMotionDisabled:first,segMotionTitle:first?'第一个片段没有前序片段，无需衔接':'引用前一片段的尾部帧与音频上下文',segMotionOp:first?0.45:1,toggleSegMotion:()=>{if(!first)this.patchSeg(x=>({motion:x.motion===false}));}};})(),
       generate:()=>{const useRw=!!(g&&g.rw&&g.useRw!==false);const gi0=g?vd.segs.findIndex(x=>x.id===g.id):0;this.patchSeg(x=>({hist:histOf(x,gi0),status:'running',progress:0,stopped:false,qAt:Date.now(),genPrompt:useRw?x.rw:x.prompt}));this.toast('已提交至 ComfyUI · '+MODES[mode].wf+' · 使用'+(useRw?'改写':'原始')+'提示词');},cantGen,genLabel:g&&g.status==='done'?'重新生成':'生成片段',workflowName:MODES[mode].wf,

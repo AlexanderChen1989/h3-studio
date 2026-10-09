@@ -53,6 +53,10 @@ export function genDims(ratio: Ratio, res: Res): Dims {
   return { width: up(d.width), height: up(d.height) };
 }
 export const dimsLabel = (d: Dims): string => `${d.width}×${d.height}`;
+export function parseDims(label: string | null | undefined): Dims | null {
+  const m = /^(\d+)×(\d+)$/.exec(label ?? "");
+  return m ? { width: Number(m[1]), height: Number(m[2]) } : null;
+}
 
 /** MiniMax H3 needs 17k+5 frames; snap the 24 fps duration upward. */
 export function h3Length(durationSec: number, fps = 24): number {

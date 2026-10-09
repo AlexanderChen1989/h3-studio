@@ -72,6 +72,38 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
   }
 }
 
+/** 后处理 (design v24): the upscaled video joins the segment's takes; it is used for export unless another take was picked meanwhile. */
+async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
+  const source = job.meta.sourceTakeId ? repo.getTake(job.meta.sourceTakeId) : undefined;
+  if (!source || !repo.getSegment(source.segmentId)) return null;
+  const ref = pick(outs, VIDEO_RE, "视频");
+  const rel = `files/segments/${source.segmentId}_${job.id}.mp4`;
+  const thumbRel = `thumbs/${source.segmentId}_${job.id}.jpg`;
+  await fetchTo(client, ref, rel);
+  try {
+    await remuxFaststart(dataPath(rel));
+    const info = await probe(dataPath(rel));
+    await makeThumb(dataPath(rel), dataPath(thumbRel), "video").catch(() => undefined);
+    return {
+      files: [rel, thumbRel],
+      commit: () => {
+        const now = repo.getSegment(source.segmentId);
+        if (!now) return void removeFiles([rel, thumbRel]);
+        const take = repo.createTake({
+          segmentId: now.id, jobId: job.id, file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
+          prompt: source.prompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
+          genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: source.genSig, seed: source.seed,
+          createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims,
+        });
+        if (now.takeId === source.id) repo.pickTake(now.id, take.id);
+      },
+    };
+  } catch (e) {
+    removeFiles([rel, thumbRel]);
+    throw e;
+  }
+}
+
 async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
   const res = repo.getResource(job.targetId);
   if (!res || res.jobId !== job.id) return null;
@@ -132,7 +164,8 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
 /** Downloads and post-processes outputs, then claims the job once; a job that stopped meanwhile discards them. */
 export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyClient): Promise<void> {
   const outs = outputFiles(entry);
-  const prepared = job.kind === "segment" ? await prepareSegment(job, outs, client) : job.kind === "image" ? await prepareImage(job, outs, client) : await prepareTts(job, outs, client);
+  const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: prepareTts }[job.kind];
+  const prepared = await prepare(job, outs, client);
   if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return void removeFiles(prepared?.files ?? []);
   prepared?.commit();
   await cleanupRemote(job, outs, client);
@@ -144,7 +177,7 @@ export async function failJob(job: Job, message: string, client: ComfyClient): P
     const seg = repo.getSegment(job.targetId);
     // A failed re-roll keeps the previous take playable and exportable; the error is shown alongside it.
     if (seg?.jobId === job.id) repo.updateSegment(seg.id, seg.outputFile ? { status: "done", error: message } : { status: "failed", error: message });
-  } else {
+  } else if (job.kind !== "post") { // a failed 后处理 leaves the segment and its takes as they were
     const res = repo.getResource(job.targetId);
     if (res?.jobId === job.id) repo.updateResource(res.id, { status: "failed", meta: { ...res.meta, error: message } });
   }
@@ -156,7 +189,7 @@ export async function cancelTargets(job: Job, client: ComfyClient): Promise<void
   if (job.kind === "segment") {
     const seg = repo.getSegment(job.targetId);
     if (seg?.jobId === job.id) repo.updateSegment(seg.id, seg.outputFile ? { status: "done" } : { status: "draft", stopped: true });
-  } else {
+  } else if (job.kind !== "post") {
     const res = repo.getResource(job.targetId);
     if (res?.jobId === job.id) {
       removeFiles([res.file, res.thumb]);

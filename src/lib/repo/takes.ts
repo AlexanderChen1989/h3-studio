@@ -15,8 +15,9 @@ export function getTake(id: string): Take | undefined {
   const r = getDb().select().from(segmentTakes).where(eq(segmentTakes.id, id)).get();
   return r ? map(r) : undefined;
 }
-export function createTake(input: Omit<Take, "id">): Take {
-  const row: Take = { id: newId("tk"), ...input };
+type PostFields = "post" | "sourceTakeId" | "baseDims";
+export function createTake(input: Omit<Take, "id" | PostFields> & Partial<Pick<Take, PostFields>>): Take {
+  const row: Take = { id: newId("tk"), post: null, sourceTakeId: null, baseDims: null, ...input };
   getDb().insert(segmentTakes).values(row).run();
   return row;
 }
@@ -26,6 +27,7 @@ export function pickTake(segmentId: string, takeId: string): Segment | undefined
   const t = getTake(takeId);
   if (!t || t.segmentId !== segmentId || !getSegment(segmentId)) return undefined;
   return updateSegment(segmentId, {
-    takeId: t.id, outputFile: t.file, thumb: t.thumb, genRatio: t.genRatio, genRes: t.genRes, genDims: t.genDims, genSig: t.genSig, error: null,
+    takeId: t.id, outputFile: t.file, thumb: t.thumb, genRatio: t.genRatio, genRes: t.genRes, genDims: t.genDims, genSig: t.genSig,
+    genPost: t.post, genBaseDims: t.baseDims, error: null,
   });
 }

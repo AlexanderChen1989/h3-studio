@@ -58,6 +58,7 @@ function Row({ r, onView, onPick }: { r: TakeRow; onView: () => void; onPick: ()
           <span style={{ fontWeight: 700, fontSize: 15 }}>{r.label}</span>
           {r.latest && <span className="tag tag-neutral" style={TAG_SM}>最新</span>}
           {r.picked && <span className="tag tag-accent" style={TAG_SM}>拼接使用</span>}
+          {r.post && <span className="tag tag-outline" style={TAG_SM}>{r.post}</span>}
           <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{takeTime(t.createdAt)}</span>
         </div>
         <span title={t.prompt} style={{ fontSize: 12, color: "var(--color-neutral-800)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.prompt}</span>

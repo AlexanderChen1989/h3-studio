@@ -18,6 +18,7 @@ export type Modal =
   | { kind: "voiceUpload" }
   | { kind: "link"; videoId: string }
   | { kind: "output"; videoId: string }
+  | { kind: "post"; videoId: string }
   | { kind: "export"; videoId: string }
   | { kind: "faceswap" }
   | { kind: "hist"; segId: string }

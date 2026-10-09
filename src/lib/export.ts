@@ -62,23 +62,22 @@ export async function startExport(videoId: string, segmentIds: string[], transit
   if (!video) throw new UserError("视频不存在", 404);
   if (!segmentIds.length) throw new UserError("请至少勾选一个已完成片段");
   if (repo.listRecentExports().some((e) => e.videoId === videoId && e.status === "running")) throw new UserError("该视频正在导出", 409);
-  const dims = finalDims(video.ratio, video.res, video.refine);
+  const dims = { ...finalDims(video.ratio, video.res, video.refine) };
   const target = dimsLabel(dims);
   const order = repo.listSegmentsForVideo(videoId).map((s) => s.id);
   const segs = segmentIds.map((id) => {
     const s = repo.getSegment(id);
     if (!s || s.videoId !== videoId) throw new UserError("片段不属于该视频", 400);
     if (s.status !== "done" || !s.outputFile) throw new UserError(`片段「${s.name}」尚未完成`);
-    if (s.genDims !== target) throw new UserError(`片段「${s.name}」分辨率与视频全局设置不一致，请重新生成`);
+    if ((s.genBaseDims ?? s.genDims) !== target) throw new UserError(`片段「${s.name}」分辨率与视频全局设置不一致，请重新生成`);
     const index = order.indexOf(s.id);
     if ((s.genSig ?? segSig({}, s, index)) !== segSig(video, s, index)) throw new UserError(`片段「${s.name}」的 Motion / Refine 设置与视频不一致，请重新生成`);
     return s;
   });
-  const inputs = await Promise.all(segs.map(async (s) => {
-    const abs = dataPath(s.outputFile!);
-    const info = await probe(abs);
-    return { file: abs, durationSec: info.durationSec ?? s.durationSec, hasAudio: info.hasAudio };
-  }));
+  const probed = await Promise.all(segs.map(async (s) => ({ s, info: await probe(dataPath(s.outputFile!)) })));
+  const inputs = probed.map(({ s, info }) => ({ file: dataPath(s.outputFile!), durationSec: info.durationSec ?? s.durationSec, hasAudio: info.hasAudio }));
+  // 后处理 (design v24): upscaled takes set the size; the others are scaled up to match.
+  for (const { info } of probed) if (info.width && info.height && info.width * info.height > dims.width * dims.height) Object.assign(dims, { width: info.width, height: info.height });
   const rel = `exports/${safeName(video.name)}_${stamp()}.mp4`;
   fs.mkdirSync(path.dirname(dataPath(rel)), { recursive: true });
   const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel));

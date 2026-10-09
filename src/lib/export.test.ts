@@ -79,6 +79,25 @@ describe("startExport — Motion / Refine", () => {
   });
 });
 
+describe("startExport — 后处理 takes (design v24)", () => {
+  it("accepts upscaled takes and exports every segment at the largest picked size", async () => {
+    const v = repo.createVideo({ name: "放大", ratio: "16:9", res: "720P" });
+    const mk = (name: string, size: string, p: Partial<Parameters<typeof repo.updateSegment>[1]>) => {
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const rel = `files/segments/${s.id}.mp4`;
+      makeVideo(dataPath(rel), { seconds: 1, size });
+      return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, ...p })!;
+    };
+    const up = mk("放大片段", "2560x1440", { genDims: "2560×1440", genBaseDims: "1280×720", genPost: "SeedVR2 ×2" });
+    const plain = mk("原片段", "1280x720", { genDims: "1280×720" });
+    const wrong = mk("错底稿", "2560x1440", { genDims: "2560×1440", genBaseDims: "1344×768", genPost: "SeedVR2 ×2" });
+    await expect(startExport(v.id, [up.id, wrong.id], "none")).rejects.toThrow("不一致");
+    const run = await startExport(v.id, [plain.id, up.id], "none");
+    await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 30_000, interval: 200 });
+    expect(await probe(dataPath(run.file!))).toMatchObject({ width: 2560, height: 1440 });
+  });
+});
+
 describe("export — review fixes", () => {
   it("I4: exports left running by a restart are marked failed and no longer block", async () => {
     const { recoverInterruptedExports } = await import("./export");

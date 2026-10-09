@@ -4,7 +4,7 @@ import { videoPacks, videos } from "../db/schema";
 import type { Ratio, Res } from "../dims";
 import { newId } from "../ids";
 import type { Video } from "../types";
-import { vMotion, vRefine, type MotionCfg, type RefineInput } from "../video-settings";
+import { vMotion, vRefine, type MotionCfg, type RefineCfg } from "../video-settings";
 
 function withPacks(row: typeof videos.$inferSelect): Video {
   const packIds = getDb().select().from(videoPacks).where(eq(videoPacks.videoId, row.id)).all().map((r) => r.packId);
@@ -20,7 +20,7 @@ export function createVideo(input: { name: string; ratio: Ratio; res: Res }): Vi
   getDb().insert(videos).values(row).run();
   return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}) };
 }
-export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineInput }>): Video | undefined {
+export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg }>): Video | undefined {
   const { packIds, refine, ...rest } = patch;
   if (refine) Object.assign(rest, { refine: vRefine({ refine }) });
   const cols = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));

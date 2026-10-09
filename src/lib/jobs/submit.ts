@@ -1,7 +1,8 @@
+import fs from "node:fs";
 import { z } from "zod";
 import { comfyClient, type ComfyClient } from "../comfy/client";
 import { ensureTracker } from "../comfy/tracker";
-import { dimsLabel, genDims } from "../dims";
+import { dimsLabel, genDims, parseDims } from "../dims";
 import { dataPath, extOf } from "../files";
 import { UserError } from "../http";
 import { newId, randomSeed } from "../ids";
@@ -12,11 +13,12 @@ import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, type CapKey } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
-import { connects, finalDims, refineCanvas, segSig } from "../video-settings";
+import { connects, finalDims, refineCanvas, scaleDims, segSig, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildHeadSwap } from "../workflows/headswap";
 import { buildKrea2Image } from "../workflows/krea2";
 import { buildQwenImage } from "../workflows/qwen-image";
+import { buildPostGraph } from "../workflows/seedvr2";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
 import { buildDialogueTts, ttsLanguage, type TtsRole } from "../workflows/tts";
 import type { Graph } from "../workflows/types";
@@ -124,10 +126,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
   }
   const gen = genDims(video.ratio, video.res);
   const final = finalDims(video.ratio, video.res, video.refine);
-  const rf = video.refine;
-  const refine = rf.on && rf.method === "latent" ? { ...refineCanvas(gen, final), steps: rf.steps, denoise: rf.denoise } : undefined;
-  const { randSeed, ...sv } = rf.sv;
-  const seedvr2 = rf.on && rf.method === "seedvr2" ? { ...sv, seed: randSeed ? randomSeed() : sv.seed } : undefined;
+  const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
   const seed = randomSeed();
   const settings = repo.getSettings();
   const recipe = recipeFor(settings, `vid_${seg.mode}` as CapKey);
@@ -136,7 +135,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
     outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention, sparse: fast.sparse, steps: fast.steps, sampler: fast.sampler, shift: fast.shift } : undefined,
-    motion, refine, seedvr2, preview: true, faceFix: seg.faceFix,
+    motion, refine, preview: true, faceFix: seg.faceFix,
   }));
   const promptId = await queue(client, up, graph);
   const idx = index + 1;
@@ -298,3 +297,50 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   ensureTracker();
   return res;
 }
+
+/**
+ * 后处理 · SeedVR2 (design v24): one job per chosen segment, upscaling the take it uses for export; the result becomes a
+ * new take of that segment (finalize). The segment itself stays done and exportable while the job runs.
+ */
+export async function submitPost(videoId: string, segmentIds: string[], sv: SeedVR2Cfg, client: ComfyClient = comfyClient()): Promise<Job[]> {
+  const video = repo.getVideo(videoId);
+  if (!video) throw new UserError("视频不存在", 404);
+  if (!segmentIds.length) throw new UserError("请选择要放大的片段");
+  const order = repo.listSegmentsForVideo(videoId);
+  const upscaling = new Set(repo.listActiveJobs().filter((j) => j.kind === "post").map((j) => j.targetId));
+  const plans = segmentIds.map((id) => {
+    const seg = order.find((s) => s.id === id);
+    if (!seg) throw new UserError("片段不属于该视频", 400);
+    if (seg.status === "running") throw new UserError(`片段「${seg.name}」正在生成，完成后再放大`);
+    const take = seg.status === "done" && seg.takeId ? repo.getTake(seg.takeId) : undefined;
+    const src = parseDims(take?.genDims);
+    if (!take || !src) throw new UserError(`片段「${seg.name}」尚未完成`);
+    if (!fs.existsSync(dataPath(take.file))) throw new UserError(`片段「${seg.name}」的成片文件不存在`);
+    if (upscaling.has(seg.id)) throw new UserError(`片段「${seg.name}」正在后处理`);
+    return { seg, take, index: order.indexOf(seg), out: scaleDims(src, sv.scale) };
+  });
+  const tag = `SeedVR2 ×${sv.scale}`;
+  const { randSeed, ...args } = sv;
+  const jobs: Job[] = [];
+  for (const p of plans) {
+    const jobId = newId("jb");
+    const up = new Uploader(client, jobId);
+    let file: string;
+    try {
+      file = await up.put(p.take.file, "src");
+    } catch (e) {
+      await up.discard();
+      throw e;
+    }
+    const graph = build(() => buildPostGraph({ video: file, sv: { ...args, seed: randSeed ? randomSeed() : args.seed }, ...p.out, outputPrefix: `h3v/${jobId}` }));
+    const promptId = await queue(client, up, graph);
+    jobs.push(repo.createJob({
+      id: jobId, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
+      label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
+      meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out) },
+    }));
+  }
+  ensureTracker();
+  return jobs;
+}
+

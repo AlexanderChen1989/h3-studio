@@ -39,7 +39,9 @@ export const outputLabel = (video: Video): string => dimsLabel(finalDims(video.r
  */
 export function staleReason(seg: Segment, video: Video, index: number): "dims" | "sig" | null {
   if (seg.status !== "done") return null;
-  if (seg.genDims && seg.genDims !== outputLabel(video)) return "dims";
+  // 后处理 takes are compared by the size they were generated at; their upscaled size is extra.
+  const dims = seg.genBaseDims ?? seg.genDims;
+  if (dims && dims !== outputLabel(video)) return "dims";
   return (seg.genSig ?? segSig({}, seg, index)) !== segSig(video, seg, index) ? "sig" : null;
 }
 export const isStale = (seg: Segment, video: Video, index: number): boolean => staleReason(seg, video, index) !== null;
@@ -54,7 +56,7 @@ export function exportCheck(segs: Segment[], video: Video, selected: string[]) {
 }
 
 export type QueueTask = { jobId: string; name: string; kind: string; where: string; wf: string; pid: string; stateLabel: string; stateClass: string; progress: number; isHead: boolean };
-const KIND = { segment: "片段", image: "图片", tts: "音频" } as const;
+const KIND = { segment: "片段", image: "图片", tts: "音频", post: "后处理" } as const;
 export function queueTasks(jobs: ActiveJob[]): QueueTask[] {
   return [...jobs]
     .sort((a, b) => (a.queuePos ?? 1e9) - (b.queuePos ?? 1e9) || a.createdAt - b.createdAt)
@@ -203,7 +205,8 @@ export function liveLabels(progress: number, durationSec: number, preview?: { st
   };
 }
 
-export type TakeRow = { take: Take; label: string; latest: boolean; picked: boolean };
+/** `post`: 后处理 tag with the version it was made from, e.g. "SeedVR2 ×2 · 源 v1" (design v24). */
+export type TakeRow = { take: Take; label: string; latest: boolean; picked: boolean; post: string | null };
 /**
  * 历史片段 (design v11): takes numbered v1…vn oldest first, listed newest first. The one used for export is the
  * segment's picked take, else the latest.
@@ -212,7 +215,9 @@ export function takeHistory(takes: Take[], seg: Segment): { count: number; pickL
   const ordered = [...takes].sort((a, b) => a.createdAt - b.createdAt);
   const n = ordered.length;
   const pickId = ordered.some((t) => t.id === seg.takeId) ? seg.takeId : ordered[n - 1]?.id;
-  const rows = ordered.map((take, i) => ({ take, label: `v${i + 1}`, latest: i === n - 1, picked: take.id === pickId }));
+  const label = new Map(ordered.map((t, i) => [t.id, `v${i + 1}`]));
+  const postTag = (t: Take) => (t.post ? (t.sourceTakeId && label.has(t.sourceTakeId) ? `${t.post} · 源 ${label.get(t.sourceTakeId)}` : t.post) : null);
+  const rows = ordered.map((take, i) => ({ take, label: `v${i + 1}`, latest: i === n - 1, picked: take.id === pickId, post: postTag(take) }));
   return { count: n, pickLabel: rows.find((r) => r.picked)?.label ?? "", rows: rows.reverse() };
 }
 

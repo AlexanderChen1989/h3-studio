@@ -266,3 +266,54 @@ describe("tracker — review fixes", () => {
     expect(fake.calls.find((c) => c.method === "interrupt")!.args[0]).toBe("pq");
   });
 });
+
+describe("后处理 jobs (design v24)", () => {
+  function postJob(promptId = "pp1", source: Partial<Parameters<typeof repo.createTake>[0]> = {}) {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const t = repo.createTake({ segmentId: s.id, jobId: null, file: "files/segments/src.mp4", thumb: null, prompt: "雨夜追踪", mode: "text", model: "turbo", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 7, createdAt: 1, ...source });
+    repo.updateSegment(s.id, { status: "done" });
+    repo.pickTake(s.id, t.id);
+    const job = repo.createJob({ kind: "post", targetId: s.id, promptId, status: "queued", samplerNode: "svSample", workflowName: "后处理 · SeedVR2 ×2", label: "01 片段 1 · SeedVR2 ×2", whereLabel: v.name, remoteInputs: ["h3v_x_src.mp4"], meta: { sourceTakeId: t.id, post: "SeedVR2 ×2", genDims: "2560×1440" } });
+    return { s, t, job };
+  }
+  it("adds the upscaled take after its source and uses it for export", async () => {
+    const { s, t, job } = postJob();
+    fake.finish("pp1", "up.mp4", makeVideo(path.join(dir(), "up.mp4"), { size: "640x360" }));
+    await settle(job.id);
+    const takes = repo.listTakesForSegment(s.id);
+    expect(takes).toHaveLength(2);
+    expect(takes[1]).toMatchObject({
+      jobId: job.id, post: "SeedVR2 ×2", sourceTakeId: t.id, baseDims: "1280×720", genDims: "640×360", genSig: "m0|r0", genRatio: "16:9", genRes: "720P",
+      prompt: "雨夜追踪", seed: 7, durationSec: 5,
+    });
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", takeId: takes[1].id, genPost: "SeedVR2 ×2", genBaseDims: "1280×720" });
+  });
+  it("upscaling an upscaled take keeps the size it was generated at", async () => {
+    const { s, job } = postJob("pp1", { genDims: "2560×1440", post: "SeedVR2 ×2", baseDims: "1280×720" });
+    fake.finish("pp1", "up.mp4", makeVideo(path.join(dir(), "up.mp4"), { size: "640x360" }));
+    await settle(job.id);
+    expect(repo.listTakesForSegment(s.id)[1].baseDims).toBe("1280×720");
+  });
+  it("keeps a newer pick: the upscaled take only joins the history", async () => {
+    const { s, t, job } = postJob();
+    const { id: _source, ...copy } = t;
+    const newer = repo.createTake({ ...copy, jobId: "jb_new", createdAt: 2 });
+    repo.pickTake(s.id, newer.id);
+    fake.finish("pp1", "up.mp4", makeVideo(path.join(dir(), "up.mp4"), { size: "640x360" }));
+    await settle(job.id);
+    expect(repo.getSegment(s.id)!.takeId).toBe(newer.id);
+    expect(repo.listTakesForSegment(s.id)).toHaveLength(3);
+  });
+  it("a failed or cancelled upscale leaves the segment as it was", async () => {
+    const { s, job } = postJob();
+    handleMessage({ type: "execution_error", data: { prompt_id: "pp1", node_type: "KSampler", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", error: null });
+    const second = postJob("pp2");
+    await cancelJob(second.job.id);
+    expect(repo.getJob(second.job.id)!.status).toBe("cancelled");
+    expect(repo.getSegment(second.s.id)).toMatchObject({ status: "done", error: null });
+  });
+});
+

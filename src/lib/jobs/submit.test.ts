@@ -6,8 +6,8 @@ import { setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
 import * as repo from "../repo";
-import { DEF_REFINE, DEF_SV } from "../video-settings";
-import { submitFaceSwap, submitImages, submitSegment, submitTts } from "./submit";
+import { DEF_SV } from "../video-settings";
+import { submitFaceSwap, submitImages, submitPost, submitSegment, submitTts } from "./submit";
 
 useTempDataDir();
 let fake: FakeComfy;
@@ -380,25 +380,6 @@ describe("submitSegment — Motion / Refine", () => {
     expect(wf.outFit.inputs).toMatchObject({ width: 1920, height: 1080 });
     expect(j).toMatchObject({ samplerNode: "sample,refineSample", meta: { genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" } });
   });
-  it("Refine · SeedVR2: upscales decoded frames by scale_multiplier with the fixed seed, or a fresh one each time", async () => {
-    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    repo.updateVideo(v.id, { refine: { ...DEF_REFINE, on: true, method: "seedvr2", sv: { ...DEF_SV, scale: 1.5, seed: 42 } } });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
-    repo.updateSegment(s.id, { prompt: "x" });
-    const j = await submitSegment(s.id);
-    const wf = fake.queued[0].workflow;
-    expect(wf.refineSample).toBeUndefined();
-    expect(wf.condition.inputs).toMatchObject({ width: 1280, height: 736 });
-    expect(wf.svResize.inputs["resize_type.multiplier"]).toBe(1.5);
-    expect(wf.svSample.inputs.seed).toBe(42);
-    expect(wf.outFit.inputs).toMatchObject({ width: 1920, height: 1080 });
-    expect(j).toMatchObject({ samplerNode: "sample,svSample", meta: { genDims: "1920×1080" } });
-    expect(j.meta.genSig).toMatch(/^m0\|sv1\.5\/42\//);
-    repo.updateVideo(v.id, { refine: { ...DEF_REFINE, on: true, method: "seedvr2", sv: { ...DEF_SV, randSeed: true, seed: 42 } } });
-    repo.updateSegment(s.id, { status: "draft" });
-    await submitSegment(s.id);
-    expect(fake.queued[1].workflow.svSample.inputs.seed).not.toBe(42);
-  });
 });
 
 describe("submitSegment — live preview / 人脸修复", () => {
@@ -416,3 +397,43 @@ describe("submitSegment — live preview / 人脸修复", () => {
     expect(j2.samplerNode).toBe("sample,faceFix");
   });
 });
+
+describe("submitPost — 后处理 · SeedVR2 (design v24)", () => {
+  function doneSeg(videoId: string, name: string) {
+    const s = repo.createSegment({ videoId, mode: "text", model: "fast", durationSec: 5 });
+    const rel = `files/segments/${s.id}.mp4`;
+    makeVideo(dataPath(rel), { size: "1280x720" });
+    const t = repo.createTake({ segmentId: s.id, jobId: null, file: rel, thumb: null, prompt: "雨夜", mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    repo.updateSegment(s.id, { name, status: "done" });
+    repo.pickTake(s.id, t.id);
+    return { s: repo.getSegment(s.id)!, t };
+  }
+  it("queues one job per segment from its picked take, at take × multiplier on the 8-pixel grid", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const a = doneSeg(v.id, "城市"), b = doneSeg(v.id, "街口");
+    const jobs = await submitPost(v.id, [a.s.id, b.s.id], { ...DEF_SV, scale: 1.5, seed: 42 });
+    expect(jobs).toHaveLength(2);
+    const wf = fake.queued[0].workflow;
+    expect(wf.src.inputs.file).toBe(`h3v_${jobs[0].id}_src.mp4`);
+    expect(wf.svResize.inputs["resize_type.multiplier"]).toBe(1.5);
+    expect(wf.svSample.inputs.seed).toBe(42);
+    expect(wf.fit.inputs).toMatchObject({ width: 1920, height: 1080 });
+    expect(jobs[0]).toMatchObject({
+      kind: "post", targetId: a.s.id, samplerNode: "svSample", label: "01 城市 · SeedVR2 ×1.5", whereLabel: "雨夜", workflowName: "后处理 · SeedVR2 ×1.5",
+      meta: { sourceTakeId: a.t.id, post: "SeedVR2 ×1.5", genDims: "1920×1080" },
+    });
+    expect(jobs[1].label).toBe("02 街口 · SeedVR2 ×1.5");
+    expect(repo.getSegment(a.s.id)).toMatchObject({ status: "done", jobId: null }); // stays exportable while it runs
+  });
+  it("draws a fresh seed when 每次随机, and refuses unfinished segments and ones already being upscaled", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const a = doneSeg(v.id, "城市");
+    await submitPost(v.id, [a.s.id], { ...DEF_SV, randSeed: true, seed: 42 });
+    expect(fake.queued[0].workflow.svSample.inputs.seed).not.toBe(42);
+    await expect(submitPost(v.id, [a.s.id], DEF_SV)).rejects.toThrow("正在后处理");
+    const d = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    await expect(submitPost(v.id, [d.id], DEF_SV)).rejects.toThrow("尚未完成");
+    await expect(submitPost(v.id, [], DEF_SV)).rejects.toThrow("请选择");
+  });
+});
+

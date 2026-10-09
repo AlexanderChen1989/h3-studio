@@ -90,6 +90,16 @@ describe("segment takes (历史片段, design v11)", () => {
     expect(repo.pickTake(other.id, t1.id)).toBeUndefined();
     expect(repo.getSegment(other.id)!.takeId).toBeNull();
   });
+  it("后处理 takes (design v24) carry their tag and pre-upscale size onto the segment when picked", () => {
+    const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const seg = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 5 });
+    const t1 = take(seg.id, 1);
+    const up = take(seg.id, 2, { genDims: "2560×1440", post: "SeedVR2 ×2", sourceTakeId: t1.id, baseDims: "1280×720" });
+    expect(repo.getTake(up.id)).toMatchObject({ post: "SeedVR2 ×2", sourceTakeId: t1.id, baseDims: "1280×720" });
+    expect(repo.getTake(t1.id)).toMatchObject({ post: null, sourceTakeId: null, baseDims: null });
+    expect(repo.pickTake(seg.id, up.id)).toMatchObject({ genDims: "2560×1440", genPost: "SeedVR2 ×2", genBaseDims: "1280×720" });
+    expect(repo.pickTake(seg.id, t1.id)).toMatchObject({ genDims: "1280×720", genPost: null, genBaseDims: null });
+  });
   it("drops a segment's takes with it", () => {
     const video = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const seg = repo.createSegment({ videoId: video.id, mode: "text", model: "fast", durationSec: 5 });

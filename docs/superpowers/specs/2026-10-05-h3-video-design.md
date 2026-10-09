@@ -200,14 +200,21 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`
   (design vidSig) or its final size differs from the video's; legacy takes count as default settings.
-  **Refine · SeedVR2** (design v23): `refine.method` latent | seedvr2 (default latent; pre-v23 rows get it and
-  `refine.sv` = DEF_SV via `vRefine`). seedvr2 flattens video-pc's `utility_seedvr2_3b_int8_upscale_video` subgraph onto
-  the delivered frames after trim + face fix: ResizeImageMaskNode (`resize_type` "scale by multiplier",
-  `resize_type.multiplier`, lanczos) → SeedVR2Preprocess → VAEEncodeTiled 512/128/64/8 → [SeedVR2TemporalChunk auto]
-  → SeedVR2Conditioning → KSampler 1 step cfg 1 → [SeedVR2TemporalMerge] → VAEDecodeTiled → SeedVR2PostProcessing →
-  center crop to output × scale_multiplier. `sv` = scale 1–4, seed (fixed or 每次随机 = random per job), sampler,
-  scheduler, denoise 0–1, color (lab/wavelet/adain/none), split + overlap 0–16, unet / vae limited to the files
-  installed on video-pc. samplerNode gains `svSample`; sig `sv<scale>/<seed|R>/…/<unet>/<vae>`; latent sigs unchanged.
+  Refine is latent only again (design v24); `vRefine` / `RefineSchema` drop v23's `method` / `sv`.
+- **后处理 · SeedVR2** (design v24): header 「后处理」 → PostDialog (finished segments with their picked take, 全选,
+  focus preview + prompt, SeedVR2 params kept in localStorage `h3studio-post-sv`, 当前尺寸 → 放大后).
+  `POST /api/videos/[id]/post {segmentIds, sv}` → `submitPost`: per segment (done, picked take on disk, no active post
+  job, not generating) a `post` job: upload the take, `buildPostGraph` = LoadVideo → GetVideoComponents → video-pc's
+  `utility_seedvr2_3b_int8_upscale_video` subgraph flattened (ResizeImageMaskNode `resize_type` "scale by multiplier" +
+  `resize_type.multiplier`, lanczos → SeedVR2Preprocess → VAEEncodeTiled 512/128/64/8 → [SeedVR2TemporalChunk auto] →
+  SeedVR2Conditioning → KSampler 1 step cfg 1 → [SeedVR2TemporalMerge] → VAEDecodeTiled → SeedVR2PostProcessing) →
+  ImageScale crop to take × scale on the 8 grid → CreateVideo (take's audio, fps, bit depth) → SaveVideo; samplerNode
+  `svSample`; label `NN 名称 · SeedVR2 ×k`; seed fixed or random per job. Finalize adds a take with `post` ("SeedVR2 ×k"),
+  `source_take_id`, `base_dims` (source's base or generated size), the source's prompt / seed / sig; it is picked only if
+  the source still is. Failure / cancel leave the segment alone. Segments mirror `gen_post` / `gen_base_dims`; staleness
+  and export compare `gen_base_dims ?? gen_dims`; export runs at the largest picked size. History tags
+  「SeedVR2 ×k · 源 vN」. Data migration `migration:seedvr2-post`: v23 SeedVR2 Refine → off; its takes (`|sv…` sig) →
+  post takes (`|r0`, base = generated output size).
 - **Global vs. segment pictures**: an image ticked as a 全局主体 cannot also be a segment reference (pick toast,
   subject-tick toast, `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); the resource panel marks
   ticked subject images as in use. Both kinds are insertable (@N) and treated alike by AI 改写, which always
