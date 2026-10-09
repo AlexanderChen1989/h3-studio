@@ -60,17 +60,20 @@ export function PreviewDialog({ resId }: { resId: string }) {
             {r.status !== "ready" && <Icon name={r.status === "failed" ? "x" : r.type} size={56} />}
             {r.status === "generating" && <LiveView type={r.type} job={job} />}
           </div>
+          {/* Design v26: the facts sit under the preview in a grid; long text (prompt, script, error) takes a whole row. */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: "var(--space-3) var(--space-4)", marginTop: "var(--space-4)" }}>
+            {previewFacts(r, pack?.name ?? "—").map((k) => (
+              <div key={k.k} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, ...(k.scroll ? { gridColumn: "1 / -1" } : null) }}>
+                <span style={KV_LABEL}>{k.k}</span>
+                <div style={{ position: "relative" }}>
+                  <span style={{ display: "block", fontSize: 13, wordBreak: "break-word", whiteSpace: "pre-wrap", ...(k.scroll ? KV_SCROLL : null), ...(k.copy ? { paddingRight: 34 } : null) }}>{k.v}</span>
+                  {k.copy && <CopyButton text={k.v} what={k.k} />}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
         <div style={{ flex: "1 1 240px", display: "flex", flexDirection: "column", gap: "var(--space-3)", minWidth: 0 }}>
-          {previewFacts(r, pack?.name ?? "—").map((k) => (
-            <div key={k.k} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={KV_LABEL}>{k.k}</span>
-              <div style={{ position: "relative" }}>
-                <span style={{ display: "block", fontSize: 13, wordBreak: "break-word", whiteSpace: "pre-wrap", ...(k.scroll ? KV_SCROLL : null), ...(k.copy ? { paddingRight: 34 } : null) }}>{k.v}</span>
-                {k.copy && <CopyButton text={k.v} what={k.k} />}
-              </div>
-            </div>
-          ))}
           {r.type === "image" && r.status === "ready" && <UpscaleCard r={r} />}
           {r.type === "image" && r.status === "ready" && <ImageDescription id={r.id} text={r.description} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -234,7 +237,7 @@ function UpscaleCard({ r }: { r: Resource }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <Seg small value={cfg.scale} onChange={(scale) => setCfg({ scale })} optStyle={{ padding: "3px 10px" }}
           options={UP_SCALES.map((k) => ({ value: k, label: `×${k}`, disabled: !fits(k), title: fits(k) ? undefined : `放大后最长边超过 ${UP_MAX_SIDE} 像素` }))} />
-        <button className="btn btn-secondary" onClick={() => void submit()} disabled={busy || !fits(cfg.scale)} style={{ marginLeft: "auto", fontSize: 12, minHeight: 30, padding: "4px 10px", gap: 6 }}>
+        <button className="btn btn-secondary" onClick={() => void submit()} disabled={busy || !fits(cfg.scale)} style={{ marginLeft: "auto", flex: "none", whiteSpace: "nowrap", fontSize: 12, minHeight: 30, padding: "4px 10px", gap: 6 }}>
           {busy ? <><Spinner size={14} />超分中…</> : <><Icon name="sparkle" size={14} />超分</>}
         </button>
       </div>

@@ -82,7 +82,8 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   模型 select (3 options), 生成 button + workflow name, 删除片段; preview pane (video player when done,
   queue position / progress / 终止生成 when running, 尚未生成, failure with real error + 重试),
   stale-resolution notice.
-- **Dialogs**: 预览 (image / video / audio player, kv metadata, 被引用于, 删除, 下载, 加入当前片段),
+- **Dialogs**: 预览 (image / video / audio player; kv metadata in a grid under the player (design v26, auto-fill ≥180px,
+  prompt / script / error take a whole row); right column 超分 card, 图片描述, 被引用于; 删除, 下载, 加入当前片段),
   AI 生成图片 (文生图 / 引用编辑, ref pool picker ≤3 with `@n` order, prompt, 数量 1/2/4, 比例与分辨率
   sub-dialog, 种子), 比例与分辨率, 全局设置 (默认值 / 模型管理 / ComfyUI tabs), TTS 合成语音, 上传,
   上传音色, 关联资源包, 导出拼接, 视频输出设置; toast at bottom center.

@@ -697,11 +697,13 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                 </sc-if>
               </div></sc-if>
             </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:var(--space-3) var(--space-4);margin-top:var(--space-4)">
+              <sc-for list="{{ pv.kv }}" as="k" hint-placeholder-count="5">
+                <div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">{{ k.k }}</span><span style="font-size:13px;word-break:break-word">{{ k.v }}</span></div>
+              </sc-for>
+            </div>
           </div>
           <div style="flex:1 1 240px;display:flex;flex-direction:column;gap:var(--space-3);min-width:0">
-            <sc-for list="{{ pv.kv }}" as="k" hint-placeholder-count="5">
-              <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">{{ k.k }}</span><span style="font-size:13px;word-break:break-word">{{ k.v }}</span></div>
-            </sc-for>
             <sc-if value="{{ pv.up.show }}">
               <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-divider)">
                 <div style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600);flex:1">超分 · SeedVR2</span><span style="font-size:12px;color:var(--color-neutral-700)">{{ pv.up.src }} → <b style="color:var(--color-accent-800)">{{ pv.up.out }}</b></span></div>
