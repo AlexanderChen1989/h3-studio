@@ -5,6 +5,8 @@ import { cancelTargets, failJob, finalizeJob } from "./finalize";
 
 type State = {
   ws: WebSocket | null; wsUrl: string | null; connected: boolean; error?: string; retry: number;
+  /** When the current socket started connecting; an attempt still pending after CONNECT_MS is abandoned. */
+  connectingSince?: number;
   timer: ReturnType<typeof setInterval> | null; positions: Map<string, number>; samplerDone: Set<string>;
   busy: Set<string>; lastWrite: Map<string, number>; downloadRetries: Map<string, number>;
   /** Prompt ComfyUI is executing for us (preview events carry no prompt id; ComfyUI runs one prompt at a time). */
@@ -15,11 +17,13 @@ type State = {
 const g = globalThis as unknown as { __h3vTracker?: State };
 const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map(), current: null, previews: new Map(), steps: new Map() });
 const LOST_MS = 30_000;
+const CONNECT_MS = 15_000;
 const MAX_DOWNLOAD_RETRIES = 5;
 
 export function resetTrackerForTests(): void {
   const s = S();
   if (s.timer) clearInterval(s.timer);
+  s.wsUrl = null; // a reconnect already scheduled for this state stands down
   s.ws?.close();
   g.__h3vTracker = undefined;
 }
@@ -34,7 +38,8 @@ export function ensureTracker(): void {
   if (process.env.H3V_DISABLE_TRACKER === "1") return;
   const s = S();
   const url = comfyClient().wsUrl(repo.getClientId());
-  if (!s.ws || s.wsUrl !== url) connect(s, url);
+  const stuck = !s.connected && Date.now() - (s.connectingSince ?? 0) > CONNECT_MS;
+  if (!s.ws || s.wsUrl !== url || stuck) connect(s, url);
   s.timer ??= setInterval(() => void reconcile().catch(() => undefined), 2000);
 }
 
@@ -43,6 +48,8 @@ function connect(s: State, url: string): void {
   s.ws = null;
   prev?.close();
   s.wsUrl = url;
+  s.connected = false;
+  s.connectingSince = Date.now();
   let ws: WebSocket;
   try { ws = new WebSocket(url); } catch (e) { s.error = (e as Error).message; return; }
   ws.binaryType = "arraybuffer";
@@ -54,14 +61,17 @@ function connect(s: State, url: string): void {
       else handleBinary(Buffer.from(ev.data as ArrayBuffer));
     } catch { /* malformed frame */ }
   };
-  ws.onerror = () => { s.error = "无法连接 ComfyUI WebSocket"; };
-  ws.onclose = () => {
+  // A failed handshake fires "error" without a "close" in Node, so both mean the socket is gone.
+  const lost = () => {
     if (s.ws !== ws) return;
     s.connected = false;
     s.ws = null;
+    try { ws.close(); } catch { /* already closing */ }
     const delay = Math.min(30_000, 1000 * 2 ** s.retry++);
     setTimeout(() => { if (!s.ws && s.wsUrl === url) connect(s, url); }, delay);
   };
+  ws.onerror = () => { s.error = "无法连接 ComfyUI WebSocket"; lost(); };
+  ws.onclose = lost;
 }
 
 function writeProgress(job: Job, pct: number): void {
@@ -174,7 +184,8 @@ export function handleMessage(msg: Msg): void {
 
 function trackCurrent(type: string, pid: string, node: unknown): void {
   const s = S();
-  if (type === "execution_start") s.current = pid;
+  // A socket that (re)connected mid-run missed execution_start: the prompt's sampler progress tells us instead.
+  if (type === "execution_start" || (type === "progress" && !s.current)) s.current = pid;
   else if (s.current === pid && (type === "execution_success" || type === "execution_error" || type === "execution_interrupted" || (type === "executing" && node == null))) s.current = null;
 }
 

@@ -83,6 +83,14 @@ describe("tracker", () => {
     expect(livePreview(job.id)).toBeNull();
   });
 
+  it("picks the live preview back up after reconnecting mid-run, when execution_start was missed", () => {
+    const { job } = segmentJob();
+    const img = Buffer.from("fake-mp4").toString("base64");
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 2, max: 8 } });
+    handleMessage({ type: "kj_preview_override", data: { node_id: "preview", image: img, mime: "video/mp4", w: 512, h: 288, step: 2, total: 8 } });
+    expect(livePreview(job.id)).toMatchObject({ step: 2, total: 8 });
+  });
+
   it("keeps ComfyUI's per-step JPEG previews for image jobs, with the sampler step they belong to", () => {
     const p = repo.createPack();
     const r = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating", meta: {} });
