@@ -66,6 +66,8 @@ describe("API", () => {
     expect(ok.body.segment).toMatchObject({ prompt: "雨夜", mode: "frames", model: "fast" });
     const linked = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { ratio: "9:16", res: "0.60MP", packIds: [] } });
     expect(linked.body.video).toMatchObject({ ratio: "9:16", res: "0.60MP" });
+    const photo = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { ratio: "2:3" } });
+    expect(photo.body.video).toMatchObject({ ratio: "2:3" });
   });
 
   it("deleting a running segment cancels its ComfyUI job", async () => {

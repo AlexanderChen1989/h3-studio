@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clock, dimsLabel, genDims, h3Length, isRatio, isRes, mpOf, videoDims } from "./dims";
+import { clock, dimsLabel, genDims, h3Length, isRatio, isRes, mpOf, RATIOS, videoDims } from "./dims";
 
 describe("dims", () => {
   it("computes output dims with the design formula (multiples of 8, ≤ 0.98 MP)", () => {
@@ -12,6 +12,14 @@ describe("dims", () => {
     expect(videoDims("16:9", "0.98MP")).toEqual({ width: 1312, height: 744 });
     expect(videoDims("16:9", "0.10MP")).toEqual({ width: 424, height: 240 });
     expect(dimsLabel(videoDims("1:1", "720P"))).toBe("960×960");
+  });
+  it("offers the photo ratios 3:2 and 2:3, widest first", () => {
+    expect(RATIOS.map((o) => o.r)).toEqual(["21:9", "16:9", "3:2", "4:3", "1:1", "3:4", "2:3", "9:16"]);
+    expect(videoDims("3:2", "720P")).toEqual({ width: 1176, height: 784 });
+    expect(videoDims("2:3", "720P")).toEqual({ width: 784, height: 1176 });
+    expect(videoDims("3:2", "480P")).toEqual({ width: 784, height: 520 });
+    expect(genDims("3:2", "720P")).toEqual({ width: 1184, height: 800 });
+    expect(genDims("2:3", "720P")).toEqual({ width: 800, height: 1184 });
   });
   it("rounds generation dims up to H3's 32-pixel grid", () => {
     expect(genDims("16:9", "720P")).toEqual({ width: 1280, height: 736 });
@@ -30,7 +38,8 @@ describe("dims", () => {
   });
   it("validates ratios and formats clocks", () => {
     expect(isRatio("16:9")).toBe(true);
-    expect(isRatio("3:2")).toBe(false);
+    expect(isRatio("3:2")).toBe(true);
+    expect(isRatio("5:4")).toBe(false);
     expect(clock(5)).toBe("0:05");
     expect(clock(75)).toBe("1:15");
   });

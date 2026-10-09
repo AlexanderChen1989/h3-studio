@@ -1,9 +1,11 @@
 export const RATIOS = [
   { r: "21:9", hint: "电影宽银幕" },
   { r: "16:9", hint: "横屏" },
+  { r: "3:2", hint: "照片横版" },
   { r: "4:3", hint: "传统横屏" },
   { r: "1:1", hint: "方形" },
   { r: "3:4", hint: "竖版" },
+  { r: "2:3", hint: "照片竖版" },
   { r: "9:16", hint: "全屏竖屏" },
 ] as const;
 export type Ratio = (typeof RATIOS)[number]["r"];

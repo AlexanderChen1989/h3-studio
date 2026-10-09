@@ -71,7 +71,7 @@ export function OutputDialog({ videoId }: { videoId: string }) {
       </div>
       <div style={{ fontSize: 13, color: "var(--color-neutral-700)", marginTop: -6 }}>对整个视频生效，所有片段按此画幅、分辨率及 Motion / Refine 设置由 MiniMax H3 生成。</div>
       <div className="field"><label>画幅</label>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(84px,1fr))", gap: "var(--space-2)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(68px,1fr))", gap: "var(--space-2)" }}>
           {RATIOS.map((o) => {
             const [a, b] = o.r.split(":").map(Number);
             const on = o.r === ratio;
