@@ -195,7 +195,7 @@ describe("历史片段 helpers (design v11)", () => {
   });
 });
 
-import { picOrder, promptTokens, segSubjects, subjectDescState, subjectUsage } from "./vm";
+import { picOrder, segSubjects, subjectDescState, subjectUsage } from "./vm";
 import type { Subject } from "@/lib/types";
 
 describe("全局主体 helpers (design v15)", () => {
@@ -211,11 +211,8 @@ describe("全局主体 helpers (design v15)", () => {
       { pic: "P1", label: "@1", subject: true }, { pic: "P2", label: "@2", subject: true }, { pic: "P3", label: "@3", subject: false },
     ]);
   });
-  it("offers 点击插入 tokens in the same @N sequence (design v19)", () => {
-    expect(promptTokens(seg({ mode: "ref", refs: ["r1"] }), subjects)).toEqual([
-      { t: "@1", subject: true }, { t: "@2", subject: true }, { t: "@3", subject: false },
-    ]);
-    expect(promptTokens(seg({ mode: "text", refs: ["r1"] }), subjects)).toEqual([]);
+  it("has no inputs outside 引用 mode", () => {
+    expect(picOrder(seg({ mode: "text", refs: ["r1"] }), subjects)).toEqual([]);
   });
   it("tells whether a subject's description still matches its image's (design v16)", () => {
     expect(subjectDescState({ description: "黑色短发" }, { description: "黑色短发" })).toEqual({ custom: false, label: "与资源包描述一致" });

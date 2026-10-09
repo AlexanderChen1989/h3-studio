@@ -217,21 +217,21 @@ describe("API — 全局主体 (design v15)", () => {
     await call(subjectId.DELETE, { method: "DELETE", params: { id } });
     expect(repo.listSubjects()).toEqual([]);
   });
-  it("a 引用 segment's references share the 6 slots with all of the video's subjects (design v27)", async () => {
+  it("a 引用 segment's references share MiniMax H3's 9 slots with all of the video's subjects (design v27, v28)", async () => {
     const p = repo.createPack();
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
     const j1 = (await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "a.png").id } })).body.subject;
     await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "b.png").id } });
-    const refs = ["d", "e", "f", "g"].map((n) => img(p.id, `${n}.png`).id);
+    const refs = ["d", "e", "f", "g", "h", "i", "j"].map((n) => img(p.id, `${n}.png`).id);
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs } })).status).toBe(200);
-    const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [...refs, img(p.id, "h.png").id] } });
-    expect(bad.body.error).toBe("全局主体 + 片段素材最多 6 个");
+    const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [...refs, img(p.id, "k.png").id] } });
+    expect(bad.body.error).toBe("MiniMax H3 最多 9 个引用（全局主体 + 片段素材）");
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [j1.resId] } })).body.error).toBe("同一图片不能既是全局主体又是片段素材");
-    // a third subject would give this segment 7 inputs; a segment in another mode does not count
-    repo.updateSegment(repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 }).id, { refs: [...refs, img(p.id, "i.png").id] });
+    // a third subject would give this segment 10 inputs; a segment in another mode does not count
+    repo.updateSegment(repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 }).id, { refs: [...refs, img(p.id, "l.png").id] });
     const third = await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: img(p.id, "c.png").id } });
-    expect(third.body.error).toBe("有引用片段将超过 6 个素材，请先减少其片段素材");
+    expect(third.body.error).toBe("有引用片段将超过 9 个引用（MiniMax H3 上限），请先减少其片段素材");
     // …unless the new subject is one of its references: that reference becomes the subject
     expect((await call(videoSubjects.POST, { params: { id: v.id }, body: { resId: refs[0] } })).status).toBe(200);
     expect(repo.getSegment(s.id)!.refs).toEqual(refs.slice(1));

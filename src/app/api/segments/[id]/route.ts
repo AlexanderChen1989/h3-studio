@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { json, readJson, route } from "@/lib/http";
 import { patchSegment, removeSegment } from "@/lib/ops";
+import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 
 type Ctx = { params: Promise<{ id: string }> };
 const Patch = z.object({
@@ -12,7 +13,7 @@ const Patch = z.object({
   rewrite: z.object({ text: z.string().max(24000), model: z.string(), meta: z.string(), warnings: z.array(z.string()), use: z.enum(["orig", "rw"]) }).nullable().optional(),
   firstRes: z.string().nullable().optional(),
   lastRes: z.string().nullable().optional(),
-  refs: z.array(z.string()).max(6, "最多引用 6 个素材").optional(),
+  refs: z.array(z.string()).max(MAX_REFS, `MiniMax H3 最多 ${MAX_REFS} 个引用`).optional(),
   faceFix: z.boolean().optional(),
   motion: z.boolean().optional(),
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */

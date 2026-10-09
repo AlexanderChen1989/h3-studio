@@ -77,7 +77,7 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   button `ratio · res` → 视频输出设置 dialog, layout seg A/B/C, 导出拼接). Three layouts exactly as
   the design's `LAYOUTS` table, collapsible 片段 and 资源 panels (rail mode). Resource panel: tabs for
   linked packs + 「其他资源包」, type tabs, pick hint per mode. Segment editor: index, name, status tag,
-  mode seg (文字/首尾帧/引用), first/last slots or ref grid (max 6, `@n` badges), 提示词 with 原始/改写 tabs
+  mode seg (文字/首尾帧/引用), first/last slots or ref grid (max 9 with the subjects, `@n` badges), 提示词 with 原始/改写 tabs
   + AI 改写 dialog (design v21) + 生成使用 (原始/改写), 时长 seg (5/8/10/15s + custom 5–15),
   模型 select (3 options), 生成 button + workflow name, 删除片段; preview pane (video player when done,
   queue position / progress / 终止生成 when running, 尚未生成, failure with real error + 重试),
@@ -269,8 +269,11 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   maps subject `@n` to `<Picture n>` for generation and `<Subject n>` for AI 改写. `PATCH /api/segments/[id]`
   renumbers the prompt (`renumberRefs`, keys from `refKeys`) whenever references change, dropping the tags of removed items,
   unless the patch sets the prompt; adding or deleting a subject renumbers every 引用 prompt of the video. A one-time data migration (`runDataMigrations`, settings key `migration:unified-refs`)
-  rewrote older prompts (`#n` → `@n`, old `@n` → `@n+k`). 点击插入 chips show just `@N` and insert at the cursor
-  (EditableText `insertRef`), always followed by a space with the cursor after it, even before punctuation; tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
+  rewrote older prompts (`#n` → `@n`, old `@n` → `@n+k`). Design v28 folds 点击插入 into the order row under the
+  material grid:「输入顺序 · 点击插入」 chips `P{i} @{i}` (subjects accent, references neutral) insert `@i` at the cursor
+  (EditableText `insertRef`; from the 改写 tab the editor switches to 原始 and inserts once that box is back). The design
+  shows the row only when there are subjects; it is shown whenever a 引用 segment has any input, so segments without
+  subjects keep click-to-insert. The tag is always followed by a space with the cursor after it, even before punctuation; tiles show `@N` and 「无描述 · 仅图」 when neither the subject nor its image has a
   description. The segment preview is a fixed 16:9 stage (video letterboxed).
 - **改写提示** (design v17): the rewrite's warnings show as a ⚠ n badge in the 改写 tab header with a hover / focus
   popover (改写提示 · n 条), hidden while rewriting. The server prepends a warning for each subject without a
@@ -287,10 +290,10 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   the 管理 dialog (hint「所有引用片段自动使用 · 按主体顺序固定为 @1…@N，片段素材接在其后；仅在「管理」中增删」). The
   dialog labels each subject「@i · 全部 n 个引用片段」, toasts「已添加主体 @N · 所有引用片段自动使用」/「已移除主体 · 引用片段编号已重排」,
   and `POST /api/videos/[id]/subjects` refuses a subject that would give any 引用 segment more than 6 inputs
-  (「有引用片段将超过 6 个素材，请先减少其片段素材」). `segments.subj` (the old ticks) is no longer read or written; the
+  (「有引用片段将超过 9 个引用（MiniMax H3 上限），请先减少其片段素材」). `segments.subj` (the old ticks) is no longer read or written; the
   data migration `migration:all-subjects` renumbered 引用 prompts from the ticked order to all subjects, moved subject
   images out of segment references, and cleared it. In 引用 mode the subjects' images are uploaded first (`subj0…`) as
-  Picture 1…k and the segment's `@n` shift after them (`h3RefPrompt(prompt, kinds, lead)`); subjects + refs ≤ 6
+  Picture 1…k and the segment's `@n` shift after them (`h3RefPrompt(prompt, kinds, lead)`); subjects + refs ≤ 9
   (editor, `PATCH /api/segments/[id]`, adding a subject, generation). AI 改写 receives them as `subjects` (`<Subject N>` from `<Picture N>`) ahead of the segment's
   references. `POST /api/videos/[id]/subjects {resId}`, `PATCH|DELETE /api/subjects/[id]`, and
   `POST /api/subjects/[id]/describe` (AI 识图: the rewrite model gets the image as a ≤ 768 px JPEG data URL and returns
@@ -319,7 +322,8 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `BasicScheduler` simple 8 steps on the shifted model + lcm, CFG 1 (Director core_sampling). Alternatives: the fused model
   above, or `h3ErosMax_beta4` via `UNETLoader → ModelAttentionBackend {pytorch attention}`, 4 steps euler (MiniMax_Extender.json).
   Data migration `migration:fast-erosmax6` moves a saved `vid_fast` choice to beta6 once. Standard/Turbo are unaffected.
-- **References**: ≤ 6 total, ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
+- **References** (design v28): ≤ 9 total (`MAX_REFS`, the node's `ref_images` autogrow max; toast / 400
+  「MiniMax H3 最多 9 个引用（全局主体 + 片段素材）」, counter「含主体共 n/9」 under the grid), ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
   videos → `LoadVideo → GetVideoComponents → ref_videos.ref_video_i`, audios → `LoadAudio →
   ref_audios.ref_audio_i`. Prompt mapping (`lib/prompt-tags.ts`): the design's `@n` (1-based over the
   ordered refs list) → `<Picture k>` / `<Video k>` / `<Audio k>` numbered per type; the standard/turbo

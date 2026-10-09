@@ -481,7 +481,6 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                       </sc-if>
                       <sc-if value="{{ noSubjects }}"><span style="font-size:12px;color:var(--color-neutral-600)">本视频还没有全局主体，点「管理」从资源中添加角色或道具</span></sc-if>
                     </div>
-                    <span style="font-size:12px;color:var(--color-neutral-700)">片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {{ refTotal }}/6</span>
                     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--space-2)">
                       <sc-for list="{{ refList }}" as="r" hint-placeholder-count="2">
                         <div style="display:flex;flex-direction:column;gap:3px;min-width:0">
@@ -494,10 +493,11 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                       </sc-for>
                       <div style="aspect-ratio:4/3;border:1px dashed var(--color-neutral-400);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;color:var(--color-neutral-600);text-align:center;padding:4px">{{ icons.plus }}<span>点选左侧资源</span></div>
                     </div>
+                    <span style="font-size:12px;color:var(--color-neutral-700)">片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {{ refTotal }}/9</span>
                     <sc-if value="{{ picOrderShow }}">
-                      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--color-neutral-700)">
-                        <span style="margin-right:2px">生成输入顺序</span>
-                        <sc-for list="{{ picOrder }}" as="p" hint-placeholder-count="3"><span style="display:flex;align-items:center;gap:4px;padding:2px 7px;border-radius:5px;background:{{ p.bg }};color:{{ p.fg }}"><b>{{ p.pic }}</b>{{ p.label }}</span></sc-for>
+                      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px;color:var(--color-neutral-700);margin-top:6px">
+                        <span style="margin-right:2px">输入顺序 · 点击插入</span>
+                        <sc-for list="{{ picOrder }}" as="p" hint-placeholder-count="3"><button onMouseDown="{{ p.insert }}" title="在提示词光标处插入 {{ p.label }}" style="display:flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:5px;font:inherit;font-size:11px;cursor:pointer;background:{{ p.bg }};color:{{ p.fg }}" style-hover="filter:brightness(0.94)"><b>{{ p.pic }}</b>{{ p.label }}</button></sc-for>
                       </div>
                     </sc-if>
                   </div>
@@ -551,14 +551,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                       </div>
                     </div>
                   </sc-if>
-                  <sc-if value="{{ hasTokensOrig }}">
-                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px">
-                      <span style="font-size:11px;color:var(--color-neutral-600);margin-right:2px">点击插入</span>
-                      <sc-for list="{{ promptTokens }}" as="t" hint-placeholder-count="3">
-                        <button onMouseDown="{{ t.insert }}" title="在光标处插入 {{ t.t }}" style="display:flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:5px;font:inherit;font-size:11px;cursor:pointer;background:{{ t.bg }};color:{{ t.fg }}" style-hover="filter:brightness(0.94)"><b>{{ t.t }}</b><span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ t.label }}</span></button>
-                      </sc-for>
-                    </div>
-                  </sc-if>
+
                 </div>
                 <sc-if value="{{ rw.never }}">
                   <div class="field">
@@ -1570,9 +1563,9 @@ class Component extends DCLogic {
     const segSubjects=L.map(sj=>{const d=decR(sj.resId),k=on.indexOf(sj.id);const dd=this.subjDesc(sj);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,name:d.name,descTip:dd?'\n'+dd:'\n无描述：AI 改写时只传图片，由视觉模型直接从图中读取身份',ring:'2px solid var(--color-accent)',op:1,desc:((this.res(sj.resId)||{}).desc||''),on:k>=0,tag:'@'+(k+1),border:k>=0?'var(--color-accent)':'var(--color-divider)',cardBg:k>=0?'var(--color-accent-100)':'var(--color-bg)',
       noDesc:!dd,
       toggle:()=>this.setState({modal:'subj'})};});
-    const picOrder=[...on.map((id,i)=>({label:'@'+(i+1),bg:'var(--color-accent)',fg:'#fff'})),...refs.map((id,i)=>({label:'@'+(on.length+i+1),bg:'var(--color-neutral-200)',fg:'var(--color-text)'}))].map((p,i)=>({...p,pic:'P'+(i+1)}));
+    const picOrder=[...on.map((id,i)=>({label:'@'+(i+1),bg:'var(--color-accent)',fg:'#fff'})),...refs.map((id,i)=>({label:'@'+(on.length+i+1),bg:'var(--color-neutral-200)',fg:'var(--color-text)'}))].map((p,i)=>({...p,pic:'P'+(i+1),insert:e=>{if(e&&e.preventDefault)e.preventDefault();if(this.state.promptTab==='rw')this.setState({promptTab:'orig'});ins(p.label)(e);}}));
     const subjPool=this.allRes().filter(r=>r.type==='image'&&r.status==='ready').map(r=>{const added=L.some(x=>x.resId===r.id);return {...this.dec(r),iconSm:ic('image',14),added,ring:added?'2px solid var(--color-accent)':'none',
-      add:()=>{if(added)return this.toast('该图片已是主体');if(vd.segs.some(x=>x.mode==='ref'&&L.length+1+(x.refs||[]).length>6))return this.toast('有引用片段将超过 6 个素材，请先减少其片段素材');const id='sj'+(++uid);
+      add:()=>{if(added)return this.toast('该图片已是主体');if(vd.segs.some(x=>x.mode==='ref'&&L.length+1+(x.refs||[]).length>9))return this.toast('有引用片段将超过 9 个引用（MiniMax H3 上限），请先减少其片段素材');const id='sj'+(++uid);
         this.patchVideo(v=>this.remapSubj(v,[...(v.subjects||[]),{id,name:r.name.replace(/\.[^.]+$/,'').replace(/_.*$/,''),resId:r.id,desc:r.desc||''}]));this.toast('已添加主体 @'+(L.length+1)+' · 所有引用片段自动使用');}};});
     const subjRows=L.map((sj,i)=>{const d=decR(sj.resId);const n=segCount(sj.id);return {bg:d.bg,fg:d.fg,iconSm:d.iconSm,file:d.name,name:sj.name,desc:((this.res(sj.resId)||{}).desc||''),sn:'SUBJECT '+(i+1),usedLabel:'@'+(i+1)+' · 全部 '+n+' 个引用片段',
       onName:e=>{const val=e.target.value;patchSubj(a=>a.map(x=>x.id===sj.id?{...x,name:val}:x));},onDesc:e=>{const val=e.target.value;patchSubj(a=>a.map(x=>x.id===sj.id?{...x,desc:val}:x));},
@@ -1650,7 +1643,7 @@ class Component extends DCLogic {
     const g=this.curSeg(),r=this.res(id);if(!g||!r)return;
     if(r.status!=='ready')return this.toast('资源仍在生成中');
     if(g.mode==='frames'){if(r.type!=='image')return this.toast('首尾帧仅支持图片');const slot=this.state.slot||(!g.first?'first':!g.last?'last':'last');this.patchSeg(()=>({[slot]:id}));this.setState({slot:null});this.toast((slot==='first'?'已设为首帧：':'已设为尾帧：')+r.name);}
-    else if(g.mode==='ref'){const refs=g.refs||[];if(refs.includes(id)){this.setRefs(g,null,refs.filter(x=>x!==id));return;}if(refs.length+this.subjOn(g).length>=6)return this.toast('全局主体 + 片段素材最多 6 个');this.setRefs(g,null,[...refs,id]);}
+    else if(g.mode==='ref'){const refs=g.refs||[];if(refs.includes(id)){this.setRefs(g,null,refs.filter(x=>x!==id));return;}if(refs.length+this.subjOn(g).length>=9)return this.toast('MiniMax H3 最多 9 个引用（全局主体 + 片段素材）');this.setRefs(g,null,[...refs,id]);}
     else this.setState({modal:'preview',previewId:id});
   }
   dec(r,used){const T=TYPES[r.type];return {...r,bg:T.bg,fg:T.fg,icon:ic(r.type,26),iconSm:ic(r.type,16),iconLg:ic(r.type,56),badge:r.dur||T.label,typeLabel:T.label,srcShort:{comfy:'AI',tts:'TTS'}[r.src]||'',showSrc:r.src!=='upload',generating:r.status==='generating',progress:Math.round(r.progress||0),spinner:spin(16),metaLine:SRC[r.src]+(r.wf?' · '+r.wf:r.size?' · '+r.size:''),usedOutline:used?'2px solid var(--color-accent)':'none',

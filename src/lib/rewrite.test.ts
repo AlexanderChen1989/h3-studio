@@ -3,7 +3,7 @@ import { useTempDataDir } from "@/test/env";
 import { makeImage } from "@/test/media-fixtures";
 import { dataPath } from "./files";
 import * as repo from "./repo";
-import { rewriteInstruction, rewriteSegment } from "./rewrite";
+import { rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
 
 useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
@@ -60,6 +60,13 @@ describe("rewriteSegment", () => {
 });
 
 describe("rewriteSegment — 全局主体 (design v15)", () => {
+  it("accepts up to 9 subjects, MiniMax H3's reference limit (design v28)", () => {
+    const sj = (i: number) => ({ tag: `<Subject ${i}>`, picture: `<Picture ${i}>`, file: `${i}.png` });
+    const base = { prompt: "x", mode: "reference", durationSec: 5, width: 1280, height: 720, quality: "fast" };
+    expect(VideoRewriteSchema.safeParse(base).success).toBe(true);
+    expect(VideoRewriteSchema.safeParse({ ...base, subjects: Array.from({ length: 9 }, (_, i) => sj(i + 1)) }).success).toBe(true);
+    expect(VideoRewriteSchema.safeParse({ ...base, subjects: Array.from({ length: 10 }, (_, i) => sj(i + 1)) }).success).toBe(false);
+  });
   it("passes the video's subjects as Subject 1…k from Picture 1…k, before the segment's own references", async () => {
     const six = H3_REF({ subject_definitions: "<Subject 1> is the young woman in <Picture 1>, with short black hair and a dark trench coat.\n<Subject 2> is the rainy neon street in <Picture 2>.", detailed_description: "Cinematic rainy night.\n[Shot 1] <Subject 1> stands by the traffic in <Subject 2>." });
     const fetchMock = llmReturns({ sections: six, changes: [], warnings: [] });

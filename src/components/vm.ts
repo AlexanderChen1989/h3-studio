@@ -250,7 +250,7 @@ export function segSubjects(seg: Segment, subjects: Subject[]): Subject[] {
   return subjects.filter((j) => j.videoId === seg.videoId).sort((a, b) => a.position - b.position);
 }
 
-/** 生成输入顺序: subjects (shown by their image, design v16) take Picture 1…k, then the segment's own references. */
+/** 输入顺序 · 点击插入 (design v28): subjects take Picture 1…k, then the segment's own references; each inserts its @N. */
 export function picOrder(seg: Segment, subjects: Subject[]): { pic: string; label: string; subject: boolean }[] {
   const list = [
     ...segSubjects(seg, subjects).map(() => ({ subject: true })),
@@ -268,13 +268,6 @@ export function subjectUsage(index: number, segs: Segment[]): string {
 export function subjectDescState(subject: { description: string }, res: { description: string } | undefined): { custom: boolean; label: string } {
   const custom = subject.description !== (res?.description ?? "");
   return { custom, label: custom ? "本视频独立描述 · 与资源包不同" : "与资源包描述一致" };
-}
-
-/** 点击插入 (design v19): one @N sequence — the video's subjects first, then the segment's own references. */
-export function promptTokens(seg: Segment, subjects: Subject[]): { t: string; subject: boolean }[] {
-  if (seg.mode !== "ref") return [];
-  const k = segSubjects(seg, subjects).length;
-  return [...Array.from({ length: k }, () => true), ...seg.refs.map(() => false)].map((subject, i) => ({ t: `@${i + 1}`, subject }));
 }
 
 /** 批量删除 confirm (design v20): how many segments use any of the chosen resources (directly or via a 引用 segment's subjects). */

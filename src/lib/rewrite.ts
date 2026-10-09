@@ -6,6 +6,7 @@ import { chatJson, type ChatMessage } from "./llm";
 import { h3RefPrompt } from "./prompt-tags";
 import * as repo from "./repo";
 import type { LlmModel, Segment, SegmentRewrite } from "./types";
+import { MAX_REFS } from "./workflows/reference-inputs";
 
 export const VideoRewriteSchema = z.object({
   prompt: z.string().trim().min(1, "请先填写视频提示词").max(16000),
@@ -27,7 +28,7 @@ export const VideoRewriteSchema = z.object({
   referenceVideos: z.array(z.object({name: z.string().max(300), description: z.string().max(2400).default(""), audioLabel: z.string().max(30).default("")})).max(3).default([]),
   referenceAudios: z.array(z.object({name: z.string().max(300), description: z.string().max(8000).default(""), label: z.string().max(30)})).max(3).default([]),
   // 全局主体 (design v15, v27): all of the video's subjects, in list order; their pictures lead references.
-  subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(6).default([]),
+  subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(MAX_REFS).default([]),
 });
 export type VideoRewriteInput = z.infer<typeof VideoRewriteSchema>;
 

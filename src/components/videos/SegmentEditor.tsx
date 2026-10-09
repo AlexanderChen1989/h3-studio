@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { featureOn, segmentWorkflowName } from "@/lib/run-mode";
 import type { Segment, Video } from "@/lib/types";
+import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { EditableText } from "../ui/EditableText";
@@ -10,7 +11,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { picOrder, promptTokens, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
+import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
 import { cantGenerate } from "./pick";
 import { RewriteBusy, RewriteDialog, RewriteNotes, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
@@ -41,7 +42,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const openSubjects = () => open({ kind: "subj", videoId: seg.videoId });
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
-  const tokens = promptTokens(seg, state.subjects);
+  const order = picOrder(seg, state.subjects);
   const patch = (p: Partial<Segment> & RewriteEdit) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
   // 改写 / 复制改写指令 read the saved prompt, and their click blurs the prompt box first: wait for that save.
   const promptSave = useRef<Promise<unknown>>(Promise.resolve());
@@ -56,6 +57,18 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const useRw = rw?.use === "rw";
   // 原始 / 改写 tabs (design v21) appear once there is a rewrite (or one is running).
   const rwTab = rewriteOn && (rw || busy) ? tab : "orig";
+  // 输入顺序 · 点击插入 (design v28) writes into the original prompt; from 改写 it switches over and inserts once the box is back.
+  const pendingInsert = useRef<string | null>(null);
+  const insertRef = (tag: string) => {
+    if (rwTab === "orig") return insertPrompt.current?.(tag);
+    pendingInsert.current = tag;
+    setTab("orig");
+  };
+  useEffect(() => {
+    if (rwTab !== "orig" || pendingInsert.current === null) return;
+    insertPrompt.current?.(pendingInsert.current);
+    pendingInsert.current = null;
+  }, [rwTab]);
   const wfName = segmentWorkflowName(state.settings, seg.mode, seg.model);
   const generate = async () => {
     if (submitting) return;
@@ -153,7 +166,6 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                   </div>
                 ) : <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>本视频还没有全局主体，点「管理」从资源中添加角色或道具</span>}
               </div>
-              <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {refTotal}/6</span>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: "var(--space-2)" }}>
                 {seg.refs.map((id, i) => {
                   const r = res(id);
@@ -167,17 +179,22 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                     </div>
                   );
                 })}
-                {refTotal < 6 && (
+                {refTotal < MAX_REFS && (
                   <div style={{ aspectRatio: "4/3", border: "1px dashed var(--color-neutral-400)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, fontSize: 11, color: "var(--color-neutral-600)", textAlign: "center", padding: 4 }}>
                     <Icon name="plus" /><span>点选资源面板中的素材</span>
                   </div>
                 )}
               </div>
-              {on.length > 0 && (
-                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11, color: "var(--color-neutral-700)" }}>
-                  <span style={{ marginRight: 2 }}>生成输入顺序</span>
-                  {picOrder(seg, state.subjects).map((p) => (
-                    <span key={p.pic} style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 5, background: p.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: p.subject ? "#fff" : "var(--color-text)" }}><b>{p.pic}</b>{p.label}</span>
+              <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {refTotal}/{MAX_REFS}</span>
+              {order.length > 0 && (
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11, color: "var(--color-neutral-700)", marginTop: 6 }}>
+                  <span style={{ marginRight: 2 }}>输入顺序 · 点击插入</span>
+                  {order.map((p) => (
+                    // mousedown would blur the prompt box (saving a stale draft); keep focus and the cursor, and let the box insert.
+                    <button key={p.pic} className="hov-dim" onMouseDown={(e) => e.preventDefault()} onClick={() => insertRef(p.label)} title={`在提示词光标处插入 ${p.label}`}
+                      style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", border: 0, borderRadius: 5, font: "inherit", fontSize: 11, cursor: "pointer", background: p.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: p.subject ? "#fff" : "var(--color-text)" }}>
+                      <b>{p.pic}</b>{p.label}
+                    </button>
                   ))}
                 </div>
               )}
@@ -219,18 +236,6 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                 <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>生成使用</span>
                 <Seg small value={useRw ? "rw" : "orig"} onChange={(use) => rw && void patchRun({ rewriteUse: use })} optStyle={{ padding: "2px 9px" }}
                   options={[{ value: "orig", label: "原始提示词" }, { value: "rw", label: "改写提示词", disabled: !rw }]} />
-              </div>
-            )}
-            {rwTab === "orig" && tokens.length > 0 && (
-              <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", marginTop: 6 }}>
-                <span style={{ fontSize: 11, color: "var(--color-neutral-600)", marginRight: 2 }}>点击插入</span>
-                {tokens.map((t) => (
-                  // mousedown would blur the prompt box (saving a stale draft); keep focus and the cursor, and let the box insert.
-                  <button key={t.t} className="hov-dim" onMouseDown={(e) => e.preventDefault()} onClick={() => insertPrompt.current?.(t.t)} title={`在光标处插入 ${t.t}`}
-                    style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 7px", border: 0, borderRadius: 5, font: "inherit", fontSize: 11, cursor: "pointer", background: t.subject ? "var(--color-accent)" : "var(--color-neutral-200)", color: t.subject ? "#fff" : "var(--color-text)" }}>
-                    <b>{t.t}</b>
-                  </button>
-                ))}
               </div>
             )}
           </div>

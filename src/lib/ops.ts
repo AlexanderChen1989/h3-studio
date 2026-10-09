@@ -6,6 +6,7 @@ import { refKeys, renumberRefs } from "./prompt-tags";
 import { audioPeaks, makeThumb, probe } from "./media";
 import * as repo from "./repo";
 import type { Resource, Segment, Subject, Video, Voice } from "./types";
+import { MAX_REFS } from "./workflows/reference-inputs";
 
 export type UploadRef = { uploadId: string; filename: string };
 
@@ -127,14 +128,14 @@ export function addSubject(videoId: string, resId: string): Subject {
   const list = repo.listSubjectsForVideo(videoId);
   if (list.some((s) => s.resId === resId)) throw new UserError("该图片已是主体");
   // Every 引用 segment takes the new subject too (design v27); an image already among its references moves over.
-  const over = repo.listSegmentsForVideo(videoId).some((g) => g.mode === "ref" && list.length + 1 + g.refs.filter((x) => x !== resId).length > 6);
-  if (over) throw new UserError("有引用片段将超过 6 个素材，请先减少其片段素材");
+  const over = repo.listSegmentsForVideo(videoId).some((g) => g.mode === "ref" && list.length + 1 + g.refs.filter((x) => x !== resId).length > MAX_REFS);
+  if (over) throw new UserError(`有引用片段将超过 ${MAX_REFS} 个引用（MiniMax H3 上限），请先减少其片段素材`);
   return repo.createSubject({ videoId, resId, name: subjectNameFrom(r.name), description: r.description });
 }
 
 type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw" };
 
-/** Segment edits with the 全局主体 rules: a 引用 segment's references share the 6 slots with all of the video's subjects. */
+/** Segment edits with the 全局主体 rules: a 引用 segment's references share H3's MAX_REFS slots with all of the video's subjects. */
 export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "videoId">>, opts: RewriteEdit = {}): Segment {
   const seg = repo.getSegment(id);
   if (!seg) throw new UserError("片段不存在", 404);
@@ -153,7 +154,7 @@ export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "vi
   }
   if (patch.refs) {
     const own = (patch.mode ?? seg.mode) === "ref" ? repo.listSubjectsForVideo(seg.videoId) : [];
-    if (own.length + patch.refs.length > 6) throw new UserError("全局主体 + 片段素材最多 6 个");
+    if (own.length + patch.refs.length > MAX_REFS) throw new UserError(`MiniMax H3 最多 ${MAX_REFS} 个引用（全局主体 + 片段素材）`);
     if (patch.refs.some((r) => own.some((j) => j.resId === r))) throw new UserError("同一图片不能既是全局主体又是片段素材");
     // 增删时自动重排 (design v19): the prompt's @N follow their reference unless the patch sets the prompt itself.
     if (patch.prompt === undefined) {

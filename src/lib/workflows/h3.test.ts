@@ -67,7 +67,11 @@ describe("buildSegmentGraph", () => {
     expect(() => buildSegmentGraph({ ...base, prompt: " " })).toThrow("提示词");
     expect(() => buildSegmentGraph({ ...base, mode: "frames" })).toThrow("首帧");
     expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: [], videos: [], audios: [] } })).toThrow("至少");
-    expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["1", "2", "3", "4", "5", "6", "7"], videos: [], audios: [] } })).toThrow("6");
+    // MiniMax H3 takes up to 9 references (ref_images max 9), at most 3 videos and 3 audios (design v28)
+    const nine = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+    expect(buildSegmentGraph({ ...base, mode: "ref", refs: { images: nine, videos: [], audios: [] } }).workflow.condition.inputs["ref_images.ref_image_8"]).toEqual(["ri8", 0]);
+    expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: [...nine, "10"], videos: [], audios: [] } })).toThrow("MiniMax H3 最多 9 个引用");
+    expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: nine.slice(0, 7), videos: ["v"], audios: ["a", "b"] } })).toThrow("MiniMax H3 最多 9 个引用");
     expect(() => buildSegmentGraph({ ...base, durationSec: 16 })).toThrow("5–15");
     expect(() => buildSegmentGraph({ ...base, width: 1280, height: 720 })).toThrow("32");
     expect(buildSegmentGraph({ ...base, mode: "ref", prompt: "", refs: { images: ["a.png"], videos: [], audios: [] } }).samplerNode).toBe("sample");

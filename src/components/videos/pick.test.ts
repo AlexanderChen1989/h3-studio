@@ -16,12 +16,13 @@ describe("pickPatch", () => {
     const r = seg({ mode: "ref", refs: ["a"] });
     expect(pickPatch(r, res("a", "image"), null)).toEqual({ patch: { refs: [] } });
     expect(pickPatch(r, res("b", "audio"), null)).toEqual({ patch: { refs: ["a", "b"] } });
-    expect(pickPatch(seg({ mode: "ref", refs: ["1", "2", "3", "4", "5", "6"] }), res("x", "image"), null)).toEqual({ toast: "全局主体 + 片段素材最多 6 个" });
-    // 全局主体 count toward the 6 (design v15)
-    expect(pickPatch(seg({ mode: "ref", refs: ["1", "2", "3", "4"] }), res("x", "image"), null, undefined, ["a", "b"])).toEqual({ toast: "全局主体 + 片段素材最多 6 个" });
-    expect(pickPatch(seg({ mode: "ref", refs: ["1", "2", "3"] }), res("x", "image"), null, undefined, ["a", "b"])).toEqual({ patch: { refs: ["1", "2", "3", "x"] } });
-    // an image ticked as a 全局主体 cannot also be a segment reference
-    expect(pickPatch(seg({ mode: "ref", refs: [] }), res("b", "image"), null, undefined, ["a", "b"])).toEqual({ toast: "该图片已作为全局主体 #2 选用，不能再作为片段素材" });
+    const refs = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1));
+    expect(pickPatch(seg({ mode: "ref", refs: refs(9) }), res("x", "image"), null)).toEqual({ toast: "MiniMax H3 最多 9 个引用（全局主体 + 片段素材）" });
+    // 全局主体 count toward the 9 (design v28)
+    expect(pickPatch(seg({ mode: "ref", refs: refs(7) }), res("x", "image"), null, undefined, ["a", "b"])).toEqual({ toast: "MiniMax H3 最多 9 个引用（全局主体 + 片段素材）" });
+    expect(pickPatch(seg({ mode: "ref", refs: refs(6) }), res("x", "image"), null, undefined, ["a", "b"])).toEqual({ patch: { refs: [...refs(6), "x"] } });
+    // a 全局主体's image cannot also be a segment reference
+    expect(pickPatch(seg({ mode: "ref", refs: [] }), res("b", "image"), null, undefined, ["a", "b"])).toEqual({ toast: "该图片已作为全局主体 @2 使用，不能再作为片段素材" });
     const three = (id: string) => res(id, "video");
     expect(pickPatch(seg({ mode: "ref", refs: ["v1", "v2", "v3"] }), three("v4"), null, (id) => three(id))).toEqual({ toast: "最多引用 3 段视频、3 段音频" });
   });

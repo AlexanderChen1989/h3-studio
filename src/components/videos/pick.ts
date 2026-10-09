@@ -1,9 +1,10 @@
 import type { Resource, Segment } from "@/lib/types";
+import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 
 export type PickResult = { patch?: Partial<Segment>; toast?: string; preview?: boolean };
 
 /** Port of the design's pick(): what clicking a resource does for the current segment. */
-/** `subjRes`: images of the video's 全局主体 (all of them in 引用 mode, design v27) — they share the 6 slots and cannot be picked again. */
+/** `subjRes`: images of the video's 全局主体 (all of them in 引用 mode, design v27) — they share the MAX_REFS slots and cannot be picked again. */
 export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | null, lookup: (id: string) => Resource | undefined = () => undefined, subjRes: string[] = []): PickResult {
   if (seg.mode === "text") return { preview: true };
   if (r.status !== "ready") return { toast: "资源仍在生成中" };
@@ -14,8 +15,8 @@ export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | nu
   }
   if (seg.refs.includes(r.id)) return { patch: { refs: seg.refs.filter((x) => x !== r.id) } };
   const k = subjRes.indexOf(r.id);
-  if (k >= 0) return { toast: `该图片已作为全局主体 #${k + 1} 选用，不能再作为片段素材` };
-  if (seg.refs.length + subjRes.length >= 6) return { toast: "全局主体 + 片段素材最多 6 个" };
+  if (k >= 0) return { toast: `该图片已作为全局主体 @${k + 1} 使用，不能再作为片段素材` };
+  if (seg.refs.length + subjRes.length >= MAX_REFS) return { toast: `MiniMax H3 最多 ${MAX_REFS} 个引用（全局主体 + 片段素材）` };
   if (r.type !== "image" && seg.refs.map(lookup).filter((x) => x?.type === r.type).length >= 3) return { toast: "最多引用 3 段视频、3 段音频" };
   return { patch: { refs: [...seg.refs, r.id] } };
 }
