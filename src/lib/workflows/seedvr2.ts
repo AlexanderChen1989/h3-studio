@@ -5,20 +5,21 @@ export type SeedVR2Args = {
   split: boolean; overlap: number; unet: string; vae: string;
 };
 
-/** Tiling of the workflow's SeedVR2 VAE encode / decode. */
+/** Tiling of the workflows' SeedVR2 VAE encode / decode (the image workflow encodes its single frame whole in time). */
 const SV_TILES = { tile_size: 512, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
+const SV_IMAGE_TILES = { ...SV_TILES, temporal_size: 4096 };
 
 /**
  * The subgraph of video-pc's utility_seedvr2_3b_int8_upscale_video, flattened (its video slice and Split Latent
  * switches become plain wiring). Resize by the multiplier → SeedVR2 preprocess → tiled encode →
  * (temporal chunks) → one-step KSampler on SeedVR2 conditioning → (merge) → tiled decode → colour match to the resize.
  */
-function addSeedVR2(wf: Workflow, sv: SeedVR2Args, images: Link): Link {
+function addSeedVR2(wf: Workflow, sv: SeedVR2Args, images: Link, tiles = SV_TILES): Link {
   wf.svResize = { class_type: "ResizeImageMaskNode", inputs: { input: images, resize_type: "scale by multiplier", "resize_type.multiplier": sv.scale, scale_method: "lanczos" } };
   wf.svPre = { class_type: "SeedVR2Preprocess", inputs: { resized_images: ["svResize", 0] } };
   wf.svUnet = { class_type: "UNETLoader", inputs: { unet_name: sv.unet, weight_dtype: "default" } };
   wf.svVae = { class_type: "VAELoader", inputs: { vae_name: sv.vae } };
-  wf.svEncode = { class_type: "VAEEncodeTiled", inputs: { pixels: ["svPre", 0], vae: ["svVae", 0], ...SV_TILES } };
+  wf.svEncode = { class_type: "VAEEncodeTiled", inputs: { pixels: ["svPre", 0], vae: ["svVae", 0], ...tiles } };
   let latent: Link = ["svEncode", 0];
   if (sv.split) {
     wf.svChunk = { class_type: "SeedVR2TemporalChunk", inputs: { latent, temporal_overlap: sv.overlap, chunking_mode: "auto" } };
@@ -34,7 +35,7 @@ function addSeedVR2(wf: Workflow, sv: SeedVR2Args, images: Link): Link {
     wf.svMerge = { class_type: "SeedVR2TemporalMerge", inputs: { latents: sampled, temporal_overlap: ["svChunk", 1] } };
     sampled = ["svMerge", 0];
   }
-  wf.svDecode = { class_type: "VAEDecodeTiled", inputs: { samples: sampled, vae: ["svVae", 0], ...SV_TILES } };
+  wf.svDecode = { class_type: "VAEDecodeTiled", inputs: { samples: sampled, vae: ["svVae", 0], ...tiles } };
   wf.svPost = { class_type: "SeedVR2PostProcessing", inputs: { images: ["svDecode", 0], original_resized_images: ["svResize", 0], color_correction_method: sv.color } };
   return ["svPost", 0];
 }
@@ -55,5 +56,23 @@ export function buildPostGraph(a: PostGraphArgs): Graph {
   wf.fit = { class_type: "ImageScale", inputs: { image: images, width: a.width, height: a.height, upscale_method: "bilinear", crop: "center" } };
   wf.video = { class_type: "CreateVideo", inputs: { images: ["fit", 0], audio: ["parts", 1], fps: ["parts", 2], bit_depth: ["parts", 3] } };
   wf.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } };
+  return { workflow: wf, samplerNode: "svSample" };
+}
+
+export type ImageUpscaleArgs = { image: string; sv: SeedVR2Args; width: number; height: number; outputPrefix: string };
+
+/**
+ * 图片超分 (design v25), after video-pc's utility_seedvr2_3b_int8_upscale_image: LoadImage → its alpha joined back →
+ * SeedVR2 → crop to width×height (the source × multiplier on the 8-pixel grid) → SaveImage.
+ */
+export function buildImageUpscaleGraph(a: ImageUpscaleArgs): Graph {
+  if (a.width % 8 || a.height % 8) throw new Error("放大后的尺寸须为 8 的倍数");
+  const wf: Workflow = {
+    src: { class_type: "LoadImage", inputs: { image: a.image } },
+    alpha: { class_type: "JoinImageWithAlpha", inputs: { image: ["src", 0], alpha: ["src", 1] } },
+  };
+  const images = addSeedVR2(wf, { ...a.sv, split: false }, ["alpha", 0], SV_IMAGE_TILES);
+  wf.fit = { class_type: "ImageScale", inputs: { image: images, width: a.width, height: a.height, upscale_method: "lanczos", crop: "center" } };
+  wf.save = { class_type: "SaveImage", inputs: { images: ["fit", 0], filename_prefix: a.outputPrefix } };
   return { workflow: wf, samplerNode: "svSample" };
 }

@@ -6,8 +6,10 @@ import { setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
 import * as repo from "../repo";
-import { DEF_SV } from "../video-settings";
-import { submitFaceSwap, submitImages, submitPost, submitSegment, submitTts } from "./submit";
+import { DEF_SV, SV_OPTS } from "../video-settings";
+
+const SV_UNET0 = SV_OPTS.unet[0];
+import { submitFaceSwap, submitImages, submitPost, submitSegment, submitTts, submitUpscale } from "./submit";
 
 useTempDataDir();
 let fake: FakeComfy;
@@ -437,3 +439,50 @@ describe("submitPost — 后处理 · SeedVR2 (design v24)", () => {
   });
 });
 
+
+describe("submitUpscale — 图片超分 (design v25)", () => {
+  const nvfp4 = "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors";
+  it("queues SeedVR2 on the image and saves <name>_sv<k>x.png beside it in its pack, keeping its prompt and description", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "street.png");
+    repo.updateResource(a.id, { description: "红伞，黑色长发", meta: { prompt: "雨夜街口", seed: 3 } });
+    const r = await submitUpscale({ resId: a.id, model: nvfp4, scale: 2 });
+    expect(r).toMatchObject({ packId: p.id, type: "image", source: "comfy", name: "street_sv2x.png", status: "generating", description: "红伞，黑色长发" });
+    expect(r.meta).toEqual({ workflow: "SeedVR2 超分 · seedvr2_7b_sharp_nvfp4", prompt: "雨夜街口", size: "1280×720", refIds: [a.id], upscaleOf: a.id });
+    const job = repo.listActiveJobs()[0];
+    expect(job).toMatchObject({ kind: "image", targetId: r.id, workflowName: "SeedVR2 超分 · seedvr2_7b_sharp_nvfp4", label: "street_sv2x.png", whereLabel: p.name, samplerNode: "svSample" });
+    expect(job.remoteInputs).toEqual([`h3v_${job.id}_src.png`]);
+    const wf = fake.queued[0].workflow;
+    expect(wf.src.inputs.image).toBe(`h3v_${job.id}_src.png`);
+    expect(wf.svUnet.inputs.unet_name).toBe(nvfp4);
+    expect(wf.svResize.inputs["resize_type.multiplier"]).toBe(2);
+    expect(wf.svSample.inputs).toMatchObject({ seed: DEF_SV.seed, sampler_name: "euler", scheduler: "simple", denoise: 1 });
+    expect(wf.svPost.inputs.color_correction_method).toBe("lab");
+    expect(wf.fit.inputs).toMatchObject({ width: 1280, height: 720 });
+    expect(wf.save.inputs.filename_prefix).toBe(`h3v/${job.id}`);
+    expect(repo.listPackResources(p.id).map((x) => x.id)).toEqual([a.id, r.id]);
+    repo.updateResource(r.id, { status: "ready" });
+    expect((await submitUpscale({ resId: a.id, model: nvfp4, scale: 2 })).name).toBe("street_sv2x_2.png");
+  });
+  it("keeps the 8-pixel grid (×1.5 of 640×360 is 960×544) and names any source as a PNG", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "photo.jpg");
+    const r = await submitUpscale({ resId: a.id, model: SV_UNET0, scale: 1.5 });
+    expect(r).toMatchObject({ name: "photo_sv1.5x.png", meta: { size: "960×544" } });
+    expect(fake.queued[0].workflow.fit.inputs).toMatchObject({ width: 960, height: 544 });
+  });
+  it("refuses what it cannot upscale: another kind, one already upscaling, beyond 8192 px, unknown model or scale", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "a.png");
+    const big = repo.createResource({ packId: p.id, type: "image", source: "upload", name: "big.png", status: "ready", file: a.file, width: 4096, height: 2304 });
+    const sound = repo.createResource({ packId: p.id, type: "audio", source: "upload", name: "s.wav", status: "ready", file: a.file });
+    await expect(submitUpscale({ resId: sound.id, model: SV_UNET0, scale: 2 })).rejects.toThrow("只能超分图片");
+    await expect(submitUpscale({ resId: big.id, model: SV_UNET0, scale: 3 })).rejects.toThrow("8192");
+    await expect(submitUpscale({ resId: a.id, model: "seedvr2/seedvr2_3b_fp16.safetensors" as never, scale: 2 })).rejects.toThrow();
+    await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2.5 as never })).rejects.toThrow();
+    expect(fake.queued).toHaveLength(0);
+    await submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2 });
+    await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 4 })).rejects.toThrow("正在超分");
+    expect(fake.queued).toHaveLength(1);
+  });
+});

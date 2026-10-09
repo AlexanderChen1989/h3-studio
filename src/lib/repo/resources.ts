@@ -8,9 +8,33 @@ import type { Resource } from "../types";
 export type NewResource = Pick<Resource, "packId" | "type" | "source" | "name" | "status"> &
   Partial<Omit<Resource, "packId" | "type" | "source" | "name" | "status">>;
 
-export const listResources = (): Resource[] => getDb().select().from(resources).orderBy(desc(resources.createdAt)).all();
+/**
+ * Newest first, except that an upscale (design v25: 「放在原图旁」) follows the image it was made from — newest
+ * upscale first, each followed by its own upscales. One whose source is gone keeps its own place.
+ */
+export function besideSources(rows: Resource[]): Resource[] {
+  const ids = new Set(rows.map((r) => r.id));
+  const kids = new Map<string, Resource[]>();
+  for (const r of rows) {
+    const src = r.meta.upscaleOf;
+    if (src && src !== r.id && ids.has(src)) kids.set(src, [...(kids.get(src) ?? []), r]);
+  }
+  const out: Resource[] = [];
+  const seen = new Set<string>();
+  const put = (r: Resource) => {
+    if (seen.has(r.id)) return;
+    seen.add(r.id);
+    out.push(r);
+    for (const k of kids.get(r.id) ?? []) put(k);
+  };
+  for (const r of rows) if (!(r.meta.upscaleOf && ids.has(r.meta.upscaleOf) && r.meta.upscaleOf !== r.id)) put(r);
+  for (const r of rows) put(r); // a cycle cannot happen through the app; never drop a row if it did
+  return out;
+}
+
+export const listResources = (): Resource[] => besideSources(getDb().select().from(resources).orderBy(desc(resources.createdAt)).all());
 export const listPackResources = (packId: string): Resource[] =>
-  getDb().select().from(resources).where(eq(resources.packId, packId)).orderBy(desc(resources.createdAt)).all();
+  besideSources(getDb().select().from(resources).where(eq(resources.packId, packId)).orderBy(desc(resources.createdAt)).all());
 export const getResource = (id: string): Resource | undefined => getDb().select().from(resources).where(eq(resources.id, id)).get();
 export function createResource(input: NewResource): Resource {
   const row = {

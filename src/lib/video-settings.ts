@@ -16,7 +16,10 @@ export const SV_OPTS = {
   sampler: ["euler", "euler_ancestral", "heun", "dpmpp_2m", "dpmpp_sde", "uni_pc"],
   scheduler: ["simple", "normal", "karras", "exponential", "sgm_uniform", "beta"],
   color: ["lab", "wavelet", "adain", "none"],
-  unet: ["seedvr2/seedvr2_3b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors"],
+  unet: [
+    "seedvr2/seedvr2_3b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors",
+    "seedvr2/seedvr2_7b_sharp_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors",
+  ],
   vae: ["seedvr2/seedvr2_ema_vae_fp16.safetensors"],
 } as const;
 const oneOf = <T extends readonly [string, ...string[]]>(xs: T) => z.enum(xs);
@@ -88,6 +91,17 @@ export function finalDims(ratio: Ratio, res: Res, refine: RefineCfg): Dims {
 export function scaleDims(d: Dims, k: number): Dims {
   return { width: Math.round((d.width * k) / 8) * 8, height: Math.round((d.height * k) / 8) * 8 };
 }
+
+/** "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors" → "seedvr2_7b_sharp_nvfp4", as the design labels models. */
+export const svModelLabel = (unet: string) => unet.replace(/^seedvr2\//, "").replace(/\.safetensors$/, "");
+
+/** 图片超分 (design v25): multipliers offered, and the longest output side ComfyUI on video-pc was tested at (8192² ≈ 29 s). */
+export const UP_SCALES = [1.5, 2, 3, 4] as const;
+export const UP_MAX_SIDE = 8192;
+export const upscaleFits = (d: Dims, k: number): boolean => {
+  const o = scaleDims(d, k);
+  return Math.max(o.width, o.height) <= UP_MAX_SIDE;
+};
 
 /** Refine canvas: each side on H3's 32-pixel grid (the latent is patched 2×2), covering the final size, never below the first pass. */
 export function refineCanvas(gen: Dims, final: Dims): Dims {

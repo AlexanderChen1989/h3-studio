@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPostGraph, type SeedVR2Args } from "./seedvr2";
+import { buildImageUpscaleGraph, buildPostGraph, type SeedVR2Args } from "./seedvr2";
 
 const sv: SeedVR2Args = {
   scale: 2, seed: 959948902156062, sampler: "euler", scheduler: "simple", denoise: 1, color: "lab", split: true, overlap: 0,
@@ -42,5 +42,25 @@ describe("buildPostGraph — 后处理 · SeedVR2 (design v24, utility_seedvr2_3
   });
   it("delivers on the 8-pixel grid (h264 needs even sizes)", () => {
     expect(() => buildPostGraph({ ...args, width: 1071 })).toThrow("8");
+  });
+});
+
+describe("buildImageUpscaleGraph — 图片超分 (design v25, utility_seedvr2_3b_int8_upscale_image)", () => {
+  const img = { image: "h3v_jb_2_src.png", sv: { ...sv, split: false, scale: 4, color: "lab" }, width: 4096, height: 2304, outputPrefix: "h3v/jb_2" };
+  it("loads the image with its alpha, runs the workflow's SeedVR2 chain (single-frame tiling), fits the 8-pixel grid and saves a PNG", () => {
+    const { workflow: wf, samplerNode } = buildImageUpscaleGraph(img);
+    const imageTiles = { tile_size: 512, overlap: 128, temporal_size: 4096, temporal_overlap: 8 };
+    expect(samplerNode).toBe("svSample");
+    expect(wf.src).toEqual({ class_type: "LoadImage", inputs: { image: "h3v_jb_2_src.png" } });
+    expect(wf.alpha).toEqual({ class_type: "JoinImageWithAlpha", inputs: { image: ["src", 0], alpha: ["src", 1] } });
+    expect(wf.svResize.inputs).toMatchObject({ input: ["alpha", 0], "resize_type.multiplier": 4 });
+    expect(wf.svEncode.inputs).toEqual({ pixels: ["svPre", 0], vae: ["svVae", 0], ...imageTiles });
+    expect(wf.svDecode.inputs).toEqual({ samples: ["svSample", 0], vae: ["svVae", 0], ...imageTiles });
+    expect(wf.svChunk).toBeUndefined();
+    expect(wf.fit).toEqual({ class_type: "ImageScale", inputs: { image: ["svPost", 0], width: 4096, height: 2304, upscale_method: "lanczos", crop: "center" } });
+    expect(wf.save).toEqual({ class_type: "SaveImage", inputs: { images: ["fit", 0], filename_prefix: "h3v/jb_2" } });
+  });
+  it("never splits a single image into temporal chunks", () => {
+    expect(buildImageUpscaleGraph({ ...img, sv: { ...img.sv, split: true } }).workflow.svChunk).toBeUndefined();
   });
 });

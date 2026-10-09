@@ -702,6 +702,17 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             <sc-for list="{{ pv.kv }}" as="k" hint-placeholder-count="5">
               <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600)">{{ k.k }}</span><span style="font-size:13px;word-break:break-word">{{ k.v }}</span></div>
             </sc-for>
+            <sc-if value="{{ pv.up.show }}">
+              <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-divider)">
+                <div style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600);flex:1">超分 · SeedVR2</span><span style="font-size:12px;color:var(--color-neutral-700)">{{ pv.up.src }} → <b style="color:var(--color-accent-800)">{{ pv.up.out }}</b></span></div>
+                <div class="field"><label>模型</label><select class="input" value="{{ pv.up.model }}" onChange="{{ pv.up.onModel }}" disabled="{{ pv.up.busy }}" style="font-size:12px"><sc-for list="{{ pv.up.models }}" as="o" hint-placeholder-count="3"><option value="{{ o.v }}">{{ o.label }}</option></sc-for></select></div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <div class="seg" style="padding:2px"><sc-for list="{{ pv.up.scales }}" as="o" hint-placeholder-count="4"><label class="seg-opt" style="padding:3px 10px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div>
+                  <button class="btn btn-secondary" onClick="{{ pv.up.run }}" disabled="{{ pv.up.busy }}" style="margin-left:auto;font-size:12px;min-height:30px;padding:4px 10px;gap:6px"><sc-if value="{{ pv.up.busy }}">{{ pv.up.spinner }}超分中…</sc-if><sc-if value="{{ pv.up.idle }}">{{ icons.sparkleSm }}超分</sc-if></button>
+                </div>
+                <span style="font-size:11px;color:var(--color-neutral-600)">结果另存为新图片，放在原图旁，原图保留。</span>
+              </div>
+            </sc-if>
             <sc-if value="{{ pv.isImage }}">
               <div style="display:flex;flex-direction:column;gap:4px">
                 <div style="display:flex;align-items:center;gap:6px"><span style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--color-neutral-600);flex:1">图片描述 · 作为全局主体时复用</span>
@@ -1482,7 +1493,7 @@ const TOOLS=[{id:'faceswap',name:'FaceSwap',ic:'image',cap:'faceswap',desc:'把�
 const DEF_MOTION={on:true,ctx:22,actx:22},DEF_REFINE={on:false,method:'latent',scale:1.5,steps:4,denoise:0.3};
 const DEF_SV={scale:2,seed:959948902156062,randSeed:false,sampler:'euler',scheduler:'simple',denoise:1,color:'lab',split:true,overlap:0,unet:'seedvr2/seedvr2_3b_int8_convrot.safetensors',vae:'seedvr2/seedvr2_ema_vae_fp16.safetensors'};
 const SV_OPTS={sampler:['euler','euler_ancestral','heun','dpmpp_2m','dpmpp_sde','uni_pc'],scheduler:['simple','normal','karras','exponential','sgm_uniform','beta'],color:['lab','wavelet','adain','none'],
-  unet:['seedvr2/seedvr2_3b_int8_convrot.safetensors','seedvr2/seedvr2_3b_fp16.safetensors','seedvr2/seedvr2_7b_fp8_e4m3fn.safetensors','seedvr2/seedvr2_7b_sharp_fp16.safetensors'],vae:['seedvr2/seedvr2_ema_vae_fp16.safetensors','seedvr2/seedvr2_ema_vae_bf16.safetensors']};
+  unet:['seedvr2/seedvr2_3b_int8_convrot.safetensors','seedvr2/seedvr2_7b_int8_convrot.safetensors','seedvr2/seedvr2_7b_sharp_int8_convrot.safetensors'],vae:['seedvr2/seedvr2_ema_vae_fp16.safetensors','seedvr2/seedvr2_ema_vae_bf16.safetensors']};
 const vMotion=v=>({...DEF_MOTION,...((v&&v.motion)||{})}),vRefine=v=>{const r={...DEF_REFINE,...((v&&v.refine)||{}),method:'latent'};return {...r,sv:{...DEF_SV,...(r.sv||{})}};};
 const vidSig=v=>{const r=vRefine(v);if(!r.on)return 'r0';if(r.method==='seedvr2'){const s=r.sv;return 'sv'+[s.scale,s.randSeed?'R':s.seed,s.sampler,s.scheduler,s.denoise,s.color,s.split?1:0,s.overlap,s.unet,s.vae].join('/');}return 'r'+r.scale+'/'+r.steps+'/'+r.denoise;};
 const segSig=(v,g,i)=>{const m=vMotion(v);return (i>0&&g.motion!==false?'m'+m.ctx+'/'+m.actx:'m0')+'|'+vidSig(v);};
@@ -1902,6 +1913,16 @@ class Component extends DCLogic {
     if(pr){const d=this.dec(pr);const kv=[{k:'来源',v:SRC[pr.src]},pr.wf&&{k:'ComfyUI 工作流',v:pr.wf},pr.prompt&&{k:'提示词',v:pr.prompt},pr.voice&&{k:'音色',v:pr.voice},pr.text&&{k:'合成文本',v:pr.text},(pr.size||pr.dur)&&{k:pr.size?'尺寸':'时长',v:pr.size||pr.dur},{k:'所属资源包',v:pr.packName}].filter(Boolean);
       const u=this.usage(pr.id);const canAdd=view==='video'&&g&&(g.mode==='ref'||(g.mode==='frames'&&pr.type==='image'))&&!used.includes(pr.id);
       pv={...d,kv,dsc:this.resDescVals(pr),...(()=>{const p=Math.round(pr.progress||0),st=pr.type==='image'?20:8;return {pvBlur:'blur('+Math.max(0,Math.round((100-p)/6))+'px)',pvOp:(0.35+0.65*p/100).toFixed(2),pvStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,pvWait:!p,pvLive:p>0};})(),usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
+        up:(()=>{const U={model:SV_OPTS.unet[0],scale:2,...(s.pvUp||{})},setU=x=>this.setState(st=>({pvUp:{...U,...(st.pvUp||{}),...x}}));const busy=U.busy===pr.id;
+          const m=String(pr.size||'').match(/(\d+)\D+(\d+)/),out=m?Math.round(m[1]*U.scale/8)*8+'×'+Math.round(m[2]*U.scale/8)*8:'—';
+          return {show:pr.type==='image'&&!d.generating&&pr.status!=='running',busy,idle:!busy,spinner:ic('loader',14),out,src:pr.size||'—',
+            models:SV_OPTS.unet.map(v=>({v,label:v.replace(/^seedvr2\//,'').replace(/\.safetensors$/,'')})),model:U.model,onModel:e=>setU({model:e.target.value}),
+            scales:[1.5,2,3,4].map(k=>({label:'×'+k,checked:U.scale===k,on:()=>setU({scale:k})})),
+            run:()=>{if(busy)return;setU({busy:pr.id});const mn=U.model.replace(/^seedvr2\//,'').replace(/\.safetensors$/,'');
+              setTimeout(()=>{const nid='r'+(++uid),base=pr.name.replace(/(\.\w+)$/,''),ext=(pr.name.match(/\.\w+$/)||['.png'])[0];const {packName,...raw}=pr;
+                const nr={...raw,id:nid,name:base+'_sv'+U.scale+'x'+ext,size:out,wf:'SeedVR2 超分 · '+mn,desc:pr.desc};
+                this.setState(st=>({pvUp:{...(st.pvUp||{}),busy:null},packs:st.packs.map(p=>{const i=p.res.findIndex(r=>r.id===pr.id);if(i<0)return p;const res=[...p.res];res.splice(i+1,0,nr);return {...p,res};})}));
+                this.toast('超分完成 · '+nr.name+' 已存入「'+pr.packName+'」');},1600);}};})(),
         add:()=>{this.pick(pr.id);this.setState({modal:null});},download:()=>this.toast('开始下载 '+pr.name),remove:()=>{this.setState(st=>({modal:null,packs:st.packs.map(x=>({...x,res:x.res.filter(r=>r.id!==pr.id)}))}));this.toast('已删除 '+pr.name);}};}
     const wf=WFS.find(w=>w.id===s.comfy.wf);
     const cf=s.comfy,cRefs=cf.refs||[],isEdit=cf.wf==='edit';

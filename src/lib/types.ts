@@ -10,6 +10,8 @@ export type ResourceStatus = "ready" | "generating" | "failed";
 export type ResourceMeta = {
   workflow?: string; prompt?: string; seed?: number; size?: string; refIds?: string[];
   voiceIds?: string[]; voiceNames?: string; text?: string; speed?: number; error?: string; originalName?: string;
+  /** 图片超分 (design v25): the image this one was upscaled from; listed right after it. */
+  upscaleOf?: string;
 };
 export type Pack = { id: string; name: string; description: string; createdAt: number };
 export type Resource = {

@@ -13,12 +13,12 @@ import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, type CapKey } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
-import { connects, finalDims, refineCanvas, scaleDims, segSig, type SeedVR2Cfg } from "../video-settings";
+import { connects, DEF_SV, finalDims, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildHeadSwap } from "../workflows/headswap";
 import { buildKrea2Image } from "../workflows/krea2";
 import { buildQwenImage } from "../workflows/qwen-image";
-import { buildPostGraph } from "../workflows/seedvr2";
+import { buildImageUpscaleGraph, buildPostGraph } from "../workflows/seedvr2";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
 import { buildDialogueTts, ttsLanguage, type TtsRole } from "../workflows/tts";
 import type { Graph } from "../workflows/types";
@@ -244,6 +244,52 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
     const bodyImage = await up.put(body.file, "body");
     const headImage = await up.put(face.file, "face");
     const graph = build(() => buildHeadSwap({ bodyImage, headImage, ...dims, seed, outputPrefix: `h3v/${jobId}`, unet: recipe.unet }));
+    const promptId = await queue(client, up, graph);
+    repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+  } catch (e) {
+    repo.deleteResource(res.id);
+    throw e;
+  }
+  ensureTracker();
+  return res;
+}
+
+export const UpscaleSchema = z.object({
+  model: z.enum(SV_OPTS.unet),
+  scale: z.number().refine((k) => (UP_SCALES as readonly number[]).includes(k), `倍数须为 ${UP_SCALES.map((k) => `×${k}`).join(" / ")}`),
+});
+export type UpscaleInput = z.input<typeof UpscaleSchema> & { resId: string };
+
+/**
+ * 图片超分 (design v25): SeedVR2 on a ready image (the workflow's defaults, chosen model and multiplier); the result is a
+ * new image `<name>_sv<k>x.png` listed right after the source in its pack, which stays as it is.
+ */
+export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = comfyClient()): Promise<Resource> {
+  const { resId } = raw;
+  const input = UpscaleSchema.parse(raw);
+  const src = ready(resId, "图片");
+  if (src.type !== "image") throw new UserError("只能超分图片");
+  if (!src.width || !src.height) throw new UserError("读取不到这张图片的尺寸");
+  if (repo.listPackResources(src.packId).some((r) => r.meta.upscaleOf === src.id && r.status === "generating")) throw new UserError("这张图片正在超分，完成后再试");
+  if (!upscaleFits({ width: src.width, height: src.height }, input.scale)) throw new UserError(`放大后最长边超过 ${UP_MAX_SIDE} 像素，请选更小的倍数`);
+  const pack = repo.getPack(src.packId);
+  if (!pack) throw new UserError("资源包不存在", 404);
+  const out = scaleDims({ width: src.width, height: src.height }, input.scale);
+  const label = `SeedVR2 超分 · ${svModelLabel(input.model)}`;
+  // Upscaling the same image twice at one multiplier gets _2, _3… rather than two identical names side by side.
+  const stem = `${src.name.replace(/\.[^.]+$/, "")}_sv${input.scale}x`;
+  const taken = new Set(repo.listPackResources(pack.id).map((r) => r.name));
+  let name = `${stem}.png`;
+  for (let i = 2; taken.has(name); i++) name = `${stem}_${i}.png`;
+  const jobId = newId("jb");
+  const res = repo.createResource({
+    packId: pack.id, type: "image", source: "comfy", name, status: "generating", jobId, description: src.description,
+    meta: { workflow: label, ...(src.meta.prompt ? { prompt: src.meta.prompt } : {}), size: dimsLabel(out), refIds: [src.id], upscaleOf: src.id },
+  });
+  const up = new Uploader(client, jobId);
+  try {
+    const image = await up.put(src.file, "src");
+    const graph = build(() => buildImageUpscaleGraph({ image, sv: { ...DEF_SV, scale: input.scale, unet: input.model }, ...out, outputPrefix: `h3v/${jobId}` }));
     const promptId = await queue(client, up, graph);
     repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
   } catch (e) {

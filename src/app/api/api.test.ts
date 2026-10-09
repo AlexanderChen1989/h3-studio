@@ -28,6 +28,7 @@ import * as jobPreview from "./jobs/[id]/preview/route";
 import { handleMessage } from "@/lib/comfy/tracker";
 import * as videoId from "./videos/[id]/route";
 import * as videoPost from "./videos/[id]/post/route";
+import * as resUpscale from "./resources/[id]/upscale/route";
 import { DEF_SV } from "@/lib/video-settings";
 import * as videoSegs from "./videos/[id]/segments/route";
 import * as videos from "./videos/route";
@@ -337,3 +338,15 @@ describe("API — 后处理 (design v24)", () => {
   });
 });
 
+
+describe("API — 图片超分 (design v25)", () => {
+  it("queues an upscale of an image into its pack and rejects bad parameters", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    const img = (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [await uploadFixture(makeImage(path.join(dir(), "u.png"), "640x360"), "u.png")] } })).body.resources[0];
+    expect((await call(resUpscale.POST, { params: { id: img.id }, body: { model: "seedvr2/seedvr2_3b_int8_convrot.safetensors", scale: 5 } })).status).toBe(400);
+    const ok = await call(resUpscale.POST, { params: { id: img.id }, body: { model: "seedvr2/seedvr2_3b_int8_convrot.safetensors", scale: 2 } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.resource).toMatchObject({ packId: p.id, name: "u_sv2x.png", status: "generating", meta: { upscaleOf: img.id, size: "1280×720" } });
+    expect(fake.queued).toHaveLength(1);
+  });
+});

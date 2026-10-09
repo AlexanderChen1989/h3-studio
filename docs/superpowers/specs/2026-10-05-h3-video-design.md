@@ -215,6 +215,16 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   and export compare `gen_base_dims ?? gen_dims`; export runs at the largest picked size. History tags
   「SeedVR2 ×k · 源 vN」. Data migration `migration:seedvr2-post`: v23 SeedVR2 Refine → off; its takes (`|sv…` sig) →
   post takes (`|r0`, base = generated output size).
+- **图片超分 · SeedVR2** (design v25): the image preview's 「超分 · SeedVR2」 card (ready images): model (`SV_OPTS.unet`,
+  labelled without `seedvr2/` and `.safetensors`), ×1.5 / ×2 / ×3 / ×4 (`UP_SCALES`; ones whose output's long side
+  exceeds `UP_MAX_SIDE` 8192 are disabled), 原尺寸 → 放大后, 超分 / 超分中… (while a generating resource has
+  `meta.upscaleOf` = this image); model and scale in localStorage `h3studio-img-up`. `POST /api/resources/[id]/upscale
+  {model, scale}` → `submitUpscale`: new `comfy` image `<name>_sv<k>x.png` (`_2`… when taken) in the source's pack with
+  the source's prompt and description, `meta {workflow "SeedVR2 超分 · <model>", size, refIds [src], upscaleOf}`, an
+  `image` job running `buildImageUpscaleGraph` = video-pc's `utility_seedvr2_3b_int8_upscale_image` flattened (LoadImage
+  → JoinImageWithAlpha → the SeedVR2 chain with VAE tiles 512/128/4096/8, no temporal chunks → ImageScale lanczos crop to
+  source × k on the 8 grid → SaveImage) with `DEF_SV`'s other parameters. Resource lists put an upscale right after its
+  source (newest first, recursively; `besideSources`).
 - **Global vs. segment pictures**: an image ticked as a 全局主体 cannot also be a segment reference (pick toast,
   subject-tick toast, `PATCH /api/segments/[id]` 400 「同一图片不能既是全局主体又是片段素材」); the resource panel marks
   ticked subject images as in use. Both kinds are insertable (@N) and treated alike by AI 改写, which always

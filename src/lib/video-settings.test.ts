@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { genDims } from "./dims";
-import { DEF_MOTION, DEF_REFINE, DEF_SV, finalDims, MotionSchema, refineCanvas, RefineSchema, SeedVR2Schema, segSig, SV_OPTS, vMotion, vRefine } from "./video-settings";
+import { DEF_MOTION, DEF_REFINE, DEF_SV, finalDims, MotionSchema, refineCanvas, RefineSchema, SeedVR2Schema, segSig, SV_OPTS, UP_SCALES, upscaleFits, vMotion, vRefine } from "./video-settings";
 
 describe("video Motion / Refine settings", () => {
   it("defaults to Motion context 22 / 22 and Refine off (1.5× · 4 steps · 0.3), as in the design", () => {
@@ -51,8 +51,17 @@ describe("Refine is latent only; SeedVR2 is a 后处理 step (design v24)", () =
     });
   });
   it("only offers the SeedVR2 models installed on video-pc", () => {
-    expect(SV_OPTS.unet).toEqual(["seedvr2/seedvr2_3b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors"]);
+    expect(SV_OPTS.unet).toEqual([
+      "seedvr2/seedvr2_3b_int8_convrot.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors",
+      "seedvr2/seedvr2_7b_sharp_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors",
+    ]);
     expect(SV_OPTS.vae).toEqual(["seedvr2/seedvr2_ema_vae_fp16.safetensors"]);
+  });
+  it("图片超分 (design v25) offers ×1.5–×4 up to 8192 px on the long side (tested on video-pc's 5090)", () => {
+    expect(UP_SCALES).toEqual([1.5, 2, 3, 4]);
+    expect(upscaleFits({ width: 2048, height: 1152 }, 4)).toBe(true);
+    expect(upscaleFits({ width: 2049, height: 1152 }, 4)).toBe(false);
+    expect(upscaleFits({ width: 1152, height: 2730 }, 3)).toBe(true);
   });
   it("validates 后处理 parameters against the nodes: models, colors and ranges must be ones ComfyUI takes", () => {
     const sv = (x: Partial<typeof DEF_SV> = {}) => ({ ...DEF_SV, ...x });

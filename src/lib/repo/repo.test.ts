@@ -207,3 +207,16 @@ describe("deleting keeps @N right (design v19 numbering)", () => {
     expect(repo.getSegment(seg.id)).toMatchObject({ subj: [], prompt: "拿着 @1 站在 @2 旁" });
   });
 });
+
+describe("图片超分 (design v25)", () => {
+  it("lists an upscale right after the image it was made from, newest first, upscales of upscales after theirs", () => {
+    const p = repo.createPack();
+    const mk = (name: string, createdAt: number, upscaleOf?: string) =>
+      repo.createResource({ packId: p.id, type: "image", source: upscaleOf ? "comfy" : "upload", name, status: "ready", createdAt, meta: upscaleOf ? { upscaleOf } : {} });
+    const a = mk("a.png", 1), b = mk("b.png", 2), c = mk("c.png", 3);
+    const a2 = mk("a_sv2x.png", 4, a.id), a4 = mk("a_sv4x.png", 5, a.id), a22 = mk("a_sv2x_sv2x.png", 6, a2.id);
+    const gone = mk("x_sv2x.png", 7, "rs_deleted");
+    expect(repo.listResources().map((r) => r.name)).toEqual([gone, c, b, a, a4, a2, a22].map((r) => r.name));
+    expect(repo.listPackResources(p.id).map((r) => r.id)).toEqual([gone, c, b, a, a4, a2, a22].map((r) => r.id));
+  });
+});

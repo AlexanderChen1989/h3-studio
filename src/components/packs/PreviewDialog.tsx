@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { clock } from "@/lib/dims";
+import { clock, dimsLabel } from "@/lib/dims";
 import { TYPE_LABEL } from "@/lib/labels";
-import type { ActiveJob, ResourceType } from "@/lib/types";
+import type { ActiveJob, Resource, ResourceType } from "@/lib/types";
 import { downloadUrl, fileUrl } from "@/lib/urls";
+import { scaleDims, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { AudioBars } from "../ui/AudioBars";
@@ -12,6 +13,7 @@ import { EditableText } from "../ui/EditableText";
 import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { LIVE } from "../ui/live";
+import { Seg } from "../ui/Seg";
 import { TYPE_VISUAL } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
 import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs } from "../vm";
@@ -69,6 +71,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
               </div>
             </div>
           ))}
+          {r.type === "image" && r.status === "ready" && <UpscaleCard r={r} />}
           {r.type === "image" && r.status === "ready" && <ImageDescription id={r.id} text={r.description} />}
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={KV_LABEL}>被引用于</span>
@@ -163,6 +166,67 @@ function ImageDescription({ id, text }: { id: string; text: string }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+const UP_KEY = "h3studio-img-up";
+type UpCfg = { model: (typeof SV_OPTS.unet)[number]; scale: number };
+/** The last model and multiplier stay in this browser (localStorage), like 后处理's parameters. */
+function loadUp(): UpCfg {
+  const def: UpCfg = { model: SV_OPTS.unet[0], scale: 2 };
+  try {
+    const x = JSON.parse(localStorage.getItem(UP_KEY) ?? "{}") as Partial<UpCfg>;
+    return {
+      model: SV_OPTS.unet.find((m) => m === x.model) ?? def.model,
+      scale: UP_SCALES.find((k) => k === x.scale) ?? def.scale,
+    };
+  } catch {
+    return def;
+  }
+}
+
+/** 超分 · SeedVR2 (design v25): upscale this image into a new one listed right after it; the original stays. */
+function UpscaleCard({ r }: { r: Resource }) {
+  const { state, run } = useWb();
+  const [cfg, setCfgState] = useState<UpCfg>(loadUp);
+  const [submitting, setSubmitting] = useState(false);
+  const setCfg = (x: Partial<UpCfg>) => {
+    const next = { ...cfg, ...x };
+    setCfgState(next);
+    try { localStorage.setItem(UP_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  };
+  const src = r.width && r.height ? { width: r.width, height: r.height } : null;
+  const fits = (k: number) => !!src && upscaleFits(src, k);
+  const busy = submitting || state.resources.some((x) => x.meta.upscaleOf === r.id && x.status === "generating");
+  const submit = async () => {
+    if (busy || !fits(cfg.scale)) return;
+    setSubmitting(true);
+    await run(api.post(`/api/resources/${r.id}/upscale`, cfg), `已提交 SeedVR2 超分 ×${cfg.scale}，完成后放在原图旁`);
+    setSubmitting(false);
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ ...KV_LABEL, flex: 1 }}>超分 · SeedVR2</span>
+        <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>
+          {src ? dimsLabel(src) : "—"} → <b style={{ color: "var(--color-accent-800)" }}>{src ? dimsLabel(scaleDims(src, cfg.scale)) : "—"}</b>
+        </span>
+      </div>
+      <div className="field">
+        <label>模型</label>
+        <select className="input" value={cfg.model} onChange={(e) => setCfg({ model: e.target.value as UpCfg["model"] })} disabled={busy} style={{ fontSize: 12 }}>
+          {SV_OPTS.unet.map((m) => <option key={m} value={m}>{svModelLabel(m)}</option>)}
+        </select>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <Seg small value={cfg.scale} onChange={(scale) => setCfg({ scale })} optStyle={{ padding: "3px 10px" }}
+          options={UP_SCALES.map((k) => ({ value: k, label: `×${k}`, disabled: !fits(k), title: fits(k) ? undefined : `放大后最长边超过 ${UP_MAX_SIDE} 像素` }))} />
+        <button className="btn btn-secondary" onClick={() => void submit()} disabled={busy || !fits(cfg.scale)} style={{ marginLeft: "auto", fontSize: 12, minHeight: 30, padding: "4px 10px", gap: 6 }}>
+          {busy ? <><Spinner size={14} />超分中…</> : <><Icon name="sparkle" size={14} />超分</>}
+        </button>
+      </div>
+      <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>结果另存为新图片，放在原图旁，原图保留。</span>
     </div>
   );
 }
