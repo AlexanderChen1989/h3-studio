@@ -128,6 +128,8 @@ export const segmentTakes = sqliteTable("segment_takes", {
   post: text("post"),
   sourceTakeId: text("source_take_id"),
   baseDims: text("base_dims"),
+  /** 实际发送: the prompt ComfyUI got (@n as <Picture n>…, plus any reference preamble); null before it was recorded. */
+  sentPrompt: text("sent_prompt"),
 });
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),

@@ -4,9 +4,10 @@ import { MODE_LABEL, MODEL_LABEL } from "@/lib/labels";
 import { fileUrl } from "@/lib/urls";
 import { api } from "../api";
 import { useWb } from "../ctx";
+import { CopyButton } from "../ui/CopyButton";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { segIndex, segPosIndex, takeHistory, takeMeta, takeTime, type TakeRow } from "../vm";
+import { segIndex, segPosIndex, takeHistory, takeMeta, takeSentPrompt, takeTime, type TakeRow } from "../vm";
 
 const TAG_SM: React.CSSProperties = { fontSize: 10, padding: "0 6px" };
 
@@ -73,6 +74,7 @@ function Row({ r, onView, onPick }: { r: TakeRow; onView: () => void; onPick: ()
 
 function TakeView({ segLabel, r, onBack, onPick }: { segLabel: string; r: TakeRow; onBack: () => void; onPick: () => void }) {
   const t = r.take;
+  const sent = takeSentPrompt(t);
   return (
     <Dialog width={880} onClose={onBack} z={56} style={{ maxHeight: "92vh", overflow: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -88,6 +90,15 @@ function TakeView({ segLabel, r, onBack, onPick }: { segLabel: string; r: TakeRo
         <span style={{ maxHeight: 84, overflowY: "auto", overscrollBehavior: "contain", color: "var(--color-neutral-800)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{t.prompt}</span>
         <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{[takeTime(t.createdAt), MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims].filter(Boolean).join(" · ")}</span>
       </div>
+      {sent && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>实际发送给 ComfyUI 的提示词</span>
+          <div style={{ position: "relative" }}>
+            <span style={{ display: "block", maxHeight: 120, overflowY: "auto", overscrollBehavior: "contain", padding: "6px 34px 6px 8px", fontSize: 12, background: "var(--color-neutral-100)", border: "1px solid var(--color-divider)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{sent}</span>
+            <CopyButton text={sent} what="实际发送的提示词" />
+          </div>
+        </div>
+      )}
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={onBack}>返回列表</button>
         {!r.picked && <button className="btn btn-primary" onClick={onPick}>设为拼接版本</button>}

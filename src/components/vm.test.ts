@@ -170,7 +170,7 @@ import type { Take } from "@/lib/types";
 describe("历史片段 helpers (design v11)", () => {
   const tk = (id: string, createdAt: number, p: Partial<Take> = {}): Take => ({
     id, segmentId: "s", jobId: null, file: `files/segments/${id}.mp4`, thumb: null, prompt: "雨夜", mode: "text", model: "turbo",
-    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, ...p,
+    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, ...p,
   });
   it("numbers takes v1…vn oldest first, lists them newest first, and marks the latest and the one used for export", () => {
     const h = takeHistory([tk("c", 3), tk("a", 1), tk("b", 2)], seg({ takeId: "a" }));
@@ -248,5 +248,18 @@ describe("后处理 takes (design v24)", () => {
     expect(staleReason(seg({ status: "done", genDims: "2560×1440", genBaseDims: "1280×720", genPost: "SeedVR2 ×2" }), video, 0)).toBeNull();
     expect(staleReason(seg({ status: "done", genDims: "2560×1440", genBaseDims: "1344×768", genPost: "SeedVR2 ×2" }), video, 0)).toBe("dims");
     expect(staleReason(seg({ status: "done", genDims: "2560×1440", genBaseDims: "1280×720", genSig: "m0|r1.5/4/0.3" }), video, 0)).toBe("sig");
+  });
+});
+
+import { takeSentPrompt } from "./vm";
+
+describe("takeSentPrompt — 实际发送", () => {
+  const take = (prompt: string, sentPrompt: string | null) => ({ prompt, sentPrompt }) as Take;
+  it("shows what ComfyUI got when it differs from the prompt as written", () => {
+    expect(takeSentPrompt(take("@1 撑伞", "<Picture 1> 撑伞"))).toBe("<Picture 1> 撑伞");
+  });
+  it("shows nothing for takes sent as written, or made before it was recorded", () => {
+    expect(takeSentPrompt(take("推进", "推进"))).toBeNull();
+    expect(takeSentPrompt(take("@1 撑伞", null))).toBeNull();
   });
 });

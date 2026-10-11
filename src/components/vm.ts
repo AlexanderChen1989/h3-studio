@@ -242,6 +242,9 @@ export function takeTime(at: number, now = Date.now()): string {
   return d.getFullYear() === today.getFullYear() ? md : `${d.getFullYear()}年${md}`;
 }
 
+/** 实际发送: the prompt ComfyUI got, when it is not the prompt as written (引用 @n → <Picture n>…, the reference preamble). */
+export const takeSentPrompt = (t: Take): string | null => (t.sentPrompt && t.sentPrompt !== t.prompt ? t.sentPrompt : null);
+
 export const takeMeta = (t: Take): string => [MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims, `${t.durationSec}s`].filter(Boolean).join(" · ");
 
 /** Every 引用 segment uses all of its video's 全局主体, in list order (design v27); other modes use none. */

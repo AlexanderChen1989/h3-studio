@@ -8,7 +8,7 @@ import { scaleDims, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits }
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { AudioBars } from "../ui/AudioBars";
-import { copyText } from "../ui/clipboard";
+import { CopyButton } from "../ui/CopyButton";
 import { EditableText } from "../ui/EditableText";
 import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
@@ -91,22 +91,6 @@ export function PreviewDialog({ resId }: { resId: string }) {
         {canAdd && <button className="btn btn-primary" onClick={() => { pickResource!(r.id); close(); }}><Icon name="plus" />加入当前片段</button>}
       </div>
     </Dialog>
-  );
-}
-
-/** Copies a fact (the prompt) and shows a check for a moment; a failed copy is reported with a toast. */
-function CopyButton({ text, what }: { text: string; what: string }) {
-  const { toast } = useWb();
-  const [done, setDone] = useState(false);
-  const copy = async () => {
-    if (!(await copyText(text))) return toast(`复制${what}失败`);
-    setDone(true);
-    setTimeout(() => setDone(false), 1500);
-  };
-  return (
-    <button className="btn btn-ghost btn-icon" onClick={copy} title={done ? "已复制" : `复制${what}`} aria-label={`复制${what}`} style={{ position: "absolute", top: 3, right: 3, width: 28, height: 28, minHeight: 0 }}>
-      <Icon name={done ? "check" : "copy"} size={15} />
-    </button>
   );
 }
 

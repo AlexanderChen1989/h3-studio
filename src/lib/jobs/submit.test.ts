@@ -34,6 +34,8 @@ describe("submitSegment", () => {
     expect(j1).toMatchObject({ kind: "segment", status: "queued", label: "01 片段 1", whereLabel: "雨夜", meta: { genRatio: "16:9", genRes: "720P", genDims: "1280×720" } });
     const wf = fake.queued[0].workflow;
     expect(String(wf.condition.inputs.prompt)).toContain("<Picture 1> 撑伞");
+    // 实际发送: the job keeps the prompt as written and the one ComfyUI got.
+    expect(j1.meta).toMatchObject({ prompt: "@1 撑伞", sentPrompt: wf.condition.inputs.prompt });
     expect(wf.condition.inputs).toMatchObject({ width: 1280, height: 736 });
     expect(wf.outFit.inputs).toMatchObject({ width: 1280, height: 720, crop: "center" });
     await expect(submitSegment(s.id)).rejects.toThrow("正在生成");

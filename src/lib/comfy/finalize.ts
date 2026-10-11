@@ -57,7 +57,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
         const m = job.meta;
         const take = repo.createTake({
           segmentId: now.id, jobId: job.id, file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
-          prompt: m.prompt ?? now.prompt, mode: m.mode ?? now.mode, model: m.model ?? now.model, durationSec: m.durationSec ?? now.durationSec,
+          prompt: m.prompt ?? now.prompt, sentPrompt: m.sentPrompt ?? null, mode: m.mode ?? now.mode, model: m.model ?? now.model, durationSec: m.durationSec ?? now.durationSec,
           genRatio: m.genRatio ?? null, genRes: m.genRes ?? null,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : m.genDims ?? null, genSig: m.genSig ?? null,
           seed: m.seed ?? now.seed, createdAt: Date.now(),
@@ -91,7 +91,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
         if (!now) return void removeFiles([rel, thumbRel]);
         const take = repo.createTake({
           segmentId: now.id, jobId: job.id, file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
-          prompt: source.prompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
+          prompt: source.prompt, sentPrompt: source.sentPrompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: source.genSig, seed: source.seed,
           createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims,
         });

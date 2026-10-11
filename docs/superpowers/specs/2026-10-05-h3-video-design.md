@@ -304,6 +304,9 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   previous output. `segments.take_id` is the picked take and the segment's output columns are its copy, so export,
   Motion chaining and stale checks are unchanged; `POST /api/segments/[id]/take {takeId}` picks another one (clears a
   re-roll error). Migration 0005 turns each existing output into v1. Deleting a segment removes every take's files.
+  实际发送: submit also keeps the conditioning node's prompt (job meta `sentPrompt` → `segment_takes.sent_prompt`,
+  migration 0009; a 后处理 take copies its source's). The take view lists it under the prompt, with a copy button,
+  when it differs from the prompt as written (`takeSentPrompt`); takes from before have none.
 - **Live preview / 人脸修复** (design v8): the first-pass sampling model is wrapped in KJNodes `ModelPreviewOverrideKJ`
   (taeh3 tiny VAE, 512 px; `preview_frames` 1024 = the whole take at 24 fps, since taeh3 decodes either the whole clip
   or only a prefix; Refine's pass is not wrapped. Emits `kj_preview_override` to our client_id with no prompt id, so the
@@ -326,7 +329,8 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   「MiniMax H3 最多 9 个引用（全局主体 + 片段素材）」, counter「含主体共 n/9」 under the grid), ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
   videos → `LoadVideo → GetVideoComponents → ref_videos.ref_video_i`, audios → `LoadAudio →
   ref_audios.ref_audio_i`. Prompt mapping (`lib/prompt-tags.ts`): the design's `@n` (1-based over the
-  ordered refs list) → `<Picture k>` / `<Video k>` / `<Audio k>` numbered per type; the standard/turbo
+  ordered refs list; a full-width `＠` and full-width digits from a Chinese input method count too, in
+  renumbering as well) → `<Picture k>` / `<Video k>` / `<Audio k>` numbered per type; the standard/turbo
   graph keeps the `使用 … 作为引用素材` prefix from `referenceConditioning`.
 - **Qwen Image 2.1** (`qwen-image.ts`, unchanged recipe: 25 steps, cfg 1, euler/simple,
   `QwenImage21Cache` with refs): t2i (0 refs) and 引用编辑 (1–3 refs, `@n` → `<imagen>`). Count N →

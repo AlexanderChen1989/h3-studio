@@ -149,13 +149,13 @@ describe("tracker", () => {
 
   it("每次生成 becomes a take (历史片段): the newest is picked and older takes stay on disk", async () => {
     const { s, job } = segmentJob();
-    repo.updateJob(job.id, { meta: { ...job.meta, prompt: "雨夜追踪", seed: 42, mode: "text", model: "turbo", durationSec: 5 } });
+    repo.updateJob(job.id, { meta: { ...job.meta, prompt: "雨夜追踪", sentPrompt: "<Picture 1> 雨夜追踪", seed: 42, mode: "text", model: "turbo", durationSec: 5 } });
     repo.updateSegment(s.id, { prompt: "已改成别的" });
     fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "t1.mp4"), { size: "1280x720" }));
     await settle(job.id);
     const first = repo.getSegment(s.id)!;
     const [t1] = repo.listTakesForSegment(s.id);
-    expect(t1).toMatchObject({ jobId: job.id, file: first.outputFile, thumb: first.thumb, prompt: "雨夜追踪", seed: 42, mode: "text", model: "turbo", durationSec: 5, genDims: "1280×720" });
+    expect(t1).toMatchObject({ jobId: job.id, file: first.outputFile, thumb: first.thumb, prompt: "雨夜追踪", sentPrompt: "<Picture 1> 雨夜追踪", seed: 42, mode: "text", model: "turbo", durationSec: 5, genDims: "1280×720" });
     expect(first.takeId).toBe(t1.id);
     const job2 = repo.createJob({ ...job, id: undefined, promptId: "p2", status: "running", meta: { ...job.meta } });
     repo.updateSegment(s.id, { status: "running", jobId: job2.id });
@@ -286,14 +286,14 @@ describe("后处理 jobs (design v24)", () => {
     return { s, t, job };
   }
   it("adds the upscaled take after its source and uses it for export", async () => {
-    const { s, t, job } = postJob();
+    const { s, t, job } = postJob("pp1", { sentPrompt: "<Picture 1> 雨夜追踪" });
     fake.finish("pp1", "up.mp4", makeVideo(path.join(dir(), "up.mp4"), { size: "640x360" }));
     await settle(job.id);
     const takes = repo.listTakesForSegment(s.id);
     expect(takes).toHaveLength(2);
     expect(takes[1]).toMatchObject({
       jobId: job.id, post: "SeedVR2 ×2", sourceTakeId: t.id, baseDims: "1280×720", genDims: "640×360", genSig: "m0|r0", genRatio: "16:9", genRes: "720P",
-      prompt: "雨夜追踪", seed: 7, durationSec: 5,
+      prompt: "雨夜追踪", sentPrompt: "<Picture 1> 雨夜追踪", seed: 7, durationSec: 5,
     });
     expect(repo.getSegment(s.id)).toMatchObject({ status: "done", takeId: takes[1].id, genPost: "SeedVR2 ×2", genBaseDims: "1280×720" });
   });

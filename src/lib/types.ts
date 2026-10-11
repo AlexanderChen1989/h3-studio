@@ -50,13 +50,17 @@ export type Take = {
   genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; seed: number | null; createdAt: number;
   /** 后处理 (design v24): e.g. "SeedVR2 ×2", the take it was made from, and the size it was generated at (vs the video). */
   post: string | null; sourceTakeId: string | null; baseDims: string | null;
+  /** 实际发送: the prompt ComfyUI got; null for takes made before it was recorded. */
+  sentPrompt: string | null;
 };
 export type JobKind = "segment" | "image" | "tts" | "post";
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
 export type JobMeta = {
   genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number;
   /** Segment jobs: what the take is generated with (the prompt is the AI 改写 text when that is used). */
-  prompt?: string; seed?: number; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
+  prompt?: string; seed?: number;
+  /** Segment jobs: the prompt as ComfyUI got it (实际发送). */
+  sentPrompt?: string; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
   /** 后处理 jobs: the take being upscaled and the tag its result carries. */
   sourceTakeId?: string; post?: string;
 };

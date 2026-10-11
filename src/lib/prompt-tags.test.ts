@@ -22,12 +22,17 @@ describe("h3RefPrompt — one @N sequence, subjects first (design v19)", () => {
     expect(h3RefPrompt("@1 和 @3、@9，#1 颜色 #ff0000", ["video"], 2, "subject")).toBe("<Subject 1> 和 <Video 1>、@9，#1 颜色 #ff0000");
     expect(h3RefPrompt("@1 回头", ["image"], 0)).toBe("<Picture 1> 回头");
   });
+  it("reads a full-width ＠ and full-width digits typed with a Chinese input method", () => {
+    expect(h3RefPrompt("＠1 撑着 ＠２ 站在 @3 旁", ["image", "video"], 1)).toBe("<Picture 1> 撑着 <Picture 2> 站在 <Video 1> 旁");
+    expect(h3RefPrompt("＠1 回头", ["image"], 1, "subject")).toBe("<Subject 1> 回头");
+  });
 });
 
 describe("renumberRefs — 增删时自动重排 (design v19)", () => {
   it("follows each item to its new number and drops the tags of removed items", () => {
     expect(renumberRefs("@1 撑着 @2 站在 @3 旁", ["s:a", "s:b", "r:x"], ["s:b", "r:x"])).toBe("撑着 @1 站在 @2 旁");
     expect(renumberRefs("@1 站在 @2 旁", ["s:a", "r:x"], ["s:a", "s:b", "r:x"])).toBe("@1 站在 @3 旁");
+    expect(renumberRefs("＠1 撑着 ＠２ 旁", ["s:a", "r:x"], ["r:x"])).toBe("撑着 @1 旁");
     expect(renumberRefs("@1 和 @7", ["r:x"], ["s:a", "r:x"])).toBe("@2 和 @7");
     expect(renumberRefs("  @1  不变", ["r:x"], ["r:x"])).toBe("  @1  不变"); // same order: untouched
   });

@@ -145,7 +145,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise
     whereLabel: video.name, remoteInputs: up.names,
     meta: {
       genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
-      prompt, seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
+      prompt, sentPrompt: String(graph.workflow.condition.inputs.prompt), seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
     },
   });
   repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });

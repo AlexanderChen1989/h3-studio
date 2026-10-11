@@ -7,14 +7,18 @@ export function refTags(kinds: RefKind[]): string[] {
   return kinds.map((k) => `<${LABEL[k]} ${++n[k]}>`);
 }
 
+/** `@n`, also as typed with a Chinese input method: a full-width ＠ and full-width digits. */
+const REF_TAG = /[@＠]([0-9０-９]+)/g;
+const refNum = (d: string): number => Number(d.replace(/[０-９]/g, (c) => String(c.charCodeAt(0) - 0xff10)));
+
 /**
  * 引用 mode (design v19): one @N sequence — the video's `lead` 全局主体 first (@1…@k), then the segment's own references.
  * Subjects become their picture for generation, or `<Subject n>` for AI 改写; references keep their media tags.
  */
 export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects: "picture" | "subject" = "picture"): string {
   const tags = refTags([...Array<RefKind>(lead).fill("image"), ...kinds]);
-  return prompt.replace(/@(\d+)/g, (m, d: string) => {
-    const n = Number(d);
+  return prompt.replace(REF_TAG, (m, d: string) => {
+    const n = refNum(d);
     if (n >= 1 && n <= lead && subjects === "subject") return `<Subject ${n}>`;
     return tags[n - 1] ?? m;
   });
@@ -27,8 +31,8 @@ export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects
 export function renumberRefs(prompt: string, oldKeys: string[], newKeys: string[]): string {
   if (oldKeys.length === newKeys.length && oldKeys.every((k, i) => k === newKeys[i])) return prompt;
   return prompt
-    .replace(/@(\d+)/g, (m, d: string) => {
-      const key = oldKeys[Number(d) - 1];
+    .replace(REF_TAG, (m, d: string) => {
+      const key = oldKeys[refNum(d) - 1];
       if (!key) return m;
       const j = newKeys.indexOf(key);
       return j < 0 ? "" : `@${j + 1}`;

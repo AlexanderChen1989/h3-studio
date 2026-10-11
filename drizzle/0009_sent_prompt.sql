@@ -1,0 +1,1 @@
+ALTER TABLE `segment_takes` ADD `sent_prompt` text;
