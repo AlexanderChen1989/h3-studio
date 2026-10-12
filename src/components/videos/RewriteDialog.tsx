@@ -8,13 +8,15 @@ import { Corners, Dialog } from "../ui/Dialog";
 import { EditableText } from "../ui/EditableText";
 import { Icon, Spinner } from "../ui/Icon";
 
-export type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw" };
+export type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw"; rewriteCurrent?: true };
 
 type Props = {
   seg: Segment;
   promptLabel: string;
   promptPh: string;
   subjN: number;
+  /** 改写稿已过期: the materials changed since the rewrite (rewriteChanges). */
+  stale: string[];
   models: string[];
   model: string;
   setModel: (m: string) => void;
@@ -29,7 +31,7 @@ type Props = {
 };
 
 /** AI 改写 (design v21): original and rewrite side by side; rewrite with a model, or copy the instruction to any LLM and paste back. */
-export function RewriteDialog({ seg, promptLabel, promptPh, subjN, models, model, setModel, busy, onRun, commitPrompt, promptSaved, patch, onAdopted, onClose }: Props) {
+export function RewriteDialog({ seg, promptLabel, promptPh, subjN, stale, models, model, setModel, busy, onRun, commitPrompt, promptSaved, patch, onAdopted, onClose }: Props) {
   const { run, toast } = useWb();
   const rw = seg.rewrite;
   // What is typed in the result box; 采用 sends it with use:"rw", so it does not matter which of the two saves lands first.
@@ -43,7 +45,8 @@ export function RewriteDialog({ seg, promptLabel, promptPh, subjN, models, model
     toast((await copyText(out.instruction)) ? "改写指令已复制，可粘贴到任意大模型" : "复制失败");
   };
   const adopt = async () => {
-    const body: RewriteEdit = { rewriteText: text, rewriteUse: "rw" };
+    // 采用 takes the text as written for the materials the segment has now.
+    const body: RewriteEdit = { rewriteText: text, rewriteUse: "rw", rewriteCurrent: true };
     if (await run(api.patch(`/api/segments/${seg.id}`, body), "生成将使用改写提示词")) onAdopted();
   };
   const field = { minHeight: 340, width: "100%", fontSize: 13, lineHeight: 1.55 } as const;
@@ -64,6 +67,7 @@ export function RewriteDialog({ seg, promptLabel, promptPh, subjN, models, model
             <label style={{ margin: 0, flex: 1 }}>改写结果 {rw && <span style={{ fontWeight: 400, fontSize: 11, color: "var(--color-neutral-600)" }}>· {rw.meta}</span>}</label>
             {!busy && !!rw?.warnings.length && <RewriteNotes notes={rw.warnings} />}
           </div>
+          {!busy && stale.length > 0 && <StaleNote changed={stale} style={{ marginBottom: 6 }} />}
           <div style={{ position: "relative" }}>
             <EditableText multiline value={rw?.text ?? ""} onCommit={(t) => patch({ rewriteText: t })} onDraft={setTyped} className="input"
               placeholder="点击下方「改写」用所选模型生成；或「复制改写指令」到任意大模型，把结果粘贴到这里" style={{ ...field, background: "var(--color-accent-100)" }} />
@@ -122,5 +126,36 @@ export function RewriteNotes({ notes }: { notes: string[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** 改写稿已过期: the rewrite spells out pictures the segment no longer has. */
+export function StaleNote({ changed, style }: { changed: string[]; style?: React.CSSProperties }) {
+  return (
+    <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--color-accent-800)", ...style }}>
+      <Icon name="warn" size={13} />{changed.join("、")}已变更，改写稿是按旧素材写的
+    </span>
+  );
+}
+
+type StaleProps = { changed: string[]; onRewrite: () => void; onOrig: () => void; onKeep: () => void; onClose: () => void };
+
+/** Generating with a rewrite written for other materials: rewrite first, use the original prompt, or keep the rewrite. */
+export function StaleRewriteDialog({ changed, onRewrite, onOrig, onKeep, onClose }: StaleProps) {
+  return (
+    <Dialog width={520} onClose={onClose}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span className="dialog-title" style={{ flex: 1 }}>改写稿已过期</span>
+        <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="关闭"><Icon name="x" size={18} /></button>
+      </div>
+      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--color-neutral-800)" }}>
+        改写后{changed.join("、")}已变更。改写稿里逐一描述了当时的素材，继续使用的话，生成结果可能仍然像旧素材。
+      </p>
+      <div className="dialog-actions" style={{ flexWrap: "wrap" }}>
+        <button className="btn btn-ghost" onClick={onKeep} title="之后不再提醒，直到素材再次变更">仍用当前改写稿</button>
+        <button className="btn btn-secondary" onClick={onOrig} title="只这一次，不改「生成使用」的选择">用原始提示词生成</button>
+        <button className="btn btn-primary blueprint" onClick={onRewrite}><Icon name="sparkle" size={13} />重新改写并生成<Corners /></button>
+      </div>
+    </Dialog>
   );
 }

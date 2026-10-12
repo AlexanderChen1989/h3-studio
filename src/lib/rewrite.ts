@@ -244,7 +244,7 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
   const rewrite: SegmentRewrite = {
     text: result.prompt, model: model.name, warnings: [...notes, ...result.warnings],
     meta: `${model.name}${result.changes.length ? ` · ${result.changes.length} 处修改` : ""}`,
-    use: settings.autoUseRw ? "rw" : seg.rewrite?.use ?? "orig",
+    use: settings.autoUseRw ? "rw" : seg.rewrite?.use ?? "orig", inputs: repo.segmentRewriteInputs(seg),
   };
   return repo.updateSegment(seg.id, { rewrite })!;
 }

@@ -3,7 +3,8 @@ import { getDb } from "../db";
 import { segments, subjects } from "../db/schema";
 import { newId } from "../ids";
 import { refKeys, renumberRefs } from "../prompt-tags";
-import type { Subject } from "../types";
+import { rewriteInputs } from "../rewrite-inputs";
+import type { Segment, Subject } from "../types";
 
 export const listSubjects = (): Subject[] => getDb().select().from(subjects).orderBy(asc(subjects.videoId), asc(subjects.position)).all();
 export const listSubjectsForVideo = (videoId: string): Subject[] =>
@@ -38,6 +39,8 @@ export function updateSubject(id: string, patch: Partial<Pick<Subject, "name" | 
 export function segmentSubjects(seg: { videoId: string; mode: string }): Subject[] {
   return seg.mode === "ref" ? listSubjectsForVideo(seg.videoId) : [];
 }
+/** The materials an AI 改写 of the segment would describe now (see rewriteInputs). */
+export const segmentRewriteInputs = (seg: Segment): string => rewriteInputs(seg, segmentSubjects(seg).map((s) => s.resId));
 
 /** Removes the subject, renumbering the @N of every 引用 prompt in its video (design v27). */
 export function deleteSubject(id: string): void {

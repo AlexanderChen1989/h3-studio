@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { rewriteChanges } from "@/lib/rewrite-inputs";
 import { featureOn, segmentWorkflowName } from "@/lib/run-mode";
 import type { Segment, Video } from "@/lib/types";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
@@ -13,7 +14,7 @@ import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
 import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
 import { cantGenerate } from "./pick";
-import { RewriteBusy, RewriteDialog, RewriteNotes, type RewriteEdit } from "./RewriteDialog";
+import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
 
 const PROMPT_LABEL: Record<SegmentMode, string> = { text: "提示词", frames: "运动 / 镜头描述", ref: "提示词" };
@@ -30,6 +31,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const [rwOpen, setRwOpen] = useState(false);
   const [tab, setTab] = useState<"orig" | "rw">("orig");
   const [submitting, setSubmitting] = useState(false);
+  const [staleAsk, setStaleAsk] = useState(false);
   const [custom, setCustom] = useState(!DURS.includes(seg.durationSec));
   const [durDraft, setDurDraft] = useState(String(seg.durationSec));
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
@@ -55,6 +57,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const rewriteOn = featureOn(state.settings, "rewrite");
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
+  // 改写稿已过期: the materials changed since the rewrite, which still describes the old ones.
+  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId)) : [];
   // 原始 / 改写 tabs (design v21) appear once there is a rewrite (or one is running).
   const rwTab = rewriteOn && (rw || busy) ? tab : "orig";
   // 输入顺序 · 点击插入 (design v28) writes into the original prompt; from 改写 it switches over and inserts once the box is back.
@@ -70,11 +74,23 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     pendingInsert.current = null;
   }, [rwTab]);
   const wfName = segmentWorkflowName(state.settings, seg.mode, seg.model);
-  const generate = async () => {
+  const submit = async (orig = false) => {
     if (submitting) return;
     setSubmitting(true);
-    await run(api.post(`/api/segments/${seg.id}/generate`), `已提交至 ComfyUI · ${MODE_WORKFLOW[seg.mode]} · 使用${useRw ? "改写" : "原始"}提示词`);
+    await run(api.post(`/api/segments/${seg.id}/generate`, orig ? { prompt: "orig" } : {}), `已提交至 ComfyUI · ${MODE_WORKFLOW[seg.mode]} · 使用${useRw && !orig ? "改写" : "原始"}提示词`);
     setSubmitting(false);
+  };
+  // A rewrite written for other materials is never used silently: ask first.
+  const generate = () => (useRw && stale.length ? setStaleAsk(true) : void submit());
+  const staleChoice = async (c: "rewrite" | "orig" | "keep") => {
+    setStaleAsk(false);
+    if (c === "orig") return submit(true);
+    if (c === "keep") {
+      if (await run(api.patch(`/api/segments/${seg.id}`, { rewriteCurrent: true }))) await submit();
+      return;
+    }
+    setTab("rw");
+    if (await rewrite()) await submit();
   };
   const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
   const rewrite = async () => {
@@ -232,15 +248,25 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </div>
             )}
             {rewriteOn && (rw || busy) && (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>生成使用</span>
                 <Seg small value={useRw ? "rw" : "orig"} onChange={(use) => rw && void patchRun({ rewriteUse: use })} optStyle={{ padding: "2px 9px" }}
                   options={[{ value: "orig", label: "原始提示词" }, { value: "rw", label: "改写提示词", disabled: !rw }]} />
+                {!busy && stale.length > 0 && (<>
+                  <StaleNote changed={stale} />
+                  <button className="btn btn-ghost" onClick={() => { setTab("rw"); void rewrite(); }} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>
+                    <Icon name="sparkle" size={13} />重新改写
+                  </button>
+                </>)}
               </div>
             )}
           </div>
+          {staleAsk && (
+            <StaleRewriteDialog changed={stale} onRewrite={() => void staleChoice("rewrite")} onOrig={() => void staleChoice("orig")}
+              onKeep={() => void staleChoice("keep")} onClose={() => setStaleAsk(false)} />
+          )}
           {rwOpen && (
-            <RewriteDialog seg={seg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} subjN={seg.mode === "ref" ? on.length : 0}
+            <RewriteDialog seg={seg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} subjN={seg.mode === "ref" ? on.length : 0} stale={stale}
               models={models} model={rwModel} setModel={setRwModel} busy={busy} onRun={rewrite} commitPrompt={commitPrompt} promptSaved={() => promptSave.current}
               patch={patch} onAdopted={() => { setRwOpen(false); setTab("rw"); }} onClose={() => setRwOpen(false)} />
           )}

@@ -63,23 +63,30 @@ async function queue(client: ComfyClient, up: Uploader, graph: Graph): Promise<s
 const inflight = ((globalThis as unknown as { __h3vSubmitting?: Set<string> }).__h3vSubmitting ??= new Set<string>());
 
 /** One submission per segment at a time: uploads can take minutes, and a second click must not queue a duplicate job. */
-export async function submitSegment(segmentId: string, client: ComfyClient = comfyClient()): Promise<Job> {
+/** `prompt: "orig"` generates once with the original prompt (用原始提示词生成) instead of the chosen rewrite. */
+export type SubmitOpts = { prompt?: "orig" };
+
+export async function submitSegment(segmentId: string, client: ComfyClient = comfyClient(), opts: SubmitOpts = {}): Promise<Job> {
   if (inflight.has(segmentId)) throw new UserError("片段正在提交到 ComfyUI，请稍候", 409);
   inflight.add(segmentId);
   try {
-    return await submitSegmentNow(segmentId, client);
+    return await submitSegmentNow(segmentId, client, opts);
   } finally {
     inflight.delete(segmentId);
   }
 }
 
-async function submitSegmentNow(segmentId: string, client: ComfyClient): Promise<Job> {
+async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: SubmitOpts): Promise<Job> {
   const seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
   if (seg.status === "running") throw new UserError("片段正在生成中", 409);
   const video = repo.getVideo(seg.videoId)!;
   // A hidden AI 改写 module is a disabled one: generation falls back to the original prompt.
-  const useRewrite = seg.rewrite?.use === "rw" && !!seg.rewrite.text.trim() && featureOn(repo.getSettings(), "rewrite");
+  const useRewrite = opts.prompt !== "orig" && seg.rewrite?.use === "rw" && !!seg.rewrite.text.trim() && featureOn(repo.getSettings(), "rewrite");
+  // The rewrite spells out the pictures it was written for: with other materials it would steer generation to the old ones.
+  if (useRewrite && seg.rewrite!.inputs && seg.rewrite!.inputs !== repo.segmentRewriteInputs(seg)) {
+    throw new UserError("素材已变更，AI 改写稿已过期：请重新改写，或选择用原始提示词生成 / 仍用当前改写稿", 409);
+  }
   const prompt = useRewrite ? seg.rewrite!.text : seg.prompt;
   if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
   if (seg.mode === "frames" && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");

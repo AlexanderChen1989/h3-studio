@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { dimsLabel, parseDims, videoDims, type Ratio, type Res } from "../dims";
 import { refKeys, renumberRefs, toUnifiedRefs } from "../prompt-tags";
+import { rewriteInputs } from "../rewrite-inputs";
 import { scaleDims, vRefine } from "../video-settings";
 import type { Db } from "./index";
 import { segments, segmentTakes, settings, subjects, videos } from "./schema";
@@ -76,11 +77,24 @@ export function seedvr2ToPost(db: Db): void {
   }
 }
 
+/**
+ * AI 改写 now records the materials it was written for, so a change makes it stale (改写稿已过期). Rewrites from before
+ * are taken as written for the segment's current materials.
+ */
+export function recordRewriteInputs(db: Db): void {
+  for (const s of db.select().from(segments).all()) {
+    if (!s.rewrite || s.rewrite.inputs) continue;
+    const subj = s.mode === "ref" ? db.select().from(subjects).where(eq(subjects.videoId, s.videoId)).orderBy(asc(subjects.position)).all().map((j) => j.resId) : [];
+    db.update(segments).set({ rewrite: { ...s.rewrite, inputs: rewriteInputs(s, subj) } }).where(eq(segments.id, s.id)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
   { key: "migration:seedvr2-post", run: seedvr2ToPost },
   { key: "migration:all-subjects", run: allSubjectsInRefSegments },
+  { key: "migration:rewrite-inputs", run: recordRewriteInputs },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

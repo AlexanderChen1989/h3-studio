@@ -315,13 +315,31 @@ describe("API — AI 改写 dialog (design v21)", () => {
     const empty = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "  " } });
     expect(empty.body.segment.rewrite).toBeNull();
     const pasted = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "pasted" } });
-    expect(pasted.body.segment.rewrite).toEqual({ text: "pasted", model: "手动", meta: "手动粘贴", warnings: [], use: "orig" });
+    expect(pasted.body.segment.rewrite).toEqual({ text: "pasted", model: "手动", meta: "手动粘贴", warnings: [], use: "orig", inputs: '{"mode":"text"}' });
     repo.updateSegment(s.id, { rewrite: { text: "ai", model: "m", meta: "m · 3s", warnings: ["w"], use: "orig" } });
     const adopt = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "edited", rewriteUse: "rw" } });
     expect(adopt.body.segment.rewrite).toEqual({ text: "edited", model: "m", meta: "m · 3s", warnings: ["w"], use: "rw" });
     // The box's own blur-save landing after 采用 must not flip use back.
     const late = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "edited" } });
     expect(late.body.segment.rewrite.use).toBe("rw");
+  });
+
+  it("an edited rewrite stays written for its materials; 采用 or 仍用当前改写稿 takes it for the current ones", async () => {
+    const p = repo.createPack();
+    const a = repo.createResource({ packId: p.id, type: "image", source: "upload", name: "a.png", status: "ready", file: "files/uploads/a.png" });
+    const b = repo.createResource({ packId: p.id, type: "image", source: "upload", name: "b.png", status: "ready", file: "files/uploads/b.png" });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 回头" });
+    const was = (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "<Picture 1> turns." } })).body.segment.rewrite.inputs;
+    await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { refs: [b.id] } });
+    const edited = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "<Picture 1> turns back." } });
+    expect(edited.body.segment.rewrite.inputs).toBe(was);
+    const taken = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteCurrent: true } });
+    expect(taken.body.segment.rewrite.inputs).not.toBe(was);
+    expect(taken.body.segment.rewrite.inputs).toContain(b.id);
+    const bare = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: bare.id }, body: { rewriteCurrent: true } })).body.error).toBe("还没有改写结果");
   });
 });
 

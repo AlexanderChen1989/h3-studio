@@ -4,6 +4,7 @@ import { makeImage } from "@/test/media-fixtures";
 import { dataPath } from "./files";
 import * as repo from "./repo";
 import { rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
+import { rewriteInputs } from "./rewrite-inputs";
 
 useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
@@ -40,7 +41,7 @@ describe("rewriteSegment", () => {
     expect(fetchMock).toHaveBeenCalledWith("https://api.deepseek.com/v1/chat/completions", expect.objectContaining({ method: "POST" }));
     const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(sent).toMatchObject({ model: "DeepSeek-V3", response_format: { type: "json_object" } });
-    expect(out.rewrite).toMatchObject({ model: "DeepSeek-V3", use: "rw", meta: "DeepSeek-V3 · 1 处修改" });
+    expect(out.rewrite).toMatchObject({ model: "DeepSeek-V3", use: "rw", meta: "DeepSeek-V3 · 1 处修改", inputs: rewriteInputs(out, []) });
     expect(out.rewrite!.text).toBe("integrated_multimodal_description:\n[Shot 1] Aerial night city in rain, camera tilts down slowly.\n\noverall_soundscape:\nRain, distant traffic.\n\nnon_diegetic_music:\nN/A");
   });
 

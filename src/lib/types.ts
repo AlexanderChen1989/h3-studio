@@ -27,7 +27,11 @@ export type Voice = {
 };
 export type Video = { id: string; name: string; ratio: Ratio; res: Res; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
-export type SegmentRewrite = { text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw" };
+export type SegmentRewrite = {
+  text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw";
+  /** rewriteInputs() of the materials it was written for; absent on rewrites from before it was recorded. */
+  inputs?: string;
+};
 export type Segment = {
   id: string; videoId: string; position: number; name: string; mode: SegmentMode; model: VideoModel;
   durationSec: number; prompt: string; rewrite: SegmentRewrite | null;

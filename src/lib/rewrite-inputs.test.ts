@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import type { Segment, SegmentRewrite } from "./types";
+import { rewriteChanges, rewriteInputs } from "./rewrite-inputs";
+
+type S = Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "rewrite">;
+const seg = (o: Partial<S> = {}): S => ({ mode: "ref", refs: ["r1", "r2"], firstRes: null, lastRes: null, rewrite: null, ...o });
+const rw = (inputs?: string): SegmentRewrite => ({ text: "t", model: "m", meta: "m", warnings: [], use: "rw", ...(inputs ? { inputs } : {}) });
+
+describe("rewriteInputs — what an AI 改写 was written for", () => {
+  it("keys a 引用 rewrite by the subjects' and references' images in order, a 首尾帧 one by its frames", () => {
+    const k = rewriteInputs(seg(), ["a"]);
+    expect(rewriteInputs(seg(), ["a"])).toBe(k);
+    expect(rewriteInputs(seg({ refs: ["r2", "r1"] }), ["a"])).not.toBe(k);
+    expect(rewriteInputs(seg(), ["a", "b"])).not.toBe(k);
+    const f = rewriteInputs(seg({ mode: "frames", firstRes: "f1", lastRes: null }), []);
+    expect(rewriteInputs(seg({ mode: "frames", firstRes: "f2", lastRes: null }), [])).not.toBe(f);
+    // What a mode does not use is not part of it.
+    expect(rewriteInputs(seg({ mode: "frames", firstRes: "f1", refs: ["x"] }), ["a"])).toBe(f);
+    expect(rewriteInputs(seg({ mode: "text", refs: ["x"], firstRes: "f" }), ["a"])).toBe(rewriteInputs(seg({ mode: "text" }), []));
+  });
+});
+
+describe("rewriteChanges — 改写稿已过期", () => {
+  it("names what changed since the rewrite", () => {
+    const at = rewriteInputs(seg(), ["a"]);
+    expect(rewriteChanges(seg({ rewrite: rw(at) }), ["a"])).toEqual([]);
+    expect(rewriteChanges(seg({ rewrite: rw(at), refs: ["r1", "r3"] }), ["a"])).toEqual(["片段素材"]);
+    expect(rewriteChanges(seg({ rewrite: rw(at), refs: ["r1"] }), ["a", "b"])).toEqual(["全局主体", "片段素材"]);
+    expect(rewriteChanges(seg({ rewrite: rw(at), mode: "text" }), [])).toEqual(["模式"]);
+    const fr = rewriteInputs(seg({ mode: "frames", firstRes: "f1", lastRes: "l1" }), []);
+    expect(rewriteChanges(seg({ mode: "frames", firstRes: "f1", lastRes: null, rewrite: rw(fr) }), [])).toEqual(["尾帧"]);
+    expect(rewriteChanges(seg({ mode: "frames", firstRes: "f2", lastRes: "l1", rewrite: rw(fr) }), [])).toEqual(["首帧"]);
+  });
+  it("finds nothing without a rewrite, or for one made before its inputs were recorded", () => {
+    expect(rewriteChanges(seg(), ["a"])).toEqual([]);
+    expect(rewriteChanges(seg({ rewrite: rw() }), ["a"])).toEqual([]);
+  });
+});

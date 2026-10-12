@@ -260,6 +260,15 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   `{rewriteText, rewriteUse:"rw"}`. Both fields merge onto the stored rewrite, so the box's blur-save and 采用 can land in
   either order. 改写 / 复制 wait for the prompt box's blur-save first. The 改写提示 popover is position: fixed (placed
   from the badge's rect) so the editor column and dialog don't clip it.
+- **改写稿已过期**: a rewrite spells out each picture it was written for, so with other materials it steers generation
+  back to the old ones. `rewrite.inputs` = `rewriteInputs()` (`lib/rewrite-inputs.ts`): the mode plus the 全局主体 images
+  and references in @N order (引用) or the first/last frame (首尾帧). Set by AI 改写, by a first paste, and by
+  `PATCH {rewriteCurrent:true}` (采用 sends it; so does 仍用当前改写稿); editing the text keeps it. `rewriteChanges()`
+  names what changed (模式 / 全局主体 / 片段素材 / 首帧 / 尾帧): the editor shows it beside 生成使用 with 重新改写, the AI 改写
+  dialog above 改写结果. Generating with use = rw and a stale rewrite opens 改写稿已过期: 重新改写并生成 / 用原始提示词生成
+  (`POST /generate {prompt:"orig"}`, this once) / 仍用当前改写稿. `submitSegment` refuses a stale rewrite without
+  `prompt:"orig"` (409), so no client uses one silently. Data migration `migration:rewrite-inputs` records existing
+  rewrites against the segment's materials at deploy time.
 - **批量删除** (design v20): the pack page has a 选择 mode (click toggles, checkbox + outline, 已选 n / 全选 / 删除 / 完成,
   counted over the visible filtered resources). 删除 asks 「删除 n 个资源？」 with how many segments use them
   (`batchDeleteNote`, including segments that use them as subjects) and calls `POST /api/resources/delete {ids}` →

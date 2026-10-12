@@ -6,6 +6,7 @@ import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
+import { patchSegment } from "../ops";
 import * as repo from "../repo";
 import { DEF_SV, SV_OPTS } from "../video-settings";
 
@@ -119,6 +120,33 @@ describe("submitSegment — review fixes", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(fake.queued).toHaveLength(1);
     expect(repo.listActiveJobs()).toHaveLength(1);
+  });
+});
+
+describe("submitSegment — 改写稿已过期", () => {
+  function staleRewrite() {
+    const p = repo.createPack();
+    const a = image(p.id, "旧图.png"), b = image(p.id, "新图.png");
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 回头" });
+    patchSegment(s.id, {}, { rewriteText: "<Subject 1> is the man in <Picture 1>, with a grey coat.", rewriteUse: "rw" });
+    patchSegment(s.id, { refs: [b.id], prompt: "@1 回头" });
+    return s;
+  }
+  it("refuses to use a rewrite written for other materials unless told which prompt to use", async () => {
+    const s = staleRewrite();
+    await expect(submitSegment(s.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("改写稿已过期") });
+    expect(fake.queued).toHaveLength(0);
+    const job = await submitSegment(s.id, undefined, { prompt: "orig" });
+    expect(job.meta.prompt).toBe("@1 回头");
+    expect(String(fake.queued[0].workflow.condition.inputs.prompt)).toContain("<Picture 1> 回头");
+  });
+  it("uses the rewrite once it is taken for the current materials", async () => {
+    const s = staleRewrite();
+    patchSegment(s.id, {}, { rewriteCurrent: true });
+    const job = await submitSegment(s.id);
+    expect(job.meta.prompt).toBe("<Subject 1> is the man in <Picture 1>, with a grey coat.");
   });
 });
 

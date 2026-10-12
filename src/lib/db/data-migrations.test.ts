@@ -2,11 +2,26 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import * as repo from "../repo";
+import { rewriteInputs } from "../rewrite-inputs";
 import { runDataMigrations } from "./data-migrations";
 import { getDb } from "./index";
 import { segments, segmentTakes, settings, videos } from "./schema";
 
 useTempDataDir();
+
+describe("data migration — rewrites record what they were written for", () => {
+  it("takes each existing rewrite as written for the segment's current materials", () => {
+    const db = getDb();
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    const bare = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: ["rs_a"], rewrite: { text: "t", model: "m", meta: "m", warnings: [], use: "rw" } });
+    db.delete(settings).where(eq(settings.key, "migration:rewrite-inputs")).run();
+    runDataMigrations(db);
+    expect(repo.getSegment(s.id)!.rewrite!.inputs).toBe(rewriteInputs(repo.getSegment(s.id)!, []));
+    expect(repo.getSegment(bare.id)!.rewrite).toBeNull();
+  });
+});
 
 describe("data migration — Fast moves to ErosMax beta6", () => {
   it("switches a saved Fast choice once; a choice made afterwards stays", () => {

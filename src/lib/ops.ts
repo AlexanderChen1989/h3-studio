@@ -133,22 +133,25 @@ export function addSubject(videoId: string, resId: string): Subject {
   return repo.createSubject({ videoId, resId, name: subjectNameFrom(r.name), description: r.description });
 }
 
-type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw" };
+/** rewriteCurrent: 采用 / 仍用当前改写稿 — the rewrite is taken as written for the segment's current materials. */
+type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw"; rewriteCurrent?: boolean };
 
 /** Segment edits with the 全局主体 rules: a 引用 segment's references share H3's MAX_REFS slots with all of the video's subjects. */
 export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "videoId">>, opts: RewriteEdit = {}): Segment {
   const seg = repo.getSegment(id);
   if (!seg) throw new UserError("片段不存在", 404);
-  if (opts.rewriteText !== undefined || opts.rewriteUse) {
+  if (opts.rewriteText !== undefined || opts.rewriteUse || opts.rewriteCurrent) {
     let rw = patch.rewrite === undefined ? seg.rewrite : patch.rewrite;
-    // A result pasted from any LLM (复制改写指令) becomes the rewrite when there is none yet.
+    // A result pasted from any LLM (复制改写指令) becomes the rewrite when there is none yet. Editing one keeps what it
+    // was written for: it still describes those materials.
     if (opts.rewriteText !== undefined) {
       if (rw) rw = { ...rw, text: opts.rewriteText };
-      else if (opts.rewriteText.trim()) rw = { text: opts.rewriteText, model: "手动", meta: "手动粘贴", warnings: [], use: "orig" };
+      else if (opts.rewriteText.trim()) rw = { text: opts.rewriteText, model: "手动", meta: "手动粘贴", warnings: [], use: "orig", inputs: repo.segmentRewriteInputs(seg) };
     }
-    if (opts.rewriteUse) {
+    if (opts.rewriteUse || opts.rewriteCurrent) {
       if (!rw) throw new UserError("还没有改写结果");
-      rw = { ...rw, use: opts.rewriteUse };
+      if (opts.rewriteUse) rw = { ...rw, use: opts.rewriteUse };
+      if (opts.rewriteCurrent) rw = { ...rw, inputs: repo.segmentRewriteInputs(seg) };
     }
     if (rw !== seg.rewrite) patch = { ...patch, rewrite: rw };
   }

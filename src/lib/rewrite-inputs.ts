@@ -1,0 +1,29 @@
+import type { Segment, SegmentMode } from "./types";
+
+type Inputs = { mode: SegmentMode; subjects?: string[]; refs?: string[]; first?: string | null; last?: string | null };
+
+/**
+ * What an AI 改写 was written for: the mode and the media its text describes — the 全局主体 images and the segment's
+ * references in 引用 (in @N order), the frames in 首尾帧. The rewrite spells each picture out, so with other media it
+ * describes pictures generation no longer gets.
+ */
+export function rewriteInputs(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes">, subjectResIds: string[]): string {
+  const k: Inputs =
+    seg.mode === "ref" ? { mode: "ref", subjects: subjectResIds, refs: seg.refs }
+    : seg.mode === "frames" ? { mode: "frames", first: seg.firstRes, last: seg.lastRes }
+    : { mode: "text" };
+  return JSON.stringify(k);
+}
+
+/** 改写稿已过期: what changed since the rewrite was written; none for a rewrite made before its inputs were recorded. */
+export function rewriteChanges(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "rewrite">, subjectResIds: string[]): string[] {
+  const was = seg.rewrite?.inputs;
+  const now = rewriteInputs(seg, subjectResIds);
+  if (!was || was === now) return [];
+  const a = JSON.parse(was) as Inputs, b = JSON.parse(now) as Inputs;
+  if (a.mode !== b.mode) return ["模式"];
+  const differ = (x: unknown, y: unknown) => JSON.stringify(x ?? null) !== JSON.stringify(y ?? null);
+  return [
+    differ(a.subjects, b.subjects) && "全局主体", differ(a.refs, b.refs) && "片段素材", differ(a.first, b.first) && "首帧", differ(a.last, b.last) && "尾帧",
+  ].filter((x): x is string => !!x);
+}

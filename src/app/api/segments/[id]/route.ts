@@ -10,7 +10,7 @@ const Patch = z.object({
   model: z.enum(["standard", "turbo", "fast"]).optional(),
   durationSec: z.number().int().min(5, "时长 5–15 秒").max(15, "时长 5–15 秒").optional(),
   prompt: z.string().max(16000).optional(),
-  rewrite: z.object({ text: z.string().max(24000), model: z.string(), meta: z.string(), warnings: z.array(z.string()), use: z.enum(["orig", "rw"]) }).nullable().optional(),
+  rewrite: z.object({ text: z.string().max(24000), model: z.string(), meta: z.string(), warnings: z.array(z.string()), use: z.enum(["orig", "rw"]), inputs: z.string().optional() }).nullable().optional(),
   firstRes: z.string().nullable().optional(),
   lastRes: z.string().nullable().optional(),
   refs: z.array(z.string()).max(MAX_REFS, `MiniMax H3 最多 ${MAX_REFS} 个引用`).optional(),
@@ -19,10 +19,12 @@ const Patch = z.object({
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
   rewriteText: z.string().max(24000).optional(),
   rewriteUse: z.enum(["orig", "rw"]).optional(),
+  /** 采用 / 仍用当前改写稿: take the rewrite as written for the current materials (clears 改写稿已过期). */
+  rewriteCurrent: z.literal(true).optional(),
 });
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
-  const { rewriteText, rewriteUse, ...patch } = await readJson(req, Patch);
-  return json({ segment: patchSegment((await ctx.params).id, patch, { rewriteText, rewriteUse }) });
+  const { rewriteText, rewriteUse, rewriteCurrent, ...patch } = await readJson(req, Patch);
+  return json({ segment: patchSegment((await ctx.params).id, patch, { rewriteText, rewriteUse, rewriteCurrent }) });
 });
 export const DELETE = route(async (_req: Request, ctx: Ctx) => {
   await removeSegment((await ctx.params).id);
