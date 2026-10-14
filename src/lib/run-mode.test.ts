@@ -45,7 +45,7 @@ describe("run mode", () => {
     expect(RECIPES.vid_fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
     expect(RECIPES.vid_fast[2]).toMatchObject({
       unet: "minimaxh3/h3ErosMax_beta6.safetensors", attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 },
-      steps: 8, sampler: "lcm", shift: { video: 12, audio: 3 }, short: "ErosMax β6",
+      steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 }, short: "ErosMax β6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm",
     });
     expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
     const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };

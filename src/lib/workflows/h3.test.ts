@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RECIPES } from "../run-mode";
 import { buildSegmentGraph, type FastModel, type SegmentGraphArgs } from "./h3";
 import { H3 } from "./models";
 
@@ -116,8 +117,8 @@ describe("buildSegmentGraph — Fast · ErosMax beta4", () => {
 });
 
 describe("buildSegmentGraph — Fast · ErosMax beta6 (h3director.json)", () => {
-  const e6: FastModel = { unet: H3.erosMax6, attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 8, sampler: "lcm", shift: { video: 12, audio: 3 } };
-  it("loads like the Director: UNET → VSA sparse attention → comfy kitchen attention → sigma shift 12/3, then 8 steps lcm / simple", () => {
+  const e6 = RECIPES.vid_fast.find((r) => r.id === "fast-erosmax6") as FastModel;
+  it("loads like the Director: UNET → VSA sparse attention → comfy kitchen attention → sigma shift 10/3, then 10 steps lcm / simple", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast", fastModel: e6 });
     expect(H3.erosMax6).toBe("minimaxh3/h3ErosMax_beta6.safetensors");
     expect(wf.model).toEqual({ class_type: "UNETLoader", inputs: { unet_name: H3.erosMax6, weight_dtype: "default" } });
@@ -126,17 +127,17 @@ describe("buildSegmentGraph — Fast · ErosMax beta6 (h3director.json)", () => 
       inputs: { model: ["model", 0], selection: "vsa", "selection.keep_percent": 10, start_percent: 0.2, end_percent: 1, dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: false },
     });
     expect(wf.attention).toEqual({ class_type: "ModelAttentionBackend", inputs: { model: ["sparse", 0], attention: "comfy kitchen attention" } });
-    expect(wf.shift).toEqual({ class_type: "MiniMaxH3SigmaShift", inputs: { model: ["attention", 0], shift_video: 12, shift_audio: 3 } });
+    expect(wf.shift).toEqual({ class_type: "MiniMaxH3SigmaShift", inputs: { model: ["attention", 0], shift_video: 10, shift_audio: 3 } });
     expect(wf.guider.inputs).toMatchObject({ model: ["shift", 0], conditioning: ["condition", 0] });
     expect(wf.sampler.inputs.sampler_name).toBe("lcm");
-    expect(wf.sigmas).toEqual({ class_type: "BasicScheduler", inputs: { model: ["shift", 0], scheduler: "simple", steps: 8, denoise: 1 } });
+    expect(wf.sigmas).toEqual({ class_type: "BasicScheduler", inputs: { model: ["shift", 0], scheduler: "simple", steps: 10, denoise: 1 } });
   });
-  it("the live preview wraps the shifted model; the face pass refines in the model's 8 steps", () => {
+  it("the live preview wraps the shifted model; the face pass refines in the model's 10 steps", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast", fastModel: e6, preview: true, faceFix: true });
     expect(wf.preview.inputs.model).toEqual(["shift", 0]);
     expect(wf.guider.inputs.model).toEqual(["preview", 0]);
     expect(wf.sigmas.inputs.model).toEqual(["preview", 0]);
-    expect(wf.faceFix.inputs).toMatchObject({ model: ["shift", 0], steps: 8 });
+    expect(wf.faceFix.inputs).toMatchObject({ model: ["shift", 0], steps: 10 });
   });
 });
 

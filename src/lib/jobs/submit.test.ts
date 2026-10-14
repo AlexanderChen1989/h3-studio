@@ -321,7 +321,7 @@ describe("submitFaceSwap", () => {
 });
 
 describe("submitSegment — H3 Fast base model", () => {
-  it("by default Fast runs ErosMax beta6 with VSA sparse attention, 8 steps lcm", async () => {
+  it("by default Fast runs ErosMax beta6 with VSA sparse attention, shift 10 / 3, 10 steps lcm / simple", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(t.id, { prompt: "雨夜街口" });
@@ -331,7 +331,8 @@ describe("submitSegment — H3 Fast base model", () => {
     expect(wf.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta6.safetensors");
     expect(wf.sparse.inputs).toMatchObject({ selection: "vsa", "selection.keep_percent": 10 });
     expect(wf.attention.inputs.attention).toBe("comfy kitchen attention");
-    expect(wf.sigmas.inputs).toMatchObject({ steps: 8, scheduler: "simple" });
+    expect(wf.shift.inputs).toMatchObject({ shift_video: 10, shift_audio: 3 });
+    expect(wf.sigmas.inputs).toMatchObject({ steps: 10, scheduler: "simple" });
     expect(wf.sampler.inputs.sampler_name).toBe("lcm");
   });
   it("Fast segments use the 「H3 Fast · 模型」 recipe in every mode; Standard/Turbo ignore it", async () => {

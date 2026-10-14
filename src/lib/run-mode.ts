@@ -52,10 +52,11 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_fast: [
     { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
     { id: "fast-erosmax", label: "Fast · ErosMax beta4 · pytorch attention", short: "ErosMax", unet: H3.erosMax, attention: "pytorch attention" },
-    // h3director.json: VSA sparse attention + comfy kitchen attention, 8 steps lcm / simple, shift 12 / 3.
+    // h3director.json loading (VSA sparse attention + comfy kitchen attention); sampling as tuned in its 高级采样:
+    // 10 steps lcm / simple, shift 10 / 3 (the workflow ships 8 steps, shift 12).
     {
-      id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 8 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: "comfy kitchen attention",
-      sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 8, sampler: "lcm", shift: { video: 12, audio: 3 },
+      id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: "comfy kitchen attention",
+      sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     },
   ],
   faceswap: [

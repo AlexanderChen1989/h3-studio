@@ -20,7 +20,7 @@ rewrite, a live ComfyUI queue with cancel, and stitched MP4 export.
 |---|---|
 | Scope | Everything in the design, delivered in one go |
 | Where it runs | Local Mac (`pnpm dev` / `pnpm start`), ComfyUI reached over Tailscale |
-| Video models | Three options: **MiniMax H3**（标准 20 步）/ **MiniMax H3 Turbo**（8 步 LoRA）/ **MiniMax H3 Fast**（ErosMax beta6 · 8 步，可换 4 步融合模型 / beta4） |
+| Video models | Three options: **MiniMax H3**（标准 20 步）/ **MiniMax H3 Turbo**（8 步 LoRA）/ **MiniMax H3 Fast**（ErosMax beta6 · 10 步，可换 4 步融合模型 / beta4） |
 | Output resolution (design update 2026-10-05) | 360P / 480P / 720P presets (0.2304 / 0.4096 / 0.9216 MP) or custom 0.10–0.98 MP; dims per the design formula (multiples of 8). Replaces 768P/2K; the RTX 2K path was removed |
 | Architecture | Next.js App Router monolith + SQLite + in-process ComfyUI job tracker |
 | Default new-segment model | MiniMax H3 Turbo (changeable in 全局设置) |
@@ -324,14 +324,15 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   WebSocket handshake (Node fires only `error`) or one pending over 15 s makes the tracker reconnect. `GET /api/jobs/[id]/preview` serves the latest
   bytes; `/api/state` jobs carry `preview {mime,w,h,step,total,at}`. `segments.face_fix` adds `H3VFaceRefine`
   (custom node `h3v_face_refine` on video-pc wrapping ComfyUI_MiniMaxH3_Director/director/face_refine with Director
-  defaults except canvas `auto_capped_768` (face-sized, 512–768, instead of a fixed 768²) and the Fast model's own step count (4 on the 4-step ones, 8 on beta6)
+  defaults except canvas `auto_capped_768` (face-sized, 512–768, instead of a fixed 768²) and the Fast model's own step count (4 on the 4-step ones, 10 on beta6)
   (480×480 × 124 frames on ErosMax: face pass 52 s → 16 s); detector `models/ultralytics/bbox/face_yolov8m.pt`) on the delivered frames after trim, with the base
   model, ref images, seam fade 12 when Motion pinned a context; no-face clips pass through.
 - **Fast base model** (run-mode row `vid_fast`, shared by text / frames / ref): default `fast-erosmax6` =
   `h3ErosMax_beta6` as in video-pc `h3director.json` (its `10Eros_Max_h3_8stepTURBO_beta6_int8`): `UNETLoader →
   BlockSparseAttention {selection:"vsa", selection.keep_percent:10, start 0.2, end 1, min_tokens 12288, extra_tokens 256,
-  sink_conditioning exact_kv_and_rows} → ModelAttentionBackend {comfy kitchen attention} → MiniMaxH3SigmaShift 12/3`, then
-  `BasicScheduler` simple 8 steps on the shifted model + lcm, CFG 1 (Director core_sampling). Alternatives: the fused model
+  sink_conditioning exact_kv_and_rows} → ModelAttentionBackend {comfy kitchen attention} → MiniMaxH3SigmaShift 10/3`, then
+  `BasicScheduler` simple 10 steps on the shifted model + lcm, CFG 1 (Director core_sampling; sampling tuned from the
+  workflow's 8 steps / shift 12 to the Director 高级采样 values the user settled on). Alternatives: the fused model
   above, or `h3ErosMax_beta4` via `UNETLoader → ModelAttentionBackend {pytorch attention}`, 4 steps euler (MiniMax_Extender.json).
   Data migration `migration:fast-erosmax6` moves a saved `vid_fast` choice to beta6 once. Standard/Turbo are unaffected.
 - **References** (design v28): ≤ 9 total (`MAX_REFS`, the node's `ref_images` autogrow max; toast / 400

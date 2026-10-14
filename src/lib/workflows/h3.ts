@@ -194,7 +194,7 @@ const FACE_SEAM_FADE = 12;
 /**
  * Director face-refine defaults (MiniMaxH3DirectorFaceRefine), applied by the H3VFaceRefine wrapper node, except two
  * speedups: the canvas follows the face (auto_capped_768: face × crop_factor on the 32 grid, 512–768) instead of a fixed
- * 768², and Fast models refine in their own step count (4 for the 4-step distilled ones, 8 for ErosMax beta6).
+ * 768², and Fast models refine in their own step count (4 for the 4-step distilled ones, 10 for ErosMax beta6).
  */
 function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link): Link {
   const refs = a.mode === "ref" ? (a.refs?.images ?? []).slice(0, 3) : [];
