@@ -413,7 +413,9 @@ All inputs validated with zod; errors return `{error}` with 400/404/409/503 and 
 - Generation failure: job + target store ComfyUI's message; segment preview shows it with 重试.
 - Upload validation (type, size, voice duration) returns readable Chinese messages.
 - LLM failure (no model configured, key missing, timeout, invalid JSON after one repair attempt):
-  toast with the reason; original prompt untouched.
+  toast with the reason; original prompt untouched. Each call gives up after 90 s, including a reply still
+  pending after the headers (DeepSeek under load answers 200 and then only sends blank lines):
+  「改写模型 X 90 秒内没有返回结果（服务繁忙时会一直排队），请稍后重试或换一个模型」.
 - Export failure: ffmpeg stderr tail stored on the export row and shown in the dialog.
 - Debug log (`H3V_DEBUG=1`, `pnpm dev:debug`; off by default): `lib/log.ts` `dlog(scope, msg)` prints one
   timestamped stdout line per event: `comfy` (every ComfyUI call with status and time, idle `/queue` /
