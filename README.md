@@ -22,6 +22,25 @@ mise exec -- pnpm build && mise exec -- pnpm start
 
 运行时访问 ComfyUI 和 LLM 都是直连，不走代理。ComfyUI 地址、改写模型和各项默认值可在「全局设置」里修改。
 
+### 调试日志
+
+```bash
+mise exec -- pnpm dev:debug                                   # 同 dev，另开 H3V_DEBUG=1
+mise exec -- pnpm dev:debug 2>&1 | tee -a data/dev-debug.log  # 同时存一份到文件
+```
+
+`H3V_DEBUG=1` 时终端每个事件一行 `[h3v 时:分:秒.毫秒] 类别 内容`（`pnpm start` 或 video-pc 的启动脚本加上这个环境变量也一样）：
+
+| 类别 | 内容 |
+|---|---|
+| `comfy` | 每次调用 ComfyUI 的方法、路径、状态码、耗时（`/queue`、`/system_stats` 轮询只记失败）；上传的文件名和大小；提交的工作流和返回的 prompt_id，或拒绝原因 |
+| `job` | 任务入队（类型、目标、工作流、prompt_id、上传的输入、实际发送的提示词）、ComfyUI 输出文件、下载重试、成功 / 失败 / 取消和总耗时 |
+| `ws` | ComfyUI WebSocket 连上 / 断开（含重连间隔），每个任务的 execution_start、正在执行的节点、采样步数、报错节点 |
+| `llm` | 改写 / 识图模型名、地址、消息数和图片数、状态码、耗时和模型回复（不打印 key） |
+| `api` | 接口返回的 4xx / 503 错误和提示文案（500 照常打印完整堆栈） |
+
+每次提交的工作流（ComfyUI API 格式，可直接拖进 ComfyUI 复现）存在 `data/debug/workflows/<时间>.json`，日志里会打印路径。浏览器控制台的 log / warn / error 也会转发到 dev 终端（前缀 `[browser]`）。Next 自己的请求日志（`POST /api/... 200 in 12ms`）照常输出。
+
 ## 测试
 
 ```bash

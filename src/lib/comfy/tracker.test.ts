@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { captureDebugLog, restoreDebugLog } from "@/test/debug-log";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
@@ -325,3 +326,37 @@ describe("后处理 jobs (design v24)", () => {
   });
 });
 
+
+describe("tracker debug log (H3V_DEBUG=1)", () => {
+  restoreDebugLog();
+  const ws = (out: string[]) => out.filter((l) => l.startsWith("ws "));
+
+  it("logs the job's ComfyUI events, sampler steps only", async () => {
+    const { job } = segmentJob();
+    const out = captureDebugLog();
+    handleMessage({ type: "execution_start", data: { prompt_id: "p1" } });
+    handleMessage({ type: "executing", data: { prompt_id: "p1", node: "sample" } });
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 4, max: 8 } });
+    handleMessage({ type: "progress", data: { prompt_id: "p1", node: "vae", value: 1, max: 3 } });
+    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    expect(ws(out)).toEqual([
+      `ws      ${job.id} execution_start`,
+      `ws      ${job.id} executing sample`,
+      `ws      ${job.id} sample step 4/8`,
+      `ws      ${job.id} execution_error VAEDecode: CUDA out of memory`,
+    ]);
+  });
+
+  it("logs outputs it downloads and a download it will retry", async () => {
+    const { job } = segmentJob();
+    fake.finish("p1", "big.mp4", makeVideo(path.join(dir(), "big.mp4")));
+    fake.failDownloads = true;
+    const out = captureDebugLog();
+    await settle(job.id);
+    expect(out).toEqual([
+      `job     ${job.id} outputs: big.mp4`,
+      `job     ${job.id} download failed (try 1/5, will retry): ComfyUI 未连接：download reset`,
+    ]);
+  });
+});

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { dataPath, removeFiles } from "../files";
+import { dlog } from "../log";
 import { changeTempo, makeThumb, probe, remuxFaststart } from "../media";
 import * as repo from "../repo";
 import type { Job } from "../types";
@@ -164,6 +165,7 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
 /** Downloads and post-processes outputs, then claims the job once; a job that stopped meanwhile discards them. */
 export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyClient): Promise<void> {
   const outs = outputFiles(entry);
+  dlog("job", `${job.id} outputs: ${outs.map((o) => o.filename).join(", ") || "(none)"}`);
   const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: prepareTts }[job.kind];
   const prepared = await prepare(job, outs, client);
   if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return void removeFiles(prepared?.files ?? []);

@@ -3,6 +3,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
+import { dataPath } from "../files";
+import { dlog, dumpWorkflow } from "../log";
 import { getSettings } from "../repo/settings";
 import type { Workflow } from "../workflows/types";
 
@@ -17,6 +19,8 @@ type PromptErrorBody = { error?: { message?: string }; node_errors?: Record<stri
 export class ComfyError extends Error {}
 
 const JSON_HEADERS = { "content-type": "application/json" };
+/** Polled every few seconds (tracker, status bar): only failures reach the debug log. */
+const POLLS = /^\/(queue|system_stats)$/;
 
 export class ComfyClient {
   readonly base: string;
@@ -26,9 +30,14 @@ export class ComfyClient {
 
   private async req(p: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<Response> {
     const { timeoutMs = 15_000, ...rest } = init;
+    const method = rest.method ?? "GET";
+    const t0 = Date.now();
     try {
-      return await this.fetchImpl(this.base + p, { ...rest, signal: AbortSignal.timeout(timeoutMs) });
+      const res = await this.fetchImpl(this.base + p, { ...rest, signal: AbortSignal.timeout(timeoutMs) });
+      if (!(method === "GET" && res.ok && POLLS.test(p))) dlog("comfy", `${method} ${p} ${res.status} ${Date.now() - t0}ms`);
+      return res;
     } catch (e) {
+      dlog("comfy", `${method} ${p} failed after ${Date.now() - t0}ms: ${(e as Error).message}`);
       throw new ComfyError(`ComfyUI 未连接：${(e as Error).message}`);
     }
   }
@@ -51,17 +60,27 @@ export class ComfyClient {
 
   async upload(localPath: string, remoteName: string): Promise<string> {
     const form = new FormData();
-    form.append("image", await fs.openAsBlob(localPath), remoteName);
+    const blob = await fs.openAsBlob(localPath);
+    form.append("image", blob, remoteName);
     form.append("type", "input");
     form.append("overwrite", "true");
     const r = await this.json<{ name: string; subfolder?: string }>("/upload/image", { method: "POST", body: form, timeoutMs: 600_000 });
-    return r.subfolder ? `${r.subfolder}/${r.name}` : r.name;
+    const remote = r.subfolder ? `${r.subfolder}/${r.name}` : r.name;
+    dlog("comfy", `uploaded ${path.basename(localPath)} (${(blob.size / 1024 / 1024).toFixed(1)} MB) → ${remote}`);
+    return remote;
   }
 
   async queuePrompt(prompt: Workflow, clientId: string): Promise<string> {
+    const dump = dumpWorkflow(prompt);
+    if (dump) dlog("comfy", `workflow · ${Object.keys(prompt).length} nodes → ${dataPath(dump)}`);
     const res = await this.req("/prompt", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ prompt, client_id: clientId }) });
     const body = (await res.json().catch(() => ({}))) as PromptErrorBody & { prompt_id?: string };
-    if (!res.ok || !body.prompt_id) throw new ComfyError(formatPromptError(body, res.status));
+    if (!res.ok || !body.prompt_id) {
+      const message = formatPromptError(body, res.status);
+      dlog("comfy", `rejected: ${message}`);
+      throw new ComfyError(message);
+    }
+    dlog("comfy", `queued ${body.prompt_id}`);
     return body.prompt_id;
   }
 

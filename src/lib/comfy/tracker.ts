@@ -1,3 +1,4 @@
+import { debugOn, dlog } from "../log";
 import * as repo from "../repo";
 import type { Job } from "../types";
 import { ComfyError, comfyClient, historyOutcome, type ComfyClient, type HistoryEntry } from "./client";
@@ -54,7 +55,7 @@ function connect(s: State, url: string): void {
   try { ws = new WebSocket(url); } catch (e) { s.error = (e as Error).message; return; }
   ws.binaryType = "arraybuffer";
   s.ws = ws;
-  ws.onopen = () => { s.connected = true; s.error = undefined; s.retry = 0; };
+  ws.onopen = () => { s.connected = true; s.error = undefined; s.retry = 0; dlog("ws", `connected ${url}`); };
   ws.onmessage = (ev) => {
     try {
       if (typeof ev.data === "string") handleMessage(JSON.parse(ev.data));
@@ -68,6 +69,7 @@ function connect(s: State, url: string): void {
     s.ws = null;
     try { ws.close(); } catch { /* already closing */ }
     const delay = Math.min(30_000, 1000 * 2 ** s.retry++);
+    dlog("ws", `lost ${url}${s.error ? ` (${s.error})` : ""}, retry in ${delay}ms`);
     setTimeout(() => { if (!s.ws && s.wsUrl === url) connect(s, url); }, delay);
   };
   ws.onerror = () => { s.error = "无法连接 ComfyUI WebSocket"; lost(); };
@@ -143,6 +145,7 @@ export function handleMessage(msg: Msg): void {
   trackCurrent(msg.type, pid, msg.data?.node);
   const job = repo.getJobByPromptId(pid);
   if (!job || !repo.isActive(job)) return;
+  if (debugOn()) logEvent(job, msg);
   const s = S();
   switch (msg.type) {
     case "execution_start":
@@ -182,6 +185,16 @@ export function handleMessage(msg: Msg): void {
   }
 }
 
+function logEvent(job: Job, msg: Msg): void {
+  const d = msg.data ?? {};
+  const nodes = samplerNodes(job);
+  if (msg.type === "progress") {
+    if (!nodes.length || nodes.includes(String(d.node))) dlog("ws", `${job.id} ${String(d.node)} step ${String(d.value)}/${String(d.max)}`);
+  } else if (msg.type === "executing") dlog("ws", `${job.id} executing ${d.node == null ? "(finished)" : String(d.node)}`);
+  else if (msg.type === "execution_error") dlog("ws", `${job.id} execution_error ${String(d.node_type ?? "")}: ${String(d.exception_message ?? "").trim()}`);
+  else dlog("ws", `${job.id} ${msg.type}`);
+}
+
 function trackCurrent(type: string, pid: string, node: unknown): void {
   const s = S();
   // A socket that (re)connected mid-run missed execution_start: the prompt's sampler progress tells us instead.
@@ -198,7 +211,7 @@ export async function settle(jobId: string, client: ComfyClient = comfyClient())
     const job = repo.getJob(jobId);
     if (!job || !repo.isActive(job)) return;
     let entry: HistoryEntry | null;
-    try { entry = await client.history(job.promptId); } catch { return; }
+    try { entry = await client.history(job.promptId); } catch (e) { return dlog("job", `${job.id} history unavailable, will retry: ${(e as Error).message}`); }
     if (!entry) return;
     const outcome = historyOutcome(entry);
     if (outcome.kind === "interrupted") return void (await cancelTargets(job, client));
@@ -209,7 +222,10 @@ export async function settle(jobId: string, client: ComfyClient = comfyClient())
     } catch (e) {
       // Network trouble while fetching outputs is transient: keep the job (and ComfyUI's history) for the next pass.
       const tries = (s.downloadRetries.get(jobId) ?? 0) + 1;
-      if (e instanceof ComfyError && tries < MAX_DOWNLOAD_RETRIES) return void s.downloadRetries.set(jobId, tries);
+      if (e instanceof ComfyError && tries < MAX_DOWNLOAD_RETRIES) {
+        dlog("job", `${jobId} download failed (try ${tries}/${MAX_DOWNLOAD_RETRIES}, will retry): ${(e as Error).message}`);
+        return void s.downloadRetries.set(jobId, tries);
+      }
       s.downloadRetries.delete(jobId);
       await failJob(job, `结果处理失败：${(e as Error).message}`.slice(0, 500), client);
     }

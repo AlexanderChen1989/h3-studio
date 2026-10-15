@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { captureDebugLog, restoreDebugLog } from "@/test/debug-log";
 import { useTempDataDir } from "@/test/env";
 import * as repo from "./index";
 
@@ -260,5 +261,20 @@ describe("图片超分 (design v25)", () => {
     const gone = mk("x_sv2x.png", 7, "rs_deleted");
     expect(repo.listResources().map((r) => r.name)).toEqual([gone, c, b, a, a4, a2, a22].map((r) => r.name));
     expect(repo.listPackResources(p.id).map((r) => r.id)).toEqual([gone, c, b, a, a4, a2, a22].map((r) => r.id));
+  });
+});
+
+describe("job debug log (H3V_DEBUG=1)", () => {
+  restoreDebugLog();
+  it("logs a job when it is queued and once when it settles", () => {
+    const out = captureDebugLog();
+    const job = repo.createJob({ kind: "segment", targetId: "sg_1", promptId: "p1", status: "queued", samplerNode: "sample", workflowName: "H3 · 引用生视频 · Fast", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: ["h3v_jb_first.png"], meta: { sentPrompt: "<Picture 1> 走进雨里" } });
+    expect(repo.transitionJob(job.id, { status: "error", error: "KSampler: CUDA out of memory", finishedAt: job.createdAt + 1500 })).toBe(true);
+    expect(repo.transitionJob(job.id, { status: "cancelled", finishedAt: job.createdAt + 2000 })).toBe(false);
+    expect(out).toEqual([
+      `job     ${job.id} queued · segment sg_1 · H3 · 引用生视频 · Fast · prompt p1 · inputs h3v_jb_first.png`,
+      `job     ${job.id} sent prompt: "<Picture 1> 走进雨里"`,
+      `job     ${job.id} error after 1.5s: KSampler: CUDA out of memory`,
+    ]);
   });
 });

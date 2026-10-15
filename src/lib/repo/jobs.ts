@@ -2,6 +2,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "../db";
 import { jobs } from "../db/schema";
 import { newId } from "../ids";
+import { debugOn, dlog } from "../log";
 import type { Job } from "../types";
 
 export type NewJob = Omit<Job, "id" | "progress" | "error" | "createdAt" | "startedAt" | "finishedAt"> & { id?: string };
@@ -9,6 +10,8 @@ export const isActive = (j: Pick<Job, "status">): boolean => j.status === "queue
 export function createJob(input: NewJob): Job {
   const row: Job = { progress: 0, error: null, createdAt: Date.now(), startedAt: null, finishedAt: null, ...input, id: input.id ?? newId("jb") };
   getDb().insert(jobs).values(row).run();
+  dlog("job", `${row.id} queued · ${row.kind} ${row.targetId} · ${row.workflowName} · prompt ${row.promptId}${row.remoteInputs.length ? ` · inputs ${row.remoteInputs.join(", ")}` : ""}`);
+  if (row.meta.sentPrompt) dlog("job", `${row.id} sent prompt: ${JSON.stringify(row.meta.sentPrompt)}`);
   return row;
 }
 export const getJob = (id: string): Job | undefined => getDb().select().from(jobs).where(eq(jobs.id, id)).get();
@@ -22,5 +25,11 @@ export const listActiveJobs = (): Job[] =>
 
 /** Terminal (or any) transition that only applies while the job is still active; true if it applied. */
 export function transitionJob(id: string, patch: Partial<Omit<Job, "id">>): boolean {
-  return getDb().update(jobs).set(patch).where(and(eq(jobs.id, id), inArray(jobs.status, ["queued", "running"]))).run().changes === 1;
+  const applied = getDb().update(jobs).set(patch).where(and(eq(jobs.id, id), inArray(jobs.status, ["queued", "running"]))).run().changes === 1;
+  if (applied && debugOn()) {
+    const job = getJob(id)!;
+    const took = job.finishedAt ? ` after ${((job.finishedAt - job.createdAt) / 1000).toFixed(1)}s` : "";
+    dlog("job", `${id} ${job.status}${took}${patch.error ? `: ${patch.error}` : ""}`);
+  }
+  return applied;
 }

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import http from "node:http";
 import net from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { captureDebugLog } from "@/test/debug-log";
 import { useTempDataDir } from "@/test/env";
 import { setComfyClientFactory, type ComfyClient } from "./client";
 import { ensureTracker, resetTrackerForTests, trackerStatus } from "./tracker";
@@ -52,6 +53,7 @@ beforeEach(async () => {
   resetTrackerForTests();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   resetTrackerForTests();
   vi.unstubAllEnvs();
   vi.useRealTimers();
@@ -83,5 +85,17 @@ describe("ComfyUI WebSocket", () => {
     vi.setSystemTime(Date.now() + 30_000);
     ensureTracker();
     await until(() => comfy!.attempts() === 2);
+  });
+});
+
+describe("ComfyUI WebSocket debug log (H3V_DEBUG=1)", () => {
+  it("logs a lost socket with its retry delay and the reconnect", async () => {
+    const out = captureDebugLog();
+    ensureTracker();
+    await until(() => out.some((l) => /^ws +lost ws:\/\/127\.0\.0\.1:\d+\/ws\?clientId=\S+ \(无法连接 ComfyUI WebSocket\), retry in 1000ms$/.test(l)));
+    comfy = comfyAt(port);
+    await comfy.ready;
+    await until(() => { ensureTracker(); return trackerStatus().connected; });
+    expect(out).toContainEqual(expect.stringMatching(/^ws +connected ws:\/\/127\.0\.0\.1:\d+\/ws\?clientId=/));
   });
 });

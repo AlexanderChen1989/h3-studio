@@ -415,6 +415,14 @@ All inputs validated with zod; errors return `{error}` with 400/404/409/503 and 
 - LLM failure (no model configured, key missing, timeout, invalid JSON after one repair attempt):
   toast with the reason; original prompt untouched.
 - Export failure: ffmpeg stderr tail stored on the export row and shown in the dialog.
+- Debug log (`H3V_DEBUG=1`, `pnpm dev:debug`; off by default): `lib/log.ts` `dlog(scope, msg)` prints one
+  timestamped stdout line per event: `comfy` (every ComfyUI call with status and time, idle `/queue` /
+  `/system_stats` polls only on failure; uploads; queued / rejected prompts), `job` (queued with inputs and the
+  sent prompt, outputs, download retries, terminal transition with total time), `ws` (socket connected / lost
+  with retry delay; per job execution_start, executing node, sampler steps, execution_error), `llm` (model, host,
+  message / image count, status, time, reply; never the key), `api` (4xx / 503 answers with their message).
+  Each queued workflow is saved as API JSON under `data/debug/workflows/`. Dev also forwards all browser console
+  output to the terminal (`logging.browserToTerminal`).
 
 ## 11. Testing
 

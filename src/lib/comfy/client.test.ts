@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useTempDataDir } from "@/test/env";
+import { dataPath } from "../files";
 import { ComfyClient, ComfyError, historyOutcome, outputFiles } from "./client";
 
 function fakeFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
@@ -53,5 +55,44 @@ describe("ComfyClient", () => {
     expect(historyOutcome(entry)).toEqual({ kind: "success" });
     expect(historyOutcome({ status: { status_str: "error", messages: [["execution_error", { node_type: "KSampler", exception_message: "CUDA out of memory" }]] } })).toEqual({ kind: "error", message: "KSampler: CUDA out of memory" });
     expect(historyOutcome({ status: { status_str: "error", messages: [["execution_interrupted", {}]] } })).toEqual({ kind: "interrupted" });
+  });
+});
+
+describe("ComfyClient debug log (H3V_DEBUG=1)", () => {
+  const dir = useTempDataDir();
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+  function capture(): string[] {
+    vi.stubEnv("H3V_DEBUG", "1");
+    const out: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => void out.push(line));
+    return out;
+  }
+
+  it("logs each call and the queued prompt with its saved workflow, but not idle queue polls", async () => {
+    const out = capture();
+    const wf = { sample: { class_type: "KSamplerAdvanced", inputs: { steps: 10 } } };
+    const c = new ComfyClient("http://c", fakeFetch((url) => url.endsWith("/prompt") ? Response.json({ prompt_id: "p9" }) : Response.json({ queue_running: [], queue_pending: [] })));
+    await c.queue();
+    expect(await c.queuePrompt(wf, "cid")).toBe("p9");
+    expect(out).toEqual([expect.stringMatching(/ comfy +workflow · 1 nodes → .+\.json$/), expect.stringMatching(/ comfy +POST \/prompt 200 \d+ms$/), expect.stringMatching(/ comfy +queued p9$/)]);
+    const saved = out[0].split(" → ")[1];
+    expect(saved.startsWith(dataPath("debug/workflows"))).toBe(true);
+    expect(JSON.parse(fs.readFileSync(saved, "utf8"))).toEqual(wf);
+  });
+
+  it("logs rejected prompts, failed calls and uploads", async () => {
+    const out = capture();
+    const bad = new ComfyClient("http://c", fakeFetch(() => Response.json({ error: { message: "Prompt outputs failed validation" } }, { status: 400 })));
+    await expect(bad.queuePrompt({}, "c")).rejects.toThrow(ComfyError);
+    expect(out[2]).toMatch(/ comfy +rejected: ComfyUI 拒绝任务：Prompt outputs failed validation$/);
+    const down = new ComfyClient("http://c", fakeFetch(() => { throw new TypeError("fetch failed"); }));
+    await expect(down.queuePrompt({ a: { class_type: "X", inputs: {} } }, "c")).rejects.toBeInstanceOf(ComfyError);
+    expect(out.slice(3)).toEqual([expect.stringMatching(/ comfy +workflow · 1 nodes → .+\.json$/), expect.stringMatching(/ comfy +POST \/prompt failed after \d+ms: fetch failed$/)]);
+    out.length = 0;
+    const src = path.join(dir(), "first.png");
+    fs.writeFileSync(src, Buffer.alloc(2 * 1024 * 1024));
+    const up = new ComfyClient("http://c", fakeFetch(() => Response.json({ name: "h3v_jb_1_first.png", subfolder: "" })));
+    await up.upload(src, "h3v_jb_1_first.png");
+    expect(out).toEqual([expect.stringMatching(/POST \/upload\/image 200/), expect.stringMatching(/ comfy +uploaded first\.png \(2\.0 MB\) → h3v_jb_1_first\.png$/)]);
   });
 });
