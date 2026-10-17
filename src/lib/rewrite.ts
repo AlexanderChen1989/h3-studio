@@ -29,6 +29,8 @@ export const VideoRewriteSchema = z.object({
   referenceAudios: z.array(z.object({name: z.string().max(300), description: z.string().max(8000).default(""), label: z.string().max(30)})).max(3).default([]),
   // 全局主体 (design v15, v27): all of the video's subjects, in list order; their pictures lead references.
   subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(MAX_REFS).default([]),
+  // 衔接 (Motion): the previous take's last pinnedSeconds are pinned at the head; the clip must hold its closing shot first.
+  continuation: z.object({ previousPrompt: z.string().max(3000), previousEnding: z.string().max(3000), pinnedSeconds: z.number().positive(), holdUntil: z.number().positive() }).optional(),
 });
 export type VideoRewriteInput = z.infer<typeof VideoRewriteSchema>;
 
@@ -45,13 +47,19 @@ H3 规则：
    - retention_analysis：每个标签一行，视觉内容写「<Subject N> (appears in [Shot 1], [Shot 2]): fully_preserved - …」，标记只能是 fully_preserved / partially_preserved / attribute_transfer / weak_reference；音频写「<Audio N>: reference - …」，标记只能是 fully_copy / partially_copy / reference / weak_reference。不写 (Sx)，不加其他说明行。
    - detailed_description：先用一两句英文交代整体风格与基调，再写 [Shot 1]；生成任务一般 350–500 个英文单词，逐镜写清构图、主体外观与位置、环境与光线、动作与状态变化、镜头运动和声音，在主体首次出现处写明其参考特征。
    Picture N 按 references 数组顺序从 1 开始，Video N 按已提供的视频数量编号。Subject 标签是从素材抽象出的主体，不等于图片序号。不得引用未提供的图片/视频。引用图默认提供身份/物件/风格，不是零秒首帧；只有用户原文明确要求时才作为帧锚点。
-4. 第一镜写 [Shot 1]，不附时间戳；需要明确切镜才添加后续 [Shot N] At MM:SS.mmm，并使时间递增且小于给定时长。短片优先单镜，不能为追求字数添情节。
+4. 第一镜写 [Shot 1]，不附时间戳；需要明确切镜才添加后续 [Shot N] At MM:SS.mmm，并使时间递增且小于给定时长（有 continuation 时见第 11 条）。短片优先单镜，不能为追求字数添情节。
 5. 说明文字用英文；对白、歌词、可见文字保持原语言与逐字内容。说话人按发声顺序使用稳定的 (S1)/(S2)，每句写在 <d>[Chinese] 原文</d> 等标签内，语言标签必须准确。已有 <d> 内容必须原样保留；提供的 transcript 中每条台词必须逐字保留，角色名前缀不是台词。
 6. 所有声音由 H3 原生生成，只有引用模式能使用 Audio 标签。availableTags 及 referenceAudios/referenceVideos 是实际映射：视频原声先占用 Audio 编号，独立音频接续编号；绝不能自行重新编号。音频可参考为语音、音乐或音效，按照用户原文决定用途，无单独的口型/配音开关，不提后期覆盖音轨。
 7. 输入音频没有被转写，不能猜测台词、声音细节或说话人；若有明确的 transcript 或 referenceAudios 说明中的对话，保留逐字台词与角色顺序。描述画内说话者及听者反应，不承诺逐音素同步。
 8. 用户明确要原样复用音频时，可表达 audio reuse / fully_copy 的意图；其余按内容、音色、节奏或音乐风格参考描述。不要把参考生成说成波形原样复制保证，也不要无故要求复用。首尾帧模式不能引用 Audio 或 Video；提示词本身可描述原生声音。未要求新增声音时勿添对白或音乐。
 9. 保留环境声、音乐的明确要求；没有要求音乐则写 N/A，不给每个场景强加音乐。引用音频不是硬性同步保证，勿承诺精准口型。禁止 Markdown 代码围栏和额外解释。
-10. subjects 是跨片段复用的全局主体：subjects[i] 固定为它的 tag（<Subject i+1>），身份来自它的 picture（references 前几项），description 是中文身份要点，译成英文写进「<Subject N> is the … in <Picture N>, with ….」。其余参考图片若提供人物/物件/场景/风格，从下一个编号起继续定义为 <Subject N>；正文和 retention_analysis 一律用这些标签指代。主体图片只提供身份，不作为零秒首帧。`;
+10. subjects 是跨片段复用的全局主体：subjects[i] 固定为它的 tag（<Subject i+1>），身份来自它的 picture（references 前几项），description 是中文身份要点，译成英文写进「<Subject N> is the … in <Picture N>, with ….」。其余参考图片若提供人物/物件/场景/风格，从下一个编号起继续定义为 <Subject N>；正文和 retention_analysis 一律用这些标签指代。主体图片只提供身份，不作为零秒首帧。
+11. 有 continuation 时，本段接着上一段生成：上一段最后 pinnedSeconds 秒的画面和声音会原样钉在本段时间轴的开头（生成后剪掉），模型从那里往下续写。previousPrompt 是上一段的完整画面描述，人物、物件、环境的外观（颜色、服装、材质等）以它为准并保持一致；previousEnding 是其中最后一个镜头，也就是本段开头接上的画面。两者中的标签属于上一段、编号与本段无关，只用来理解画面，不要照抄。要求：
+   - [Shot 1] 直接延续 previousEnding 结尾的画面：同一机位、景别、构图和人物位置，动作顺势接着做，不写开场介绍，不换场景、机位或人物站位；
+   - [Shot 1] 至少持续到 holdUntil 秒；这段时间里人物要有呼吸、视线、重心变化等细微动作，不要静止，也不安排新台词；
+   - 需要换场景、机位或开始新内容时，用 [Shot 2] At 不早于 holdUntil 的时间切过去；用户原文的内容都要保留，按时间往后安排；
+   - 所有 At 时间从钉入段的开头算起，必须小于 durationSec + pinnedSeconds；
+   - 引用模式 summary 的任务类型加上 video continuation，例如 [video continuation + reference generation]；首尾帧模式下首帧由钉入段代替，不写首帧锚点。`;
 export const VIDEO_REWRITE_SYSTEM = `${REWRITE_INTRO}\n${REWRITE_JSON_OUT}\n${REWRITE_RULES}`;
 
 const ResultSchema = z.object({
@@ -137,9 +145,13 @@ function validateRewrite(value: unknown, model: string, input: VideoRewriteInput
   if ([...speakers].some(n=>!body.includes(`(S${n})`))) throw new Error("改写缺少说话人编号 (S1)/(S2)，请将每句台词对应到人物");
   if (/<Subject\s+[^\d>]/.test(result.prompt)) throw new Error("Subject 标签必须使用数字编号，例如 <Subject 1>，不要使用字母编号");
   let previousCut = 0;
+  const cont = input.continuation;
+  // With 衔接 the timeline starts at the pinned head, so it runs that much longer.
+  const end = input.durationSec + (cont?.pinnedSeconds ?? 0);
   for (const match of result.prompt.matchAll(/\[Shot\s+\d+\]\s*At\s+(\d+):(\d+(?:\.\d+)?)/gi)) {
     const time = Number(match[1]) * 60 + Number(match[2]);
-    if (time <= previousCut || time >= input.durationSec) throw new Error("改写的镜头时间超出片段时长或顺序错误，请重试");
+    if (time <= previousCut || time >= end) throw new Error("改写的镜头时间超出片段时长或顺序错误，请重试");
+    if (cont && !previousCut && time < cont.holdUntil) throw new Error(`衔接片段的第一次切镜须不早于 ${cont.holdUntil} 秒：[Shot 1] 先延续上一段结尾的镜头，请重试`);
     previousCut = time;
   }
   return { ...result, model };
@@ -163,6 +175,33 @@ function checkReferenceFormat(sections: Record<string, string>, input: VideoRewr
     if (!defined.has(m[0])) throw new Error(`${m[0]} 没有在 subject_definitions 中定义`);
   }
   if (!/^\[[a-z][a-z +]*\]/.test(sections.summary)) sections.summary = `[reference generation${input.referenceAudioCount ? " + audio reference" : ""}] ${sections.summary}`;
+  if (input.continuation && !/^\[[^\]]*video continuation/.test(sections.summary)) sections.summary = sections.summary.replace(/^\[/, "[video continuation + ");
+}
+
+/** A prompt's picture description: its body section in the H3 format, else the whole text. */
+const bodyOf = (prompt: string): string =>
+  (prompt.match(/(?:detailed_description|integrated_multimodal_description):\n([\s\S]*?)(?=\n\n[a-z_]+:\n|$)/)?.[1] ?? prompt).trim();
+
+/** The last shot of a prompt's body: from its last [Shot N] to the end of the section (the whole body without shots). */
+export function closingShot(prompt: string): string {
+  const body = bodyOf(prompt);
+  const shots = [...body.matchAll(/\[Shot\s+\d+\]/g)];
+  return body.slice(shots.length ? shots[shots.length - 1].index : 0).trim().slice(-2000);
+}
+
+/**
+ * 衔接 (Motion): what a connected segment continues — the closing shot of the previous segment's picked take (what
+ * generation pins), else of what it would generate from — and the timeline the pinned head takes up.
+ */
+function continuationOf(seg: Segment, ctx: number): VideoRewriteInput["continuation"] {
+  const prev = repo.continuedSegment(seg);
+  if (!prev) return undefined;
+  const take = prev.takeId ? repo.getTake(prev.takeId) : undefined;
+  const text = take ? take.sentPrompt ?? take.prompt : prev.rewrite?.use === "rw" && prev.rewrite.text.trim() ? prev.rewrite.text : prev.prompt;
+  const pinned = ctx / 24;
+  const round = (n: number) => Math.round(n * 100) / 100;
+  // The whole description too: looks are often given only where something first appears.
+  return { previousPrompt: bodyOf(text).slice(-3000), previousEnding: closingShot(text), pinnedSeconds: round(pinned), holdUntil: round(pinned + 2) };
 }
 
 /**
@@ -201,7 +240,9 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ 
       ? `${p.r.name} 自动识图失败（${failed.get(p.r.id)}），只按文件名改写；可手动补充描述或换用支持识图的模型。`
       : `已为 ${p.r.name} 自动生成图片描述（资源${pictures.some((q) => q.subject && q.r.id === p.r.id) ? "与本视频" : ""}），可在资源或主体中修改。`);
   const gen = videoDims(video.ratio, video.res);
-  const first = seg.mode === "frames" && seg.firstRes ? repo.getResource(seg.firstRes) : undefined;
+  const continuation = continuationOf(seg, video.motion.ctx);
+  // 衔接: the pinned head takes the first frame's place, as in generation.
+  const first = seg.mode === "frames" && seg.firstRes && !continuation ? repo.getResource(seg.firstRes) : undefined;
   const last = seg.mode === "frames" && seg.lastRes ? repo.getResource(seg.lastRes) : undefined;
   const audios = refs.filter((r) => r.type === "audio");
   const videos = refs.filter((r) => r.type === "video");
@@ -218,6 +259,7 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ 
       referenceVideoCount: videos.length, referenceAudioCount: audios.length,
       referenceVideos: videos.map((r) => ({ ...describe(r), audioLabel: "" })),
       referenceAudios: audios.map((r, i) => ({ ...describe(r), label: `<Audio ${i + 1}>` })),
+      continuation,
     });
   } catch (e) {
     throw new UserError((e as Error).message);

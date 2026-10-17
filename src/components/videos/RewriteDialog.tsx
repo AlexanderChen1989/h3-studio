@@ -133,7 +133,7 @@ export function RewriteNotes({ notes }: { notes: string[] }) {
 export function StaleNote({ changed, style }: { changed: string[]; style?: React.CSSProperties }) {
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--color-accent-800)", ...style }}>
-      <Icon name="warn" size={13} />{changed.join("、")}已变更，改写稿是按旧素材写的
+      <Icon name="warn" size={13} />{changed.join("、")}已变更，改写稿是按之前的{changed.every((c) => c === "衔接") ? "衔接方式" : "素材"}写的
     </span>
   );
 }
@@ -149,7 +149,9 @@ export function StaleRewriteDialog({ changed, onRewrite, onOrig, onKeep, onClose
         <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="关闭"><Icon name="x" size={18} /></button>
       </div>
       <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, color: "var(--color-neutral-800)" }}>
-        改写后{changed.join("、")}已变更。改写稿里逐一描述了当时的素材，继续使用的话，生成结果可能仍然像旧素材。
+        改写后{changed.join("、")}已变更。
+        {changed.some((c) => c !== "衔接") && "改写稿里逐一描述了当时的素材，继续使用的话，生成结果可能仍然像旧素材。"}
+        {changed.includes("衔接") && "改写稿开头没有按「是否衔接前一片段」来写：衔接时开头应先延续上一段结尾约 2 秒，否则容易一开始就硬切。"}
       </p>
       <div className="dialog-actions" style={{ flexWrap: "wrap" }}>
         <button className="btn btn-ghost" onClick={onKeep} title="之后不再提醒，直到素材再次变更">仍用当前改写稿</button>

@@ -4,6 +4,8 @@ import { segments, subjects } from "../db/schema";
 import { newId } from "../ids";
 import { refKeys, renumberRefs } from "../prompt-tags";
 import { rewriteInputs } from "../rewrite-inputs";
+import { connects } from "../video-settings";
+import { listSegmentsForVideo } from "./segments";
 import type { Segment, Subject } from "../types";
 
 export const listSubjects = (): Subject[] => getDb().select().from(subjects).orderBy(asc(subjects.videoId), asc(subjects.position)).all();
@@ -40,7 +42,13 @@ export function segmentSubjects(seg: { videoId: string; mode: string }): Subject
   return seg.mode === "ref" ? listSubjectsForVideo(seg.videoId) : [];
 }
 /** The materials an AI 改写 of the segment would describe now (see rewriteInputs). */
-export const segmentRewriteInputs = (seg: Segment): string => rewriteInputs(seg, segmentSubjects(seg).map((s) => s.resId));
+/** The segment just before `seg` when `seg` pins it (Motion on, not the first), whether or not it has a take yet. */
+export function continuedSegment(seg: Segment): Segment | undefined {
+  const siblings = listSegmentsForVideo(seg.videoId);
+  const index = siblings.findIndex((s) => s.id === seg.id);
+  return connects(seg, index) ? siblings[index - 1] : undefined;
+}
+export const segmentRewriteInputs = (seg: Segment): string => rewriteInputs(seg, segmentSubjects(seg).map((s) => s.resId), !!continuedSegment(seg));
 
 /** Removes the subject, renumbering the @N of every 引用 prompt in its video (design v27). */
 export function deleteSubject(id: string): void {

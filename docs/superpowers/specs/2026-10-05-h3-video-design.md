@@ -377,6 +377,18 @@ selected settings model (`response_format: json_object`, 90 s timeout). Runtime 
 direct (no proxy) — the `proxy` wrapper is only for package installs. Sections are joined into the final prompt text in field
 order with blank lines. Result stored in `segments.rewrite`; if `autoUseRw`, `use` flips to `rw`.
 
+衔接 (Motion): a segment that pins the previous one (`repo.continuedSegment`: Motion on, not the first) gets
+`continuation {previousPrompt, previousEnding, pinnedSeconds, holdUntil}` — the body of the previous segment's picked take's
+sent prompt (else its effective prompt), that body's last [Shot N] (`closingShot`), context / 24 and that + 2 s. Rule 11:
+[Shot 1] holds the previous closing framing (same camera, size, composition, positions) with small natural motion and no
+new dialogue until holdUntil; new setups via [Shot 2] At ≥ holdUntil; At times count from the pinned head and must stay
+< duration + pinnedSeconds; looks follow previousPrompt; tags in either belong to the previous segment and are not copied;
+reference summaries gain `video continuation` (added when missing); keyframes drop the first-frame anchor. Validation
+asks the model again when the first cut is earlier than holdUntil. Why: 9/17 connected production takes hard-cut within
+frames 1–9 (0/45 unconnected) because [Shot 1] opened new content right after the pinned tail (Motion Context README:
+"the airlock"). `rewriteInputs(seg, subjects, continues)` records `cont: true`, so connecting or not makes a rewrite
+stale (「衔接」).
+
 ## 8. Export (`lib/export.ts`)
 
 Selected `done` segments in user order, all with `gen_dims` = video dims (else blocked).

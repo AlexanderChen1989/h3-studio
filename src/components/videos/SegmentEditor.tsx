@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { rewriteChanges } from "@/lib/rewrite-inputs";
 import { featureOn, segmentWorkflowName } from "@/lib/run-mode";
+import { connects } from "@/lib/video-settings";
 import type { Segment, Video } from "@/lib/types";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 import { api } from "../api";
@@ -61,7 +62,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
   // 改写稿已过期: the materials changed since the rewrite, which still describes the old ones.
-  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId)) : [];
+  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId), connects(seg, index)) : [];
   // 原始 / 改写 tabs (design v21) appear once there is a rewrite (or one is running).
   const rwTab = rewriteOn && (rw || busy) ? tab : "orig";
   // 输入顺序 · 点击插入 (design v28) writes into the original prompt; from 改写 it switches over and inserts once the box is back.

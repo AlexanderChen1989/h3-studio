@@ -3,7 +3,7 @@ import { useTempDataDir } from "@/test/env";
 import { makeImage } from "@/test/media-fixtures";
 import { dataPath } from "./files";
 import * as repo from "./repo";
-import { rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
+import { closingShot, rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
 import { rewriteInputs } from "./rewrite-inputs";
 
 useTempDataDir();
@@ -229,5 +229,88 @@ describe("复制改写指令 (design v21)", () => {
     expect(text).toContain('"prompt": "<Subject 1> 站在 <Picture 2> 旁"');
     expect(text).toContain("<Picture 2>（街口.png）");
     expect(repo.getResource(street.id)!.description).toBe(""); // nothing is described or saved
+  });
+});
+
+describe("rewriteSegment — 衔接前一片段 (Motion)", () => {
+  const PREV = "integrated_multimodal_description:\n[Shot 1] A red paper boat drifts down a rainy gutter.\n[Shot 2] At 00:03.000 The boat slips under a stone bridge, low angle.\n\noverall_soundscape:\nSteady rain.\n\nnon_diegetic_music:\nN/A";
+  const T2V = (body: string) => ({ sections: { integrated_multimodal_description: body, overall_soundscape: "Rain.", non_diegetic_music: "N/A" }, changes: [], warnings: [] });
+  /** Segment 1 has a take (its sent prompt is what gets pinned); segment 2 connects to it. */
+  function chain(mode: "text" | "ref" | "frames" = "text") {
+    const a = setup();
+    const take = repo.createTake({ segmentId: a.id, jobId: "jb_a", file: "files/segments/a.mp4", thumb: null, prompt: "纸船", sentPrompt: PREV, mode: "text", model: "turbo", durationSec: 5, genRatio: null, genRes: null, genDims: null, genSig: null, seed: 1, createdAt: 1 });
+    repo.pickTake(a.id, take.id);
+    const b = repo.createSegment({ videoId: a.videoId, mode, model: "turbo", durationSec: 5 });
+    return repo.updateSegment(b.id, { prompt: "纸船漂进水洼", motion: true })!;
+  }
+  const payload = (f: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(JSON.parse(f.mock.calls[call][1].body).messages[1].content);
+
+  it("takes the previous take's closing shot", () => {
+    expect(closingShot(PREV)).toBe("[Shot 2] At 00:03.000 The boat slips under a stone bridge, low angle.");
+    expect(closingShot("A boat in the rain.")).toBe("A boat in the rain.");
+  });
+
+  it("tells the model the segment continues that shot: pinned head, earliest cut, and the rule to hold the framing first", async () => {
+    const f = llmReturns(T2V("[Shot 1] The same low angle keeps following the boat as it rocks.\n[Shot 2] At 00:03.200 The boat drifts into a puddle."));
+    const b = chain();
+    const out = await rewriteSegment(b.id);
+    // The whole previous description keeps looks consistent (the red boat is only described in its first shot).
+    expect(payload(f).continuation).toEqual({
+      previousPrompt: "[Shot 1] A red paper boat drifts down a rainy gutter.\n[Shot 2] At 00:03.000 The boat slips under a stone bridge, low angle.",
+      previousEnding: "[Shot 2] At 00:03.000 The boat slips under a stone bridge, low angle.", pinnedSeconds: 0.92, holdUntil: 2.92,
+    });
+    const system = JSON.parse(f.mock.calls[0][1].body).messages[0].content as string;
+    expect(system).toContain("continuation");
+    expect(system).toContain("video continuation");
+    expect(out.rewrite!.inputs).toBe(repo.segmentRewriteInputs(out));
+    expect(JSON.parse(out.rewrite!.inputs!)).toMatchObject({ cont: true });
+  });
+
+  it("asks again when the first cut comes before the hold ends; shot times may run to the duration plus the head", async () => {
+    const f = llmReturns(
+      T2V("[Shot 1] The boat rocks.\n[Shot 2] At 00:01.500 A puddle."),
+      T2V("[Shot 1] The boat rocks.\n[Shot 2] At 00:05.500 A puddle."),
+    );
+    const out = await rewriteSegment(chain().id);
+    const retry = JSON.parse(JSON.parse(f.mock.calls[1][1].body).messages[2].content);
+    expect(retry.validationError).toContain("2.92");
+    expect(out.rewrite!.text).toContain("At 00:05.500");
+  });
+
+  it("引用: the task type gains video continuation", async () => {
+    llmReturns({ sections: H3_REF(), changes: [], warnings: [] });
+    const b = chain("ref");
+    const pack = repo.createPack();
+    const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "兔.png", status: "ready", file: "files/uploads/r.png", description: "灰兔" });
+    repo.updateSegment(b.id, { refs: [r.id], prompt: "@1 吃胡萝卜" });
+    const out = await rewriteSegment(b.id);
+    expect(out.rewrite!.text).toContain("summary:\n[video continuation + reference generation] <Subject 1> eats a carrot.");
+  });
+
+  it("首尾帧: the pinned head replaces the first frame, so only the last frame is a picture", async () => {
+    const f = llmReturns(T2V("[Shot 1] The boat rocks.\n[Shot 2] At 00:03.000 It reaches the puddle in <Picture 1>."));
+    const b = chain("frames");
+    const pack = repo.createPack();
+    makeImage(dataPath("files/uploads/first.png"), "64x64");
+    makeImage(dataPath("files/uploads/last.png"), "64x64");
+    const first = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "首.png", status: "ready", file: "files/uploads/first.png", description: "x" });
+    const last = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "尾.png", status: "ready", file: "files/uploads/last.png", description: "y" });
+    repo.updateSegment(b.id, { firstRes: first.id, lastRes: last.id });
+    const out = await rewriteSegment(b.id);
+    expect(payload(f)).toMatchObject({ mode: "keyframes", firstFrame: "", lastFrame: "尾.png", availableTags: { pictures: ["<Picture 1>"] } });
+    expect(out.rewrite!.text.startsWith("The target video's final frame matches <Picture 1>.")).toBe(true);
+  });
+
+  it("the first segment and a segment with Motion off are written as before; 复制改写指令 carries the continuation too", async () => {
+    const f = llmReturns(T2V("[Shot 1] Boat."), T2V("[Shot 1] Boat."));
+    const b = chain();
+    const a = repo.listSegmentsForVideo(b.videoId)[0];
+    await rewriteSegment(a.id);
+    expect(payload(f, 0).continuation).toBeUndefined();
+    repo.updateSegment(b.id, { motion: false });
+    await rewriteSegment(b.id);
+    expect(payload(f, 1).continuation).toBeUndefined();
+    repo.updateSegment(b.id, { motion: true });
+    expect(await rewriteInstruction(b.id)).toContain('"previousEnding": "[Shot 2] At 00:03.000 The boat slips under a stone bridge, low angle."');
   });
 });

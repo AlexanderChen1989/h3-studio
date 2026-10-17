@@ -31,6 +31,15 @@ describe("rewriteChanges — 改写稿已过期", () => {
     expect(rewriteChanges(seg({ mode: "frames", firstRes: "f1", lastRes: null, rewrite: rw(fr) }), [])).toEqual(["尾帧"]);
     expect(rewriteChanges(seg({ mode: "frames", firstRes: "f2", lastRes: "l1", rewrite: rw(fr) }), [])).toEqual(["首帧"]);
   });
+  it("a segment that continues the previous take is written differently (衔接), so connecting or not is part of it", () => {
+    const plain = rewriteInputs(seg(), ["a"]);
+    expect(rewriteInputs(seg(), ["a"], false)).toBe(plain); // unchanged for segments that do not connect
+    const linked = rewriteInputs(seg(), ["a"], true);
+    expect(linked).not.toBe(plain);
+    expect(rewriteChanges(seg({ rewrite: rw(plain) }), ["a"], true)).toEqual(["衔接"]);
+    expect(rewriteChanges(seg({ rewrite: rw(linked) }), ["a"], false)).toEqual(["衔接"]);
+    expect(rewriteChanges(seg({ rewrite: rw(linked) }), ["a"], true)).toEqual([]);
+  });
   it("finds nothing without a rewrite, or for one made before its inputs were recorded", () => {
     expect(rewriteChanges(seg(), ["a"])).toEqual([]);
     expect(rewriteChanges(seg({ rewrite: rw() }), ["a"])).toEqual([]);
