@@ -185,6 +185,8 @@ export function handleMessage(msg: Msg): void {
   }
 }
 
+/** Lifecycle events worth a line; per-node chatter such as `progress_state` / `executed` is left out. */
+const LOGGED_EVENTS = new Set(["execution_start", "execution_cached", "execution_success", "execution_interrupted"]);
 function logEvent(job: Job, msg: Msg): void {
   const d = msg.data ?? {};
   const nodes = samplerNodes(job);
@@ -192,7 +194,7 @@ function logEvent(job: Job, msg: Msg): void {
     if (!nodes.length || nodes.includes(String(d.node))) dlog("ws", `${job.id} ${String(d.node)} step ${String(d.value)}/${String(d.max)}`);
   } else if (msg.type === "executing") dlog("ws", `${job.id} executing ${d.node == null ? "(finished)" : String(d.node)}`);
   else if (msg.type === "execution_error") dlog("ws", `${job.id} execution_error ${String(d.node_type ?? "")}: ${String(d.exception_message ?? "").trim()}`);
-  else dlog("ws", `${job.id} ${msg.type}`);
+  else if (LOGGED_EVENTS.has(msg.type)) dlog("ws", `${job.id} ${msg.type}`);
 }
 
 function trackCurrent(type: string, pid: string, node: unknown): void {

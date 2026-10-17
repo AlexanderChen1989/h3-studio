@@ -338,6 +338,7 @@ describe("tracker debug log (H3V_DEBUG=1)", () => {
     handleMessage({ type: "executing", data: { prompt_id: "p1", node: "sample" } });
     handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 4, max: 8 } });
     handleMessage({ type: "progress", data: { prompt_id: "p1", node: "vae", value: 1, max: 3 } });
+    handleMessage({ type: "progress_state", data: { prompt_id: "p1", nodes: {} } }); // per-node state, every node: not logged
     handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
     await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
     expect(ws(out)).toEqual([
