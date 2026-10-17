@@ -5,12 +5,13 @@ export type PickResult = { patch?: Partial<Segment>; toast?: string; preview?: b
 
 /** Port of the design's pick(): what clicking a resource does for the current segment. */
 /** `subjRes`: images of the video's 全局主体 (all of them in 引用 mode, design v27) — they share the MAX_REFS slots and cannot be picked again. */
-export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | null, lookup: (id: string) => Resource | undefined = () => undefined, subjRes: string[] = []): PickResult {
+/** `opensOnPrev`: continuesTake — the first frame is unused, so an unfocused click fills the last frame. */
+export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | null, lookup: (id: string) => Resource | undefined = () => undefined, subjRes: string[] = [], opensOnPrev = false): PickResult {
   if (seg.mode === "text") return { preview: true };
   if (r.status !== "ready") return { toast: "资源仍在生成中" };
   if (seg.mode === "frames") {
     if (r.type !== "image") return { toast: "首尾帧仅支持图片" };
-    const target = slot ?? (!seg.firstRes ? "first" : "last");
+    const target = slot ?? (!seg.firstRes && !opensOnPrev ? "first" : "last");
     return { patch: target === "first" ? { firstRes: r.id } : { lastRes: r.id }, toast: `${target === "first" ? "已设为首帧：" : "已设为尾帧："}${r.name}` };
   }
   if (seg.refs.includes(r.id)) return { patch: { refs: seg.refs.filter((x) => x !== r.id) } };
@@ -23,9 +24,14 @@ export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | nu
 
 export const effectivePrompt = (seg: Segment, rewriteOn = true): string => (rewriteOn && seg.rewrite?.use === "rw" && seg.rewrite.text.trim() ? seg.rewrite.text : seg.prompt);
 
-export function cantGenerate(seg: Segment, rewriteOn = true, subjCount = 0): boolean {
+/** Whether generation pins the previous segment's take (as submit does): Motion on, not the first, and a finished take. */
+export const continuesTake = (seg: Segment, index: number, prev: Segment | undefined): boolean =>
+  index > 0 && seg.motion && prev?.status === "done" && !!prev.outputFile;
+
+/** `opensOnPrev`: continuesTake — in 首尾帧 the previous take's tail replaces the first frame. */
+export function cantGenerate(seg: Segment, rewriteOn = true, subjCount = 0, opensOnPrev = false): boolean {
   if (seg.status === "running") return true;
-  if (seg.mode === "frames") return !seg.firstRes;
+  if (seg.mode === "frames") return !seg.firstRes && !opensOnPrev;
   if (seg.mode === "ref") return !seg.refs.length && !subjCount;
   return !effectivePrompt(seg, rewriteOn).trim();
 }

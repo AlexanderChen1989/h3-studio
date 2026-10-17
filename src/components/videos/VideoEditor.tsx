@@ -9,7 +9,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { DEFAULT_LAYOUT, editorLayout, LAYOUT_KEYS, segSubjects, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
-import { pickPatch } from "./pick";
+import { continuesTake, pickPatch } from "./pick";
 import { ResourcePanel } from "./ResourcePanel";
 import { SegmentEditor } from "./SegmentEditor";
 import { SegmentTimeline } from "./SegmentTimeline";
@@ -27,7 +27,7 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
 
   const pick = (r: Resource) => {
     if (!cur) return;
-    const out = pickPatch(cur, r, slot, (rid) => state.resources.find((x) => x.id === rid), segSubjects(cur, state.subjects).map((j) => j.resId));
+    const out = pickPatch(cur, r, slot, (rid) => state.resources.find((x) => x.id === rid), segSubjects(cur, state.subjects).map((j) => j.resId), continuesTake(cur, curIndex, segs[curIndex - 1]));
     if (out.preview) return open({ kind: "preview", resId: r.id });
     if (out.patch) void run(api.patch(`/api/segments/${cur.id}`, out.patch));
     if (out.toast) toast(out.toast);

@@ -69,6 +69,11 @@ describe("videos — Motion / Refine", () => {
     expect(s.motion).toBe(true);
     expect(repo.updateSegment(s.id, { genSig: "m0|r2/6/0.4" })!.genSig).toBe("m0|r2/6/0.4");
   });
+  it("a new 首尾帧 segment starts with Motion off (its first frame leads); the other modes connect by default", () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    expect(repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 }).motion).toBe(false);
+    expect(repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 }).motion).toBe(true);
+  });
 });
 
 describe("segment takes (历史片段, design v11)", () => {

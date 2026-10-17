@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { genDims } from "./dims";
-import { DEF_MOTION, DEF_REFINE, DEF_SV, finalDims, MotionSchema, refineCanvas, RefineSchema, SeedVR2Schema, segSig, SV_OPTS, UP_SCALES, upscaleFits, vMotion, vRefine } from "./video-settings";
+import { DEF_MOTION, DEF_REFINE, DEF_SV, finalDims, MOTION_CTX, MotionSchema, refineCanvas, RefineSchema, SeedVR2Schema, segSig, SV_OPTS, UP_SCALES, upscaleFits, vMotion, vRefine } from "./video-settings";
 
 describe("video Motion / Refine settings", () => {
   it("defaults to Motion context 22 / 22 and Refine off (1.5× · 4 steps · 0.3), as in the design", () => {
@@ -23,6 +23,15 @@ describe("video Motion / Refine settings", () => {
     expect(RefineSchema.safeParse({ on: true, scale: 2.1, steps: 4, denoise: 0.3 }).success).toBe(false);
     expect(RefineSchema.safeParse({ on: true, scale: 1.5, steps: 0, denoise: 0.3 }).success).toBe(false);
     expect(RefineSchema.safeParse({ on: true, scale: 1.5, steps: 4, denoise: 0 }).success).toBe(false);
+  });
+  it("context_length is an H3 clip length (17k+5): 5 / 22 / 39 / 56; stored values from before snap to the nearest", () => {
+    expect(MOTION_CTX).toEqual([5, 22, 39, 56]);
+    for (const ctx of MOTION_CTX) expect(MotionSchema.safeParse({ ctx, actx: Math.min(ctx, 22) }).success).toBe(true);
+    expect(MotionSchema.safeParse({ ctx: 30, actx: 22 }).error?.issues[0].message).toBe("context_length 只能是 5 / 22 / 39 / 56 帧");
+    expect(vMotion({ motion: { ctx: 30, actx: 30 } })).toEqual({ ctx: 22, actx: 22 });
+    expect(vMotion({ motion: { ctx: 31, actx: 10 } })).toEqual({ ctx: 39, actx: 10 });
+    expect(vMotion({ motion: { ctx: 64, actx: 64 } })).toEqual({ ctx: 56, actx: 56 });
+    expect(vMotion({ motion: { ctx: 1, actx: 1 } })).toEqual({ ctx: 5, actx: 1 });
   });
   it("final size is the output size × scale on the 8-pixel grid (design finalWH)", () => {
     expect(finalDims("16:9", "720P", DEF_REFINE)).toEqual({ width: 1280, height: 720 });

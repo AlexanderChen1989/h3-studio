@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Resource, Segment } from "@/lib/types";
-import { cantGenerate, effectivePrompt, pickPatch } from "./pick";
+import { cantGenerate, continuesTake, effectivePrompt, pickPatch } from "./pick";
 
 const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "frames", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, ...p });
 const res = (id: string, type: Resource["type"], status: Resource["status"] = "ready") => ({ id, type, status, name: `${id}.x` }) as Resource;
@@ -10,6 +10,9 @@ describe("pickPatch", () => {
     expect(pickPatch(seg({}), res("a", "image"), null)).toMatchObject({ patch: { firstRes: "a" }, toast: "已设为首帧：a.x" });
     expect(pickPatch(seg({ firstRes: "a" }), res("b", "image"), null)).toMatchObject({ patch: { lastRes: "b" }, toast: "已设为尾帧：b.x" });
     expect(pickPatch(seg({ firstRes: "a", lastRes: "b" }), res("c", "image"), "first")).toMatchObject({ patch: { firstRes: "c" } });
+    // continuing the previous take, the first frame is unused: a click fills the last frame unless 首帧 is focused
+    expect(pickPatch(seg({}), res("a", "image"), null, undefined, [], true)).toMatchObject({ patch: { lastRes: "a" }, toast: "已设为尾帧：a.x" });
+    expect(pickPatch(seg({}), res("a", "image"), "first", undefined, [], true)).toMatchObject({ patch: { firstRes: "a" } });
     expect(pickPatch(seg({}), res("v", "video"), null)).toEqual({ toast: "首尾帧仅支持图片" });
   });
   it("toggles refs with limits", () => {
@@ -38,6 +41,18 @@ describe("pickPatch", () => {
     expect(cantGenerate(seg({ mode: "ref", refs: ["a"], status: "running" }))).toBe(true);
     expect(cantGenerate(seg({ mode: "ref" }))).toBe(true);
     expect(cantGenerate(seg({ mode: "ref" }), true, 1)).toBe(false); // subjects alone are enough
+    expect(cantGenerate(seg({ mode: "frames" }), true, 0, true)).toBe(false); // the previous take replaces the first frame
     expect(effectivePrompt(seg({ prompt: "orig", rewrite: { text: "rw", model: "m", meta: "", warnings: [], use: "rw" } }))).toBe("rw");
+  });
+});
+
+describe("continuesTake", () => {
+  it("is on when the segment keeps Motion and the previous segment has a finished take", () => {
+    const done = seg({ status: "done", outputFile: "files/segments/a.mp4" });
+    expect(continuesTake(seg({ motion: true }), 1, done)).toBe(true);
+    expect(continuesTake(seg({ motion: true }), 0, done)).toBe(false);
+    expect(continuesTake(seg({ motion: false }), 1, done)).toBe(false);
+    expect(continuesTake(seg({ motion: true }), 1, seg({ status: "draft" }))).toBe(false);
+    expect(continuesTake(seg({ motion: true }), 1, undefined)).toBe(false);
   });
 });

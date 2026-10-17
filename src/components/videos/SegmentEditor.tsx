@@ -13,7 +13,7 @@ import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
 import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
-import { cantGenerate } from "./pick";
+import { cantGenerate, continuesTake } from "./pick";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
 
@@ -45,6 +45,9 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const job = state.jobs.find((j) => j.id === seg.jobId);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const order = picOrder(seg, state.subjects);
+  const prevSeg = state.segments.filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position)[index - 1];
+  // 首尾帧 + Motion: the previous take's tail opens the clip in place of the first frame (submit skips it).
+  const opensOnPrev = continuesTake(seg, index, prevSeg);
   const patch = (p: Partial<Segment> & RewriteEdit) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
   // 改写 / 复制改写指令 read the saved prompt, and their click blurs the prompt box first: wait for that save.
   const promptSave = useRef<Promise<unknown>>(Promise.resolve());
@@ -138,8 +141,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                 const focused = slot === k;
                 const label = k === "first" ? "首帧" : "尾帧";
                 return (
-                  <div key={k} style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: i === 0 ? 1 : 3, gridRow: 1 }}>
-                    <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>{label}{k === "last" ? "（可选）" : ""}</span>
+                  <div key={k} style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: i === 0 ? 1 : 3, gridRow: 1, opacity: k === "first" && opensOnPrev ? 0.5 : 1 }}>
+                    <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>{label}{k === "last" ? "（可选）" : opensOnPrev ? "（衔接前一片段时不使用）" : ""}</span>
                     {r ? (
                       <Thumb res={r} size="pick" aspect="16/9" bare style={{ border: "1px solid var(--color-divider)" }}>
                         <span style={{ position: "absolute", left: 4, bottom: 4, fontSize: 10, padding: "1px 5px", background: "var(--color-bg)", color: "var(--color-text)", maxWidth: "80%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
@@ -293,13 +296,13 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
             <label title="生成后对画面中的人脸做修复增强" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
               <input type="checkbox" checked={seg.faceFix} onChange={(e) => void patchRun({ faceFix: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />人脸修复
             </label>
-            <label title={index === 0 ? "第一个片段没有前序片段，无需衔接" : "引用前一片段的尾部帧与音频上下文"} style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: index === 0 ? "default" : "pointer", whiteSpace: "nowrap", opacity: index === 0 ? 0.45 : 1 }}>
+            <label title={index === 0 ? "第一个片段没有前序片段，无需衔接" : seg.mode === "frames" ? "引用前一片段的尾部帧与音频上下文；首尾帧模式下由它代替首帧，尾帧照常生效" : "引用前一片段的尾部帧与音频上下文"} style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: index === 0 ? "default" : "pointer", whiteSpace: "nowrap", opacity: index === 0 ? 0.45 : 1 }}>
               <input type="checkbox" checked={index > 0 && seg.motion} disabled={index === 0} onChange={(e) => void patchRun({ motion: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />Motion 衔接前一片段
             </label>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length, opensOnPrev)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
             {featureOn(state.settings, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>

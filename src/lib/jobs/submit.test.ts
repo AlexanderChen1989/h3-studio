@@ -403,6 +403,26 @@ describe("submitSegment — Motion / Refine", () => {
     expect(fake.queued[1].workflow.motion).toBeUndefined();
     expect(jc.meta.genSig).toBe("m0|r0");
   });
+  it("首尾帧 with Motion on: the previous take leads instead of the first frame, which is neither uploaded nor required", async () => {
+    const p = repo.createPack();
+    const first = image(p.id, "first.png"), last = image(p.id, "last.png");
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    doneTake(v.id, "a");
+    const b = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    repo.updateSegment(b.id, { motion: true, firstRes: first.id, lastRes: last.id, prompt: "x" });
+    const jb = await submitSegment(b.id);
+    expect(jb.remoteInputs).toEqual([`h3v_${jb.id}_prev.mp4`, `h3v_${jb.id}_last.png`]);
+    expect(fake.queued[0].workflow.first).toBeUndefined();
+    expect(fake.queued[0].workflow.motion.inputs.context_length).toBe(22);
+    repo.updateSegment(b.id, { status: "draft", jobId: null, firstRes: null });
+    await expect(submitSegment(b.id)).resolves.toMatchObject({ kind: "segment" });
+    // Nothing to continue yet: the first frame is required again.
+    const w = repo.createVideo({ name: "w", ratio: "16:9", res: "720P" });
+    repo.createSegment({ videoId: w.id, mode: "text", model: "turbo", durationSec: 5 });
+    const c = repo.createSegment({ videoId: w.id, mode: "frames", model: "turbo", durationSec: 5 });
+    repo.updateSegment(c.id, { motion: true, prompt: "x" });
+    await expect(submitSegment(c.id)).rejects.toThrow("首尾帧模式需要首帧图片");
+  });
   it("Refine: upscales to the planned canvas and delivers output size × scale", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     repo.updateVideo(v.id, { refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });

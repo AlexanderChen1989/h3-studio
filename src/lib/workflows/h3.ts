@@ -1,4 +1,4 @@
-import { h3Length } from "../dims";
+import { h3Frames, h3Length } from "../dims";
 import type { SegmentMode, VideoModel } from "../labels";
 import { H3 } from "./models";
 import { addReferenceInputs, checkRefs, refPrefix, type RefInputs } from "./reference-inputs";
@@ -39,7 +39,7 @@ function validate(a: SegmentGraphArgs): void {
   if (!Number.isInteger(a.durationSec) || a.durationSec < 5 || a.durationSec > 15) throw new Error("时长须为 5–15 秒的整数");
   if (a.width % 32 || a.height % 32) throw new Error("H3 生成尺寸须为 32 的倍数");
   if (a.mode === "text" && !a.prompt.trim()) throw new Error("请先填写提示词");
-  if (a.mode === "frames" && !a.first) throw new Error("首尾帧模式需要首帧图片");
+  if (a.mode === "frames" && !a.first && !a.motion) throw new Error("首尾帧模式需要首帧图片");
   if (a.mode === "ref") checkRefs(a.refs ?? { images: [], videos: [], audios: [] });
   if (a.refine && (a.refine.width % 32 || a.refine.height % 32)) throw new Error("Refine 尺寸须为 32 的倍数");
 }
@@ -62,9 +62,15 @@ function commonTail(wf: Workflow, a: SegmentGraphArgs): void {
   wf.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } };
 }
 
+/**
+ * Frames sampled: the delivered length, plus with Motion the pinned head that is trimmed off afterwards, so a connected
+ * segment still delivers its full duration (Director generation_frame_budget; standalone Motion Context comes out short).
+ */
+const sampleLength = (a: SegmentGraphArgs): number => (a.motion ? h3Frames(h3Length(a.durationSec) + a.motion.ctx) : h3Length(a.durationSec));
+
 /** Conditioning node `id` at a given canvas; the refine pass builds a second one at its larger size. */
 function addCondition(wf: Workflow, a: SegmentGraphArgs, id: string, width: number, height: number, withRefPrefix: boolean): void {
-  const length = h3Length(a.durationSec);
+  const length = sampleLength(a);
   if (a.mode === "ref") {
     const refs = a.refs!;
     // "max" keeps refs up to a 2048 short edge (best identity fidelity, slower) instead of shrinking them to the canvas area.
@@ -78,15 +84,17 @@ function addCondition(wf: Workflow, a: SegmentGraphArgs, id: string, width: numb
   wf[id] = { class_type: "MiniMaxH3ImageToVideo", inputs: { clip: ["clip", 0], vae: ["vae", 0], prompt: a.prompt, width, height, length } };
   if (a.mode === "frames") {
     const suffix = id === "condition" ? "fit" : "rfit";
-    wf[id].inputs.first_frame = fitFrame(wf, "first", a.first!, width, height, `first_${suffix}`);
+    // With Motion the previous take's tail is the head: the first frame gives way to it (Director fl2v continuity).
+    if (!a.motion) wf[id].inputs.first_frame = fitFrame(wf, "first", a.first!, width, height, `first_${suffix}`);
     if (a.last) wf[id].inputs.last_frame = fitFrame(wf, "last", a.last, width, height, `last_${suffix}`);
   }
 }
 
 /**
  * Motion context (ComfyUI-H3-Motion-Context-MultiRef): the previous take's last `ctx` frames and its tail audio
- * become never-denoised guides at the head of this clip. In 首尾帧 mode the first-frame guide moves to the first
- * frame after the context (video_pipeline_context's shift node). Returns the conditioning to sample with.
+ * become never-denoised guides at the head of this clip. In 首尾帧 mode they replace the first frame, and the
+ * last-frame guide moves from the sample's end to the last delivered frame (video_pipeline_context's shift node).
+ * Returns the conditioning to sample with.
  */
 function addMotion(wf: Workflow, a: SegmentGraphArgs, condId: string, latent: Link, ids: { shift: string; motion: string }): Link {
   const m = a.motion;
@@ -94,8 +102,8 @@ function addMotion(wf: Workflow, a: SegmentGraphArgs, condId: string, latent: Li
   wf.prev = { class_type: "LoadVideo", inputs: { file: m.video } };
   wf.prevParts = { class_type: "GetVideoComponents", inputs: { video: ["prev", 0] } };
   let positive: Link = [condId, 0];
-  if (a.mode === "frames") {
-    wf[ids.shift] = { class_type: "VideoPipelineShiftH3Guides", inputs: { positive, first_frame_index: m.ctx, last_frame_index: h3Length(a.durationSec) - 1 } };
+  if (a.mode === "frames" && a.last) {
+    wf[ids.shift] = { class_type: "VideoPipelineShiftH3Guides", inputs: { positive, first_frame_index: m.ctx, last_frame_index: m.ctx + h3Length(a.durationSec) - 1 } };
     positive = [ids.shift, 0];
   }
   wf[ids.motion] = {
@@ -235,8 +243,12 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   if (a.refine) addRefine(wf, a, baseModel, withRefPrefix);
   let images: Link = ["decode", 0];
   if (a.motion) {
-    // Drop the pinned head (the previous take's tail) from picture and sound alike.
-    wf.trim = { class_type: "MiniMaxH3MotionContextTrim", inputs: { images, trim_frames: ["motion", 1], audio: ["audio", 0], fps: 24, match_tail: true, video_crossfade_frames: a.motion.ctx } };
+    // Keep the pinned head plus the delivered length from picture and sound (the 17k+5 overshoot goes; the trim node
+    // refuses sound that does not already span its frames), then drop the head from both.
+    const kept = a.motion.ctx + h3Length(a.durationSec);
+    wf.keep = { class_type: "ImageFromBatch", inputs: { image: images, batch_index: 0, length: kept } };
+    wf.keepAudio = { class_type: "TrimAudioDuration", inputs: { audio: ["audio", 0], start_index: 0, duration: kept / 24 } };
+    wf.trim = { class_type: "MiniMaxH3MotionContextTrim", inputs: { images: ["keep", 0], trim_frames: ["motion", 1], audio: ["keepAudio", 0], fps: 24, match_tail: true, video_crossfade_frames: a.motion.ctx } };
     images = ["trim", 0];
     wf.video.inputs.audio = ["trim", 1];
   }

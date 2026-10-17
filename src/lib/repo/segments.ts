@@ -3,6 +3,7 @@ import { getDb } from "../db";
 import { segments } from "../db/schema";
 import type { Ratio, Res } from "../dims";
 import { newId } from "../ids";
+import { defaultMotion } from "../video-settings";
 import type { Segment, SegmentMode, VideoModel } from "../types";
 
 const map = (r: typeof segments.$inferSelect): Segment => ({ ...r, genRatio: r.genRatio as Ratio | null, genRes: r.genRes as Res | null });
@@ -19,7 +20,7 @@ export function createSegment(input: { videoId: string; mode: SegmentMode; model
   const row: Segment = {
     id: newId("sg"), ...input, position, name: `片段 ${existing.length + 1}`, prompt: "", rewrite: null,
     firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null,
-    faceFix: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null,
+    faceFix: false, motion: defaultMotion(input.mode), genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null,
   };
   getDb().insert(segments).values(row).run();
   return row;

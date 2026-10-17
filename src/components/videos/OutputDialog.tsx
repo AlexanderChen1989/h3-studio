@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import { customRes, dimsLabel, isPresetRes, MP_MAX, MP_MIN, mpOf, RATIOS, RES_PRESETS, videoDims, type Ratio, type Res } from "@/lib/dims";
-import { connects, DEF_REFINE, finalDims, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
+import { connects, DEF_REFINE, finalDims, MOTION_CTX, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { Seg } from "../ui/Seg";
 import { NumField, switchKnob, switchTrack } from "./SeedVR2Fields";
 import { staleReason } from "../vm";
 
@@ -116,11 +117,14 @@ export function OutputDialog({ videoId }: { videoId: string }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontWeight: 700, fontSize: 14 }}>Motion · 运动衔接参数</span>
-            <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>片段引用前一片段尾部帧与音频时使用。默认每个片段都衔接，可在片段编辑器中单独关闭；第一个片段无前序，不衔接。</span>
+            <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>片段引用前一片段尾部帧与音频时使用。默认每个片段都衔接（首尾帧片段默认不衔接；开启后由前一片段尾部代替首帧），可在片段编辑器中单独开关；第一个片段无前序，不衔接。</span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <NumField label="context_length" value={motion.ctx} min={1} max={64} step={1} onChange={(ctx) => setM({ ctx })} />
-            <NumField label="audio_context_length" value={motion.actx} min={1} max={64} step={1} onChange={(actx) => setM({ actx })} />
+            <div className="field"><label title="H3 按整段编码的帧数（17k+5）；其他长度会退化成逐帧静态引导">context_length</label>
+              <Seg<number> small value={motion.ctx} onChange={(ctx) => setMotion((m) => ({ ctx, actx: Math.min(m.actx, ctx) }))}
+                options={MOTION_CTX.map((n) => ({ value: n, label: String(n) }))} />
+            </div>
+            <NumField label="audio_context_length" value={motion.actx} min={1} max={motion.ctx} step={1} onChange={(actx) => setM({ actx })} />
           </div>
           {motionErr && <span style={{ fontSize: 11, color: "var(--color-accent-800)" }}>{motionErr}</span>}
           <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>当前 {connected} / {Math.max(0, segs.length - 1)} 个片段衔接前序</span>

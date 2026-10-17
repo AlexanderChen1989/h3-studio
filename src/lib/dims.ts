@@ -60,10 +60,11 @@ export function parseDims(label: string | null | undefined): Dims | null {
   return m ? { width: Number(m[1]), height: Number(m[2]) } : null;
 }
 
-/** MiniMax H3 needs 17k+5 frames; snap the 24 fps duration upward. */
+/** MiniMax H3 needs 17k+5 frames: the first valid count at or above `frames`. */
+export const h3Frames = (frames: number): number => frames + ((5 - (frames % 17) + 17) % 17);
+/** Frames for a 24 fps duration, snapped upward to 17k+5. */
 export function h3Length(durationSec: number, fps = 24): number {
-  const raw = Math.max(5, Math.round(durationSec * fps));
-  return raw + ((5 - (raw % 17) + 17) % 17);
+  return h3Frames(Math.max(5, Math.round(durationSec * fps)));
 }
 
 export function clock(sec: number): string {

@@ -197,11 +197,19 @@ Model files (on video-pc under `models/…/minimaxh3/`):
 - **First/last frames**: every variant routes `LoadImage → ImageScale {width,height,
   upscale_method:"bilinear", crop:"center"}` so outputs exactly match the video dims.
 - **Motion / Refine** (per video, design v7; `videos.motion` / `videos.refine`, `segments.gen_sig`):
-  Motion (design v9: per segment `segments.motion`, default on, never for the first segment; per-video parameters
-  context 22 / audio 22, 1–64, audio ≤ context; take signature = segSig(video, seg, index)) pins the previous segment's finished take
-  (`LoadVideo → GetVideoComponents`) with `MiniMaxH3MotionContext` (video encode, head, crop center, timeline audio)
-  and trims the head off picture + sound with `MiniMaxH3MotionContextTrim` (Extender parity: delivered length shrinks by
-  the context); frames mode shifts the first-frame guide to index = context (`VideoPipelineShiftH3Guides`). Refine
+  Motion (design v9: per segment `segments.motion`, `defaultMotion(mode)`: on, off for 首尾帧, applied on create and on a mode switch without an explicit `motion`; never for the first segment;
+  per-video parameters context 22 / audio 22, context ∈ `MOTION_CTX` 5 / 22 / 39 / 56 (17k+5: one native H3 clip guide; other
+  lengths fall back to per-frame stills, so stored values snap to the nearest), audio 1..context; take signature =
+  segSig(video, seg, index)) pins the previous segment's finished take (`LoadVideo → GetVideoComponents`) with
+  `MiniMaxH3MotionContext` (video encode, head, crop center, timeline audio). As in Director's 段间引导
+  (generation_frame_budget), the sample is h3Frames(h3Length(duration) + context); after decode `ImageFromBatch` / `TrimAudioDuration` keep
+  context + h3Length(duration) frames of picture and sound (the trim node rejects sound off its frames by > 0.5%) and `MiniMaxH3MotionContextTrim` drops the head from picture + sound, so a connected
+  segment delivers its full length (standalone Motion Context / the Extender deliver `context` frames short). A 15 s
+  connected segment samples 396 frames, beyond H3's trained 124–362. Frames mode with Motion follows Director fl2v: the
+  context replaces the first frame (not uploaded, not required; the editor marks the slot unused and an unfocused
+  resource click fills the last frame), and `VideoPipelineShiftH3Guides` moves the last-frame guide to the last
+  delivered frame (context + h3Length − 1). Without a finished previous take nothing is pinned and the first frame is
+  required again. Refine
   (default off, scale 1–2, steps 1–20, denoise 0.05–1): `MMH3LatentUpscaleWithModelParams` (conv_v1 bf16 upscaler) +
   `MMH3UltimateUpscale` re-sample at `refineCanvas` (32-aligned, ≥ final) with conditioning rebuilt at that size;
   audio decoded from the first pass; final = output × scale on the 8 grid. A take is stale when `gen_sig`

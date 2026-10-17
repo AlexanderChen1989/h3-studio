@@ -89,7 +89,6 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   }
   const prompt = useRewrite ? seg.rewrite!.text : seg.prompt;
   if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
-  if (seg.mode === "frames" && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
   // 全局主体 (design v15, v27): all of the video's subjects' images come first as Picture 1…k, then the segment's own refs.
   const subjRes = repo.segmentSubjects(seg).map((s) => ready(s.resId, `主体「${s.name}」`));
   const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];
@@ -105,6 +104,8 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   // Motion continues the previous segment's finished take; without one there is nothing to pin.
   const prev = connects(seg, index) ? siblings[index - 1] : undefined;
   const motionSrc = prev?.status === "done" && prev.outputFile ? prev : undefined;
+  // 首尾帧: a connected segment opens on the previous take's tail, which takes the first frame's place.
+  if (seg.mode === "frames" && !motionSrc && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
   let motion: MotionArgs | undefined;
   let first: string | undefined;
   let last: string | undefined;
@@ -113,9 +114,11 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   try {
     if (motionSrc) motion = { video: await up.put(motionSrc.outputFile!, "prev"), ctx: video.motion.ctx, actx: video.motion.actx };
     if (seg.mode === "frames") {
-      const f = ready(seg.firstRes, "首帧图片");
-      if (f.type !== "image") throw new UserError("首帧必须是图片");
-      first = await up.put(f.file, "first");
+      if (!motionSrc) {
+        const f = ready(seg.firstRes, "首帧图片");
+        if (f.type !== "image") throw new UserError("首帧必须是图片");
+        first = await up.put(f.file, "first");
+      }
       if (seg.lastRes) last = await up.put(ready(seg.lastRes, "尾帧图片").file, "last");
     }
     if (seg.mode === "ref") {

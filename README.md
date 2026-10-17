@@ -71,10 +71,15 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频合计最多 9 个、其中视频和音频各最多 3 个（节点 `ref_images` 上限 9；参考图用 `ref_image_size: max` 原尺寸送入，短边最长 2048，人物还原更好但更慢），`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>`（中文输入法打出的全角 `＠１` 也认） | 同上（不加引用前缀） |
 
 - 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
-- Motion · 运动衔接（设计 v9：衔接与否在片段编辑器里按片段勾选「Motion 衔接前一片段」，默认开，第一个片段不衔接；context 参数在视频输出设置里，默认 22 / 22）：生成第 n 个片段时，把第 n−1 个片段已完成成片的最后 context_length 帧和尾部音频，
-  经 `MiniMaxH3MotionContext` 固定在开头作为不去噪的引导，生成后用 `MiniMaxH3MotionContextTrim` 把这段重复的开头从画面和声音里一起剪掉
-  （与 MiniMax H3 Extender 一致：片段时长不变，第 2 个起每段交付少 context_length 帧）。首尾帧模式先用 `VideoPipelineShiftH3Guides`
-  把首帧引导挪到 context 之后。前一片段还没有成片时这一段不带 context。
+- Motion · 运动衔接（设计 v9：衔接与否在片段编辑器里按片段勾选「Motion 衔接前一片段」，默认开，新建或切换到首尾帧时默认关（切到其他模式默认开，之后可手动改），第一个片段不衔接；
+  context 参数在视频输出设置里，默认 22 / 22，context_length 只能选 5 / 22 / 39 / 56，即 H3 能整段编码的 17k+5 帧，其他长度节点会退化成逐帧静态引导；
+  audio_context_length ≤ context_length）：生成第 n 个片段时，把第 n−1 个片段已完成成片的最后 context_length 帧和尾部音频，
+  经 `MiniMaxH3MotionContext` 固定在开头作为不去噪的引导。采样长度 = 片段帧数 + context_length（再对齐到 17k+5），
+  解码后只留开头的 context + 片段帧数，再用 `MiniMaxH3MotionContextTrim` 把重复的开头从画面和声音里一起剪掉，
+  画面用 `ImageFromBatch`、声音用 `TrimAudioDuration` 截到同样长度（Trim 节点要求声音已和画面等长，误差 0.5% 内），
+  交付的帧数和不衔接时一样（同 Director 段间引导；单独用 Motion Context 时每段会少 context_length 帧）。15 秒片段衔接时采样 396 帧，超出 H3 的训练范围 124–362 帧。
+  首尾帧模式衔接时由前一片段尾部代替首帧（不上传、不必填，片段编辑器里首帧位显示「衔接前一片段时不使用」，点资源默认填尾帧），
+  尾帧用 `VideoPipelineShiftH3Guides` 挪到最后一个交付帧。前一片段还没有成片时这一段不带 context，首尾帧照常需要首帧。
 - Refine · 精修放大（默认关，1.5× · 4 步 · denoise 0.3）：`MMH3LatentUpscaleWithModelParams` + `MMH3UltimateUpscale` 用 video-pc 上的
   `minimax_h3_latent_upscaler_3d_conv_v1_bf16` 在 latent 里放大到 32 对齐的精修画布，再用同一模型按精修尺寸重建的条件做一遍低噪采样；
   声音保留第一遍的结果。交付尺寸 = 输出尺寸 × Scale（取 8 的倍数，居中裁剪）。

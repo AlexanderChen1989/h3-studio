@@ -1,12 +1,18 @@
 import { z } from "zod";
 import { videoDims, type Dims, type Ratio, type Res } from "./dims";
+import type { SegmentMode } from "./types";
 
+/** context_length values H3 encodes as one clip (17k+5 frames); any other length falls back to per-frame still guides. */
+export const MOTION_CTX = [5, 22, 39, 56] as const;
 /**
  * Motion · 运动衔接参数 (per video): how much of the previous segment's tail (frames / audio) a segment pins at its
  * head. Whether a segment connects at all is its own `motion` flag (design v9); the first segment never does.
  */
 export const MotionSchema = z
-  .object({ ctx: z.number().int().min(1).max(64), actx: z.number().int().min(1).max(64) })
+  .object({
+    ctx: z.number().int().refine((n) => (MOTION_CTX as readonly number[]).includes(n), { message: "context_length 只能是 5 / 22 / 39 / 56 帧" }),
+    actx: z.number().int().min(1).max(56),
+  })
   .refine((m) => m.actx <= m.ctx, { message: "audio_context_length 不能大于 context_length", path: ["actx"] });
 /**
  * 后处理 · SeedVR2 (design v24): the video-pc workflow utility_seedvr2_3b_int8_upscale_video run on a finished take.
@@ -60,14 +66,19 @@ export const DEF_REFINE: RefineCfg = { on: false, scale: 1.5, steps: 4, denoise:
 
 type WithSettings = { motion?: Partial<MotionCfg> | null; refine?: Partial<RefineCfg> | null };
 export function vMotion(v: WithSettings): MotionCfg {
-  const { ctx, actx } = { ...DEF_MOTION, ...(v.motion ?? {}) }; // drops the pre-v9 per-video `on`
-  return { ctx, actx };
+  const m = { ...DEF_MOTION, ...(v.motion ?? {}) }; // drops the pre-v9 per-video `on`
+  // Lengths saved before MOTION_CTX snap to the nearest clip length; the audio window stays within it.
+  const ctx = MOTION_CTX.reduce((best, g) => (Math.abs(g - m.ctx) < Math.abs(best - m.ctx) ? g : best), MOTION_CTX[0]);
+  return { ctx, actx: Math.max(1, Math.min(m.actx, ctx)) };
 }
 /** Stored Refine with defaults filled in; design v23's `method` / `sv` fields are left out. */
 export function vRefine(v: WithSettings): RefineCfg {
   const { on, scale, steps, denoise } = { ...DEF_REFINE, ...(v.refine ?? {}) };
   return { on, scale, steps, denoise };
 }
+
+/** A segment's Motion when created or switched to `mode`: 首尾帧 opens on its own first frame, so it starts off. */
+export const defaultMotion = (mode: SegmentMode): boolean => mode !== "frames";
 
 /** Whether a segment pins the previous one: not the first, and not turned off in the segment editor. */
 export const connects = (seg: { motion: boolean }, index: number): boolean => index > 0 && seg.motion;

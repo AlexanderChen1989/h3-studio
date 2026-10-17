@@ -6,6 +6,7 @@ import { refKeys, renumberRefs } from "./prompt-tags";
 import { audioPeaks, makeThumb, probe } from "./media";
 import * as repo from "./repo";
 import type { Resource, Segment, Subject, Video, Voice } from "./types";
+import { defaultMotion } from "./video-settings";
 import { MAX_REFS } from "./workflows/reference-inputs";
 
 export type UploadRef = { uploadId: string; filename: string };
@@ -155,6 +156,8 @@ export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "vi
     }
     if (rw !== seg.rewrite) patch = { ...patch, rewrite: rw };
   }
+  // Switching mode applies the new mode's Motion default; turning Motion on afterwards makes the connection lead.
+  if (patch.mode && patch.mode !== seg.mode && patch.motion === undefined) patch = { ...patch, motion: defaultMotion(patch.mode) };
   if (patch.refs) {
     const own = (patch.mode ?? seg.mode) === "ref" ? repo.listSubjectsForVideo(seg.videoId) : [];
     if (own.length + patch.refs.length > MAX_REFS) throw new UserError(`MiniMax H3 最多 ${MAX_REFS} 个引用（全局主体 + 片段素材）`);
