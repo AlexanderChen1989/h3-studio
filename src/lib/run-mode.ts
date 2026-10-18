@@ -3,7 +3,7 @@ import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3"
 import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
-export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "faceswap";
+export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "vid_fast_ref" | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
 export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
@@ -20,7 +20,8 @@ export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "vid_text", g: "视频", l: "H3 · 文生视频" },
   { k: "vid_frames", g: "视频", l: "H3 · 首尾帧生视频" },
   { k: "vid_ref", g: "视频", l: "H3 · 参考生视频" },
-  { k: "vid_fast", g: "视频", l: "H3 · Fast 基础模型" },
+  { k: "vid_fast", g: "视频", l: "H3 · Fast · 文生 / 首尾帧" },
+  { k: "vid_fast_ref", g: "视频", l: "H3 · Fast · 引用" },
   { k: "faceswap", g: "功能", l: "FaceSwap" },
 ];
 
@@ -29,6 +30,23 @@ const h3Weights: Recipe[] = [
   { id: "h3-w6a8", label: "H3 · W6A8 权重（省显存）", short: "W6A8", weights: "w6a8" },
 ];
 /** Real recipe variants that exist on video-pc (models / LoRAs / step counts). */
+const fastRecipes: Recipe[] = [
+  { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
+  { id: "fast-erosmax", label: "Fast · ErosMax beta4 · pytorch attention", short: "ErosMax", unet: H3.erosMax, attention: "pytorch attention" },
+  // h3director.json loading (VSA sparse attention + comfy kitchen attention); sampling as tuned in its 高级采样:
+  // 10 steps lcm / simple, shift 10 / 3 (the workflow ships 8 steps, shift 12).
+  {
+    id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: "comfy kitchen attention",
+    sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
+  },
+  // Kablex/ComfyUI-Ref2VA-VSA on beta6: FastH3 VSA gates transplanted, references dense, video at sparsity 0.90 (the
+  // speed of the row above; tested on video-pc it kept reference details that row lost).
+  {
+    id: "fast-erosmax6-r2vsa", label: "Fast · ErosMax beta6 · Ref2VA-VSA · 10 步 lcm（实验）", short: "β6 R2V-VSA",
+    unet: H3.erosMax6R2V, vsaGate: { file: H3.fastH3VsaGate, sparsity: 0.9 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
+  },
+];
+
 export const RECIPES: Record<CapKey, Recipe[]> = {
   img_t2i_qwen: [
     { id: "qwen-25", label: "Qwen 2.1 · 25 步", short: "25 步", steps: 25 },
@@ -48,23 +66,9 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
-  // Fast-tier base model for text / frames / ref alike (Standard/Turbo use the weights rows above).
-  vid_fast: [
-    { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
-    { id: "fast-erosmax", label: "Fast · ErosMax beta4 · pytorch attention", short: "ErosMax", unet: H3.erosMax, attention: "pytorch attention" },
-    // h3director.json loading (VSA sparse attention + comfy kitchen attention); sampling as tuned in its 高级采样:
-    // 10 steps lcm / simple, shift 10 / 3 (the workflow ships 8 steps, shift 12).
-    {
-      id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: "comfy kitchen attention",
-      sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
-    },
-    // Kablex/ComfyUI-Ref2VA-VSA on beta6: FastH3 VSA gates transplanted, references dense, video at sparsity 0.90 (the
-    // speed of the row above; tested on video-pc it kept reference details that row lost).
-    {
-      id: "fast-erosmax6-r2vsa", label: "Fast · ErosMax beta6 · Ref2VA-VSA · 10 步 lcm（实验）", short: "β6 R2V-VSA",
-      unet: H3.erosMax6R2V, vsaGate: { file: H3.fastH3VsaGate, sparsity: 0.9 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
-    },
-  ],
+  // Fast-tier base model: one row for 文生 / 首尾帧, one for 引用, same choices (Standard/Turbo use the weights rows above).
+  vid_fast: fastRecipes,
+  vid_fast_ref: fastRecipes,
   faceswap: [
     { id: "headswap-bf16", label: "HeadSwap · Qwen 2.1 BF16（headswap.json）", short: "HeadSwap BF16", unet: HEADSWAP.unet },
     { id: "headswap-int8", label: "HeadSwap · Qwen 2.1 INT8（省显存）", short: "HeadSwap INT8", unet: QWEN.unet },
@@ -89,6 +93,7 @@ export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
   vid_frames: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_ref: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_fast: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
+  vid_fast_ref: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
   faceswap: { dev: "headswap-bf16", prod: "headswap-bf16" },
 };
 export const DEFAULT_FEATURES: Record<FeatKey, ModeMap<boolean>> = {
@@ -106,9 +111,11 @@ export function recipeFor(s: Pick<RunModeConfig, "runMode" | "workflows">, cap: 
   const id = s.workflows[cap]?.[s.runMode];
   return RECIPES[cap].find((r) => r.id === id) ?? RECIPES[cap][0];
 }
+/** The run-mode row holding a Fast segment's base model: 引用 has its own, 文生 / 首尾帧 share one. */
+export const fastCap = (mode: SegmentMode): CapKey => (mode === "ref" ? "vid_fast_ref" : "vid_fast");
 /** Name of the ComfyUI workflow a segment submits: mode · model tier · recipe in the current run mode. */
 export function segmentWorkflowName(s: Pick<RunModeConfig, "runMode" | "workflows">, mode: SegmentMode, model: VideoModel): string {
-  const recipe = recipeFor(s, model === "fast" ? "vid_fast" : (`vid_${mode}` as CapKey));
+  const recipe = recipeFor(s, model === "fast" ? fastCap(mode) : (`vid_${mode}` as CapKey));
   return `${MODE_WORKFLOW[mode]} · ${MODEL_SHORT[model]} · ${recipe.short}`;
 }
 export const featureOn = (s: Pick<RunModeConfig, "runMode" | "features">, feat: FeatKey): boolean => s.features[feat]?.[s.runMode] !== false;

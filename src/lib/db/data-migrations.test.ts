@@ -63,3 +63,19 @@ describe("data migration — SeedVR2 leaves Refine for 后处理 (design v24)", 
   });
 });
 
+
+describe("data migration — 引用 gets its own Fast base model", () => {
+  it("starts from the Fast choice saved before the row existed; a stored 引用 choice stays", () => {
+    const db = getDb();
+    const raw = (wf: Record<string, unknown>) => db.update(settings).set({ value: { ...(db.select().from(settings).where(eq(settings.key, "app")).get()?.value as object), workflows: wf } }).where(eq(settings.key, "app")).run();
+    repo.saveSettings(repo.getSettings());
+    raw({ vid_fast: { dev: "fast-fused", prod: "fast-erosmax" } });
+    db.delete(settings).where(eq(settings.key, "migration:fast-ref")).run();
+    runDataMigrations(db);
+    expect(repo.getSettings().workflows.vid_fast_ref).toEqual({ dev: "fast-fused", prod: "fast-erosmax" });
+    raw({ vid_fast: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } });
+    db.delete(settings).where(eq(settings.key, "migration:fast-ref")).run();
+    runDataMigrations(db);
+    expect(repo.getSettings().workflows.vid_fast_ref).toEqual({ dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" });
+  });
+});

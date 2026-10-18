@@ -38,7 +38,7 @@ describe("run mode", () => {
     expect(DEFAULT_FEATURES.tools).toEqual({ dev: true, prod: false });
     expect(mergeRunMode({}).features.tools).toEqual({ dev: true, prod: false });
   });
-  it("H3 Fast has its own base-model row shared by all three modes: ErosMax beta6 (default), fused, or ErosMax beta4", () => {
+  it("H3 Fast has its own base-model rows, 文生 / 首尾帧 and 引用: ErosMax beta6 (default), fused, ErosMax beta4 or beta6 · Ref2VA-VSA", () => {
     expect(CAPS.find((c) => c.k === "vid_fast")).toMatchObject({ g: "视频" });
     expect(CAPS.map((c) => c.k).indexOf("vid_fast")).toBe(CAPS.map((c) => c.k).indexOf("vid_ref") + 1);
     expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"]);
@@ -55,6 +55,17 @@ describe("run mode", () => {
       steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     });
     expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
+    // 引用 has its own row (Ref2VA-VSA keeps reference details there, not in 文生 / 首尾帧), with the same choices.
+    expect(CAPS.filter((c) => c.k.startsWith("vid_fast"))).toEqual([
+      { k: "vid_fast", g: "视频", l: "H3 · Fast · 文生 / 首尾帧" },
+      { k: "vid_fast_ref", g: "视频", l: "H3 · Fast · 引用" },
+    ]);
+    expect(CAPS.map((c) => c.k).indexOf("vid_fast_ref")).toBe(CAPS.map((c) => c.k).indexOf("vid_fast") + 1);
+    expect(RECIPES.vid_fast_ref).toBe(RECIPES.vid_fast);
+    expect(DEFAULT_WORKFLOWS.vid_fast_ref).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
+    const split = { runMode: "prod" as const, workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: { dev: "fast-erosmax6", prod: "fast-erosmax6-r2vsa" } }, features: DEFAULT_FEATURES };
+    expect(segmentWorkflowName(split, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
+    expect(segmentWorkflowName(split, "text", "fast")).toBe("H3 · 文生视频 · Fast · ErosMax β6");
     const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
     expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · ErosMax β6");

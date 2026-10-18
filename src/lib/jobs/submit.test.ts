@@ -335,9 +335,9 @@ describe("submitSegment — H3 Fast base model", () => {
     expect(wf.sigmas.inputs).toMatchObject({ steps: 10, scheduler: "simple" });
     expect(wf.sampler.inputs.sampler_name).toBe("lcm");
   });
-  it("Fast segments use the 「H3 Fast · 模型」 recipe in every mode; Standard/Turbo ignore it", async () => {
+  it("Fast segments use the Fast base-model rows (文生 / 首尾帧, and 引用's own); Standard/Turbo ignore them", async () => {
     const s0 = repo.getSettings();
-    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" } } });
+    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax", prod: "fast-fused" } } });
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
@@ -558,5 +558,24 @@ describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
     expect(j.workflowName).toBe("H3 · 文生视频 · Fast · β6 R2V-VSA");
     expect(wf.vsaGate.inputs).toMatchObject({ gate_file: "minimaxh3/fasth3_vsa_gate.safetensors", sparsity: 0.9 });
     expect(wf.shift.inputs.model).toEqual(["vsaGate", 0]);
+  });
+});
+
+describe("submitSegment — 引用 has its own Fast base model", () => {
+  it("引用 uses the 引用 row, 文生 / 首尾帧 the shared one", async () => {
+    const s = repo.getSettings();
+    repo.saveSettings({ ...s, workflows: { ...s.workflows, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    expect((await submitSegment(r.id)).workflowName).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
+    expect(fake.queued[0].workflow.vsaGate).toBeDefined();
+    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · ErosMax β6");
+    expect(fake.queued[1].workflow.vsaGate).toBeUndefined();
+    expect(fake.queued[1].workflow.sparse.inputs.selection).toBe("vsa");
   });
 });

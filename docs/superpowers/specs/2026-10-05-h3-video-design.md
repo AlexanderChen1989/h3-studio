@@ -335,7 +335,8 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   defaults except canvas `auto_capped_768` (face-sized, 512–768, instead of a fixed 768²) and the Fast model's own step count (4 on the 4-step ones, 10 on beta6)
   (480×480 × 124 frames on ErosMax: face pass 52 s → 16 s); detector `models/ultralytics/bbox/face_yolov8m.pt`) on the delivered frames after trim, with the base
   model, ref images, seam fade 12 when Motion pinned a context; no-face clips pass through.
-- **Fast base model** (run-mode row `vid_fast`, shared by text / frames / ref): default `fast-erosmax6` =
+- **Fast base model** (run-mode rows `vid_fast` for text / frames and `vid_fast_ref` for ref, same choices, picked by
+  `fastCap(mode)`; `migration:fast-ref` copies a saved `vid_fast` into `vid_fast_ref` once): default `fast-erosmax6` =
   `h3ErosMax_beta6` as in video-pc `h3director.json` (its `10Eros_Max_h3_8stepTURBO_beta6_int8`): `UNETLoader →
   BlockSparseAttention {selection:"vsa", selection.keep_percent:10, start 0.2, end 1, min_tokens 12288, extra_tokens 256,
   sink_conditioning exact_kv_and_rows} → ModelAttentionBackend {comfy kitchen attention} → MiniMaxH3SigmaShift 10/3`, then
@@ -350,7 +351,9 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   ModelAttentionBackend. It `setattr`s the gates on the model it patches, hence a hard-linked second file name so the plain
   beta6 row keeps its own (gate-free) cached model; the cost is a second copy in RAM when both rows are used. Measured
   on video-pc (720P 5 s 引用, same seed): ~65 s sampling like plain beta6 (0.75: ~73 s), reference attire kept on both
-  seeds where plain beta6 lost it; Motion, 首尾帧, Refine and face fix all run through it.
+  seeds where plain beta6 lost it; Motion, 首尾帧, Refine and face fix all run through it. On 文生 / 首尾帧 (two seeds
+  each) it was not better: 5–8% slower in ComfyUI execution time (text 73 → 77 s, frames 79–80 → 84–87 s), brighter
+  than the asked-for rainy night in text, a stronger push-in and warmer skin in frames, hence 引用's own row.
 - **References** (design v28): ≤ 9 total (`MAX_REFS`, the node's `ref_images` autogrow max; toast / 400
   「MiniMax H3 最多 9 个引用（全局主体 + 片段素材）」, counter「含主体共 n/9」 under the grid), ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
   videos → `LoadVideo → GetVideoComponents → ref_videos.ref_video_i`, audios → `LoadAudio →

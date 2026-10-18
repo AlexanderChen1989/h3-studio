@@ -169,12 +169,14 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | Qwen 文生图 / 引用编辑 | 12 步（快速） | 25 步 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 标准 / Turbo 权重 | W6A8（16 GB，省显存） | INT8（21 GB） |
-| H3 Fast 基础模型（文字 / 首尾帧 / 引用共用） | ErosMax beta6 · VSA · 10 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
+| H3 · Fast · 文生 / 首尾帧 | ErosMax beta6 · VSA · 10 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
+| H3 · Fast · 引用 | 同上，选项相同、单独设置 | 同左 |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 显示的模块 | 全部 | 隐藏「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态 |
 
-每项都能在设置里按模式改，选项只列 video-pc 上实际存在的模型和参数。H3 Fast 不受标准 / Turbo 的权重设置影响，只看「H3 · Fast 基础模型」：
+每项都能在设置里按模式改，选项只列 video-pc 上实际存在的模型和参数。H3 Fast 不受标准 / Turbo 的权重设置影响，只看两行 Fast：文生视频和首尾帧用「H3 · Fast · 文生 / 首尾帧」，引用用「H3 · Fast · 引用」
+（选项相同；新增「引用」这行时，一次性数据迁移 `migration:fast-ref` 把已保存的 Fast 选择复制过去）：
 默认 ErosMax beta6 照 video-pc 的 `h3director.json`：`UNETLoader(h3ErosMax_beta6) → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0)
 → ModelAttentionBackend(comfy kitchen attention) → MiniMaxH3SigmaShift(10 / 3)`，`BasicScheduler` simple 10 步 + lcm，CFG 1
 （工作流里的文件名是 `10Eros_Max_h3_8stepTURBO_beta6_int8`，video-pc 上实际是 `h3ErosMax_beta6.safetensors`；
@@ -190,6 +192,8 @@ sparsity 0.90) → MiniMaxH3SigmaShift(10 / 3)`，采样同上。beta6 本身没
 缓存一份，普通 beta6 不受影响。代价是两种都用过时内存里各有一份 beta6，多占约 21 GB。
 video-pc 实测（RTX 5090，720P 5 秒引用片段，同种子）：采样约 65 秒，和普通 beta6 持平（稀疏度 0.75 约 73 秒）；
 两个种子下都保留了参考图的服装细节（普通 beta6 两次都丢了）；衔接、首尾帧、精修放大、人脸修复都能跑通。
+文生视频和首尾帧的同种子对比（各两个种子）里它没有更好：慢 5–8%（文生 73 → 77 秒，首尾帧 79–80 → 84–87 秒，ComfyUI 执行时间）；
+文生视频画面更亮、偏离「雨夜」，首尾帧推近更猛、肤色偏暖。所以「引用」单独一行，需要时只在引用模式换成它。
 被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词，隐藏「功能」分页后 FaceSwap 请求会被拒绝。
 顶栏 DEV / PROD 徽标点击即可切换。
 
