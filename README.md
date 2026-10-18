@@ -169,7 +169,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 | Qwen 文生图 / 引用编辑 | 12 步（快速） | 25 步 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 标准 / Turbo 权重 | W6A8（16 GB，省显存） | INT8（21 GB） |
-| H3 Fast 基础模型（文字 / 首尾帧 / 引用共用） | ErosMax beta6 · VSA · 10 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4） | 同左 |
+| H3 Fast 基础模型（文字 / 首尾帧 / 引用共用） | ErosMax beta6 · VSA · 10 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 显示的模块 | 全部 | 隐藏「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态 |
@@ -181,6 +181,15 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 采样参数按 Director「高级采样」调过：工作流原为 8 步、shift_video 12）。
 选 ErosMax beta4 时照 `MiniMax_Extender.json`，`UNETLoader(h3ErosMax_beta4) → ModelAttentionBackend(pytorch attention)`，4 步 euler / simple。
 已保存的 Fast 选择会被一次性数据迁移（`migration:fast-erosmax6`）切到 beta6，之后可在设置里改回。
+选 ErosMax beta6 · Ref2VA-VSA（实验）时用 [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（video-pc 装在
+`custom_nodes/ComfyUI-Ref2VA-VSA`，固定在提交 `323a0a5`）：`UNETLoader(h3ErosMax_beta6_r2vsa) → Ref2VAVSAGatePatch(loras/minimaxh3/fasth3_vsa_gate.safetensors,
+sparsity 0.90) → MiniMaxH3SigmaShift(10 / 3)`，采样同上。beta6 本身没有 VSA 门控（ComfyUI 日志「no to_gate_compress layers」），
+这个节点把 FastH3 训练好的 50 个门控装上去，文字和参考图那部分完整计算，只对视频部分稀疏。它不能和 `BlockSparseAttention`、
+`ModelAttentionBackend` 同时用。门控文件来自 barelymining/ComfyUI-MiniMax-H3-FastVideo（3.85 GB）。
+节点会把门控直接挂到它修改的那份模型上，所以 `h3ErosMax_beta6_r2vsa` 是 beta6 的硬链接（同一个文件、另一个名字），让 ComfyUI 单独
+缓存一份，普通 beta6 不受影响。代价是两种都用过时内存里各有一份 beta6，多占约 21 GB。
+video-pc 实测（RTX 5090，720P 5 秒引用片段，同种子）：采样约 65 秒，和普通 beta6 持平（稀疏度 0.75 约 73 秒）；
+两个种子下都保留了参考图的服装细节（普通 beta6 两次都丢了）；衔接、首尾帧、精修放大、人脸修复都能跑通。
 被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词，隐藏「功能」分页后 FaceSwap 请求会被拒绝。
 顶栏 DEV / PROD 徽标点击即可切换。
 

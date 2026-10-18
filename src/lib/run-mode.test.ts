@@ -41,11 +41,18 @@ describe("run mode", () => {
   it("H3 Fast has its own base-model row shared by all three modes: ErosMax beta6 (default), fused, or ErosMax beta4", () => {
     expect(CAPS.find((c) => c.k === "vid_fast")).toMatchObject({ g: "视频" });
     expect(CAPS.map((c) => c.k).indexOf("vid_fast")).toBe(CAPS.map((c) => c.k).indexOf("vid_ref") + 1);
-    expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax", "fast-erosmax6"]);
+    expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"]);
     expect(RECIPES.vid_fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
     expect(RECIPES.vid_fast[2]).toMatchObject({
       unet: "minimaxh3/h3ErosMax_beta6.safetensors", attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 },
       steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 }, short: "ErosMax β6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm",
+    });
+    // Ref2VA-VSA (Kablex/ComfyUI-Ref2VA-VSA): beta6 under its own file name (the gate transplant changes the model it
+    // patches), FastH3 VSA gates at sparsity 0.90, no core sparse attention or attention backend; same sampling.
+    expect(RECIPES.vid_fast[3]).toEqual({
+      id: "fast-erosmax6-r2vsa", label: "Fast · ErosMax beta6 · Ref2VA-VSA · 10 步 lcm（实验）", short: "β6 R2V-VSA",
+      unet: "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors", vsaGate: { file: "minimaxh3/fasth3_vsa_gate.safetensors", sparsity: 0.9 },
+      steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     });
     expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
     const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };

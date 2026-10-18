@@ -7,9 +7,11 @@ import type { Graph, Link, Workflow } from "./types";
 export type AttentionBackend = "pytorch attention" | "comfy kitchen attention";
 /** BlockSparseAttention "vsa": each query cube keeps keepPercent of the video cubes between start and end of sampling. */
 export type SparseAttention = { keepPercent: number; start: number; end: number };
+/** Ref2VAVSAGatePatch (Kablex/ComfyUI-Ref2VA-VSA): transplanted FastH3 VSA gates; text / reference rows stay dense. */
+export type VsaGate = { file: string; sparsity: number };
 /** Fast-tier base model, shared by all three segment modes; sampling defaults to 4 steps euler without a sigma shift. */
 export type FastModel = {
-  unet: string; attention?: AttentionBackend; sparse?: SparseAttention;
+  unet: string; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate;
   steps?: number; sampler?: string; shift?: { video: number; audio: number };
 };
 
@@ -172,6 +174,11 @@ function buildFast(): Built {
 function buildMergedFast(m: FastModel): Built {
   const wf: Workflow = { model: { class_type: "UNETLoader", inputs: { unet_name: m.unet, weight_dtype: "default" } } };
   let model: Link = ["model", 0];
+  if (m.vsaGate) {
+    // Its own attention path: it refuses another attention override or sparse patch on the same model.
+    wf.vsaGate = { class_type: "Ref2VAVSAGatePatch", inputs: { model, gate_file: m.vsaGate.file, sparsity: m.vsaGate.sparsity } };
+    model = ["vsaGate", 0];
+  }
   if (m.sparse) {
     wf.sparse = {
       class_type: "BlockSparseAttention",

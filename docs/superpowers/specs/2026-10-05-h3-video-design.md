@@ -343,6 +343,14 @@ Model files (on video-pc under `models/…/minimaxh3/`):
   workflow's 8 steps / shift 12 to the Director 高级采样 values the user settled on). Alternatives: the fused model
   above, or `h3ErosMax_beta4` via `UNETLoader → ModelAttentionBackend {pytorch attention}`, 4 steps euler (MiniMax_Extender.json).
   Data migration `migration:fast-erosmax6` moves a saved `vid_fast` choice to beta6 once. Standard/Turbo are unaffected.
+  Experimental `fast-erosmax6-r2vsa` (Kablex/ComfyUI-Ref2VA-VSA at 323a0a5): `UNETLoader(h3ErosMax_beta6_r2vsa) →
+  Ref2VAVSAGatePatch {gate_file minimaxh3/fasth3_vsa_gate.safetensors, sparsity 0.9} → MiniMaxH3SigmaShift 10/3`, same
+  sampling. beta6 has no `to_gate_compress`; the node transplants the 50 FastH3 VSA gates and runs its own tile-64 Sol/VSA
+  attention (text / reference / guide rows dense, video top-k), so it cannot stack with BlockSparseAttention or
+  ModelAttentionBackend. It `setattr`s the gates on the model it patches, hence a hard-linked second file name so the plain
+  beta6 row keeps its own (gate-free) cached model; the cost is a second copy in RAM when both rows are used. Measured
+  on video-pc (720P 5 s 引用, same seed): ~65 s sampling like plain beta6 (0.75: ~73 s), reference attire kept on both
+  seeds where plain beta6 lost it; Motion, 首尾帧, Refine and face fix all run through it.
 - **References** (design v28): ≤ 9 total (`MAX_REFS`, the node's `ref_images` autogrow max; toast / 400
   「MiniMax H3 最多 9 个引用（全局主体 + 片段素材）」, counter「含主体共 n/9」 under the grid), ≤ 3 videos, ≤ 3 audios. Images → `ref_images.ref_image_i`,
   videos → `LoadVideo → GetVideoComponents → ref_videos.ref_video_i`, audios → `LoadAudio →

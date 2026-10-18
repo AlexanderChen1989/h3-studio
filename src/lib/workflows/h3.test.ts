@@ -305,3 +305,18 @@ describe("buildSegmentGraph — 人脸修复", () => {
     expect(wf.video.inputs.images).toEqual(["faceFix", 0]);
   });
 });
+
+describe("buildSegmentGraph — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
+  const r2v = RECIPES.vid_fast.find((r) => r.id === "fast-erosmax6-r2vsa") as FastModel;
+  it("UNET → Ref2VA VSA gate transplant → sigma shift 10/3, without core sparse attention or an attention backend", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["a.png"], videos: [], audios: [] }, model: "fast", fastModel: r2v, preview: true });
+    expect(wf.model).toEqual({ class_type: "UNETLoader", inputs: { unet_name: "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors", weight_dtype: "default" } });
+    expect(wf.vsaGate).toEqual({ class_type: "Ref2VAVSAGatePatch", inputs: { model: ["model", 0], gate_file: "minimaxh3/fasth3_vsa_gate.safetensors", sparsity: 0.9 } });
+    expect(wf.sparse).toBeUndefined();
+    expect(wf.attention).toBeUndefined();
+    expect(wf.shift.inputs).toEqual({ model: ["vsaGate", 0], shift_video: 10, shift_audio: 3 });
+    expect(wf.preview.inputs.model).toEqual(["shift", 0]);
+    expect(wf.sampler.inputs.sampler_name).toBe("lcm");
+    expect(wf.sigmas.inputs).toMatchObject({ steps: 10, scheduler: "simple" });
+  });
+});

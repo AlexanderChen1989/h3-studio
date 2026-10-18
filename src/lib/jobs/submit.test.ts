@@ -545,3 +545,18 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
     expect(fake.queued).toHaveLength(1);
   });
 });
+
+describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
+  it("runs when chosen as the Fast base model in 运行模式", async () => {
+    const s = repo.getSettings();
+    repo.saveSettings({ ...s, workflows: { ...s.workflows, vid_fast: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } } });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口" });
+    const j = await submitSegment(t.id);
+    const wf = fake.queued[0].workflow;
+    expect(j.workflowName).toBe("H3 · 文生视频 · Fast · β6 R2V-VSA");
+    expect(wf.vsaGate.inputs).toMatchObject({ gate_file: "minimaxh3/fasth3_vsa_gate.safetensors", sparsity: 0.9 });
+    expect(wf.shift.inputs.model).toEqual(["vsaGate", 0]);
+  });
+});

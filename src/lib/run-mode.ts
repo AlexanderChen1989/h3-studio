@@ -1,5 +1,5 @@
 import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from "./labels";
-import type { AttentionBackend, SparseAttention } from "./workflows/h3";
+import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3";
 import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
@@ -7,7 +7,7 @@ export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
 export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
-  weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; shift?: { video: number; audio: number }; ttsModel?: string;
+  weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number }; ttsModel?: string;
 };
 export type ModeMap<T> = { dev: T; prod: T };
 export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
@@ -57,6 +57,12 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
     {
       id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: "comfy kitchen attention",
       sparse: { keepPercent: 10, start: 0.2, end: 1 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
+    },
+    // Kablex/ComfyUI-Ref2VA-VSA on beta6: FastH3 VSA gates transplanted, references dense, video at sparsity 0.90 (the
+    // speed of the row above; tested on video-pc it kept reference details that row lost).
+    {
+      id: "fast-erosmax6-r2vsa", label: "Fast · ErosMax beta6 · Ref2VA-VSA · 10 步 lcm（实验）", short: "β6 R2V-VSA",
+      unet: H3.erosMax6R2V, vsaGate: { file: H3.fastH3VsaGate, sparsity: 0.9 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     },
   ],
   faceswap: [

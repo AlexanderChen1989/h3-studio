@@ -13,6 +13,13 @@ export const H3 = {
   erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",
   /** 8-step turbo ErosMax used by h3director.json (named 10Eros_Max_h3_8stepTURBO_beta6_int8 there); run with VSA sparse attention. */
   erosMax6: "minimaxh3/h3ErosMax_beta6.safetensors",
+  /**
+   * The same beta6 file under a second name (a hard link on video-pc): Ref2VAVSAGatePatch attaches its gates to the model
+   * it patches, so Ref2VA-VSA loads its own copy and plain beta6 keeps running without them.
+   */
+  erosMax6R2V: "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors",
+  /** loras/: the 50 FastH3 VSA coarse gates (to_gate_compress) from barelymining/ComfyUI-MiniMax-H3-FastVideo. */
+  fastH3VsaGate: "minimaxh3/fasth3_vsa_gate.safetensors",
   /** latent_upscale_models/: the learned H3 3D latent upscaler the Extender's Refine uses (loaded by MMH3 UltimateUpscale). */
   latentUpscaler: "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
 } as const;
