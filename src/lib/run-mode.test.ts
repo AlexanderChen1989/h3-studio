@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMode, recipeFor, RECIPES, segmentWorkflowName } from "./run-mode";
+import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMode, recipeFor, RECIPES, segmentWorkflowName, videoCap } from "./run-mode";
 
 describe("run mode", () => {
   it("every capability defaults to a real recipe in both modes", () => {
@@ -38,9 +38,33 @@ describe("run mode", () => {
     expect(DEFAULT_FEATURES.tools).toEqual({ dev: true, prod: false });
     expect(mergeRunMode({}).features.tools).toEqual({ dev: true, prod: false });
   });
-  it("H3 Fast has its own base-model rows, 文生 / 首尾帧 and 引用: ErosMax beta6 (default), fused, ErosMax beta4 or beta6 · Ref2VA-VSA", () => {
-    expect(CAPS.find((c) => c.k === "vid_fast")).toMatchObject({ g: "视频" });
-    expect(CAPS.map((c) => c.k).indexOf("vid_fast")).toBe(CAPS.map((c) => c.k).indexOf("vid_ref") + 1);
+  it("every video mode has its own row per tier, 9 in all, so each workflow can be tuned on its own", () => {
+    expect(CAPS.filter((c) => c.g === "视频").map((c) => [c.k, c.l])).toEqual([
+      ["vid_text", "H3 · 标准 · 文生视频"], ["vid_frames", "H3 · 标准 · 首尾帧"], ["vid_ref", "H3 · 标准 · 引用"],
+      ["vid_turbo_text", "H3 · Turbo · 文生视频"], ["vid_turbo_frames", "H3 · Turbo · 首尾帧"], ["vid_turbo_ref", "H3 · Turbo · 引用"],
+      ["vid_fast", "H3 · Fast · 文生视频"], ["vid_fast_frames", "H3 · Fast · 首尾帧"], ["vid_fast_ref", "H3 · Fast · 引用"],
+    ]);
+    expect(videoCap("text", "standard")).toBe("vid_text");
+    expect(videoCap("frames", "turbo")).toBe("vid_turbo_frames");
+    expect(videoCap("text", "fast")).toBe("vid_fast");
+    expect(videoCap("ref", "fast")).toBe("vid_fast_ref");
+    // Same choices as before the split: weights for 标准 / Turbo, base models for Fast; defaults unchanged.
+    for (const k of ["vid_frames", "vid_ref", "vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) expect(RECIPES[k]).toBe(RECIPES.vid_text);
+    for (const k of ["vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k]).toBe(RECIPES.vid_fast);
+    for (const k of ["vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toEqual({ dev: "h3-w6a8", prod: "h3-int8" });
+    for (const k of ["vid_fast_frames", "vid_fast_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
+    const wf = {
+      ...DEFAULT_WORKFLOWS, vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" },
+      vid_fast_frames: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" },
+    };
+    const s = { runMode: "prod" as const, workflows: wf, features: DEFAULT_FEATURES };
+    expect(segmentWorkflowName(s, "text", "standard")).toBe("H3 · 文生视频 · 标准 · INT8");
+    expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(segmentWorkflowName(s, "text", "fast")).toBe("H3 · 文生视频 · Fast · ErosMax β6");
+    expect(segmentWorkflowName(s, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · 融合");
+    expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
+  });
+  it("H3 Fast base models: ErosMax beta6 (default), fused, ErosMax beta4 or beta6 · Ref2VA-VSA", () => {
     expect(RECIPES.vid_fast.map((r) => r.id)).toEqual(["fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"]);
     expect(RECIPES.vid_fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
     expect(RECIPES.vid_fast[2]).toMatchObject({
@@ -55,21 +79,10 @@ describe("run mode", () => {
       steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     });
     expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
-    // 引用 has its own row (Ref2VA-VSA keeps reference details there, not in 文生 / 首尾帧), with the same choices.
-    expect(CAPS.filter((c) => c.k.startsWith("vid_fast"))).toEqual([
-      { k: "vid_fast", g: "视频", l: "H3 · Fast · 文生 / 首尾帧" },
-      { k: "vid_fast_ref", g: "视频", l: "H3 · Fast · 引用" },
-    ]);
-    expect(CAPS.map((c) => c.k).indexOf("vid_fast_ref")).toBe(CAPS.map((c) => c.k).indexOf("vid_fast") + 1);
-    expect(RECIPES.vid_fast_ref).toBe(RECIPES.vid_fast);
-    expect(DEFAULT_WORKFLOWS.vid_fast_ref).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
-    const split = { runMode: "prod" as const, workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: { dev: "fast-erosmax6", prod: "fast-erosmax6-r2vsa" } }, features: DEFAULT_FEATURES };
-    expect(segmentWorkflowName(split, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
-    expect(segmentWorkflowName(split, "text", "fast")).toBe("H3 · 文生视频 · Fast · ErosMax β6");
     const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
     expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · ErosMax β6");
-    const eros = { ...s, workflows: { ...DEFAULT_WORKFLOWS, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" } } };
+    const eros = { ...s, workflows: { ...DEFAULT_WORKFLOWS, vid_fast_frames: { dev: "fast-erosmax", prod: "fast-fused" } } };
     expect(segmentWorkflowName(eros, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · ErosMax");
   });
 });

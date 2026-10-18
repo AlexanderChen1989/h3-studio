@@ -561,10 +561,22 @@ describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
   });
 });
 
-describe("submitSegment — 引用 has its own Fast base model", () => {
-  it("引用 uses the 引用 row, 文生 / 首尾帧 the shared one", async () => {
+describe("submitSegment — a run-mode row per mode and tier", () => {
+  it("标准 and Turbo of the same mode follow their own rows", async () => {
     const s = repo.getSettings();
-    repo.saveSettings({ ...s, workflows: { ...s.workflows, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } } });
+    repo.saveSettings({ ...s, runMode: "prod", workflows: { ...s.workflows, vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" } } });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const std = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
+    const tur = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    for (const x of [std, tur]) repo.updateSegment(x.id, { prompt: "雨夜街口", motion: false });
+    expect((await submitSegment(std.id)).workflowName).toBe("H3 · 文生视频 · 标准 · INT8");
+    expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors");
+    expect((await submitSegment(tur.id)).workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(fake.queued[1].workflow.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors");
+  });
+  it("each mode uses its own Fast row", async () => {
+    const s = repo.getSettings();
+    repo.saveSettings({ ...s, workflows: { ...s.workflows, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" }, vid_fast_frames: { dev: "fast-fused", prod: "fast-fused" } } });
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
@@ -577,5 +589,9 @@ describe("submitSegment — 引用 has its own Fast base model", () => {
     expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · ErosMax β6");
     expect(fake.queued[1].workflow.vsaGate).toBeUndefined();
     expect(fake.queued[1].workflow.sparse.inputs.selection).toBe("vsa");
+    const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });
+    repo.updateSegment(f.id, { firstRes: a.id, prompt: "推近" });
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · 融合");
+    expect(fake.queued[2].workflow.model.inputs.model_name).toMatch(/fused_refdelta/);
   });
 });

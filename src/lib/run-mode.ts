@@ -3,7 +3,10 @@ import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3"
 import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
 export type RunMode = "dev" | "prod";
-export type CapKey = "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts" | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "vid_fast_ref" | "faceswap";
+export type CapKey =
+  | "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts"
+  | "vid_text" | "vid_frames" | "vid_ref" | "vid_turbo_text" | "vid_turbo_frames" | "vid_turbo_ref" | "vid_fast" | "vid_fast_frames" | "vid_fast_ref"
+  | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
 export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
@@ -17,10 +20,15 @@ export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "img_t2i_krea", g: "图片", l: "文生图 · Krea 2 Turbo" },
   { k: "img_edit", g: "图片", l: "引用编辑 · Qwen Image 2.1" },
   { k: "tts", g: "TTS", l: "语音合成（独白 / 对话）" },
-  { k: "vid_text", g: "视频", l: "H3 · 文生视频" },
-  { k: "vid_frames", g: "视频", l: "H3 · 首尾帧生视频" },
-  { k: "vid_ref", g: "视频", l: "H3 · 参考生视频" },
-  { k: "vid_fast", g: "视频", l: "H3 · Fast · 文生 / 首尾帧" },
+  // One row per video mode and tier, so each workflow can be tuned on its own.
+  { k: "vid_text", g: "视频", l: "H3 · 标准 · 文生视频" },
+  { k: "vid_frames", g: "视频", l: "H3 · 标准 · 首尾帧" },
+  { k: "vid_ref", g: "视频", l: "H3 · 标准 · 引用" },
+  { k: "vid_turbo_text", g: "视频", l: "H3 · Turbo · 文生视频" },
+  { k: "vid_turbo_frames", g: "视频", l: "H3 · Turbo · 首尾帧" },
+  { k: "vid_turbo_ref", g: "视频", l: "H3 · Turbo · 引用" },
+  { k: "vid_fast", g: "视频", l: "H3 · Fast · 文生视频" },
+  { k: "vid_fast_frames", g: "视频", l: "H3 · Fast · 首尾帧" },
   { k: "vid_fast_ref", g: "视频", l: "H3 · Fast · 引用" },
   { k: "faceswap", g: "功能", l: "FaceSwap" },
 ];
@@ -66,8 +74,12 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
-  // Fast-tier base model: one row for 文生 / 首尾帧, one for 引用, same choices (Standard/Turbo use the weights rows above).
+  vid_turbo_text: h3Weights,
+  vid_turbo_frames: h3Weights,
+  vid_turbo_ref: h3Weights,
+  // Fast-tier base model, one row per mode with the same choices (标准 / Turbo use the weights rows above).
   vid_fast: fastRecipes,
+  vid_fast_frames: fastRecipes,
   vid_fast_ref: fastRecipes,
   faceswap: [
     { id: "headswap-bf16", label: "HeadSwap · Qwen 2.1 BF16（headswap.json）", short: "HeadSwap BF16", unet: HEADSWAP.unet },
@@ -92,7 +104,11 @@ export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
   vid_text: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_frames: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_ref: { dev: "h3-w6a8", prod: "h3-int8" },
+  vid_turbo_text: { dev: "h3-w6a8", prod: "h3-int8" },
+  vid_turbo_frames: { dev: "h3-w6a8", prod: "h3-int8" },
+  vid_turbo_ref: { dev: "h3-w6a8", prod: "h3-int8" },
   vid_fast: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
+  vid_fast_frames: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
   vid_fast_ref: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
   faceswap: { dev: "headswap-bf16", prod: "headswap-bf16" },
 };
@@ -111,11 +127,14 @@ export function recipeFor(s: Pick<RunModeConfig, "runMode" | "workflows">, cap: 
   const id = s.workflows[cap]?.[s.runMode];
   return RECIPES[cap].find((r) => r.id === id) ?? RECIPES[cap][0];
 }
-/** The run-mode row holding a Fast segment's base model: 引用 has its own, 文生 / 首尾帧 share one. */
-export const fastCap = (mode: SegmentMode): CapKey => (mode === "ref" ? "vid_fast_ref" : "vid_fast");
+/** The run-mode row a segment generates with: 标准 / Turbo pick weights, Fast a base model, each per mode. */
+export function videoCap(mode: SegmentMode, model: VideoModel): CapKey {
+  if (model === "fast") return mode === "text" ? "vid_fast" : `vid_fast_${mode}`;
+  return model === "turbo" ? `vid_turbo_${mode}` : `vid_${mode}`;
+}
 /** Name of the ComfyUI workflow a segment submits: mode · model tier · recipe in the current run mode. */
 export function segmentWorkflowName(s: Pick<RunModeConfig, "runMode" | "workflows">, mode: SegmentMode, model: VideoModel): string {
-  const recipe = recipeFor(s, model === "fast" ? fastCap(mode) : (`vid_${mode}` as CapKey));
+  const recipe = recipeFor(s, videoCap(mode, model));
   return `${MODE_WORKFLOW[mode]} · ${MODEL_SHORT[model]} · ${recipe.short}`;
 }
 export const featureOn = (s: Pick<RunModeConfig, "runMode" | "features">, feat: FeatKey): boolean => s.features[feat]?.[s.runMode] !== false;

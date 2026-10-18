@@ -64,18 +64,37 @@ describe("data migration — SeedVR2 leaves Refine for 后处理 (design v24)", 
 });
 
 
-describe("data migration — 引用 gets its own Fast base model", () => {
-  it("starts from the Fast choice saved before the row existed; a stored 引用 choice stays", () => {
+describe("data migration — a run-mode row per mode and tier", () => {
+  const raw = (wf: Record<string, unknown>) => {
     const db = getDb();
-    const raw = (wf: Record<string, unknown>) => db.update(settings).set({ value: { ...(db.select().from(settings).where(eq(settings.key, "app")).get()?.value as object), workflows: wf } }).where(eq(settings.key, "app")).run();
+    const value = db.select().from(settings).where(eq(settings.key, "app")).get()?.value as object;
+    db.update(settings).set({ value: { ...value, workflows: wf } }).where(eq(settings.key, "app")).run();
+  };
+  it("new rows start from what the shared row held: Turbo from 标准 of its mode, Fast 首尾帧 / 引用 from Fast", () => {
+    const db = getDb();
     repo.saveSettings(repo.getSettings());
-    raw({ vid_fast: { dev: "fast-fused", prod: "fast-erosmax" } });
-    db.delete(settings).where(eq(settings.key, "migration:fast-ref")).run();
+    raw({
+      vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_frames: { dev: "h3-w6a8", prod: "h3-int8" }, vid_ref: { dev: "h3-int8", prod: "h3-w6a8" },
+      vid_fast: { dev: "fast-fused", prod: "fast-erosmax" },
+    });
+    db.delete(settings).where(eq(settings.key, "migration:video-rows")).run();
     runDataMigrations(db);
-    expect(repo.getSettings().workflows.vid_fast_ref).toEqual({ dev: "fast-fused", prod: "fast-erosmax" });
-    raw({ vid_fast: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } });
-    db.delete(settings).where(eq(settings.key, "migration:fast-ref")).run();
+    const wf = repo.getSettings().workflows;
+    expect(wf.vid_turbo_text).toEqual({ dev: "h3-int8", prod: "h3-int8" });
+    expect(wf.vid_turbo_frames).toEqual({ dev: "h3-w6a8", prod: "h3-int8" });
+    expect(wf.vid_turbo_ref).toEqual({ dev: "h3-int8", prod: "h3-w6a8" });
+    expect(wf.vid_fast_frames).toEqual({ dev: "fast-fused", prod: "fast-erosmax" });
+    expect(wf.vid_fast_ref).toEqual({ dev: "fast-fused", prod: "fast-erosmax" });
+  });
+  it("a row that is already stored keeps its choice", () => {
+    const db = getDb();
+    repo.saveSettings(repo.getSettings());
+    raw({ vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" }, vid_fast: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } });
+    db.delete(settings).where(eq(settings.key, "migration:video-rows")).run();
     runDataMigrations(db);
-    expect(repo.getSettings().workflows.vid_fast_ref).toEqual({ dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" });
+    const wf = repo.getSettings().workflows;
+    expect(wf.vid_turbo_text).toEqual({ dev: "h3-w6a8", prod: "h3-w6a8" });
+    expect(wf.vid_fast_ref).toEqual({ dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" });
+    expect(wf.vid_fast_frames).toEqual({ dev: "fast-fused", prod: "fast-fused" });
   });
 });

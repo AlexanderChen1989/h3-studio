@@ -52,12 +52,19 @@ export function switchFastToErosMax6(db: Db): void {
   db.update(settings).set({ value: { ...app, workflows } }).where(eq(settings.key, "app")).run();
 }
 
-/** 引用 got its own Fast base-model row: it starts from the Fast choice saved before, unless one is stored already. */
-export function copyFastToRef(db: Db): void {
+/**
+ * Video got a run-mode row per mode and tier: a new row starts from the row it was split from (Turbo from 标准 of its
+ * mode, Fast 首尾帧 / 引用 from Fast), unless it is stored already.
+ */
+export function splitVideoRows(db: Db): void {
   const row = db.select().from(settings).where(eq(settings.key, "app")).get();
   const app = row?.value as { workflows?: Record<string, unknown> } | undefined;
-  if (!app?.workflows?.vid_fast || app.workflows.vid_fast_ref) return;
-  const workflows = { ...app.workflows, vid_fast_ref: app.workflows.vid_fast };
+  if (!app?.workflows) return;
+  const workflows = { ...app.workflows };
+  const from: Record<string, string> = {
+    vid_turbo_text: "vid_text", vid_turbo_frames: "vid_frames", vid_turbo_ref: "vid_ref", vid_fast_frames: "vid_fast", vid_fast_ref: "vid_fast",
+  };
+  for (const [to, src] of Object.entries(from)) if (!workflows[to] && workflows[src]) workflows[to] = workflows[src];
   db.update(settings).set({ value: { ...app, workflows } }).where(eq(settings.key, "app")).run();
 }
 
@@ -104,7 +111,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:seedvr2-post", run: seedvr2ToPost },
   { key: "migration:all-subjects", run: allSubjectsInRefSegments },
   { key: "migration:rewrite-inputs", run: recordRewriteInputs },
-  { key: "migration:fast-ref", run: copyFastToRef },
+  { key: "migration:video-rows", run: splitVideoRows },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

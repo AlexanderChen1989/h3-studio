@@ -10,7 +10,7 @@ import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
 import { imageWorkflowLabel, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import * as repo from "../repo";
-import { fastCap, featureOn, recipeFor, segmentWorkflowName, type CapKey } from "../run-mode";
+import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../run-mode";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
 import { connects, DEF_SV, finalDims, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type SeedVR2Cfg } from "../video-settings";
@@ -139,12 +139,12 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
   const seed = randomSeed();
   const settings = repo.getSettings();
-  const recipe = recipeFor(settings, `vid_${seg.mode}` as CapKey);
-  const fast = recipeFor(settings, fastCap(seg.mode));
+  // Weights for 标准 / Turbo, the base model for Fast.
+  const recipe = recipeFor(settings, videoCap(seg.mode, seg.model));
   const graph = build(() => buildSegmentGraph({
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-    outputSize: final, weights: recipe.weights, fastModel: fast.unet ? { unet: fast.unet, attention: fast.attention, sparse: fast.sparse, vsaGate: fast.vsaGate, steps: fast.steps, sampler: fast.sampler, shift: fast.shift } : undefined,
+    outputSize: final, weights: recipe.weights, fastModel: recipe.unet ? { unet: recipe.unet, attention: recipe.attention, sparse: recipe.sparse, vsaGate: recipe.vsaGate, steps: recipe.steps, sampler: recipe.sampler, shift: recipe.shift } : undefined,
     motion, refine, preview: true, faceFix: seg.faceFix,
   }));
   const promptId = await queue(client, up, graph);
