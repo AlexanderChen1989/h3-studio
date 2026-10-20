@@ -1,4 +1,5 @@
 import { asc, eq, sql } from "drizzle-orm";
+import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { voices } from "../db/schema";
 import { newId } from "../ids";
@@ -8,7 +9,7 @@ export const listVoices = (): Voice[] => getDb().select().from(voices).orderBy(a
 export const getVoice = (id: string): Voice | undefined => getDb().select().from(voices).where(eq(voices.id, id)).get();
 export function createVoice(input: Omit<Voice, "id" | "uses" | "createdAt"> & { id?: string }): Voice {
   const row: Voice = { uses: 0, createdAt: Date.now(), ...input, id: input.id ?? newId("vo") };
-  getDb().insert(voices).values(row).run();
+  getDb().insert(voices).values({ ...row, ownerId: maybeUser()?.id ?? null }).run();
   return row;
 }
 export function deleteVoice(id: string): void {

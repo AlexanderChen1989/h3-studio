@@ -10,3 +10,4 @@ export * from "./exports";
 export * from "./settings";
 export * from "./users";
 export * from "./sessions";
+export * from "./ownership";

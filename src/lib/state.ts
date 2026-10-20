@@ -1,4 +1,5 @@
 import { ensureTracker, livePreview, queuePosition, trackerStatus } from "./comfy/tracker";
+import { maybeUser } from "./auth/context";
 import * as repo from "./repo";
 import type { AppState } from "./types";
 
@@ -6,6 +7,7 @@ export function getAppState(): AppState {
   ensureTracker();
   const settings = repo.getSettings();
   return {
+    me: maybeUser(),
     comfy: { url: settings.comfyUrl, ...trackerStatus() },
     settings: repo.maskSettings(settings),
     packs: repo.listPacks(), resources: repo.listResources(), voices: repo.listVoices(),

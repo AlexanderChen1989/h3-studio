@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useWb, type View } from "./ctx";
 import { featureOn } from "@/lib/run-mode";
 import { QueuePopover } from "./QueuePopover";
+import { UserMenu } from "./UserMenu";
 import { TOOLS } from "./tools/tools";
 import { Icon, Spinner, type IconName } from "./ui/Icon";
 
@@ -64,6 +65,7 @@ export function Header() {
         {showQueue && <button onClick={() => setQueueOpen((o) => !o)} title="ComfyUI 任务队列" style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 10px", borderRadius: 6, border: "1px solid var(--color-divider)", background: n ? "var(--color-accent-100)" : "transparent", color: n ? "var(--color-accent-800)" : "var(--color-neutral-700)", font: "inherit", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>
           {n ? <Spinner size={13} /> : <Icon name="check" size={13} />}队列 {n}
         </button>}
+        {state.me && <UserMenu me={state.me} />}
       </div>
       {queueOpen && showQueue && <QueuePopover onClose={() => setQueueOpen(false)} />}
     </header>

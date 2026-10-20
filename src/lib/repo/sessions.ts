@@ -21,12 +21,11 @@ export function sessionUser(token: string, now = Date.now()): User | null {
   const id = hash(token);
   const s = getDb().select().from(sessions).where(eq(sessions.id, id)).get();
   if (!s) return null;
-  if (s.expiresAt <= now) {
+  const user = s.expiresAt > now ? getUser(s.userId) : null;
+  if (!user || user.status !== "active") { // expired, or the account is gone or disabled
     getDb().delete(sessions).where(eq(sessions.id, id)).run();
     return null;
   }
-  const user = getUser(s.userId);
-  if (!user || user.status !== "active") return null;
   if (now - s.lastSeenAt >= 3_600_000) getDb().update(sessions).set({ lastSeenAt: now, expiresAt: now + SESSION_DAYS * DAY }).where(eq(sessions.id, id)).run();
   return user;
 }

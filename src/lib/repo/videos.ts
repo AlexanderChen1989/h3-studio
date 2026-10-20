@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { videoPacks, videos } from "../db/schema";
 import type { Ratio, Res } from "../dims";
@@ -17,7 +18,7 @@ export function getVideo(id: string): Video | undefined {
 }
 export function createVideo(input: { name: string; ratio: Ratio; res: Res }): Video {
   const row = { id: newId("vd"), createdAt: Date.now(), ...input };
-  getDb().insert(videos).values(row).run();
+  getDb().insert(videos).values({ ...row, ownerId: maybeUser()?.id ?? null }).run();
   return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}) };
 }
 export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg }>): Video | undefined {

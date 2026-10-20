@@ -20,7 +20,7 @@ export async function call(handler: Handler, o: { method?: string; body?: unknow
     body: o.body === undefined ? undefined : JSON.stringify(o.body),
   });
   const res = await handler(req, { params: Promise.resolve(o.params ?? {}) });
-  return { status: res.status, body: await res.json().catch(() => null) };
+  return { status: res.status, headers: res.headers, body: await res.json().catch(() => null) };
 }
 export async function uploadFixture(abs: string, filename: string): Promise<{ uploadId: string; filename: string }> {
   const res = await upload(new Request(`http://x/api/uploads?filename=${encodeURIComponent(filename)}`, { method: "POST", body: fs.readFileSync(abs), headers: { cookie: testCookie() }, duplex: "half" } as RequestInit));

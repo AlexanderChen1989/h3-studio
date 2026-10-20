@@ -1,5 +1,5 @@
 // Live smoke test against a running app (pnpm dev / pnpm start) and its ComfyUI.
-// Usage: node scripts/smoke.mjs   (H3V_URL overrides http://127.0.0.1:3100)
+// Usage: H3V_EMAIL=… H3V_PASSWORD=… node scripts/smoke.mjs   (H3V_URL overrides http://127.0.0.1:3100)
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -8,15 +8,18 @@ import path from "node:path";
 const BASE = process.env.H3V_URL ?? "http://127.0.0.1:3100";
 const DATA = process.env.H3V_DATA_DIR ?? path.join(process.cwd(), "data");
 
+let cookie = "";
 async function call(method, p, body) {
-  const r = await fetch(BASE + p, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(BASE + p, { method, headers: { cookie, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`${method} ${p} → ${r.status} ${j.error ?? ""}`);
-  return j;
+  return { ...j, setCookie: r.headers.get("set-cookie") };
 }
 const state = () => call("GET", "/api/state");
 async function waitFor(pred, label, timeoutMs = 15 * 60_000) {
-  const t0 = Date.now();
+  if (!process.env.H3V_EMAIL || !process.env.H3V_PASSWORD) throw new Error("需要 H3V_EMAIL 和 H3V_PASSWORD（一个已启用的账号）");
+cookie = (await call("POST", "/api/auth/login", { email: process.env.H3V_EMAIL, password: process.env.H3V_PASSWORD })).setCookie.split(";")[0];
+const t0 = Date.now();
   for (;;) {
     const v = pred(await state());
     if (v) return v;
@@ -31,6 +34,8 @@ const ready = (list, id, what) => (s) => {
 };
 const probe = (rel) => JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,height:format=duration", "-of", "json", path.join(DATA, rel)]).toString());
 
+if (!process.env.H3V_EMAIL || !process.env.H3V_PASSWORD) throw new Error("需要 H3V_EMAIL 和 H3V_PASSWORD（一个已启用的账号）");
+cookie = (await call("POST", "/api/auth/login", { email: process.env.H3V_EMAIL, password: process.env.H3V_PASSWORD })).setCookie.split(";")[0];
 const t0 = Date.now();
 const s0 = await state();
 if (!s0.comfy.connected) console.warn(`! header reports ComfyUI disconnected (${s0.comfy.url}) — continuing, jobs will fail fast if it is really down`);
@@ -44,7 +49,7 @@ console.log(`    ok ${img.width}×${img.height}`);
 console.log("2/4 FishS2 TTS (synthetic reference voice) …");
 const tmp = path.join(os.tmpdir(), "h3v-smoke-voice.wav");
 execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=6", tmp]);
-const up = await (await fetch(`${BASE}/api/uploads?filename=voice.wav`, { method: "POST", body: fs.readFileSync(tmp) })).json();
+const up = await (await fetch(`${BASE}/api/uploads?filename=voice.wav`, { method: "POST", body: fs.readFileSync(tmp), headers: { cookie } })).json();
 const { voice } = await call("POST", "/api/voices", { ...up, name: "冒烟 · 测试音色", text: "这是一段测试参考语音。" });
 const { resource: tts } = await call("POST", "/api/generate/tts", { packId: pack.id, voiceIds: [voice.id], script: "[冒烟] 你好，这是一次冒烟测试。", speed: 1 });
 const audio = await waitFor(ready("resources", tts.id, "tts"), "tts");

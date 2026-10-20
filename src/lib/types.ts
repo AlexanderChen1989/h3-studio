@@ -92,6 +92,8 @@ export type Settings = RunModeConfig & {
 export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };
 export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo | null };
 export type AppState = {
+  /** The signed-in user (design v29). */
+  me: User | null;
   comfy: { url: string; connected: boolean; error?: string };
   settings: Settings; packs: Pack[]; resources: Resource[]; voices: Voice[];
   videos: Video[]; segments: Segment[]; takes: Take[]; subjects: Subject[]; jobs: ActiveJob[]; exports: ExportRun[];

@@ -27,6 +27,19 @@ export function requestAuth(req: Request): { user: User; token: string } | null 
   const user = token ? sessionUser(token) : null;
   return user && token ? { user, token } : null;
 }
+const COOKIE_ATTRS = "Path=/; HttpOnly; SameSite=Lax";
+/**
+ * The response to a login: the session cookie. The browser keeps it as long as it allows (400 days); the session itself
+ * ends server-side after 30 days without use, so an active user is never signed out by the cookie running out.
+ */
+export function withSession(res: Response, token: string): Response {
+  res.headers.append("set-cookie", `${SESSION_COOKIE}=${token}; ${COOKIE_ATTRS}; Max-Age=${400 * 86_400}`);
+  return res;
+}
+export function clearSession(res: Response): Response {
+  res.headers.append("set-cookie", `${SESSION_COOKIE}=; ${COOKIE_ATTRS}; Max-Age=0`);
+  return res;
+}
 /** A browser write from another site carries its own Origin; same-site requests and non-browser clients pass. */
 function crossSite(req: Request): boolean {
   if (req.method === "GET" || req.method === "HEAD") return false;

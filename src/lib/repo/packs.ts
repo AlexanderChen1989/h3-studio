@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { packs } from "../db/schema";
 import { newId } from "../ids";
@@ -8,7 +9,7 @@ export const listPacks = (): Pack[] => getDb().select().from(packs).orderBy(asc(
 export const getPack = (id: string): Pack | undefined => getDb().select().from(packs).where(eq(packs.id, id)).get();
 export function createPack(name = "未命名资源包"): Pack {
   const row: Pack = { id: newId("pk"), name, description: "", createdAt: Date.now() };
-  getDb().insert(packs).values(row).run();
+  getDb().insert(packs).values({ ...row, ownerId: maybeUser()?.id ?? null }).run();
   return row;
 }
 export function updatePack(id: string, patch: Partial<Pick<Pack, "name" | "description">>): Pack | undefined {

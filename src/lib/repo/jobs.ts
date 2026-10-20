@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { jobs } from "../db/schema";
 import { newId } from "../ids";
@@ -9,7 +10,8 @@ export type NewJob = Omit<Job, "id" | "progress" | "error" | "createdAt" | "star
 export const isActive = (j: Pick<Job, "status">): boolean => j.status === "queued" || j.status === "running";
 export function createJob(input: NewJob): Job {
   const row: Job = { progress: 0, error: null, createdAt: Date.now(), startedAt: null, finishedAt: null, ...input, id: input.id ?? newId("jb") };
-  getDb().insert(jobs).values(row).run();
+  // The submitter: their config, quota and usage (design v29).
+  getDb().insert(jobs).values({ ...row, ownerId: maybeUser()?.id ?? null }).run();
   dlog("job", `${row.id} queued · ${row.kind} ${row.targetId} · ${row.workflowName} · prompt ${row.promptId}${row.remoteInputs.length ? ` · inputs ${row.remoteInputs.join(", ")}` : ""}`);
   if (row.meta.sentPrompt) dlog("job", `${row.id} sent prompt: ${JSON.stringify(row.meta.sentPrompt)}`);
   return row;

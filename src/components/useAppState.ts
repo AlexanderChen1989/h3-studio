@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppState } from "@/lib/types";
+import { authRedirect } from "./api";
 
 /** Polls /api/state: 1 s while jobs or exports are active, otherwise 5 s. */
 export function useAppState() {
@@ -10,7 +11,10 @@ export function useAppState() {
   const load = useCallback(async (): Promise<AppState | null> => {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
-      if (!res.ok) throw new Error(`状态加载失败（${res.status}）`);
+      if (!res.ok) {
+        if (authRedirect(res.status, await res.json().catch(() => null))) return null;
+        throw new Error(`状态加载失败（${res.status}）`);
+      }
       const s = (await res.json()) as AppState;
       setState(s);
       setError(null);

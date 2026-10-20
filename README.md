@@ -1,6 +1,6 @@
 # H3 视频工坊
 
-单用户 Next.js 应用，实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS）、音色库、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。所有生成都提交到 video-pc 上的 ComfyUI（租户 `alex`，`http://100.64.0.16:8288`）。
+多用户 Next.js 应用（邮箱 + 密码登录），实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS）、音色库、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。所有生成都提交到 video-pc 上的 ComfyUI（租户 `alex`，`http://100.64.0.16:8288`）。
 
 设计与实现文档：`docs/superpowers/specs/2026-10-05-h3-video-design.md`、`docs/superpowers/plans/2026-10-05-h3-video.md`。设计稿副本在 `design/`。
 
@@ -21,6 +21,15 @@ mise exec -- pnpm build && mise exec -- pnpm start
 ```
 
 运行时访问 ComfyUI 和 LLM 都是直连，不走代理。ComfyUI 地址、改写模型和各项默认值可在「全局设置」里修改。
+
+### 账号
+
+- **首次启动：** 没有任何账号时，打开任意页面都会进入 `/setup`，创建第一个管理员。升级前已有的资源包、音色、视频和任务都会归到这个管理员名下，数据不会丢。
+- **登录：** 登录后保持 30 天；只要一直在用，会自动续期。头像菜单里可以修改密码和退出登录。修改密码后，其他设备上的登录会失效。
+- **防暴力破解：** 同一邮箱连续输错 5 次密码，锁定 15 分钟。锁定记录只存在内存里，重启服务后清零。
+- **接口：** 除 `/api/auth/*` 外的所有接口都需要登录，未登录返回 401。被要求修改密码的账号，改完之前其他接口都返回 403。来自其他网站的写请求会被拒绝。
+
+账号和权限的设计见 `docs/superpowers/specs/2026-10-20-accounts-permissions-design.md`，分期计划见 `docs/superpowers/plans/2026-10-20-accounts-permissions.md`。
 
 ### 调试日志
 
@@ -46,7 +55,7 @@ mise exec -- pnpm dev:debug 2>&1 | tee -a data/dev-debug.log  # 同时存一份�
 ```bash
 mise exec -- pnpm test        # vitest：工作流构建、任务跟踪、接口、导出、视图模型
 mise exec -- pnpm typecheck
-mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可用（Qwen 图片、TTS、H3 720P Fast + 导出、H3 自定义 0.40MP Turbo）
+H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应用已启动、ComfyUI 可用，并用一个已启用的账号登录（Qwen 图片、TTS、H3 720P Fast + 导出、H3 自定义 0.40MP Turbo）
 ```
 
 ## 数据
@@ -55,7 +64,7 @@ mise exec -- pnpm smoke       # 实机冒烟：需应用已启动且 ComfyUI 可
 
 | 路径 | 内容 |
 |---|---|
-| `data/app.sqlite` | 资源包、资源、音色、视频、片段、任务、导出、设置 |
+| `data/app.sqlite` | 账号、登录会话、资源包、资源、音色、视频、片段、任务、导出、设置 |
 | `data/files/uploads` · `gen` · `voices` · `segments` | 上传素材、生成的图片/音频、参考音色、片段视频 |
 | `data/thumbs` | 缩略图 |
 | `data/exports` | 拼接导出的 MP4 |

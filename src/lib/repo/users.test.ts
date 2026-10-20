@@ -44,6 +44,8 @@ describe("sessions", () => {
     const t2 = repo.createSession(u.id, 0);
     repo.updateUser(u.id, { status: "disabled" });
     expect(repo.sessionUser(t2, 1)).toBeNull();
+    repo.updateUser(u.id, { status: "active" });
+    expect(repo.sessionUser(t2, 2)).toBeNull(); // a disabled account's sessions are gone, not paused
   });
 
   it("logs out one session, or every session of a user but one", () => {
@@ -56,5 +58,25 @@ describe("sessions", () => {
     expect(repo.sessionUser(c, 1)).toBeNull();
     repo.deleteUserSessions(u.id);
     expect(repo.sessionUser(b, 1)).toBeNull();
+  });
+});
+
+describe("ownership of new content", () => {
+  it("records the signed-in user as the owner of packs, voices, videos and jobs; none outside a request", async () => {
+    const { withAuth } = await import("../auth/context");
+    const { getDb } = await import("../db");
+    const { jobs, voices } = await import("../db/schema");
+    const u = admin();
+    const made = withAuth({ user: u, token: "t" }, () => ({
+      pack: repo.createPack(),
+      video: repo.createVideo({ name: "v", ratio: "16:9", res: "720P" }),
+      voice: repo.createVoice({ name: "旁白", lang: "zh", refFile: "files/voices/a.wav", refText: "你好", durationSec: 3, peaks: [] }),
+      job: repo.createJob({ kind: "image", targetId: "rs_x", promptId: "p", status: "queued", samplerNode: null, workflowName: "w", label: "l", whereLabel: "w", remoteInputs: [], meta: {} }),
+    }));
+    expect(repo.getPackOwner(made.pack.id)).toBe(u.id);
+    expect(repo.getVideoOwner(made.video.id)).toBe(u.id);
+    expect(getDb().select().from(voices).get()!.ownerId).toBe(u.id);
+    expect(getDb().select().from(jobs).get()!.ownerId).toBe(u.id);
+    expect(repo.getPackOwner(repo.createPack().id)).toBeNull();
   });
 });
