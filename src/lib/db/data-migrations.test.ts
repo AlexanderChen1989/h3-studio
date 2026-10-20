@@ -94,20 +94,28 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
   };
   const stored = (owner: string) => getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as Record<string, unknown> | undefined;
 
-  it("the template takes the Prod column, the first admin the Dev column, and only the ComfyUI address stays global", () => {
+  it("the template takes the Prod column, the first admin the column in use (here Dev), and only the ComfyUI address stays global", () => {
     const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
-    legacyApp(legacy);
+    legacyApp({ ...legacy, runMode: "dev" });
     splitUserConfigs(getDb());
     const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo", rwModel: "DeepSeek-V3", autoUseRw: false, ttsSpeed: 1.2, models: [model] };
     expect(repo.templateConfig()).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-25", vid_fast_ref: "fast-erosmax6", vid_text: "h3-int8" }, features: { tools: false, wfHint: true, krea: false } });
     // Dev rows that were never saved get the Dev column's factory value (the lighter variants, experimental modules on).
     expect(repo.userConfig(admin.id)).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-12", vid_fast_ref: "fast-erosmax6-r2vsa", vid_text: "h3-w6a8" }, features: { tools: true, wfHint: false, krea: true } });
     expect(app()).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
-    expect(getDb().select().from(settings).where(eq(settings.key, "legacy:app")).get()?.value).toEqual(legacy); // kept as it was
+    expect(getDb().select().from(settings).where(eq(settings.key, "legacy:app")).get()?.value).toEqual({ ...legacy, runMode: "dev" }); // kept as it was
   });
 
-  it("before any account exists, the Dev column waits for the first admin", () => {
+  it("an install running in Prod: the first admin keeps the Prod column, the same as the template", () => {
+    const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
     legacyApp(legacy);
+    splitUserConfigs(getDb());
+    expect(repo.userConfig(admin.id)).toEqual(repo.templateConfig());
+    expect(repo.userConfig(admin.id).workflows.img_t2i_qwen).toBe("qwen-25");
+  });
+
+  it("before any account exists, the column in use waits for the first admin", () => {
+    legacyApp({ ...legacy, runMode: "dev" });
     splitUserConfigs(getDb());
     expect(stored("first-admin")).toMatchObject({ workflows: { img_t2i_qwen: "qwen-12" } });
     const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });

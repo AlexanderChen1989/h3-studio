@@ -33,11 +33,11 @@ describe("first admin (/setup)", () => {
     expect(again.status).toBe(409);
     expect((await call(me.GET, { method: "GET", ...anon })).body).toEqual({ needsSetup: false, user: null, usage: null });
   });
-  it("an upgraded install: the first admin takes over the former Dev settings", async () => {
+  it("an upgraded install: the first admin takes over the settings of the run mode in use (here Dev)", async () => {
     const { getDb } = await import("@/lib/db");
     const { settings } = await import("@/lib/db/schema");
     const { splitUserConfigs } = await import("@/lib/db/data-migrations");
-    getDb().insert(settings).values({ key: "app", value: { runMode: "prod", workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" } } } }).run();
+    getDb().insert(settings).values({ key: "app", value: { runMode: "dev", workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" } } } }).run();
     splitUserConfigs(getDb());
     const r = await call(setup.POST, { body: { name: "林舟", email: "lin@example.com", password: "s3cret-pass" }, ...anon });
     expect(repo.userConfig(r.body.user.id).workflows.img_t2i_qwen).toBe("qwen-12");

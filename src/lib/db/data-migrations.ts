@@ -118,13 +118,13 @@ type LegacyApp = { runMode?: unknown; comfyUrl?: string; workflows?: Record<stri
 
 /**
  * Design v29 drops the Dev / Prod run modes for one config per user: the template takes the Prod column and the first
- * admin the Dev column (held as "first-admin" until /setup when there is no account yet). Only the ComfyUI address
- * stays in `app`; the old row is kept as `legacy:app`.
+ * admin the column that was in use (held as "first-admin" until /setup when there is no account yet), so nobody's
+ * generation changes at the upgrade. Only the ComfyUI address stays in `app`; the old row is kept as `legacy:app`.
  */
 export function splitUserConfigs(db: Db): void {
   const row = db.select().from(settings).where(eq(settings.key, "app")).get();
   if (!row) return;
-  const { runMode: _, comfyUrl, workflows, features, ...rest } = row.value as LegacyApp;
+  const { runMode, comfyUrl, workflows, features, ...rest } = row.value as LegacyApp;
   const column = (mode: "dev" | "prod") => ({
     ...rest,
     workflows: normalizeWorkflows(Object.fromEntries(CAPS.map((c) => [c.k, workflows?.[c.k]?.[mode] ?? (mode === "dev" ? LEGACY_DEV.workflows[c.k] : undefined)]))),
@@ -133,7 +133,7 @@ export function splitUserConfigs(db: Db): void {
   const put = (owner: string, value: unknown) => db.insert(userConfigs).values({ owner, value, updatedAt: Date.now() }).onConflictDoNothing().run();
   put("template", column("prod"));
   const admin = db.select({ id: users.id }).from(users).where(eq(users.role, "admin")).orderBy(asc(users.createdAt)).get();
-  put(admin?.id ?? "first-admin", column("dev"));
+  put(admin?.id ?? "first-admin", column(runMode === "prod" ? "prod" : "dev")); // unsaved means Dev, as it read before
   db.insert(settings).values({ key: "legacy:app", value: row.value }).onConflictDoNothing().run();
   db.update(settings).set({ value: comfyUrl ? { comfyUrl } : {} }).where(eq(settings.key, "app")).run();
 }
