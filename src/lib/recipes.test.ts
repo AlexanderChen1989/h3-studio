@@ -1,42 +1,41 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, mergeRunMode, recipeFor, RECIPES, segmentWorkflowName, videoCap } from "./run-mode";
+import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, normalizeFeatures, normalizeWorkflows, recipeFor, RECIPES, segmentWorkflowName, videoCap } from "./recipes";
 
-describe("run mode", () => {
-  it("every capability defaults to a real recipe in both modes", () => {
-    for (const c of CAPS) for (const m of ["dev", "prod"] as const) expect(RECIPES[c.k].map((r) => r.id)).toContain(DEFAULT_WORKFLOWS[c.k][m]);
+describe("recipes", () => {
+  it("every capability defaults to a real recipe", () => {
+    for (const c of CAPS) expect(RECIPES[c.k].map((r) => r.id)).toContain(DEFAULT_WORKFLOWS[c.k]);
     expect(FEATS.map((f) => f.k)).toEqual(["tools", "queue", "rewrite", "krea", "wfHint", "comfyStatus"]);
     expect(CAPS.map((c) => c.k)).not.toContain("img_t2i_krea_free");
     expect(RECIPES.img_t2i_krea.map((r) => r.label)).toEqual(["Krea2 Turbo · Realism LoRA", "Krea2 Turbo · TextFusion LoRA", "Krea 2 Turbo Free"]);
   });
-  it("dev uses the lighter variants, prod the standard ones", () => {
-    const dev = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
-    const prod = { ...dev, runMode: "prod" as const };
-    expect(recipeFor(dev, "img_t2i_qwen")).toMatchObject({ id: "qwen-12", steps: 12 });
-    expect(recipeFor(prod, "img_t2i_qwen")).toMatchObject({ id: "qwen-25", steps: 25 });
-    expect(recipeFor(dev, "vid_text")).toMatchObject({ weights: "w6a8" });
-    expect(recipeFor(prod, "vid_ref")).toMatchObject({ weights: "int8" });
+  it("a config picks one recipe per capability; the factory defaults are the standard ones (the former Prod column)", () => {
+    const c = { workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
+    expect(recipeFor(c, "img_t2i_qwen")).toMatchObject({ id: "qwen-25", steps: 25 });
+    expect(recipeFor(c, "vid_ref")).toMatchObject({ weights: "int8" });
+    expect(recipeFor({ workflows: { ...DEFAULT_WORKFLOWS, vid_text: "h3-w6a8" } }, "vid_text")).toMatchObject({ weights: "w6a8" });
+    expect(recipeFor({ workflows: { ...DEFAULT_WORKFLOWS, img_t2i_qwen: "gone" } }, "img_t2i_qwen").id).toBe("qwen-25"); // unknown → first
   });
-  it("feature visibility follows the current mode, as in the design", () => {
-    const s = { runMode: "prod" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
-    expect(featureOn(s, "queue")).toBe(true);
-    expect(featureOn(s, "krea")).toBe(false);
-    expect(featureOn({ ...s, runMode: "dev" }, "krea")).toBe(true);
+  it("feature visibility is one switch per module; stable modules on, experimental ones off by default", () => {
+    const c = { features: DEFAULT_FEATURES };
+    expect(featureOn(c, "queue")).toBe(true);
+    expect(featureOn(c, "krea")).toBe(false);
+    expect(featureOn({ features: { ...DEFAULT_FEATURES, krea: true } }, "krea")).toBe(true);
+    expect(DEFAULT_FEATURES).toEqual({ tools: false, queue: true, rewrite: true, krea: false, wfHint: false, comfyStatus: false });
   });
-  it("merges partial or stale stored config with the defaults", () => {
-    const m = mergeRunMode({ runMode: "weird", workflows: { img_t2i_qwen: { dev: "qwen-25" }, tts: { dev: "gone", prod: "s2-pro-fp8" } }, features: { krea: { prod: true } } });
-    expect(m.runMode).toBe("dev");
-    expect(m.workflows.img_t2i_qwen).toEqual({ dev: "qwen-25", prod: "qwen-25" });
-    expect(m.workflows.tts.dev).toBe(DEFAULT_WORKFLOWS.tts.dev);
-    expect(m.features.krea).toEqual({ dev: true, prod: true });
+  it("normalises stored workflows and features: unknown recipes and missing keys fall back to the defaults", () => {
+    const wf = normalizeWorkflows({ img_t2i_qwen: "qwen-12", tts: "gone", nope: "x" });
+    expect(wf.img_t2i_qwen).toBe("qwen-12");
+    expect(wf.tts).toBe(DEFAULT_WORKFLOWS.tts);
+    expect(Object.keys(wf)).toEqual(CAPS.map((c) => c.k));
+    const ft = normalizeFeatures({ krea: true, queue: "yes" });
+    expect(ft).toEqual({ ...DEFAULT_FEATURES, krea: true });
+    expect(normalizeWorkflows(undefined)).toEqual(DEFAULT_WORKFLOWS);
   });
-  it("功能 · FaceSwap is a capability with HeadSwap recipes; the 功能分页 is Dev-only by default", () => {
+  it("功能 · FaceSwap is a capability with HeadSwap recipes; the 功能分页 is off by default", () => {
     expect(CAPS.at(-1)).toEqual({ k: "faceswap", g: "功能", l: "FaceSwap" });
     expect(RECIPES.faceswap.map((r) => r.id)).toEqual(["headswap-bf16", "headswap-int8"]);
-    const dev = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
-    expect(recipeFor(dev, "faceswap")).toMatchObject({ id: "headswap-bf16", unet: "qwenimg21/qwen_image_2.1_bf16.safetensors" });
-    expect(recipeFor({ ...dev, runMode: "prod" }, "faceswap").id).toBe("headswap-bf16");
-    expect(DEFAULT_FEATURES.tools).toEqual({ dev: true, prod: false });
-    expect(mergeRunMode({}).features.tools).toEqual({ dev: true, prod: false });
+    expect(recipeFor({ workflows: DEFAULT_WORKFLOWS }, "faceswap")).toMatchObject({ id: "headswap-bf16", unet: "qwenimg21/qwen_image_2.1_bf16.safetensors" });
+    expect(DEFAULT_FEATURES.tools).toBe(false);
   });
   it("every video mode has its own row per tier, 9 in all, so each workflow can be tuned on its own", () => {
     expect(CAPS.filter((c) => c.g === "视频").map((c) => [c.k, c.l])).toEqual([
@@ -51,13 +50,10 @@ describe("run mode", () => {
     // Same choices as before the split: weights for 标准 / Turbo, base models for Fast; defaults unchanged.
     for (const k of ["vid_frames", "vid_ref", "vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) expect(RECIPES[k]).toBe(RECIPES.vid_text);
     for (const k of ["vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k]).toBe(RECIPES.vid_fast);
-    for (const k of ["vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toEqual({ dev: "h3-w6a8", prod: "h3-int8" });
-    for (const k of ["vid_fast_frames", "vid_fast_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
-    const wf = {
-      ...DEFAULT_WORKFLOWS, vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" },
-      vid_fast_frames: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" },
-    };
-    const s = { runMode: "prod" as const, workflows: wf, features: DEFAULT_FEATURES };
+    for (const k of ["vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("h3-int8");
+    for (const k of ["vid_fast_frames", "vid_fast_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("fast-erosmax6");
+    const wf = { ...DEFAULT_WORKFLOWS, vid_text: "h3-int8", vid_turbo_text: "h3-w6a8", vid_fast_frames: "fast-fused", vid_fast_ref: "fast-erosmax6-r2vsa" };
+    const s = { workflows: wf };
     expect(segmentWorkflowName(s, "text", "standard")).toBe("H3 · 文生视频 · 标准 · INT8");
     expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
     expect(segmentWorkflowName(s, "text", "fast")).toBe("H3 · 文生视频 · Fast · ErosMax β6");
@@ -78,11 +74,11 @@ describe("run mode", () => {
       unet: "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors", vsaGate: { file: "minimaxh3/fasth3_vsa_gate.safetensors", sparsity: 0.9 },
       steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     });
-    expect(DEFAULT_WORKFLOWS.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
-    const s = { runMode: "dev" as const, workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES };
-    expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(DEFAULT_WORKFLOWS.vid_fast).toBe("fast-erosmax6");
+    const s = { workflows: DEFAULT_WORKFLOWS };
+    expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · INT8");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · ErosMax β6");
-    const eros = { ...s, workflows: { ...DEFAULT_WORKFLOWS, vid_fast_frames: { dev: "fast-erosmax", prod: "fast-fused" } } };
+    const eros = { workflows: { ...DEFAULT_WORKFLOWS, vid_fast_frames: "fast-erosmax" } };
     expect(segmentWorkflowName(eros, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · ErosMax");
   });
 });

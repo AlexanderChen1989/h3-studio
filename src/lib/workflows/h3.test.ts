@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RECIPES } from "../run-mode";
+import { RECIPES } from "../recipes";
 import { buildSegmentGraph, type FastModel, type SegmentGraphArgs } from "./h3";
 import { H3 } from "./models";
 

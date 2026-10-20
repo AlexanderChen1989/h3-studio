@@ -21,7 +21,7 @@ export function SubjectsDialog({ videoId }: { videoId: string }) {
   const segs = state.segments.filter((s) => s.videoId === videoId);
   const res = (id: string) => state.resources.find((r) => r.id === id);
   const pool = state.resources.filter((r) => r.type === "image" && r.status === "ready");
-  const model = state.settings.rwModel || state.settings.models[0]?.name || "Vision";
+  const model = state.config.rwModel || state.config.models[0]?.name || "Vision";
   const add = (r: Resource) => {
     if (list.some((j) => j.resId === r.id)) return toast("该图片已是主体");
     void run(api.post(`/api/videos/${videoId}/subjects`, { resId: r.id }), `已添加主体 @${list.length + 1} · 所有引用片段自动使用`);

@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import * as repo from "../repo";
 import { rewriteInputs } from "../rewrite-inputs";
-import { runDataMigrations } from "./data-migrations";
+import { runDataMigrations, splitUserConfigs, splitVideoRows, switchFastToErosMax6 } from "./data-migrations";
 import { getDb } from "./index";
-import { segments, segmentTakes, settings, videos } from "./schema";
+import { segments, segmentTakes, settings, userConfigs, videos } from "./schema";
 
 useTempDataDir();
+/** The settings row as it was stored before per-user configs (a Dev and a Prod column per row). */
+const legacyApp = (value: Record<string, unknown>) => getDb().insert(settings).values({ key: "app", value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run();
+const app = () => getDb().select().from(settings).where(eq(settings.key, "app")).get()?.value as { workflows: Record<string, unknown> } & Record<string, unknown>;
 
 describe("data migration — rewrites record what they were written for", () => {
   it("takes each existing rewrite as written for the segment's current materials", () => {
@@ -24,17 +27,10 @@ describe("data migration — rewrites record what they were written for", () => 
 });
 
 describe("data migration — Fast moves to ErosMax beta6", () => {
-  it("switches a saved Fast choice once; a choice made afterwards stays", () => {
-    const db = getDb();
-    const s0 = repo.getSettings();
-    repo.saveSettings({ ...s0, workflows: { ...s0.workflows, vid_fast: { dev: "fast-fused", prod: "fast-erosmax" } } });
-    db.delete(settings).where(eq(settings.key, "migration:fast-erosmax6")).run();
-    runDataMigrations(db);
-    expect(repo.getSettings().workflows.vid_fast).toEqual({ dev: "fast-erosmax6", prod: "fast-erosmax6" });
-    const s1 = repo.getSettings();
-    repo.saveSettings({ ...s1, workflows: { ...s1.workflows, vid_fast: { dev: "fast-fused", prod: "fast-fused" } } });
-    runDataMigrations(db);
-    expect(repo.getSettings().workflows.vid_fast).toEqual({ dev: "fast-fused", prod: "fast-fused" });
+  it("switches a saved Fast choice in both columns", () => {
+    legacyApp({ runMode: "dev", workflows: { vid_fast: { dev: "fast-fused", prod: "fast-erosmax" }, vid_text: { dev: "h3-w6a8", prod: "h3-int8" } } });
+    switchFastToErosMax6(getDb());
+    expect(app().workflows).toEqual({ vid_fast: { dev: "fast-erosmax6", prod: "fast-erosmax6" }, vid_text: { dev: "h3-w6a8", prod: "h3-int8" } });
   });
 });
 
@@ -65,21 +61,13 @@ describe("data migration — SeedVR2 leaves Refine for 后处理 (design v24)", 
 
 
 describe("data migration — a run-mode row per mode and tier", () => {
-  const raw = (wf: Record<string, unknown>) => {
-    const db = getDb();
-    const value = db.select().from(settings).where(eq(settings.key, "app")).get()?.value as object;
-    db.update(settings).set({ value: { ...value, workflows: wf } }).where(eq(settings.key, "app")).run();
-  };
   it("new rows start from what the shared row held: Turbo from 标准 of its mode, Fast 首尾帧 / 引用 from Fast", () => {
-    const db = getDb();
-    repo.saveSettings(repo.getSettings());
-    raw({
+    legacyApp({ workflows: {
       vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_frames: { dev: "h3-w6a8", prod: "h3-int8" }, vid_ref: { dev: "h3-int8", prod: "h3-w6a8" },
       vid_fast: { dev: "fast-fused", prod: "fast-erosmax" },
-    });
-    db.delete(settings).where(eq(settings.key, "migration:video-rows")).run();
-    runDataMigrations(db);
-    const wf = repo.getSettings().workflows;
+    } });
+    splitVideoRows(getDb());
+    const wf = app().workflows;
     expect(wf.vid_turbo_text).toEqual({ dev: "h3-int8", prod: "h3-int8" });
     expect(wf.vid_turbo_frames).toEqual({ dev: "h3-w6a8", prod: "h3-int8" });
     expect(wf.vid_turbo_ref).toEqual({ dev: "h3-int8", prod: "h3-w6a8" });
@@ -87,14 +75,50 @@ describe("data migration — a run-mode row per mode and tier", () => {
     expect(wf.vid_fast_ref).toEqual({ dev: "fast-fused", prod: "fast-erosmax" });
   });
   it("a row that is already stored keeps its choice", () => {
-    const db = getDb();
-    repo.saveSettings(repo.getSettings());
-    raw({ vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" }, vid_fast: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } });
-    db.delete(settings).where(eq(settings.key, "migration:video-rows")).run();
-    runDataMigrations(db);
-    const wf = repo.getSettings().workflows;
+    legacyApp({ workflows: { vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" }, vid_fast: { dev: "fast-fused", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } } });
+    splitVideoRows(getDb());
+    const wf = app().workflows;
     expect(wf.vid_turbo_text).toEqual({ dev: "h3-w6a8", prod: "h3-w6a8" });
     expect(wf.vid_fast_ref).toEqual({ dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" });
     expect(wf.vid_fast_frames).toEqual({ dev: "fast-fused", prod: "fast-fused" });
+  });
+});
+
+describe("data migration — one config per user instead of Dev / Prod", () => {
+  const model = { id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" };
+  const legacy = {
+    runMode: "prod", comfyUrl: "http://100.64.0.16:8188", defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo",
+    rwModel: "DeepSeek-V3", autoUseRw: false, ttsSpeed: 1.2, models: [model],
+    workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6" } },
+    features: { tools: { dev: true, prod: false }, wfHint: { dev: false, prod: true } },
+  };
+  const stored = (owner: string) => getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as Record<string, unknown> | undefined;
+
+  it("the template takes the Prod column, the first admin the Dev column, and only the ComfyUI address stays global", () => {
+    const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
+    legacyApp(legacy);
+    splitUserConfigs(getDb());
+    const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo", rwModel: "DeepSeek-V3", autoUseRw: false, ttsSpeed: 1.2, models: [model] };
+    expect(repo.templateConfig()).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-25", vid_fast_ref: "fast-erosmax6", vid_text: "h3-int8" }, features: { tools: false, wfHint: true, krea: false } });
+    // Dev rows that were never saved get the Dev column's factory value (the lighter variants, experimental modules on).
+    expect(repo.userConfig(admin.id)).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-12", vid_fast_ref: "fast-erosmax6-r2vsa", vid_text: "h3-w6a8" }, features: { tools: true, wfHint: false, krea: true } });
+    expect(app()).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
+    expect(getDb().select().from(settings).where(eq(settings.key, "legacy:app")).get()?.value).toEqual(legacy); // kept as it was
+  });
+
+  it("before any account exists, the Dev column waits for the first admin", () => {
+    legacyApp(legacy);
+    splitUserConfigs(getDb());
+    expect(stored("first-admin")).toMatchObject({ workflows: { img_t2i_qwen: "qwen-12" } });
+    const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
+    repo.claimFirstAdminConfig(admin.id);
+    expect(stored("first-admin")).toBeUndefined();
+    expect(repo.userConfig(admin.id).workflows.img_t2i_qwen).toBe("qwen-12");
+  });
+
+  it("a new database has nothing to convert", () => {
+    runDataMigrations(getDb());
+    expect(getDb().select().from(userConfigs).all()).toEqual([]);
+    expect(app()).toBeUndefined();
   });
 });

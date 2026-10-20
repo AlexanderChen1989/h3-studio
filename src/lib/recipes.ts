@@ -2,7 +2,6 @@ import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from ".
 import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3";
 import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
 
-export type RunMode = "dev" | "prod";
 export type CapKey =
   | "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts"
   | "vid_text" | "vid_frames" | "vid_ref" | "vid_turbo_text" | "vid_turbo_frames" | "vid_turbo_ref" | "vid_fast" | "vid_fast_frames" | "vid_fast_ref"
@@ -12,8 +11,9 @@ export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
   weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number }; ttsModel?: string;
 };
-export type ModeMap<T> = { dev: T; prod: T };
-export type RunModeConfig = { runMode: RunMode; workflows: Record<CapKey, ModeMap<string>>; features: Record<FeatKey, ModeMap<boolean>> };
+/** A config's recipe per capability and switch per workbench module (one set per user, design v29). */
+export type Workflows = Record<CapKey, string>;
+export type Features = Record<FeatKey, boolean>;
 
 export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "img_t2i_qwen", g: "图片", l: "文生图 · Qwen Image 2.1" },
@@ -96,61 +96,51 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
   { k: "comfyStatus", l: "ComfyUI 连接状态", d: "顶栏服务状态与模型标签" },
 ];
 
-export const DEFAULT_WORKFLOWS: Record<CapKey, ModeMap<string>> = {
-  img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" },
-  img_t2i_krea: { dev: "krea-realism", prod: "krea-realism" },
-  img_edit: { dev: "qwen-edit-12", prod: "qwen-edit-25" },
-  tts: { dev: "s2-pro-fp8", prod: "s2-pro-fp8" },
-  vid_text: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_frames: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_ref: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_turbo_text: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_turbo_frames: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_turbo_ref: { dev: "h3-w6a8", prod: "h3-int8" },
-  vid_fast: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
-  vid_fast_frames: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
-  vid_fast_ref: { dev: "fast-erosmax6", prod: "fast-erosmax6" },
-  faceswap: { dev: "headswap-bf16", prod: "headswap-bf16" },
+/** Factory recipes: the standard variants (what the Prod column held before per-user configs). */
+export const DEFAULT_WORKFLOWS: Workflows = {
+  img_t2i_qwen: "qwen-25",
+  img_t2i_krea: "krea-realism",
+  img_edit: "qwen-edit-25",
+  tts: "s2-pro-fp8",
+  vid_text: "h3-int8",
+  vid_frames: "h3-int8",
+  vid_ref: "h3-int8",
+  vid_turbo_text: "h3-int8",
+  vid_turbo_frames: "h3-int8",
+  vid_turbo_ref: "h3-int8",
+  vid_fast: "fast-erosmax6",
+  vid_fast_frames: "fast-erosmax6",
+  vid_fast_ref: "fast-erosmax6",
+  faceswap: "headswap-bf16",
 };
-export const DEFAULT_FEATURES: Record<FeatKey, ModeMap<boolean>> = {
-  tools: { dev: true, prod: false },
-  queue: { dev: true, prod: true },
-  rewrite: { dev: true, prod: true },
-  krea: { dev: true, prod: false },
-  wfHint: { dev: true, prod: false },
-  comfyStatus: { dev: true, prod: false },
-};
+/** Factory switches: stable modules on, experimental ones off. */
+export const DEFAULT_FEATURES: Features = { tools: false, queue: true, rewrite: true, krea: false, wfHint: false, comfyStatus: false };
 
-export const runModeLabel = (m: RunMode): string => (m === "prod" ? "Prod 生产" : "Dev 开发");
-
-export function recipeFor(s: Pick<RunModeConfig, "runMode" | "workflows">, cap: CapKey): Recipe {
-  const id = s.workflows[cap]?.[s.runMode];
-  return RECIPES[cap].find((r) => r.id === id) ?? RECIPES[cap][0];
+export function recipeFor(c: { workflows: Workflows }, cap: CapKey): Recipe {
+  return RECIPES[cap].find((r) => r.id === c.workflows[cap]) ?? RECIPES[cap][0];
 }
 /** The run-mode row a segment generates with: 标准 / Turbo pick weights, Fast a base model, each per mode. */
 export function videoCap(mode: SegmentMode, model: VideoModel): CapKey {
   if (model === "fast") return mode === "text" ? "vid_fast" : `vid_fast_${mode}`;
   return model === "turbo" ? `vid_turbo_${mode}` : `vid_${mode}`;
 }
-/** Name of the ComfyUI workflow a segment submits: mode · model tier · recipe in the current run mode. */
-export function segmentWorkflowName(s: Pick<RunModeConfig, "runMode" | "workflows">, mode: SegmentMode, model: VideoModel): string {
-  const recipe = recipeFor(s, videoCap(mode, model));
+/** Name of the ComfyUI workflow a segment submits: mode · model tier · the config's recipe. */
+export function segmentWorkflowName(c: { workflows: Workflows }, mode: SegmentMode, model: VideoModel): string {
+  const recipe = recipeFor(c, videoCap(mode, model));
   return `${MODE_WORKFLOW[mode]} · ${MODEL_SHORT[model]} · ${recipe.short}`;
 }
-export const featureOn = (s: Pick<RunModeConfig, "runMode" | "features">, feat: FeatKey): boolean => s.features[feat]?.[s.runMode] !== false;
+export const featureOn = (c: { features: Features }, feat: FeatKey): boolean => c.features[feat] !== false;
 
-/** Normalises stored run-mode config: unknown modes/recipes fall back to defaults, missing keys are filled in. */
-export function mergeRunMode(stored: { runMode?: unknown; workflows?: unknown; features?: unknown }): RunModeConfig {
-  const wf = (stored.workflows ?? {}) as Partial<Record<CapKey, Partial<ModeMap<unknown>>>>;
-  const ft = (stored.features ?? {}) as Partial<Record<FeatKey, Partial<ModeMap<unknown>>>>;
-  const pick = (cap: CapKey, m: RunMode) => {
-    const v = wf[cap]?.[m];
-    return typeof v === "string" && RECIPES[cap].some((r) => r.id === v) ? v : DEFAULT_WORKFLOWS[cap][m];
-  };
-  const flag = (f: FeatKey, m: RunMode) => (typeof ft[f]?.[m] === "boolean" ? (ft[f]![m] as boolean) : DEFAULT_FEATURES[f][m]);
-  return {
-    runMode: stored.runMode === "prod" ? "prod" : "dev",
-    workflows: Object.fromEntries(CAPS.map((c) => [c.k, { dev: pick(c.k, "dev"), prod: pick(c.k, "prod") }])) as RunModeConfig["workflows"],
-    features: Object.fromEntries(FEATS.map((f) => [f.k, { dev: flag(f.k, "dev"), prod: flag(f.k, "prod") }])) as RunModeConfig["features"],
-  };
+/** Stored workflows with unknown recipes and missing capabilities set to the defaults. */
+export function normalizeWorkflows(stored: unknown): Workflows {
+  const wf = (stored ?? {}) as Partial<Record<CapKey, unknown>>;
+  return Object.fromEntries(CAPS.map((c) => {
+    const v = wf[c.k];
+    return [c.k, typeof v === "string" && RECIPES[c.k].some((r) => r.id === v) ? v : DEFAULT_WORKFLOWS[c.k]];
+  })) as Workflows;
+}
+/** Stored switches with anything that is not a boolean set to the default. */
+export function normalizeFeatures(stored: unknown): Features {
+  const ft = (stored ?? {}) as Partial<Record<FeatKey, unknown>>;
+  return Object.fromEntries(FEATS.map((f) => [f.k, typeof ft[f.k] === "boolean" ? ft[f.k] : DEFAULT_FEATURES[f.k]])) as Features;
 }

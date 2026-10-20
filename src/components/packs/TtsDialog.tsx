@@ -14,7 +14,7 @@ export function TtsDialog({ packId, voiceIds }: { packId: string; voiceIds?: str
   const pack = state.packs.find((p) => p.id === packId);
   const [sel, setSel] = useState<string[]>(voiceIds ?? []);
   const [text, setText] = useState("");
-  const [speed, setSpeed] = useState<number>(state.settings.ttsSpeed);
+  const [speed, setSpeed] = useState<number>(state.config.ttsSpeed);
   const [busy, setBusy] = useState(false);
   const selected = sel.map((id) => state.voices.find((v) => v.id === id)).filter((v) => !!v);
   const { lines, unmatched } = parseScript(text, selected);

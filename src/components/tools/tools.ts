@@ -1,4 +1,4 @@
-import type { CapKey } from "@/lib/run-mode";
+import type { CapKey } from "@/lib/recipes";
 import type { Modal } from "../ctx";
 import type { IconName } from "../ui/Icon";
 

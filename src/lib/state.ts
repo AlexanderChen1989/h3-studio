@@ -5,11 +5,10 @@ import type { AppState } from "./types";
 
 export function getAppState(): AppState {
   ensureTracker();
-  const settings = repo.getSettings();
   return {
     me: maybeUser(),
-    comfy: { url: settings.comfyUrl, ...trackerStatus() },
-    settings: repo.maskSettings(settings),
+    comfy: { url: repo.getPlatform().comfyUrl, ...trackerStatus() },
+    config: repo.maskConfig(repo.currentConfig()),
     packs: repo.listPacks(), resources: repo.listResources(), voices: repo.listVoices(),
     videos: repo.listVideos(), segments: repo.listSegments(), takes: repo.listTakes(), subjects: repo.listSubjects(),
     jobs: repo.listActiveJobs().map((j) => {

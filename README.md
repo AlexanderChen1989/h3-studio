@@ -20,7 +20,7 @@ mise exec -- pnpm dev               # http://127.0.0.1:3100（只监听本机）
 mise exec -- pnpm build && mise exec -- pnpm start
 ```
 
-运行时访问 ComfyUI 和 LLM 都是直连，不走代理。ComfyUI 地址、改写模型和各项默认值可在「全局设置」里修改。
+运行时访问 ComfyUI 和 LLM 都是直连，不走代理。工作流、改写模型和各项默认值每人一份，ComfyUI 地址全平台一份，都由管理员在后台「配置管理」里修改。
 
 ### 账号
 
@@ -28,6 +28,8 @@ mise exec -- pnpm build && mise exec -- pnpm start
 - **登录：** 登录后保持 30 天；只要一直在用，会自动续期。头像菜单里可以修改密码和退出登录。修改密码后，其他设备上的登录会失效。
 - **防暴力破解：** 同一邮箱连续输错 5 次密码，锁定 15 分钟。锁定记录只存在内存里，重启服务后清零。
 - **接口：** 除 `/api/auth/*` 外的所有接口都需要登录，未登录返回 401。被要求修改密码的账号，改完之前其他接口都返回 403。来自其他网站的写请求会被拒绝。
+
+管理员的顶栏有齿轮（后台管理，`/admin`），头像菜单里另有「我的配置」「后台管理」。普通用户访问后台只会看到「仅管理员可访问后台」。
 
 账号和权限的设计见 `docs/superpowers/specs/2026-10-20-accounts-permissions-design.md`，分期计划见 `docs/superpowers/plans/2026-10-20-accounts-permissions.md`。
 
@@ -64,7 +66,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 
 | 路径 | 内容 |
 |---|---|
-| `data/app.sqlite` | 账号、登录会话、资源包、资源、音色、视频、片段、任务、导出、设置 |
+| `data/app.sqlite` | 账号、登录会话、每人配置、资源包、资源、音色、视频、片段、任务、导出、设置 |
 | `data/files/uploads` · `gen` · `voices` · `segments` | 上传素材、生成的图片/音频、参考音色、片段视频 |
 | `data/thumbs` | 缩略图 |
 | `data/exports` | 拼接导出的 MP4 |
@@ -171,20 +173,26 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   （不衔接的片段没有这种情况；Motion Context 作者在 README 里也建议先保持上一段结尾约 2 秒再切）。
   「是否衔接」记进改写稿的素材组合，衔接状态变了，或改写稿写于这之前，会提示「衔接已变更」。
 
-## 运行模式（全局设置 → 运行模式）
+## 配置（后台 → 配置管理）
 
-| | Dev · 开发（默认） | Prod · 生产 |
+每人一份配置（工作流、功能开关、模型管理、默认值），外加一份「默认配置模板」：新用户第一次用时复制模板，之后由管理员单独调整，
+改模板不影响已有用户。用户的配置和模板不同的分组会标出来；「重置为模板」把模板载入草稿，「恢复出厂默认」只在模板上有。
+生成任务用提交人自己的配置。ComfyUI 地址是平台级的，所有人共用，在配置管理左侧的「ComfyUI 服务」里改。
+原来的 Dev / Prod 运行模式已取消：一次性数据迁移 `migration:user-configs` 把模板设成原来每项的 Prod 值，首个管理员的配置设成原来的
+Dev 值（没有账号时先存为 `first-admin`，在 `/setup` 时交给首个管理员），`app` 只留 ComfyUI 地址，原来的整行另存为 `legacy:app`。
+
+| | 出厂默认（模板） | 原 Dev 值 |
 |---|---|---|
-| Qwen 文生图 / 引用编辑 | 12 步（快速） | 25 步 |
+| Qwen 文生图 / 引用编辑 | 25 步 | 12 步（快速） |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
-| H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | W6A8（16 GB，省显存） | INT8（21 GB） |
-| H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | W6A8 | INT8 |
+| H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
+| H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 | W6A8 |
 | H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | ErosMax beta6 · VSA · 10 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
-| 显示的模块 | 全部 | 隐藏「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态 |
+| 功能开关 | 任务队列、AI 改写开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
 
-每项都能在设置里按模式改，选项只列 video-pc 上实际存在的模型和参数。视频按「档位 × 生成方式」各一行，共 9 行（标准 / Turbo / Fast ×
+选项只列 video-pc 上实际存在的模型和参数。视频按「档位 × 生成方式」各一行，共 9 行（标准 / Turbo / Fast ×
 文生视频 / 首尾帧 / 引用），片段用自己档位和方式的那一行，方便分开优化各个工作流；同一档位的三行选项相同。
 拆分时一次性数据迁移 `migration:video-rows` 让新行沿用原来的选择：Turbo 各行复制同方式的标准行，Fast 的首尾帧 / 引用复制原来的 Fast 行。
 H3 Fast 默认
@@ -193,7 +201,7 @@ ErosMax beta6，照 video-pc 的 `h3director.json`：`UNETLoader(h3ErosMax_beta6
 （工作流里的文件名是 `10Eros_Max_h3_8stepTURBO_beta6_int8`，video-pc 上实际是 `h3ErosMax_beta6.safetensors`；
 采样参数按 Director「高级采样」调过：工作流原为 8 步、shift_video 12）。
 选 ErosMax beta4 时照 `MiniMax_Extender.json`，`UNETLoader(h3ErosMax_beta4) → ModelAttentionBackend(pytorch attention)`，4 步 euler / simple。
-已保存的 Fast 选择会被一次性数据迁移（`migration:fast-erosmax6`）切到 beta6，之后可在设置里改回。
+已保存的 Fast 选择会被一次性数据迁移（`migration:fast-erosmax6`）切到 beta6，之后可在配置管理里改回。
 选 ErosMax beta6 · Ref2VA-VSA（实验）时用 [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（video-pc 装在
 `custom_nodes/ComfyUI-Ref2VA-VSA`，固定在提交 `323a0a5`）：`UNETLoader(h3ErosMax_beta6_r2vsa) → Ref2VAVSAGatePatch(loras/minimaxh3/fasth3_vsa_gate.safetensors,
 sparsity 0.90) → MiniMaxH3SigmaShift(10 / 3)`，采样同上。beta6 本身没有 VSA 门控（ComfyUI 日志「no to_gate_compress layers」），
@@ -205,11 +213,10 @@ video-pc 实测（RTX 5090，720P 5 秒引用片段，同种子）：采样约 6
 两个种子下都保留了参考图的服装细节（普通 beta6 两次都丢了）；衔接、首尾帧、精修放大、人脸修复都能跑通。
 文生视频和首尾帧的同种子对比（各两个种子）里它没有更好：慢 5–8%（文生 73 → 77 秒，首尾帧 79–80 → 84–87 秒，ComfyUI 执行时间）；
 文生视频画面更亮、偏离「雨夜」，首尾帧推近更猛、肤色偏暖。所以只建议在「H3 · Fast · 引用」换成它。
-被隐藏的模块等同停用：Prod 下选不到 Krea（请求会落回 Qwen），隐藏「AI 改写」后生成改用原始提示词，隐藏「功能」分页后 FaceSwap 请求会被拒绝。
-顶栏 DEV / PROD 徽标点击即可切换。
+关掉的模块等同停用：关掉 Krea 后选不到它（请求会落回 Qwen），关掉「AI 改写」后生成改用原始提示词，关掉「功能」分页后 FaceSwap 请求会被拒绝。
 
 
 
-- 顶部显示「ComfyUI 未连接」：检查 Tailscale，以及 video-pc 上 8288 是否在跑（`ss -ltn | grep 8288`）；地址可在「全局设置 → ComfyUI」测试。
+- 顶部显示「ComfyUI 未连接」：检查 Tailscale，以及 video-pc 上 8288 是否在跑（`ss -ltn | grep 8288`）；地址可在后台「配置管理 → ComfyUI 服务」测试。
 - 任务从 ComfyUI 队列和历史里消失超过 30 秒（例如服务重启），会标记为「ComfyUI 丢失了该任务」，片段可以直接重试。
 - 第一次 TTS 可能较慢：FishS2 模型首次会在 video-pc 上自动下载。

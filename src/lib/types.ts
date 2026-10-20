@@ -1,6 +1,6 @@
 import type { Ratio, Res } from "./dims";
 import type { SegmentMode, VideoModel } from "./labels";
-import type { RunModeConfig } from "./run-mode";
+import type { Features, Workflows } from "./recipes";
 import type { MotionCfg, RefineCfg } from "./video-settings";
 export type { SegmentMode, VideoModel };
 
@@ -84,10 +84,17 @@ export type Job = {
 export type ExportStatus = "running" | "done" | "failed";
 export type ExportRun = { id: string; videoId: string; status: ExportStatus; progress: number; file: string | null; error: string | null; createdAt: number };
 export type LlmModel = { id: string; name: string; provider: string; endpoint: string; key: string };
-export type Settings = RunModeConfig & {
+/**
+ * One person's workbench config (design v29), and the template new users copy: recipes, module switches, the rewrite
+ * models and the defaults for new videos and segments.
+ */
+export type UserConfig = {
+  workflows: Workflows; features: Features;
   defRatio: Ratio; defRes: Res; defMode: SegmentMode; defDur: number; defVideoModel: VideoModel;
-  rwModel: string; autoUseRw: boolean; ttsSpeed: number; comfyUrl: string; models: LlmModel[];
+  rwModel: string; autoUseRw: boolean; ttsSpeed: number; models: LlmModel[];
 };
+/** Settings that are the same for everyone: the one ComfyUI all jobs go to. */
+export type Platform = { comfyUrl: string };
 /** Metadata of the latest live preview; the bytes are served by /api/jobs/[id]/preview. */
 export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };
 export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo | null };
@@ -95,6 +102,7 @@ export type AppState = {
   /** The signed-in user (design v29). */
   me: User | null;
   comfy: { url: string; connected: boolean; error?: string };
-  settings: Settings; packs: Pack[]; resources: Resource[]; voices: Voice[];
+  /** The signed-in user's config, API keys masked. */
+  config: UserConfig; packs: Pack[]; resources: Resource[]; voices: Voice[];
   videos: Video[]; segments: Segment[]; takes: Take[]; subjects: Subject[]; jobs: ActiveJob[]; exports: ExportRun[];
 };

@@ -106,14 +106,14 @@ export function removeVoice(id: string): void {
 }
 
 export function createVideoWithDefaults(): { video: Video; segment: Segment } {
-  const s = repo.getSettings();
+  const s = repo.currentConfig();
   const video = repo.createVideo({ name: "未命名视频", ratio: s.defRatio, res: s.defRes });
   return { video, segment: addSegmentWithDefaults(video.id) };
 }
 
 export function addSegmentWithDefaults(videoId: string): Segment {
   if (!repo.getVideo(videoId)) throw new UserError("视频不存在", 404);
-  const s = repo.getSettings();
+  const s = repo.currentConfig();
   return repo.createSegment({ videoId, mode: s.defMode, model: s.defVideoModel, durationSec: s.defDur });
 }
 

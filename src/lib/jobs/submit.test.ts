@@ -1,5 +1,6 @@
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { setConfig, useDevConfig } from "@/test/config";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
@@ -15,7 +16,7 @@ import { submitFaceSwap, submitImages, submitPost, submitSegment, submitTts, sub
 
 useTempDataDir();
 let fake: FakeComfy;
-beforeEach(() => { fake = new FakeComfy(); setComfyClientFactory(() => fake.asClient()); resetTrackerForTests(); });
+beforeEach(() => { fake = new FakeComfy(); setComfyClientFactory(() => fake.asClient()); resetTrackerForTests(); useDevConfig(); });
 
 function image(packId: string, name = "a.png") {
   const rel = `files/uploads/${name}`;
@@ -201,8 +202,7 @@ describe("submitImages — model choice", () => {
     expect(fake.queued[1].workflow.encode.class_type).toBe("TextEncodeQwenImage21");
   });
   it("Krea 2 Turbo Free: moodyKrea2Mix v8 + better_p_poses LoRA 0.6, 10-step euler", async () => {
-    const st = repo.getSettings();
-    repo.saveSettings({ ...st, runMode: "dev", workflows: { ...st.workflows, img_t2i_krea: { dev: "krea-free", prod: "krea-realism" } } });
+    setConfig({ workflows: { img_t2i_krea: "krea-free" } });
     const p = repo.createPack();
     const k = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "16:9", mp: 1 } });
     expect(k[0].meta.workflow).toBe("Krea 2 Turbo · 文生图 · Free");
@@ -213,37 +213,48 @@ describe("submitImages — model choice", () => {
   });
 });
 
-describe("submit — run mode recipes", () => {
-  const setMode = (runMode: "dev" | "prod") => repo.saveSettings({ ...repo.getSettings(), runMode });
-  it("Qwen steps and H3 weights follow the current mode; job names carry the recipe", async () => {
+describe("submit — config recipes", () => {
+  it("Qwen steps and H3 weights follow the config; job names carry the recipe", async () => {
     const p = repo.createPack();
-    setMode("dev");
     await submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
     expect(fake.queued[0].workflow.sample.inputs.steps).toBe(12);
-    setMode("prod");
+    setConfig({ workflows: { img_t2i_qwen: "qwen-25" } });
     const r = await submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
     expect(fake.queued[1].workflow.sample.inputs.steps).toBe(25);
     expect(r[0].meta.workflow).toBe("Qwen Image 2.1 · 文生图 · 25 步");
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
-    setMode("dev");
     const j = await submitSegment(s.id);
     expect(fake.queued[2].workflow.unet.inputs.unet_name).toMatch(/w6a8/);
     expect(j.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
   });
-  it("Krea falls back to Qwen when the module is hidden in the current mode", async () => {
+  it("Krea falls back to Qwen when the module is hidden in the config", async () => {
     const p = repo.createPack();
-    setMode("prod");
+    setConfig({ features: { krea: false } });
     const r = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
     expect(r[0].meta.workflow).toMatch(/^Qwen Image 2.1/);
   });
 });
 
+describe("submit — each person's config", () => {
+  it("a job is built with the workflows of the person who submits it", async () => {
+    const { withAuth } = await import("../auth/context");
+    const a = repo.createUser({ name: "a", email: "a@x.cn", role: "user", status: "active" });
+    const b = repo.createUser({ name: "b", email: "b@x.cn", role: "user", status: "active" });
+    for (const [u, img_t2i_qwen] of [[a, "qwen-12"], [b, "qwen-25"]] as const) repo.saveConfig(u.id, { ...repo.userConfig(u.id), workflows: { ...repo.userConfig(u.id).workflows, img_t2i_qwen } });
+    const p = repo.createPack();
+    const size = { mode: "preset" as const, ratio: "1:1" as const, mp: 1 };
+    const ja = await withAuth({ user: a, token: "t" }, () => submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size }));
+    const jb = await withAuth({ user: b, token: "t" }, () => submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size }));
+    expect([ja[0].meta.workflow, jb[0].meta.workflow]).toEqual(["Qwen Image 2.1 · 文生图 · 12 步", "Qwen Image 2.1 · 文生图 · 25 步"]);
+    expect(fake.queued.map((q) => q.workflow.sample.inputs.steps)).toEqual([12, 25]);
+  });
+});
+
 describe("submit — hidden rewrite module", () => {
-  it("uses the original prompt when AI 改写 is hidden in the current mode", async () => {
-    const s0 = repo.getSettings();
-    repo.saveSettings({ ...s0, runMode: "prod", features: { ...s0.features, rewrite: { dev: true, prod: false } } });
+  it("uses the original prompt when AI 改写 is hidden in the config", async () => {
+    setConfig({ features: { rewrite: false } });
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "原始", rewrite: { text: "改写", model: "m", meta: "", warnings: [], use: "rw" } });
@@ -253,10 +264,9 @@ describe("submit — hidden rewrite module", () => {
 });
 
 describe("submitImages — Krea 2 Turbo Free recipe", () => {
-  it("is selected per mode inside 文生图 · Krea 2 Turbo and swaps base model + LoRA", async () => {
+  it("is a recipe of 文生图 · Krea 2 Turbo and swaps base model + LoRA", async () => {
     const p = repo.createPack();
-    const s0 = repo.getSettings();
-    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, img_t2i_krea: { dev: "krea-free", prod: "krea-realism" } } });
+    setConfig({ workflows: { img_t2i_krea: "krea-free" } });
     const r = await submitImages({ packId: p.id, workflow: "t2i", model: "krea", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
     expect(r[0].meta.workflow).toBe("Krea 2 Turbo · 文生图 · Free");
     expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors");
@@ -296,11 +306,10 @@ describe("submitFaceSwap", () => {
     await expect(submitFaceSwap({ faceId: face.id, bodyId: body.id, size: src, packId: "pk_gone" })).rejects.toThrow("资源包不存在");
     expect(fake.queued).toHaveLength(1);
   });
-  it("uses the chosen size and the run-mode recipe", async () => {
+  it("uses the chosen size and the config's recipe", async () => {
     const p = repo.createPack();
     const face = image(p.id, "f.png"), body = image(p.id, "b.png");
-    const s0 = repo.getSettings();
-    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, faceswap: { dev: "headswap-int8", prod: "headswap-bf16" } } });
+    setConfig({ workflows: { faceswap: "headswap-int8" } });
     const r = await submitFaceSwap({ faceId: face.id, bodyId: body.id, size: { mode: "preset", ratio: "3:4", mp: 1 } });
     expect(r.meta).toMatchObject({ workflow: "FaceSwap · HeadSwap INT8", size: "864×1152" });
     expect(fake.queued[0].workflow.model.inputs.unet_name).toBe("qwenimg21/qwen_image_2.1_int8_convrot.safetensors");
@@ -313,7 +322,7 @@ describe("submitFaceSwap", () => {
     await expect(submitFaceSwap({ faceId: au.id, bodyId: a.id, size: src })).rejects.toThrow("图片");
     await expect(submitFaceSwap({ faceId: "nope", bodyId: a.id, size: src })).rejects.toThrow("Face");
     const b = image(p.id, "b.png");
-    repo.saveSettings({ ...repo.getSettings(), runMode: "prod" });
+    setConfig({ features: { tools: false } });
     await expect(submitFaceSwap({ faceId: a.id, bodyId: b.id, size: src })).rejects.toThrow("功能");
     expect(fake.queued).toHaveLength(0);
     expect(repo.listResources().filter((r) => r.name.startsWith("FaceSwap_"))).toHaveLength(0);
@@ -336,8 +345,7 @@ describe("submitSegment — H3 Fast base model", () => {
     expect(wf.sampler.inputs.sampler_name).toBe("lcm");
   });
   it("Fast segments use the Fast base-model rows (文生 / 首尾帧, and 引用's own); Standard/Turbo ignore them", async () => {
-    const s0 = repo.getSettings();
-    repo.saveSettings({ ...s0, runMode: "dev", workflows: { ...s0.workflows, vid_fast: { dev: "fast-erosmax", prod: "fast-fused" }, vid_fast_ref: { dev: "fast-erosmax", prod: "fast-fused" } } });
+    setConfig({ workflows: { vid_fast: "fast-erosmax", vid_fast_ref: "fast-erosmax" } });
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
@@ -356,7 +364,7 @@ describe("submitSegment — H3 Fast base model", () => {
     const js = await submitSegment(s.id);
     expect(js.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
     expect(fake.queued[2].workflow.attention).toBeUndefined();
-    repo.saveSettings({ ...repo.getSettings(), runMode: "prod" });
+    setConfig({ workflows: { vid_fast: "fast-fused" } });
     const f = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(f.id, { prompt: "x" });
     expect((await submitSegment(f.id)).workflowName).toBe("H3 · 文生视频 · Fast · 融合");
@@ -547,9 +555,8 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
 });
 
 describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
-  it("runs when chosen as the Fast base model in 运行模式", async () => {
-    const s = repo.getSettings();
-    repo.saveSettings({ ...s, workflows: { ...s.workflows, vid_fast: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" } } });
+  it("runs when chosen as the Fast base model in 配置管理 · 工作流", async () => {
+    setConfig({ workflows: { vid_fast: "fast-erosmax6-r2vsa" } });
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(t.id, { prompt: "雨夜街口" });
@@ -561,10 +568,9 @@ describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
   });
 });
 
-describe("submitSegment — a run-mode row per mode and tier", () => {
+describe("submitSegment — a workflow row per mode and tier", () => {
   it("标准 and Turbo of the same mode follow their own rows", async () => {
-    const s = repo.getSettings();
-    repo.saveSettings({ ...s, runMode: "prod", workflows: { ...s.workflows, vid_text: { dev: "h3-int8", prod: "h3-int8" }, vid_turbo_text: { dev: "h3-w6a8", prod: "h3-w6a8" } } });
+    setConfig({ workflows: { vid_text: "h3-int8", vid_turbo_text: "h3-w6a8" } });
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const std = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     const tur = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
@@ -575,8 +581,7 @@ describe("submitSegment — a run-mode row per mode and tier", () => {
     expect(fake.queued[1].workflow.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors");
   });
   it("each mode uses its own Fast row", async () => {
-    const s = repo.getSettings();
-    repo.saveSettings({ ...s, workflows: { ...s.workflows, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6-r2vsa" }, vid_fast_frames: { dev: "fast-fused", prod: "fast-fused" } } });
+    setConfig({ workflows: { vid_fast_ref: "fast-erosmax6-r2vsa", vid_fast_frames: "fast-fused" } });
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });

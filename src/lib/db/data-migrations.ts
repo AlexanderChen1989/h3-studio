@@ -1,10 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { dimsLabel, parseDims, videoDims, type Ratio, type Res } from "../dims";
 import { refKeys, renumberRefs, toUnifiedRefs } from "../prompt-tags";
+import { CAPS, FEATS, normalizeFeatures, normalizeWorkflows, type CapKey, type FeatKey } from "../recipes";
 import { rewriteInputs } from "../rewrite-inputs";
 import { scaleDims, vRefine } from "../video-settings";
 import type { Db } from "./index";
-import { segments, segmentTakes, settings, subjects, videos } from "./schema";
+import { segments, segmentTakes, settings, subjects, userConfigs, users, videos } from "./schema";
 
 /**
  * Design v19 numbers 全局主体 and segment references as one @N sequence. Prompts written before it used `#n` for the
@@ -105,6 +106,38 @@ export function recordRewriteInputs(db: Db): void {
   }
 }
 
+/** What the Dev column held for rows that were never saved (the Prod column's factory values are today's defaults). */
+const LEGACY_DEV: { workflows: Partial<Record<CapKey, string>>; features: Partial<Record<FeatKey, boolean>> } = {
+  workflows: {
+    img_t2i_qwen: "qwen-12", img_edit: "qwen-edit-12",
+    vid_text: "h3-w6a8", vid_frames: "h3-w6a8", vid_ref: "h3-w6a8", vid_turbo_text: "h3-w6a8", vid_turbo_frames: "h3-w6a8", vid_turbo_ref: "h3-w6a8",
+  },
+  features: { tools: true, krea: true, wfHint: true, comfyStatus: true },
+};
+type LegacyApp = { runMode?: unknown; comfyUrl?: string; workflows?: Record<string, { dev?: unknown; prod?: unknown }>; features?: Record<string, { dev?: unknown; prod?: unknown }> } & Record<string, unknown>;
+
+/**
+ * Design v29 drops the Dev / Prod run modes for one config per user: the template takes the Prod column and the first
+ * admin the Dev column (held as "first-admin" until /setup when there is no account yet). Only the ComfyUI address
+ * stays in `app`; the old row is kept as `legacy:app`.
+ */
+export function splitUserConfigs(db: Db): void {
+  const row = db.select().from(settings).where(eq(settings.key, "app")).get();
+  if (!row) return;
+  const { runMode: _, comfyUrl, workflows, features, ...rest } = row.value as LegacyApp;
+  const column = (mode: "dev" | "prod") => ({
+    ...rest,
+    workflows: normalizeWorkflows(Object.fromEntries(CAPS.map((c) => [c.k, workflows?.[c.k]?.[mode] ?? (mode === "dev" ? LEGACY_DEV.workflows[c.k] : undefined)]))),
+    features: normalizeFeatures(Object.fromEntries(FEATS.map((f) => [f.k, features?.[f.k]?.[mode] ?? (mode === "dev" ? LEGACY_DEV.features[f.k] : undefined)]))),
+  });
+  const put = (owner: string, value: unknown) => db.insert(userConfigs).values({ owner, value, updatedAt: Date.now() }).onConflictDoNothing().run();
+  put("template", column("prod"));
+  const admin = db.select({ id: users.id }).from(users).where(eq(users.role, "admin")).orderBy(asc(users.createdAt)).get();
+  put(admin?.id ?? "first-admin", column("dev"));
+  db.insert(settings).values({ key: "legacy:app", value: row.value }).onConflictDoNothing().run();
+  db.update(settings).set({ value: comfyUrl ? { comfyUrl } : {} }).where(eq(settings.key, "app")).run();
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -112,6 +145,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:all-subjects", run: allSubjectsInRefSegments },
   { key: "migration:rewrite-inputs", run: recordRewriteInputs },
   { key: "migration:video-rows", run: splitVideoRows },
+  { key: "migration:user-configs", run: splitUserConfigs },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

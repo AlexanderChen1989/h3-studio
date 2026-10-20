@@ -10,7 +10,7 @@ import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
 import { imageWorkflowLabel, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import * as repo from "../repo";
-import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../run-mode";
+import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
 import { connects, DEF_SV, finalDims, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type SeedVR2Cfg } from "../video-settings";
@@ -82,7 +82,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   if (seg.status === "running") throw new UserError("片段正在生成中", 409);
   const video = repo.getVideo(seg.videoId)!;
   // A hidden AI 改写 module is a disabled one: generation falls back to the original prompt.
-  const useRewrite = opts.prompt !== "orig" && seg.rewrite?.use === "rw" && !!seg.rewrite.text.trim() && featureOn(repo.getSettings(), "rewrite");
+  const useRewrite = opts.prompt !== "orig" && seg.rewrite?.use === "rw" && !!seg.rewrite.text.trim() && featureOn(repo.currentConfig(), "rewrite");
   // The rewrite spells out the pictures it was written for: with other materials it would steer generation to the old ones.
   if (useRewrite && seg.rewrite!.inputs && seg.rewrite!.inputs !== repo.segmentRewriteInputs(seg)) {
     throw new UserError("素材已变更，AI 改写稿已过期：请重新改写，或选择用原始提示词生成 / 仍用当前改写稿", 409);
@@ -138,9 +138,9 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   const final = finalDims(video.ratio, video.res, video.refine);
   const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
   const seed = randomSeed();
-  const settings = repo.getSettings();
+  const config = repo.currentConfig();
   // Weights for 标准 / Turbo, the base model for Fast.
-  const recipe = recipeFor(settings, videoCap(seg.mode, seg.model));
+  const recipe = recipeFor(config, videoCap(seg.mode, seg.model));
   const graph = build(() => buildSegmentGraph({
     mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
     ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
@@ -151,7 +151,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
   const idx = index + 1;
   const job = repo.createJob({
     id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
-    workflowName: segmentWorkflowName(settings, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
+    workflowName: segmentWorkflowName(config, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
     whereLabel: video.name, remoteInputs: up.names,
     meta: {
       genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
@@ -187,10 +187,10 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
   const dims = build(() => imageSize(input.size, src));
   const prompt = qwenRefPrompt(input.prompt, refs.length);
   const seed0 = input.seed ?? randomSeed();
-  const settings = repo.getSettings();
+  const config = repo.currentConfig();
   const asked = input.model ?? "qwen";
-  const model = input.workflow === "edit" || (asked === "krea" && !featureOn(settings, "krea")) ? "qwen" : asked;
-  const recipe = recipeFor(settings, input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : "img_t2i_qwen");
+  const model = input.workflow === "edit" || (asked === "krea" && !featureOn(config, "krea")) ? "qwen" : asked;
+  const recipe = recipeFor(config, input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : "img_t2i_qwen");
   const label = `${imageWorkflowLabel(input.workflow, model)} · ${recipe.short}`;
   const out: Resource[] = [];
   for (let i = 0; i < input.count; i++) {
@@ -232,8 +232,8 @@ export type FaceSwapInput = z.input<typeof FaceSwapSchema>;
 /** 功能 · FaceSwap (headswap.json): Face's head onto Body; the result is a new image in the chosen pack (default: Body's). */
 export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = comfyClient()): Promise<Resource> {
   const input = FaceSwapSchema.parse(raw);
-  const settings = repo.getSettings();
-  if (!featureOn(settings, "tools")) throw new UserError("当前运行模式未开启「功能」分页");
+  const config = repo.currentConfig();
+  if (!featureOn(config, "tools")) throw new UserError("你的配置未开启「功能」分页");
   if (input.faceId === input.bodyId) throw new UserError("Face 与 Body 需为不同图片");
   const face = ready(input.faceId, "Face 图片");
   const body = ready(input.bodyId, "Body 图片");
@@ -241,7 +241,7 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
   const pack = repo.getPack(input.packId || body.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
   const dims = build(() => imageSize(input.size, body.width && body.height ? { width: body.width, height: body.height } : undefined));
-  const recipe = recipeFor(settings, "faceswap");
+  const recipe = recipeFor(config, "faceswap");
   const label = `FaceSwap · ${recipe.short}`;
   const seed = input.seed ?? randomSeed();
   const jobId = newId("jb");
@@ -336,7 +336,7 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   const roleIds = [...new Set(lines.map((l) => l.voiceId))];
   const roleVoices = roleIds.map((id) => voices.find((v) => v.id === id)!);
   const jobId = newId("jb");
-  const recipe = recipeFor(repo.getSettings(), "tts");
+  const recipe = recipeFor(repo.currentConfig(), "tts");
   const ttsLabel = `${TTS_LABEL} · ${recipe.short}`;
   const name = `${roleIds.length > 1 ? "对话" : "独白"}_${lines[0].text.slice(0, 6)}`;
   const res = repo.createResource({

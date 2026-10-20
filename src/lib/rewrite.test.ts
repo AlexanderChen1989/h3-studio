@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setConfig } from "@/test/config";
 import { useTempDataDir } from "@/test/env";
 import { makeImage } from "@/test/media-fixtures";
 import { dataPath } from "./files";
@@ -26,7 +27,7 @@ function H3_REF(o: Partial<Record<string, string>> = {}) {
   };
 }
 function setup(mode: "text" | "ref" = "text") {
-  repo.saveSettings({ ...repo.getSettings(), models: [{ id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" }], rwModel: "DeepSeek-V3", autoUseRw: true });
+  setConfig({ models: [{ id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" }], rwModel: "DeepSeek-V3", autoUseRw: true });
   const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
   const s = repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 });
   repo.updateSegment(s.id, { prompt: "雨夜城市航拍，镜头缓慢下压" });
@@ -213,7 +214,7 @@ describe("复制改写指令 (design v21)", () => {
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     const s = setup("ref");
-    repo.saveSettings({ ...repo.getSettings(), models: [], rwModel: "" }); // works without any configured model
+    setConfig({ models: [], rwModel: "" }); // works without any configured model
     const pack = repo.createPack();
     const rabbit = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "生成_02.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒拟人兔子" });
     const street = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "街口.png", status: "ready", file: "files/uploads/s.png" });

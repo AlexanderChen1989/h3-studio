@@ -18,9 +18,9 @@ const noColons = (s: string): string => s.replace(/\s*[:：]\s*/g, /[\u3400-\u9f
 /** Vision call shared by 图片描述 and 全局主体: the rewrite model looks at the image (≤ 768 px JPEG). */
 async function describeImage(r: Resource, hint: string, modelName?: string): Promise<string> {
   if (r.type !== "image" || !r.file || r.status !== "ready") throw new UserError("图片不可用");
-  const settings = repo.getSettings();
+  const settings = repo.currentConfig();
   const model = settings.models.find((m) => m.name === (modelName || settings.rwModel)) ?? settings.models[0];
-  if (!model) throw new UserError("请先在「全局设置 → 模型管理」中添加支持识图的模型");
+  if (!model) throw new UserError("还没有可用的识图模型，请管理员在后台「配置管理 → 模型管理」中添加");
   if (!model.key) throw new UserError(`模型 ${model.name} 未配置 API Key`);
   const jpeg = await visionJpeg(dataPath(r.file));
   try {

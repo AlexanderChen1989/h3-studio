@@ -1,17 +1,16 @@
 "use client";
-import { recipeFor } from "@/lib/run-mode";
+import { recipeFor } from "@/lib/recipes";
 import { useWb } from "../ctx";
 import { Icon } from "../ui/Icon";
 import { TOOLS } from "./tools";
 
 export function ToolsView() {
   const { state, open } = useWb();
-  const devOnly = !state.settings.features.tools.prod;
   return (
     <div style={{ flex: 1, overflow: "auto", padding: "var(--space-8)" }}>
       <div style={{ maxWidth: 1280, margin: "0 auto" }}>
         <div style={{ marginBottom: "var(--space-6)" }}>
-          <h6 style={{ color: "var(--color-accent-700)" }}>{devOnly ? "Tools · 仅 Dev 模式" : "Tools"}</h6>
+          <h6 style={{ color: "var(--color-accent-700)" }}>Tools</h6>
           <h2 style={{ margin: 0 }}>功能</h2>
           <p className="text-muted" style={{ margin: "4px 0 0", fontSize: 14 }}>独立的 ComfyUI 工作流应用，直接读写资源包。</p>
         </div>
@@ -25,7 +24,7 @@ export function ToolsView() {
               </span>
               <span style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 11, color: "var(--color-neutral-600)" }}>
                 <span className="tag tag-neutral" style={{ fontSize: 11 }}>{t.io}</span>
-                <span style={{ fontFamily: "var(--font-mono,monospace)", alignSelf: "center" }}>{recipeFor(state.settings, t.cap).label}</span>
+                <span style={{ fontFamily: "var(--font-mono,monospace)", alignSelf: "center" }}>{recipeFor(state.config, t.cap).label}</span>
               </span>
             </button>
           ))}

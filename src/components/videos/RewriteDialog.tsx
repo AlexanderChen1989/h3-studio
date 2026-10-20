@@ -79,7 +79,7 @@ export function RewriteDialog({ seg, promptLabel, promptPh, subjN, stale, models
         <select className="input" value={model} onChange={(e) => setModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 34, padding: "4px 10px", fontSize: 13 }}>
           {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}
         </select>
-        <button className="btn btn-secondary" onClick={() => void rewrite()} disabled={busy || !models.length} title={models.length ? "" : "在全局设置 → 模型管理中添加改写模型"}>
+        <button className="btn btn-secondary" onClick={() => void rewrite()} disabled={busy || !models.length} title={models.length ? "" : "还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加"}>
           <Icon name="sparkle" size={13} />{busy ? "改写中…" : rw ? "重新改写" : "改写"}
         </button>
         <button className="btn btn-ghost" onClick={() => void copy()} title="复制完整改写指令（规则 + 主体定义 + 原始提示词），可粘贴到任意大模型使用"><Icon name="copy" size={14} />复制改写指令</button>

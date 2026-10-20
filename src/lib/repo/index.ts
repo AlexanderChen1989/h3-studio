@@ -11,3 +11,4 @@ export * from "./settings";
 export * from "./users";
 export * from "./sessions";
 export * from "./ownership";
+export * from "./configs";

@@ -78,6 +78,13 @@
       "when": 1792510499010,
       "tag": "0010_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1792512088438,
+      "tag": "0011_user_configs",
+      "breakpoints": true
     }
   ]
 }

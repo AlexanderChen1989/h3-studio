@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setConfig } from "@/test/config";
 import { useTempDataDir } from "@/test/env";
 import { makeImage } from "@/test/media-fixtures";
 import { describeResource, describeSubject } from "./describe-subject";
@@ -9,7 +10,7 @@ useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
 
 function setup() {
-  repo.saveSettings({ ...repo.getSettings(), models: [{ id: "m1", name: "Qwen-VL", provider: "DashScope", endpoint: "https://llm.example/v1", key: "sk-test" }], rwModel: "Qwen-VL" });
+  setConfig({ models: [{ id: "m1", name: "Qwen-VL", provider: "DashScope", endpoint: "https://llm.example/v1", key: "sk-test" }], rwModel: "Qwen-VL" });
   const pack = repo.createPack();
   makeImage(dataPath("files/uploads/a.png"), "1600x900");
   const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "阿离_正面.png", status: "ready", file: "files/uploads/a.png", width: 1600, height: 900 });

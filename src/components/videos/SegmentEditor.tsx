@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { rewriteChanges } from "@/lib/rewrite-inputs";
-import { featureOn, segmentWorkflowName } from "@/lib/run-mode";
+import { featureOn, segmentWorkflowName } from "@/lib/recipes";
 import { connects } from "@/lib/video-settings";
 import type { Segment, Video } from "@/lib/types";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
@@ -26,8 +26,8 @@ type Props = { video: Video; seg: Segment; index: number; slot: "first" | "last"
 
 export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: Props) {
   const { state, run, toast, open } = useWb();
-  const models = state.settings.models.map((m) => m.name);
-  const [rwModel, setRwModel] = useState(state.settings.rwModel || models[0] || "");
+  const models = state.config.models.map((m) => m.name);
+  const [rwModel, setRwModel] = useState(state.config.rwModel || models[0] || "");
   const [busy, setBusy] = useState(false);
   const [rwOpen, setRwOpen] = useState(false);
   const [tab, setTab] = useState<"orig" | "rw">("orig");
@@ -58,7 +58,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     return p;
   };
   const patchRun = (p: Partial<Segment> & RewriteEdit) => run(api.patch(`/api/segments/${seg.id}`, p));
-  const rewriteOn = featureOn(state.settings, "rewrite");
+  const rewriteOn = featureOn(state.config, "rewrite");
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
   // 改写稿已过期: the materials changed since the rewrite, which still describes the old ones.
@@ -77,7 +77,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     insertPrompt.current?.(pendingInsert.current);
     pendingInsert.current = null;
   }, [rwTab]);
-  const wfName = segmentWorkflowName(state.settings, seg.mode, seg.model);
+  const wfName = segmentWorkflowName(state.config, seg.mode, seg.model);
   const submit = async (orig = false) => {
     if (submitting) return;
     setSubmitting(true);
@@ -99,7 +99,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
   const rewrite = async () => {
     if (!rwModel) {
-      toast("请先在「全局设置 → 模型管理」中添加改写模型");
+      toast("还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加");
       return false;
     }
     setBusy(true);
@@ -304,7 +304,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
             <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length, opensOnPrev)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
-            {featureOn(state.settings, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
+            {featureOn(state.config, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>
         </div>

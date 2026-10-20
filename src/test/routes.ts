@@ -2,12 +2,19 @@ import fs from "node:fs";
 import { POST as upload } from "@/app/api/uploads/route";
 import { SESSION_COOKIE } from "@/lib/http";
 import * as repo from "@/lib/repo";
+import type { User } from "@/lib/types";
 
 /** A session cookie for the test admin of the current data dir (created on first use). */
 export function testCookie(): string {
   const email = "test-admin@h3v.local";
   const u = repo.getUserByEmail(email) ?? repo.createUser({ name: "测试管理员", email, role: "admin", status: "active" });
   return `${SESSION_COOKIE}=${repo.createSession(u.id)}`;
+}
+
+/** A session cookie for a fresh account (an ordinary user unless `role` says otherwise). */
+export function userCookie(email: string, role: "admin" | "user" = "user"): { user: User; cookie: string } {
+  const user = repo.getUserByEmail(email) ?? repo.createUser({ name: email.split("@")[0], email, role, status: "active" });
+  return { user, cookie: `${SESSION_COOKIE}=${repo.createSession(user.id)}` };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

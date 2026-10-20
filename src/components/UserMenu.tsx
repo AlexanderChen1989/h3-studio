@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 import type { User } from "@/lib/types";
+import { Icon } from "./ui/Icon";
 
 const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
 const roleClass = (r: User["role"]) => (r === "admin" ? "tag tag-accent" : "tag tag-neutral");
 
-/** 当前身份 (design v29): avatar and name; the menu shows the account and signs out. */
+/** 当前身份 (design v29): avatar and name; the menu shows the account, admins' 我的配置 / 后台管理, and signs out. */
 export function UserMenu({ me }: { me: User }) {
   const [open, setOpen] = useState(false);
   const logout = async () => {
@@ -33,6 +34,12 @@ export function UserMenu({ me }: { me: User }) {
               </div>
               <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{me.email}</span>
             </div>
+            {me.role === "admin" && (
+              <>
+                <a href={`/admin/configs?owner=${me.id}`} className="hov-tint" style={{ ...item, borderBottom: "1px solid var(--color-divider)" }}><Icon name="slider" size={15} />我的配置</a>
+                <a href="/admin" className="hov-tint" style={{ ...item, fontWeight: 600, borderBottom: "1px solid var(--color-divider)" }}><Icon name="gear" size={15} />后台管理</a>
+              </>
+            )}
             <a href="/password" className="hov-tint" style={{ ...item, borderBottom: "1px solid var(--color-divider)" }}>修改密码</a>
             <button onClick={() => void logout()} className="hov-tint" style={item}>退出登录</button>
           </div>

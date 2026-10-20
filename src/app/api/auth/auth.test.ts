@@ -28,9 +28,20 @@ describe("first admin (/setup)", () => {
     expect(repo.sessionUser(setCookie(r.headers)!)?.id).toBe(r.body.user.id);
     expect(repo.getPackOwner(pack.id)).toBe(r.body.user.id);
     expect(repo.getVideoOwner(video.id)).toBe(r.body.user.id);
+    expect(repo.userConfig(r.body.user.id)).toEqual(repo.templateConfig()); // a new install: the admin starts from the template
     const again = await call(setup.POST, { body: { name: "x", email: "x@x.co", password: "s3cret-pass" }, ...anon });
     expect(again.status).toBe(409);
     expect((await call(me.GET, { method: "GET", ...anon })).body).toEqual({ needsSetup: false, user: null });
+  });
+  it("an upgraded install: the first admin takes over the former Dev settings", async () => {
+    const { getDb } = await import("@/lib/db");
+    const { settings } = await import("@/lib/db/schema");
+    const { splitUserConfigs } = await import("@/lib/db/data-migrations");
+    getDb().insert(settings).values({ key: "app", value: { runMode: "prod", workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" } } } }).run();
+    splitUserConfigs(getDb());
+    const r = await call(setup.POST, { body: { name: "林舟", email: "lin@example.com", password: "s3cret-pass" }, ...anon });
+    expect(repo.userConfig(r.body.user.id).workflows.img_t2i_qwen).toBe("qwen-12");
+    expect(repo.templateConfig().workflows.img_t2i_qwen).toBe("qwen-25");
   });
   it("wants a name, an email and a password of 8+ characters", async () => {
     expect((await call(setup.POST, { body: { name: "", email: "a@b.co", password: "12345678" }, ...anon })).status).toBe(400);

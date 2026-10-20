@@ -22,6 +22,12 @@ export const users = sqliteTable("users", {
   lastLoginAt: integer("last_login_at"),
 });
 /** A login: the id is the SHA-256 of the cookie token, which is never stored. */
+/** 配置 (design v29): `owner` is "template", a user id, or "first-admin" (the former Dev settings, until /setup). */
+export const userConfigs = sqliteTable("user_configs", {
+  owner: text("owner").primaryKey(),
+  value: text("value", { mode: "json" }).notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

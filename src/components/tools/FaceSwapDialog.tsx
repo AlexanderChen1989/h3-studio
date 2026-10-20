@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { imageSize, size as sizeSpec, type ImageSizeSpec } from "@/lib/image-size";
-import { recipeFor } from "@/lib/run-mode";
+import { recipeFor } from "@/lib/recipes";
 import type { Resource } from "@/lib/types";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -48,7 +48,7 @@ export function FaceSwapDialog() {
     <Dialog width={1040} onClose={close} corners={false} style={{ height: "min(680px,92vh)", padding: 0, gap: 0, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", padding: "14px 18px", borderBottom: "1px solid var(--color-divider)" }}>
         <span className="dialog-title" style={{ flex: 1 }}>FaceSwap</span>
-        <span className="tag tag-neutral" style={{ fontFamily: "var(--font-mono,monospace)", fontSize: 11 }}>{recipeFor(state.settings, "faceswap").label}</span>
+        <span className="tag tag-neutral" style={{ fontFamily: "var(--font-mono,monospace)", fontSize: 11 }}>{recipeFor(state.config, "faceswap").label}</span>
         <button className="btn btn-ghost btn-icon" onClick={close}><Icon name="x" /></button>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", flex: "1 1 auto", minHeight: 0, overflow: "auto" }}>

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { imageSize, type ImageSizeSpec } from "@/lib/image-size";
 import { IMAGE_MODELS, imageModelLabel, type ImageModel } from "@/lib/labels";
-import { featureOn } from "@/lib/run-mode";
+import { featureOn } from "@/lib/recipes";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { readPref, writePref } from "../prefs";
@@ -35,7 +35,7 @@ export function ImageGenDialog({ packId }: { packId: string }) {
   const [sizeOpen, setSizeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const isEdit = wf === "edit";
-  const visible = IMAGE_MODELS.filter((m) => m.v === "qwen" || featureOn(state.settings, "krea"));
+  const visible = IMAGE_MODELS.filter((m) => m.v === "qwen" || featureOn(state.config, "krea"));
   const model: ImageModel = isEdit || !visible.some((m) => m.v === t2iModel) ? "qwen" : t2iModel;
   const pool = useMemo(() => {
     const imgs = state.resources.filter((r) => r.type === "image" && r.status === "ready");

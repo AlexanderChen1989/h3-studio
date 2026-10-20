@@ -5,7 +5,7 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { dataPath } from "../files";
 import { dlog, dumpWorkflow } from "../log";
-import { getSettings } from "../repo/settings";
+import { getPlatform } from "../repo/settings";
 import type { Workflow } from "../workflows/types";
 
 export type ComfyFileRef = { filename: string; subfolder: string; type: string };
@@ -155,7 +155,7 @@ export function historyOutcome(entry: HistoryEntry): HistoryOutcome {
   return { kind: "error", message: message.slice(0, 500) };
 }
 
-let factory: () => ComfyClient = () => new ComfyClient(getSettings().comfyUrl);
+let factory: () => ComfyClient = () => new ComfyClient(getPlatform().comfyUrl);
 export const comfyClient = (): ComfyClient => factory();
 export function setComfyClientFactory(f: () => ComfyClient): void {
   factory = f;

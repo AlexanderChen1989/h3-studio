@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setComfyClientFactory } from "@/lib/comfy/client";
 import { resetTrackerForTests } from "@/lib/comfy/tracker";
 import * as repo from "@/lib/repo";
+import { setConfig } from "@/test/config";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
@@ -21,7 +22,6 @@ import * as subjectId from "./subjects/[id]/route";
 import * as resourceId from "./resources/[id]/route";
 import * as resourcesDelete from "./resources/delete/route";
 import * as videoSubjects from "./videos/[id]/subjects/route";
-import * as settings from "./settings/route";
 import * as state from "./state/route";
 import * as faceswap from "./tools/faceswap/route";
 import * as jobPreview from "./jobs/[id]/preview/route";
@@ -107,17 +107,11 @@ describe("API", () => {
     expect(v).toMatchObject({ name: "阿离 · 清冷女声", lang: "中文普通话" });
     expect(v.peaks).toHaveLength(48);
   });
-
-  it("rejects an invalid ComfyUI URL in settings", async () => {
-    const s = repo.getSettings();
-    const r = await call(settings.PUT, { method: "PUT", body: { ...s, comfyUrl: "not a url" } });
-    expect(r.status).toBe(400);
-    expect(r.body.error).toMatch(/ComfyUI 地址无效/);
-  });
 });
 
 describe("API — 功能 · FaceSwap", () => {
   it("queues a FaceSwap into the Body's pack and returns 400 for an invalid pair", async () => {
+    setConfig({ features: { tools: true } });
     const p = (await call(packs.POST, { body: {} })).body.pack;
     const up = async (n: string) => (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [await uploadFixture(makeImage(path.join(dir(), n), "640x360"), n)] } })).body.resources[0];
     const face = await up("face.png"), body = await up("body.png");

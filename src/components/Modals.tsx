@@ -4,7 +4,6 @@ import { ImageGenDialog } from "./packs/ImageGenDialog";
 import { PreviewDialog } from "./packs/PreviewDialog";
 import { TtsDialog } from "./packs/TtsDialog";
 import { UploadDialog } from "./packs/UploadDialog";
-import { SettingsDialog } from "./settings/SettingsDialog";
 import { FaceSwapDialog } from "./tools/FaceSwapDialog";
 import { ExportDialog } from "./videos/ExportDialog";
 import { HistoryDialog } from "./videos/HistoryDialog";
@@ -22,7 +21,6 @@ export function Modals() {
     case "upload": return <UploadDialog packId={modal.packId} />;
     case "imageGen": return <ImageGenDialog packId={modal.packId} />;
     case "export": return <ExportDialog videoId={modal.videoId} />;
-    case "settings": return <SettingsDialog tab={modal.tab} />;
     case "link": return <LinkPacksDialog videoId={modal.videoId} />;
     case "output": return <OutputDialog videoId={modal.videoId} />;
     case "post": return <PostDialog videoId={modal.videoId} />;

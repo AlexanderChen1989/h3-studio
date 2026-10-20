@@ -133,7 +133,7 @@ function ImageDescription({ id, text }: { id: string; text: string }) {
   const [draft, setDraft] = useState(text);
   useEffect(() => setDraft(text), [text]);
   const busy = !!describing[id];
-  const model = state.settings.rwModel || state.settings.models[0]?.name || "Vision";
+  const model = state.config.rwModel || state.config.models[0]?.name || "Vision";
   const has = !!draft.trim();
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

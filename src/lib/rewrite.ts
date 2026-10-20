@@ -272,9 +272,9 @@ export async function rewriteSegment(segmentId: string, modelName?: string): Pro
   const seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
   if (!seg.prompt.trim()) throw new UserError("请先填写原始提示词");
-  const settings = repo.getSettings();
+  const settings = repo.currentConfig();
   const model = settings.models.find((m) => m.name === (modelName || settings.rwModel)) ?? settings.models[0];
-  if (!model) throw new UserError("请先在「全局设置 → 模型管理」中添加改写模型");
+  if (!model) throw new UserError("还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加");
   if (!model.key) throw new UserError(`模型 ${model.name} 未配置 API Key`);
   const { input, notes } = await prepareRewrite(seg, model);
   let result: Awaited<ReturnType<typeof rewriteVideoPrompt>>;
