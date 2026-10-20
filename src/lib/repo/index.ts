@@ -8,3 +8,5 @@ export * from "./subjects";
 export * from "./jobs";
 export * from "./exports";
 export * from "./settings";
+export * from "./users";
+export * from "./sessions";

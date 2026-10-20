@@ -2,26 +2,32 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dataPath } from "@/lib/files";
 import { useTempDataDir } from "@/test/env";
+import { testCookie } from "@/test/routes";
 import { GET } from "./route";
 
 useTempDataDir();
-const get = (parts: string[], headers?: HeadersInit) => GET(new Request("http://x/api/files", { headers }), { params: Promise.resolve({ path: parts }) });
+const get = (parts: string[], headers: Record<string, string> = {}) => GET(new Request("http://x/api/files", { headers: { cookie: testCookie(), ...headers } }), { params: Promise.resolve({ path: parts }) });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 describe("GET /api/files", () => {
+  it("answers 401 without a session", async () => {
+    fs.mkdirSync(dataPath("files"), { recursive: true });
+    fs.writeFileSync(dataPath("files/a.png"), "img");
+    expect((await GET(new Request("http://x/api/files"), { params: Promise.resolve({ path: ["files", "a.png"] }) })).status).toBe(401);
+  });
   it("serves files under the allowed roots", async () => {
     fs.mkdirSync(dataPath("files"), { recursive: true });
     fs.writeFileSync(dataPath("files/a.png"), "img");
     expect((await get(["files", "a.png"])).status).toBe(200);
   });
   it("I5: refuses decoded traversal segments that escape the allowed roots", async () => {
-    fs.writeFileSync(dataPath("app.sqlite"), "db");
+    fs.writeFileSync(dataPath("secret.txt"), "secret"); // stands in for app.sqlite, which the session lookup opens
     fs.mkdirSync(dataPath("tmp"), { recursive: true });
     fs.writeFileSync(dataPath("tmp/up_x.png"), "x");
-    expect((await get(["files", "../app.sqlite"])).status).toBe(403);
-    expect((await get(["thumbs", "..", "app.sqlite"])).status).toBe(403);
+    expect((await get(["files", "../secret.txt"])).status).toBe(403);
+    expect((await get(["thumbs", "..", "secret.txt"])).status).toBe(403);
     expect((await get(["exports", "../tmp/up_x.png"])).status).toBe(403);
-    expect((await get(["app.sqlite"])).status).toBe(403);
+    expect((await get(["secret.txt"])).status).toBe(403);
   });
   it("serves the requested byte range", async () => {
     fs.mkdirSync(dataPath("files"), { recursive: true });

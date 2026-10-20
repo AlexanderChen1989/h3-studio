@@ -6,11 +6,44 @@ export const settings = sqliteTable("settings", {
   key: text("key").primaryKey(),
   value: text("value", { mode: "json" }).notNull(),
 });
+/** 账号 (design v29): login by email; role admin | user; invited accounts have no password until the invite is used. */
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  role: text("role", { enum: ["admin", "user"] }).notNull(),
+  status: text("status", { enum: ["active", "invited", "disabled"] }).notNull(),
+  passwordHash: text("password_hash"),
+  mustChangePassword: integer("must_change_password", { mode: "boolean" }).notNull().default(false),
+  /** Monthly quotas: video seconds and images. */
+  quotaVideoSec: integer("quota_video_sec").notNull().default(300),
+  quotaImages: integer("quota_images").notNull().default(200),
+  createdAt: integer("created_at").notNull(),
+  lastLoginAt: integer("last_login_at"),
+});
+/** A login: the id is the SHA-256 of the cookie token, which is never stored. */
+export const sessions = sqliteTable("sessions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: integer("created_at").notNull(),
+  lastSeenAt: integer("last_seen_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});
+/** One-time invite links: the key is the SHA-256 of the link token. */
+export const invites = sqliteTable("invites", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: integer("created_at").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+  usedAt: integer("used_at"),
+});
 export const packs = sqliteTable("packs", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),
   createdAt: integer("created_at").notNull(),
+  /** 归属 (design v29); null only for content made before accounts, until the first admin is created. */
+  ownerId: text("owner_id"),
 });
 export const resources = sqliteTable("resources", {
   id: text("id").primaryKey(),
@@ -40,6 +73,7 @@ export const voices = sqliteTable("voices", {
   peaks: text("peaks", { mode: "json" }).$type<number[]>().notNull(),
   uses: integer("uses").notNull().default(0),
   createdAt: integer("created_at").notNull(),
+  ownerId: text("owner_id"),
 });
 export const videos = sqliteTable("videos", {
   id: text("id").primaryKey(),
@@ -50,6 +84,7 @@ export const videos = sqliteTable("videos", {
   /** Motion · 运动连贯 / Refine · 精修放大; null = defaults (lib/video-settings). */
   motion: text("motion", { mode: "json" }).$type<MotionCfg | null>(),
   refine: text("refine", { mode: "json" }).$type<RefineCfg | null>(),
+  ownerId: text("owner_id"),
 });
 export const videoPacks = sqliteTable(
   "video_packs",
@@ -148,6 +183,8 @@ export const jobs = sqliteTable("jobs", {
   createdAt: integer("created_at").notNull(),
   startedAt: integer("started_at"),
   finishedAt: integer("finished_at"),
+  /** Who submitted it: their config, quota and usage. */
+  ownerId: text("owner_id"),
 });
 export const exportRuns = sqliteTable("exports", {
   id: text("id").primaryKey(),

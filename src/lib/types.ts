@@ -13,6 +13,13 @@ export type ResourceMeta = {
   /** 图片超分 (design v25): the image this one was upscaled from; listed right after it. */
   upscaleOf?: string;
 };
+/** 账号 (design v29); the password hash never leaves the repo. */
+export type Role = "admin" | "user";
+export type UserStatus = "active" | "invited" | "disabled";
+export type User = {
+  id: string; name: string; email: string; role: Role; status: UserStatus; mustChangePassword: boolean;
+  quotaVideoSec: number; quotaImages: number; createdAt: number; lastLoginAt: number | null;
+};
 export type Pack = { id: string; name: string; description: string; createdAt: number };
 export type Resource = {
   id: string; packId: string; type: ResourceType; source: ResourceSource; name: string;

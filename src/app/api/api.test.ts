@@ -8,7 +8,7 @@ import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { dataPath } from "@/lib/files";
-import { call, uploadFixture } from "@/test/routes";
+import { call, testCookie, uploadFixture } from "@/test/routes";
 import * as packId from "./packs/[id]/route";
 import * as packRes from "./packs/[id]/resources/route";
 import * as packs from "./packs/route";
@@ -177,7 +177,7 @@ describe("API — live preview", () => {
     expect((await call(jobPreview.GET, { method: "GET", params: { id: job.id } })).status).toBe(404);
     handleMessage({ type: "execution_start", data: { prompt_id: "pp" } });
     handleMessage({ type: "kj_preview_override", data: { image: Buffer.from("webp-bytes").toString("base64"), mime: "image/webp", w: 256, h: 144, step: 3, total: 4 } });
-    const res = await jobPreview.GET(new Request("http://x/api"), { params: Promise.resolve({ id: job.id }) });
+    const res = await jobPreview.GET(new Request("http://x/api", { headers: { cookie: testCookie() } }), { params: Promise.resolve({ id: job.id }) });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/webp");
     expect(res.headers.get("cache-control")).toBe("no-store");

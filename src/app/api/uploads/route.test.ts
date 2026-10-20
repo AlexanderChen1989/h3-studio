@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
+import { testCookie } from "@/test/routes";
 import { dataPath } from "@/lib/files";
 import { POST } from "./route";
 
 useTempDataDir();
-const up = (filename: string, body: BodyInit) => POST(new Request(`http://x/api/uploads?filename=${encodeURIComponent(filename)}`, { method: "POST", body, duplex: "half" } as RequestInit));
+const up = (filename: string, body: BodyInit) => POST(new Request(`http://x/api/uploads?filename=${encodeURIComponent(filename)}`, { method: "POST", body, headers: { cookie: testCookie() }, duplex: "half" } as RequestInit));
 
 describe("POST /api/uploads", () => {
   it("stages a Chinese-named upload under an ASCII id", async () => {

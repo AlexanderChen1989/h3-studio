@@ -1,6 +1,9 @@
 import { ZodError, type ZodType } from "zod";
+import { AuthRequired, withAuth } from "./auth/context";
 import { ComfyError } from "./comfy/client";
 import { dlog } from "./log";
+import { sessionUser } from "./repo/sessions";
+import type { User } from "./types";
 
 export class UserError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -10,16 +13,51 @@ export class UserError extends Error {
 
 export const json = (data: unknown, status = 200): Response => Response.json(data, { status });
 
-export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response> | Response) {
+export const SESSION_COOKIE = "h3v_session";
+export function cookieValue(req: Request, name: string): string | null {
+  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
+/** The active user behind the request's session cookie, with the token. */
+export function requestAuth(req: Request): { user: User; token: string } | null {
+  const token = cookieValue(req, SESSION_COOKIE);
+  const user = token ? sessionUser(token) : null;
+  return user && token ? { user, token } : null;
+}
+/** A browser write from another site carries its own Origin; same-site requests and non-browser clients pass. */
+function crossSite(req: Request): boolean {
+  if (req.method === "GET" || req.method === "HEAD") return false;
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  try { return new URL(origin).host !== (req.headers.get("host") ?? new URL(req.url).host); } catch { return true; }
+}
+
+/**
+ * Every API handler runs through here: it signs the request in from its session cookie (401 without one), holds a user
+ * who must change their password to the routes that allow it, keeps `admin` routes to admins and refuses cross-site
+ * writes. `public` routes (login, setup, invites) skip the session.
+ */
+export type RouteOpts = { public?: boolean; admin?: boolean; allowPasswordChange?: boolean };
+export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response> | Response, opts: RouteOpts = {}) {
   return async (...args: A): Promise<Response> => {
-    const fail = (message: string, status: number): Response => {
-      const req = args[0] instanceof Request ? args[0] : null;
+    const req = args[0] instanceof Request ? args[0] : null;
+    const fail = (message: string, status: number, code?: string): Response => {
       dlog("api", `${req ? `${req.method} ${new URL(req.url).pathname}` : "?"} → ${status} ${message}`);
-      return json({ error: message }, status);
+      return json(code ? { error: message, code } : { error: message }, status);
     };
     try {
-      return await fn(...args);
+      if (req && crossSite(req)) return fail("拒绝了来自其他网站的请求", 403);
+      if (opts.public) return await fn(...args);
+      const auth = req ? requestAuth(req) : null;
+      if (!auth) return fail("请先登录", 401);
+      if (auth.user.mustChangePassword && !opts.allowPasswordChange) return fail("请先修改密码", 403, "must_change_password");
+      if (opts.admin && auth.user.role !== "admin") return fail("仅管理员可以操作", 403);
+      return await withAuth(auth, () => fn(...args));
     } catch (e) {
+      if (e instanceof AuthRequired) return fail(e.message, 401);
       if (e instanceof UserError) return fail(e.message, e.status);
       if (e instanceof ZodError) return fail(e.issues[0]?.message ?? "参数错误", 400);
       if (e instanceof ComfyError) return fail(e.message, 503);

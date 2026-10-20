@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { dataDir, dataPath, fileStream, parseRange } from "@/lib/files";
+import { requestAuth } from "@/lib/http";
 
 const TYPES: Record<string, string> = {
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
@@ -11,6 +12,8 @@ const ROOTS = new Set(["files", "thumbs", "exports"]);
 type Ctx = { params: Promise<{ path: string[] }> };
 
 async function serve(req: Request, ctx: Ctx, head: boolean): Promise<Response> {
+  // Streams bytes outside route(), so it signs the request in itself. Paths carry random ids: any signed-in user may fetch.
+  if (!requestAuth(req)) return new Response("unauthorized", { status: 401 });
   const parts = (await ctx.params).path;
   // Segments arrive already decoded ("..%2F" becomes "../"), so reject separators and dot segments outright,
   // then check the resolved path's top-level folder rather than the raw first segment.
