@@ -8,6 +8,8 @@ import * as configs from "./configs/route";
 import * as config from "./configs/[owner]/route";
 import * as platform from "./platform/route";
 import * as testComfy from "./platform/test-comfy/route";
+import * as usage from "./usage/route";
+import * as me from "../auth/me/route";
 
 useTempDataDir();
 const qwen = { id: "m1", name: "Qwen3-Max", provider: "阿里云百炼", endpoint: "https://x/v1", key: "sk-abcdef8f2a" };
@@ -58,5 +60,32 @@ describe("admin · platform", () => {
     expect(r.body.platform).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
     const { cookie } = userCookie("su@x.cn");
     expect((await call(state.GET, { method: "GET", cookie })).body.comfy.url).toBe("http://100.64.0.16:8188");
+  });
+});
+
+describe("admin · usage (用量统计)", () => {
+  it("this month: totals, per user (tasks and failures from their jobs), and video seconds for each of the last 14 days", async () => {
+    const { withAuth } = await import("@/lib/auth/context");
+    const { user: su, cookie } = userCookie("su@x.cn");
+    const { user: chen } = userCookie("chen@x.cn");
+    const now = Date.now();
+    repo.recordUsage({ userId: su.id, jobId: "j1", kind: "video", amount: 8, at: now });
+    repo.recordUsage({ userId: su.id, jobId: "j2", kind: "image", amount: 1, at: now });
+    repo.recordUsage({ userId: chen.id, jobId: "j3", kind: "video", amount: 5, at: now });
+    const job = (status: "success" | "error" | "cancelled") => withAuth({ user: su, token: "t" }, () => repo.createJob({ kind: "image", targetId: "x", promptId: `p${Math.random()}`, status, samplerNode: null, workflowName: "w", label: "l", whereLabel: "w", remoteInputs: [], meta: {} }));
+    job("success"); job("error"); job("cancelled");
+    const r = await call(usage.GET, { method: "GET" });
+    expect(r.status).toBe(200);
+    expect(r.body.totals).toMatchObject({ videoSec: 13, images: 1, tasks: 2, failed: 1 });
+    const row = r.body.users.find((x: { user: { id: string } }) => x.user.id === su.id);
+    expect(row).toMatchObject({ videoSec: 8, images: 1, tasks: 2, failed: 1 });
+    expect(r.body.daily).toHaveLength(14);
+    expect(r.body.daily.at(-1)).toMatchObject({ videoSec: 13 }); // today, everyone
+    expect(r.body.daily.slice(0, -1).every((d: { videoSec: number }) => d.videoSec === 0)).toBe(true);
+    expect(r.body.daily.at(-1).day).toMatch(/^\d{1,2}\/\d{1,2}$/);
+    expect((await call(usage.GET, { method: "GET", cookie })).status).toBe(403);
+    // The user sees their own month in the avatar menu.
+    expect((await call(state.GET, { method: "GET", cookie })).body.usage).toEqual({ videoSec: 8, images: 1 });
+    expect((await call(me.GET, { method: "GET", cookie })).body.usage).toEqual({ videoSec: 8, images: 1 });
   });
 });

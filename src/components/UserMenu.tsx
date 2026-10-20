@@ -6,8 +6,24 @@ import { Icon } from "./ui/Icon";
 const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
 const roleClass = (r: User["role"]) => (r === "admin" ? "tag tag-accent" : "tag tag-neutral");
 
-/** 当前身份 (design v29): avatar and name; the menu shows the account, admins' 我的配置 / 后台管理, and signs out. */
-export function UserMenu({ me }: { me: User }) {
+/** A month-so-far bar (design v29): darker from 90 % of the quota on. */
+export function QuotaBar({ label, used, quota, unit, height = 4 }: { label?: string; used: number; quota: number; unit: string; height?: number }) {
+  const pct = quota ? Math.min(100, Math.round((used / quota) * 100)) : 100;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+      {label && <span style={{ fontSize: 11, color: "var(--color-neutral-700)" }}>{label} {used} / {quota} {unit}</span>}
+      <span style={{ height, borderRadius: height / 2, background: "var(--color-neutral-200)", display: "block" }}>
+        <span style={{ display: "block", height: "100%", width: `${pct}%`, borderRadius: height / 2, background: pct >= 90 ? "var(--color-accent-800)" : "var(--color-accent)" }} />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * 当前身份 (design v29): avatar and name; the menu shows the account and this month's quota bars, admins' 我的配置 /
+ * 后台管理, and signs out.
+ */
+export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; images: number } | null }) {
   const [open, setOpen] = useState(false);
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -33,6 +49,12 @@ export function UserMenu({ me }: { me: User }) {
                 <span className={roleClass(me.role)} style={{ fontSize: 10, padding: "0 6px" }}>{ROLE_LABEL[me.role]}</span>
               </div>
               <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{me.email}</span>
+              {usage && (
+                <>
+                  <QuotaBar label="本月视频" used={usage.videoSec} quota={me.quotaVideoSec} unit="秒" />
+                  <QuotaBar label="本月图片" used={usage.images} quota={me.quotaImages} unit="张" />
+                </>
+              )}
             </div>
             {me.role === "admin" && (
               <>

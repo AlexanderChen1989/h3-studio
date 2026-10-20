@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { atomically } from "../db";
 import { dataPath, removeFiles } from "../files";
 import { dlog } from "../log";
 import { changeTempo, makeThumb, probe, remuxFaststart } from "../media";
@@ -11,8 +12,11 @@ const VIDEO_RE = /\.(mp4|webm|mov)$/i;
 const IMAGE_RE = /\.(png|jpe?g|webp)$/i;
 const AUDIO_RE = /\.(flac|wav|mp3|ogg|m4a)$/i;
 
-/** Downloaded files plus the target write that publishes them; null when the job is stale. */
-type Prepared = { files: string[]; commit: () => void } | null;
+/**
+ * Downloaded files plus the target write that publishes them, and what the result costs its owner (design v29: video
+ * seconds or one image; TTS is free); null when the job is stale and its result is discarded.
+ */
+type Prepared = { files: string[]; commit: () => void; usage?: { kind: "video" | "image"; amount: number } } | null;
 
 function pick(outs: ComfyFileRef[], re: RegExp, what: string): ComfyFileRef {
   const ref = outs.find((o) => re.test(o.filename));
@@ -51,6 +55,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
     await makeThumb(dataPath(rel), dataPath(thumbRel), "video").catch(() => undefined);
     return {
       files: [rel, thumbRel],
+      usage: { kind: "video", amount: job.meta.durationSec ?? Math.round(info.durationSec ?? 0) },
       commit: () => {
         const now = repo.getSegment(job.targetId);
         if (!now || now.jobId !== job.id) return void removeFiles([rel, thumbRel]);
@@ -87,6 +92,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
     await makeThumb(dataPath(rel), dataPath(thumbRel), "video").catch(() => undefined);
     return {
       files: [rel, thumbRel],
+      usage: { kind: "video", amount: source.durationSec },
       commit: () => {
         const now = repo.getSegment(source.segmentId);
         if (!now) return void removeFiles([rel, thumbRel]);
@@ -117,6 +123,7 @@ async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient)
     await makeThumb(dataPath(rel), dataPath(thumbRel), "image").catch(() => undefined);
     return {
       files: [rel, thumbRel],
+      usage: { kind: "image", amount: 1 },
       commit: () => {
         const now = repo.getResource(res.id);
         if (!now) return void removeFiles([rel, thumbRel]);
@@ -168,8 +175,13 @@ export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyCl
   dlog("job", `${job.id} outputs: ${outs.map((o) => o.filename).join(", ") || "(none)"}`);
   const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: prepareTts }[job.kind];
   const prepared = await prepare(job, outs, client);
-  if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return void removeFiles(prepared?.files ?? []);
-  prepared?.commit();
+  const won = atomically(() => {
+    if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return false;
+    prepared?.commit();
+    if (prepared?.usage && job.ownerId) repo.recordUsage({ userId: job.ownerId, jobId: job.id, ...prepared.usage });
+    return true;
+  });
+  if (!won) return void removeFiles(prepared?.files ?? []);
   await cleanupRemote(job, outs, client);
 }
 

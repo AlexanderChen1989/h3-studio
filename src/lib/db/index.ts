@@ -30,3 +30,5 @@ export function closeDb(): void {
   g.__h3vDb?.sqlite.close();
   g.__h3vDb = undefined;
 }
+/** Runs `fn` in one SQLite transaction; repo calls inside share it (one connection, synchronous). */
+export const atomically = <T>(fn: () => T): T => getDb().transaction(() => fn());

@@ -9,6 +9,7 @@ import { newId, randomSeed } from "../ids";
 import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
 import { imageWorkflowLabel, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
+import { checkQuota } from "../quota";
 import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
@@ -96,6 +97,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
     const ids = (t: string) => refRes.filter((r) => r.type === t).map((r) => r.id);
     build(() => checkRefs({ images: [...subjRes.map((r) => r.id), ...ids("image")], videos: ids("video"), audios: ids("audio") }));
   }
+  checkQuota("video", seg.durationSec, "本片段");
 
   const jobId = newId("jb");
   const up = new Uploader(client, jobId);
@@ -183,6 +185,7 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
   const refs = refIds.map((id, i) => ready(id, `参考图 @${i + 1} `));
   if (input.workflow === "edit" && !refs.length) throw new UserError("引用编辑需要至少一张参考图");
   if (refs.some((r) => r.type !== "image")) throw new UserError("参考素材必须是图片");
+  checkQuota("image", input.count, "本次");
   const src = refs[0]?.width && refs[0]?.height ? { width: refs[0].width, height: refs[0].height } : undefined;
   const dims = build(() => imageSize(input.size, src));
   const prompt = qwenRefPrompt(input.prompt, refs.length);
@@ -240,6 +243,7 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
   if (face.type !== "image" || body.type !== "image") throw new UserError("Face / Body 必须是图片");
   const pack = repo.getPack(input.packId || body.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
+  checkQuota("image", 1, "本次");
   const dims = build(() => imageSize(input.size, body.width && body.height ? { width: body.width, height: body.height } : undefined));
   const recipe = recipeFor(config, "faceswap");
   const label = `FaceSwap · ${recipe.short}`;
@@ -287,6 +291,7 @@ export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = com
   if (!upscaleFits({ width: src.width, height: src.height }, input.scale)) throw new UserError(`放大后最长边超过 ${UP_MAX_SIDE} 像素，请选更小的倍数`);
   const pack = repo.getPack(src.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
+  checkQuota("image", 1, "本次超分");
   const out = scaleDims({ width: src.width, height: src.height }, input.scale);
   const label = `SeedVR2 超分 · ${svModelLabel(input.model)}`;
   // Upscaling the same image twice at one multiplier gets _2, _3… rather than two identical names side by side.
@@ -379,6 +384,7 @@ export async function submitPost(videoId: string, segmentIds: string[], sv: Seed
     if (upscaling.has(seg.id)) throw new UserError(`片段「${seg.name}」正在后处理`);
     return { seg, take, index: order.indexOf(seg), out: scaleDims(src, sv.scale) };
   });
+  checkQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");
   const tag = `SeedVR2 ×${sv.scale}`;
   const { randSeed, ...args } = sv;
   const jobs: Job[] = [];
@@ -397,7 +403,7 @@ export async function submitPost(videoId: string, segmentIds: string[], sv: Seed
     jobs.push(repo.createJob({
       id: jobId, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
       label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
-      meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out) },
+      meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec },
     }));
   }
   ensureTracker();

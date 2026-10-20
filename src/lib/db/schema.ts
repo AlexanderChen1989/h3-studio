@@ -1,4 +1,4 @@
-import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { JobMeta, ResourceMeta, SegmentRewrite } from "../types";
 import type { MotionCfg, RefineCfg } from "../video-settings";
 
@@ -28,6 +28,18 @@ export const userConfigs = sqliteTable("user_configs", {
   value: text("value", { mode: "json" }).notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
+/**
+ * 用量 (design v29): one row per successful job that counts against the owner's monthly quota — video seconds for a
+ * segment or 后处理, images for 文生图 / 引用编辑 / 超分 / FaceSwap.
+ */
+export const usage = sqliteTable("usage", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  jobId: text("job_id").notNull(),
+  kind: text("kind", { enum: ["video", "image"] }).notNull(),
+  amount: real("amount").notNull(),
+  createdAt: integer("created_at").notNull(),
+}, (t) => [index("usage_user_time").on(t.userId, t.createdAt)]);
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

@@ -102,6 +102,8 @@ export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo |
 export type AppState = {
   /** The signed-in user (design v29). */
   me: User | null;
+  /** What the signed-in user's successful work used this month (design v29 额度). */
+  usage: { videoSec: number; images: number };
   /** 查看范围: "me", or for an admin "all" or a user id; `owners` names the owners for an admin's list tags. */
   scope: string; owners: Record<string, string>;
   comfy: { url: string; connected: boolean; error?: string };

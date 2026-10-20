@@ -231,6 +231,49 @@ describe("tracker", () => {
   });
 });
 
+describe("tracker — usage (design v29 额度)", () => {
+  it("records successful work for the job's owner: segment seconds, a 后处理's take length, one per image; not TTS, failures or discarded results", async () => {
+    const { withAuth } = await import("../auth/context");
+    const { monthUsage } = await import("../quota");
+    const u = repo.createUser({ name: "su", email: "su@x.cn", role: "user", status: "active" });
+    const as = <T>(fn: () => T): T => withAuth({ user: u, token: "t" }, fn);
+    const { s, job } = as(() => segmentJob());
+    repo.updateJob(job.id, { meta: { ...job.meta, durationSec: 8 } });
+    fake.finish("p1", "a.mp4", makeVideo(path.join(dir(), "a.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    expect(monthUsage(u.id)).toEqual({ videoSec: 8, images: 0 });
+
+    const [take] = repo.listTakesForSegment(s.id);
+    const post = as(() => repo.createJob({ kind: "post", targetId: s.id, promptId: "pp", status: "running", samplerNode: null, workflowName: "后处理", label: "l", whereLabel: "w", remoteInputs: [], meta: { sourceTakeId: take.id, post: "SeedVR2 ×2" } }));
+    fake.finish("pp", "b.mp4", makeVideo(path.join(dir(), "b.mp4"), { size: "2560x1440" }));
+    await settle(post.id);
+    expect(monthUsage(u.id)).toEqual({ videoSec: 16, images: 0 });
+
+    const p = as(() => repo.createPack("包"));
+    const img = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating" });
+    const ji = as(() => repo.createJob({ kind: "image", targetId: img.id, promptId: "pi", status: "running", samplerNode: "sample", workflowName: "Qwen", label: img.name, whereLabel: p.name, remoteInputs: [], meta: {} }));
+    repo.updateResource(img.id, { jobId: ji.id });
+    fake.finish("pi", "img.png", makeImage(path.join(dir(), "g.png"), "1344x736"));
+    await settle(ji.id);
+    const tts = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "独白", status: "generating" });
+    const jt = as(() => repo.createJob({ kind: "tts", targetId: tts.id, promptId: "pt", status: "running", samplerNode: "tts", workflowName: "TTS", label: tts.name, whereLabel: p.name, remoteInputs: [], meta: {} }));
+    repo.updateResource(tts.id, { jobId: jt.id });
+    fake.finish("pt", "t.flac", makeAudio(path.join(dir(), "t.flac"), 2), "audio");
+    await settle(jt.id);
+    expect(monthUsage(u.id)).toEqual({ videoSec: 16, images: 1 });
+
+    // A run that is superseded by a newer one leaves nothing behind, and a failed one costs nothing.
+    const stale = as(() => repo.createJob({ ...job, id: undefined, promptId: "ps", status: "running" }));
+    const current = as(() => repo.createJob({ ...job, id: undefined, promptId: "pc", status: "running" }));
+    repo.updateSegment(s.id, { status: "running", jobId: current.id });
+    fake.finish("ps", "c.mp4", makeVideo(path.join(dir(), "c.mp4"), { size: "1280x720" }));
+    await settle(stale.id);
+    handleMessage({ type: "execution_error", data: { prompt_id: "pc", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(current.id)!.status).toBe("error"));
+    expect(monthUsage(u.id)).toEqual({ videoSec: 16, images: 1 });
+  });
+});
+
 describe("tracker — review fixes", () => {
   it("I1: a stale reconcile snapshot does not fail a job another pass just finalized", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

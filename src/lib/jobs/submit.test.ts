@@ -252,6 +252,26 @@ describe("submit — each person's config", () => {
   });
 });
 
+describe("submit — monthly quota (design v29)", () => {
+  it("refuses a segment or images that would go over the month's quota, counting queued jobs; nothing is queued", async () => {
+    const { withAuth } = await import("../auth/context");
+    const u = repo.createUser({ name: "su", email: "su@x.cn", role: "user", status: "active", quotaVideoSec: 12, quotaImages: 3 });
+    const as = <T>(fn: () => T): T => withAuth({ user: u, token: "t" }, fn);
+    const v = as(() => repo.createVideo({ name: "v", ratio: "16:9", res: "720P" }));
+    const a = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 8 });
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    for (const x of [a, b]) repo.updateSegment(x.id, { prompt: "雨夜" });
+    await as(() => submitSegment(a.id));
+    await expect(as(() => submitSegment(b.id))).rejects.toThrow("本月视频额度剩余 4 秒（排队中的任务已预留 8 秒），本片段需要 5 秒");
+    const p = as(() => repo.createPack());
+    const images = (count: 1 | 2 | 4) => as(() => submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count, size: { mode: "preset", ratio: "1:1", mp: 1 } }));
+    await expect(images(4)).rejects.toThrow("本月图片额度剩余 3 张，本次需要 4 张");
+    expect(fake.queued).toHaveLength(1);
+    expect(repo.listResources()).toHaveLength(0);
+    expect(await images(2)).toHaveLength(2);
+  });
+});
+
 describe("submit — hidden rewrite module", () => {
   it("uses the original prompt when AI 改写 is hidden in the config", async () => {
     setConfig({ features: { rewrite: false } });

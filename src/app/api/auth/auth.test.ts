@@ -20,7 +20,7 @@ const as = (token: string) => ({ cookie: `${SESSION_COOKIE}=${token}` });
 describe("first admin (/setup)", () => {
   it("is offered while there are no users, creates an active admin, signs them in and gives them all existing content", async () => {
     const pack = repo.createPack(), video = repo.createVideo({ name: "旧视频", ratio: "16:9", res: "720P" });
-    expect((await call(me.GET, { method: "GET", ...anon })).body).toEqual({ needsSetup: true, user: null });
+    expect((await call(me.GET, { method: "GET", ...anon })).body).toEqual({ needsSetup: true, user: null, usage: null });
     const r = await call(setup.POST, { body: { name: "林舟", email: "Lin@Example.com", password: "s3cret-pass" }, ...anon });
     expect(r.status).toBe(200);
     expect(r.body.user).toMatchObject({ name: "林舟", email: "lin@example.com", role: "admin", status: "active" });
@@ -31,7 +31,7 @@ describe("first admin (/setup)", () => {
     expect(repo.userConfig(r.body.user.id)).toEqual(repo.templateConfig()); // a new install: the admin starts from the template
     const again = await call(setup.POST, { body: { name: "x", email: "x@x.co", password: "s3cret-pass" }, ...anon });
     expect(again.status).toBe(409);
-    expect((await call(me.GET, { method: "GET", ...anon })).body).toEqual({ needsSetup: false, user: null });
+    expect((await call(me.GET, { method: "GET", ...anon })).body).toEqual({ needsSetup: false, user: null, usage: null });
   });
   it("an upgraded install: the first admin takes over the former Dev settings", async () => {
     const { getDb } = await import("@/lib/db");

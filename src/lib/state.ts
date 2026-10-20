@@ -1,5 +1,6 @@
 import { ensureTracker, livePreview, queuePosition, trackerStatus } from "./comfy/tracker";
 import { maybeUser } from "./auth/context";
+import { monthUsage } from "./quota";
 import * as repo from "./repo";
 import type { AppState } from "./types";
 
@@ -14,6 +15,7 @@ export function getAppState(): AppState {
   const segmentIds = new Set(segments.map((s) => s.id));
   return {
     me,
+    usage: me ? monthUsage(me.id) : { videoSec: 0, images: 0 },
     scope: repo.viewScope(),
     owners: me?.role === "admin" ? Object.fromEntries(repo.listUsers().map((u) => [u.id, u.name])) : {},
     comfy: { url: repo.getPlatform().comfyUrl, ...trackerStatus() },

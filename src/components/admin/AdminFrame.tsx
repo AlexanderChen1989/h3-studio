@@ -9,6 +9,7 @@ import { useTheme } from "../useTheme";
 
 /** 后台 pages (design v29 Admin.dc.html TABS): left nav grouped 成员 / 平台, with each page's title and description. */
 export const ADMIN_PAGES: { href: string; group: "成员" | "平台"; label: string; icon: IconName; desc: string }[] = [
+  { href: "/admin/usage", group: "成员", label: "用量统计", icon: "chart", desc: "本月全体用户的生成用量与额度消耗。只计成功的任务；额度每月 1 日（北京时间）重置。" },
   {
     href: "/admin/configs", group: "平台", label: "配置管理", icon: "slider",
     desc: "每份配置是工作流、功能开关、模型和默认值的一整套组合。新用户会复制默认模板作为自己的配置，之后由管理员单独调整。",
@@ -28,6 +29,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [theme, toggleTheme] = useTheme();
   const [me, setMe] = useState<User | null | undefined>(undefined);
+  const [usage, setUsage] = useState<{ videoSec: number; images: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toast = useCallback((msg: string) => {
@@ -36,10 +38,11 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
     timer.current = setTimeout(() => setToastMsg(null), 2200);
   }, []);
   useEffect(() => {
-    void fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).then(({ user }: { user: User | null }) => {
+    void fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).then(({ user, usage }: { user: User | null; usage: { videoSec: number; images: number } | null }) => {
       if (!user) return void authRedirect(401, null);
       if (user.mustChangePassword) return void authRedirect(403, { code: "must_change_password" });
       setMe(user);
+      setUsage(usage);
     });
   }, []);
   const page = ADMIN_PAGES.find((p) => path.startsWith(p.href)) ?? ADMIN_PAGES[0];
@@ -55,7 +58,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
         <span style={{ flex: 1 }} />
         <a className="btn btn-ghost" href="/" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, textDecoration: "none", padding: "6px 10px" }}><Icon name="back" size={15} />返回工作台</a>
         <button className="btn btn-secondary btn-icon" onClick={toggleTheme} title={theme === "dark" ? "切换到白天模式" : "切换到夜间模式"} style={{ width: 30, height: 30 }}><Icon name={theme === "dark" ? "sun" : "moon"} size={15} /></button>
-        {me && <UserMenu me={me} />}
+        {me && <UserMenu me={me} usage={usage} />}
       </header>
 
       {me === undefined && <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}><Spinner size={20} /></div>}
