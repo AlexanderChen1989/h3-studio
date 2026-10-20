@@ -40,6 +40,19 @@ export const usage = sqliteTable("usage", {
   amount: real("amount").notNull(),
   createdAt: integer("created_at").notNull(),
 }, (t) => [index("usage_user_time").on(t.userId, t.createdAt)]);
+/**
+ * 操作日志 (design v29): sign-ins, user changes and setting saves. `actorName` is kept as it was (the email typed for a
+ * failed sign-in), so entries outlive the account; `actorId` is null when nobody was signed in.
+ */
+export const auditLog = sqliteTable("audit_log", {
+  id: text("id").primaryKey(),
+  at: integer("at").notNull(),
+  actorId: text("actor_id"),
+  actorName: text("actor_name").notNull(),
+  type: text("type", { enum: ["login", "user", "setting"] }).notNull(),
+  action: text("action").notNull(),
+  detail: text("detail").notNull(),
+}, (t) => [index("audit_log_at").on(t.at)]);
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

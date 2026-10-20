@@ -14,3 +14,5 @@ export * from "./ownership";
 export * from "./configs";
 export * from "./access";
 export * from "./usage";
+export * from "./audit";
+export * from "./invites";

@@ -83,6 +83,8 @@ export function saveConfig(owner: string, input: UserConfig): UserConfig {
   return c;
 }
 
+export const deleteConfig = (owner: string): void => void getDb().delete(userConfigs).where(eq(userConfigs.owner, owner)).run();
+
 /** /setup: the first admin takes the former Dev settings that the run-mode migration set aside, if there are any. */
 export function claimFirstAdminConfig(userId: string): void {
   const pending = read("first-admin");

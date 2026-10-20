@@ -9,7 +9,9 @@ import { useTheme } from "../useTheme";
 
 /** 后台 pages (design v29 Admin.dc.html TABS): left nav grouped 成员 / 平台, with each page's title and description. */
 export const ADMIN_PAGES: { href: string; group: "成员" | "平台"; label: string; icon: IconName; desc: string }[] = [
+  { href: "/admin/users", group: "成员", label: "用户管理", icon: "users", desc: "邀请、禁用、删除成员，分配角色和每月生成额度。" },
   { href: "/admin/usage", group: "成员", label: "用量统计", icon: "chart", desc: "本月全体用户的生成用量与额度消耗。只计成功的任务；额度每月 1 日（北京时间）重置。" },
+  { href: "/admin/log", group: "成员", label: "操作日志", icon: "list", desc: "登录、用户变更和设置修改的记录。" },
   {
     href: "/admin/configs", group: "平台", label: "配置管理", icon: "slider",
     desc: "每份配置是工作流、功能开关、模型和默认值的一整套组合。新用户会复制默认模板作为自己的配置，之后由管理员单独调整。",

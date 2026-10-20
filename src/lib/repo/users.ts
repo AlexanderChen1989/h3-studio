@@ -32,6 +32,10 @@ export function getUserByEmail(email: string): User | undefined {
 export const listUsers = (): User[] => getDb().select().from(users).all().map(pub);
 export const countUsers = (): number => getDb().select({ n: count() }).from(users).get()!.n;
 export const userPasswordHash = (id: string): string | null => getDb().select({ h: users.passwordHash }).from(users).where(eq(users.id, id)).get()?.h ?? null;
+/** Removes the account; its sessions and invites go with it (FK cascade). Move its content away first. */
+export function deleteUser(id: string): void {
+  getDb().delete(users).where(eq(users.id, id)).run();
+}
 export function updateUser(id: string, patch: Partial<Omit<Row, "id" | "createdAt">>): User | undefined {
   if (Object.keys(patch).length) getDb().update(users).set(patch).where(eq(users.id, id)).run();
   return getUser(id);

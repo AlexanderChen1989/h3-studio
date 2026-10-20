@@ -2,5 +2,5 @@ import { redirect } from "next/navigation";
 
 /** /admin opens the first 后台 page. */
 export default function AdminIndex() {
-  redirect("/admin/usage");
+  redirect("/admin/users");
 }
