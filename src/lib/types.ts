@@ -20,7 +20,8 @@ export type User = {
   id: string; name: string; email: string; role: Role; status: UserStatus; mustChangePassword: boolean;
   quotaVideoSec: number; quotaImages: number; createdAt: number; lastLoginAt: number | null;
 };
-export type Pack = { id: string; name: string; description: string; createdAt: number };
+/** `ownerId`: who made it (design v29); null for content from before accounts that no admin has claimed yet. */
+export type Pack = { id: string; name: string; description: string; ownerId: string | null; createdAt: number };
 export type Resource = {
   id: string; packId: string; type: ResourceType; source: ResourceSource; name: string;
   file: string | null; thumb: string | null; width: number | null; height: number | null; durationSec: number | null;
@@ -30,9 +31,9 @@ export type Resource = {
 };
 export type Voice = {
   id: string; name: string; lang: string; refFile: string; refText: string;
-  durationSec: number; peaks: number[]; uses: number; createdAt: number;
+  durationSec: number; peaks: number[]; uses: number; ownerId: string | null; createdAt: number;
 };
-export type Video = { id: string; name: string; ratio: Ratio; res: Res; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
+export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
 export type SegmentRewrite = {
   text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw";
@@ -78,7 +79,7 @@ export type JobMeta = {
 export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;
   samplerNode: string | null; workflowName: string; label: string; whereLabel: string;
-  remoteInputs: string[]; meta: JobMeta; error: string | null;
+  remoteInputs: string[]; meta: JobMeta; error: string | null; ownerId: string | null;
   createdAt: number; startedAt: number | null; finishedAt: number | null;
 };
 export type ExportStatus = "running" | "done" | "failed";
@@ -101,6 +102,8 @@ export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo |
 export type AppState = {
   /** The signed-in user (design v29). */
   me: User | null;
+  /** 查看范围: "me", or for an admin "all" or a user id; `owners` names the owners for an admin's list tags. */
+  scope: string; owners: Record<string, string>;
   comfy: { url: string; connected: boolean; error?: string };
   /** The signed-in user's config, API keys masked. */
   config: UserConfig; packs: Pack[]; resources: Resource[]; voices: Voice[];

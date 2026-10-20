@@ -24,6 +24,20 @@ function segmentJob(promptId = "p1") {
 }
 
 describe("tracker", () => {
+  it("works on everyone's jobs, also when it is reached inside one user's request", async () => {
+    const { withAuth } = await import("../auth/context");
+    const a = repo.createUser({ name: "a", email: "a@x.cn", role: "user", status: "active" });
+    const b = repo.createUser({ name: "b", email: "b@x.cn", role: "user", status: "active" });
+    const { s, job } = withAuth({ user: b, token: "t" }, () => segmentJob());
+    const asA = <T>(fn: () => T): T => withAuth({ user: a, token: "t" }, fn);
+    asA(() => handleMessage({ type: "progress", data: { prompt_id: "p1", node: "sample", value: 4, max: 8 } }));
+    expect(repo.getJob(job.id)).toMatchObject({ status: "running", progress: 47.5 });
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1280x720" }));
+    await asA(() => reconcile());
+    expect(repo.getJob(job.id)!.status).toBe("success");
+    expect(repo.getSegment(s.id)!.status).toBe("done");
+  });
+
   it("maps sampler progress and finalizes a segment", async () => {
     const { s, job } = segmentJob();
     handleMessage({ type: "execution_start", data: { prompt_id: "p1" } });

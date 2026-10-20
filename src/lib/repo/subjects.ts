@@ -7,11 +7,17 @@ import { rewriteInputs } from "../rewrite-inputs";
 import { connects } from "../video-settings";
 import { listSegmentsForVideo } from "./segments";
 import type { Segment, Subject } from "../types";
+import { visible } from "./access";
+import { getVideoOwner } from "./ownership";
 
 export const listSubjects = (): Subject[] => getDb().select().from(subjects).orderBy(asc(subjects.videoId), asc(subjects.position)).all();
 export const listSubjectsForVideo = (videoId: string): Subject[] =>
   getDb().select().from(subjects).where(eq(subjects.videoId, videoId)).orderBy(asc(subjects.position)).all();
-export const getSubject = (id: string): Subject | undefined => getDb().select().from(subjects).where(eq(subjects.id, id)).get();
+/** The subject, if the signed-in user may open its video. */
+export function getSubject(id: string): Subject | undefined {
+  const s = getDb().select().from(subjects).where(eq(subjects.id, id)).get();
+  return s && visible(getVideoOwner(s.videoId)) ? s : undefined;
+}
 
 /** `description` is this video's copy of the image description (design v16): editing it never touches the resource. */
 export function createSubject(input: { videoId: string; resId: string; name: string; description?: string }): Subject {
@@ -34,6 +40,7 @@ export function createSubject(input: { videoId: string; resId: string; name: str
   });
 }
 export function updateSubject(id: string, patch: Partial<Pick<Subject, "name" | "description">>): Subject | undefined {
+  if (!getSubject(id)) return undefined;
   if (Object.keys(patch).length) getDb().update(subjects).set(patch).where(eq(subjects.id, id)).run();
   return getSubject(id);
 }

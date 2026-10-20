@@ -5,14 +5,17 @@ import type { Ratio, Res } from "../dims";
 import { newId } from "../ids";
 import { defaultMotion } from "../video-settings";
 import type { Segment, SegmentMode, VideoModel } from "../types";
+import { visible } from "./access";
+import { getVideoOwner } from "./ownership";
 
 const map = (r: typeof segments.$inferSelect): Segment => ({ ...r, genRatio: r.genRatio as Ratio | null, genRes: r.genRes as Res | null });
 export const listSegments = (): Segment[] => getDb().select().from(segments).orderBy(asc(segments.position)).all().map(map);
 export const listSegmentsForVideo = (videoId: string): Segment[] =>
   getDb().select().from(segments).where(eq(segments.videoId, videoId)).orderBy(asc(segments.position)).all().map(map);
+/** The segment, if the signed-in user may open its video. */
 export function getSegment(id: string): Segment | undefined {
   const r = getDb().select().from(segments).where(eq(segments.id, id)).get();
-  return r ? map(r) : undefined;
+  return r && visible(getVideoOwner(r.videoId)) ? map(r) : undefined;
 }
 export function createSegment(input: { videoId: string; mode: SegmentMode; model: VideoModel; durationSec: number }): Segment {
   const existing = listSegmentsForVideo(input.videoId);
@@ -26,9 +29,10 @@ export function createSegment(input: { videoId: string; mode: SegmentMode; model
   return row;
 }
 export function updateSegment(id: string, patch: Partial<Omit<Segment, "id" | "videoId">>): Segment | undefined {
+  if (!getSegment(id)) return undefined;
   if (Object.keys(patch).length) getDb().update(segments).set(patch).where(eq(segments.id, id)).run();
   return getSegment(id);
 }
 export function deleteSegment(id: string): void {
-  getDb().delete(segments).where(eq(segments.id, id)).run();
+  if (getSegment(id)) getDb().delete(segments).where(eq(segments.id, id)).run();
 }

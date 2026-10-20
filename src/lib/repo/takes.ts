@@ -11,9 +11,10 @@ const oldestFirst = [asc(segmentTakes.createdAt), sql`rowid`] as const;
 export const listTakes = (): Take[] => getDb().select().from(segmentTakes).orderBy(...oldestFirst).all().map(map);
 export const listTakesForSegment = (segmentId: string): Take[] =>
   getDb().select().from(segmentTakes).where(eq(segmentTakes.segmentId, segmentId)).orderBy(...oldestFirst).all().map(map);
+/** The take, if the signed-in user may open its segment. */
 export function getTake(id: string): Take | undefined {
   const r = getDb().select().from(segmentTakes).where(eq(segmentTakes.id, id)).get();
-  return r ? map(r) : undefined;
+  return r && getSegment(r.segmentId) ? map(r) : undefined;
 }
 type Optional = "post" | "sourceTakeId" | "baseDims" | "sentPrompt";
 export function createTake(input: Omit<Take, "id" | Optional> & Partial<Pick<Take, Optional>>): Take {

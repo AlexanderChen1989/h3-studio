@@ -243,10 +243,10 @@ describe("submit — each person's config", () => {
     const a = repo.createUser({ name: "a", email: "a@x.cn", role: "user", status: "active" });
     const b = repo.createUser({ name: "b", email: "b@x.cn", role: "user", status: "active" });
     for (const [u, img_t2i_qwen] of [[a, "qwen-12"], [b, "qwen-25"]] as const) repo.saveConfig(u.id, { ...repo.userConfig(u.id), workflows: { ...repo.userConfig(u.id).workflows, img_t2i_qwen } });
-    const p = repo.createPack();
     const size = { mode: "preset" as const, ratio: "1:1" as const, mp: 1 };
-    const ja = await withAuth({ user: a, token: "t" }, () => submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size }));
-    const jb = await withAuth({ user: b, token: "t" }, () => submitImages({ packId: p.id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size }));
+    const gen = (u: typeof a) => withAuth({ user: u, token: "t" }, () => submitImages({ packId: repo.createPack().id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size }));
+    const ja = await gen(a);
+    const jb = await gen(b);
     expect([ja[0].meta.workflow, jb[0].meta.workflow]).toEqual(["Qwen Image 2.1 · 文生图 · 12 步", "Qwen Image 2.1 · 文生图 · 25 步"]);
     expect(fake.queued.map((q) => q.workflow.sample.inputs.steps)).toEqual([12, 25]);
   });

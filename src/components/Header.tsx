@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useWb, type View } from "./ctx";
 import { featureOn } from "@/lib/recipes";
+import { ScopeSelect } from "./Owner";
 import { QueuePopover } from "./QueuePopover";
 import { UserMenu } from "./UserMenu";
 import { TOOLS } from "./tools/tools";
@@ -37,6 +38,7 @@ export function Header() {
         ))}
       </nav>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", fontSize: 12, whiteSpace: "nowrap", flex: "none" }}>
+        {state.me?.role === "admin" && <ScopeSelect />}
         {state.me?.role === "admin" && <a className="btn btn-secondary btn-icon" href="/admin" title="后台管理" style={{ width: 30, height: 30 }}><Icon name="gear" size={15} /></a>}
         <button className="btn btn-secondary btn-icon" onClick={toggleTheme} title={theme === "dark" ? "切换到白天模式" : "切换到夜间模式"} style={{ width: 30, height: 30 }}><Icon name={theme === "dark" ? "sun" : "moon"} size={15} /></button>
         {showStatus && (

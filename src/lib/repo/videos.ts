@@ -5,6 +5,8 @@ import { videoPacks, videos } from "../db/schema";
 import type { Ratio, Res } from "../dims";
 import { newId } from "../ids";
 import type { Video } from "../types";
+import { visible } from "./access";
+import { getPack } from "./packs";
 import { vMotion, vRefine, type MotionCfg, type RefineCfg } from "../video-settings";
 
 function withPacks(row: typeof videos.$inferSelect): Video {
@@ -12,16 +14,18 @@ function withPacks(row: typeof videos.$inferSelect): Video {
   return { ...row, ratio: row.ratio as Ratio, res: row.res as Res, packIds, motion: vMotion(row), refine: vRefine(row) };
 }
 export const listVideos = (): Video[] => getDb().select().from(videos).orderBy(asc(videos.createdAt)).all().map(withPacks);
+/** The video, if the signed-in user may open it (design v29). */
 export function getVideo(id: string): Video | undefined {
   const row = getDb().select().from(videos).where(eq(videos.id, id)).get();
-  return row ? withPacks(row) : undefined;
+  return row && visible(row.ownerId) ? withPacks(row) : undefined;
 }
 export function createVideo(input: { name: string; ratio: Ratio; res: Res }): Video {
-  const row = { id: newId("vd"), createdAt: Date.now(), ...input };
-  getDb().insert(videos).values({ ...row, ownerId: maybeUser()?.id ?? null }).run();
+  const row = { id: newId("vd"), ownerId: maybeUser()?.id ?? null, createdAt: Date.now(), ...input };
+  getDb().insert(videos).values(row).run();
   return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}) };
 }
 export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg }>): Video | undefined {
+  if (!getVideo(id)) return undefined;
   const { packIds, refine, ...rest } = patch;
   if (refine) Object.assign(rest, { refine: vRefine({ refine }) });
   const cols = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
@@ -29,11 +33,11 @@ export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ra
     if (Object.keys(cols).length) tx.update(videos).set(cols).where(eq(videos.id, id)).run();
     if (packIds) {
       tx.delete(videoPacks).where(eq(videoPacks.videoId, id)).run();
-      for (const packId of [...new Set(packIds)]) tx.insert(videoPacks).values({ videoId: id, packId }).run();
+      for (const packId of [...new Set(packIds)]) if (getPack(packId)) tx.insert(videoPacks).values({ videoId: id, packId }).run();
     }
   });
   return getVideo(id);
 }
 export function deleteVideo(id: string): void {
-  getDb().delete(videos).where(eq(videos.id, id)).run();
+  if (getVideo(id)) getDb().delete(videos).where(eq(videos.id, id)).run();
 }

@@ -1,5 +1,6 @@
 "use client";
 import { api } from "../api";
+import { OwnerTag } from "../Owner";
 import { useWb } from "../ctx";
 import { Corners } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -41,7 +42,7 @@ export function PacksView() {
                   {[0, 1, 2, 3].map((i) => (res[i] ? <Thumb key={i} res={res[i]} size="pick" bare /> : <div key={i} style={{ aspectRatio: "1" }} />))}
                 </div>
                 <div>
-                  <div className="card-title">{p.name}</div>
+                  <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>{p.name}<OwnerTag ownerId={p.ownerId} /></div>
                   <p className="card-body" style={{ marginTop: 2 }}>{p.description || "—"}</p>
                 </div>
                 <div className="card-meta" style={{ justifyContent: "space-between" }}><span>{packCounts(res)}</span><span>关联 {linked} 个视频</span></div>

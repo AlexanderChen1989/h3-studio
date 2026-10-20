@@ -4,6 +4,8 @@ import { resources, segments, subjects } from "../db/schema";
 import { newId } from "../ids";
 import { refKeys, renumberRefs } from "../prompt-tags";
 import type { Resource } from "../types";
+import { visible } from "./access";
+import { getPackOwner } from "./ownership";
 
 export type NewResource = Pick<Resource, "packId" | "type" | "source" | "name" | "status"> &
   Partial<Omit<Resource, "packId" | "type" | "source" | "name" | "status">>;
@@ -35,7 +37,11 @@ export function besideSources(rows: Resource[]): Resource[] {
 export const listResources = (): Resource[] => besideSources(getDb().select().from(resources).orderBy(desc(resources.createdAt)).all());
 export const listPackResources = (packId: string): Resource[] =>
   besideSources(getDb().select().from(resources).where(eq(resources.packId, packId)).orderBy(desc(resources.createdAt)).all());
-export const getResource = (id: string): Resource | undefined => getDb().select().from(resources).where(eq(resources.id, id)).get();
+/** The resource, if the signed-in user may open its pack. */
+export function getResource(id: string): Resource | undefined {
+  const r = getDb().select().from(resources).where(eq(resources.id, id)).get();
+  return r && visible(getPackOwner(r.packId)) ? r : undefined;
+}
 export function createResource(input: NewResource): Resource {
   const row = {
     file: null, thumb: null, width: null, height: null, durationSec: null,
@@ -45,11 +51,13 @@ export function createResource(input: NewResource): Resource {
   return row;
 }
 export function updateResource(id: string, patch: Partial<Omit<Resource, "id">>): Resource | undefined {
+  if (!getResource(id)) return undefined;
   if (Object.keys(patch).length) getDb().update(resources).set(patch).where(eq(resources.id, id)).run();
   return getResource(id);
 }
 /** Deletes the row and removes it from every segment's first/last/refs. */
 export function deleteResource(id: string): void {
+  if (!getResource(id)) return;
   getDb().transaction((tx) => {
     // 全局主体 made from this image go with it (FK cascade), and every 引用 segment of their video stops using them.
     const gone = tx.select({ id: subjects.id, videoId: subjects.videoId }).from(subjects).where(eq(subjects.resId, id)).all();

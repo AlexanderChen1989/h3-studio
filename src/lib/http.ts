@@ -1,9 +1,8 @@
 import { ZodError, type ZodType } from "zod";
-import { AuthRequired, withAuth } from "./auth/context";
+import { AuthRequired, withAuth, type AuthContext } from "./auth/context";
 import { ComfyError } from "./comfy/client";
 import { dlog } from "./log";
 import { sessionUser } from "./repo/sessions";
-import type { User } from "./types";
 
 export class UserError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -21,11 +20,12 @@ export function cookieValue(req: Request, name: string): string | null {
   }
   return null;
 }
-/** The active user behind the request's session cookie, with the token. */
-export function requestAuth(req: Request): { user: User; token: string } | null {
+export const SCOPE_COOKIE = "h3v_scope";
+/** The active user behind the request's session cookie, with the token and the 查看范围 cookie. */
+export function requestAuth(req: Request): AuthContext | null {
   const token = cookieValue(req, SESSION_COOKIE);
   const user = token ? sessionUser(token) : null;
-  return user && token ? { user, token } : null;
+  return user && token ? { user, token, scope: cookieValue(req, SCOPE_COOKIE) } : null;
 }
 const COOKIE_ATTRS = "Path=/; HttpOnly; SameSite=Lax";
 /**

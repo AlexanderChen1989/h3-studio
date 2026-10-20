@@ -2,6 +2,7 @@
 import { clock } from "@/lib/dims";
 import { fileUrl } from "@/lib/urls";
 import { api } from "../api";
+import { OwnerTag } from "../Owner";
 import { useWb } from "../ctx";
 import { AudioBars } from "../ui/AudioBars";
 import { Icon } from "../ui/Icon";
@@ -45,7 +46,7 @@ export function VoicesView() {
                   const playing = audio.playingId === v.id;
                   return (
                     <tr key={v.id}>
-                      <td><div style={{ fontWeight: 500 }}>{v.name}</div><div style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{v.lang}</div></td>
+                      <td><div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 500 }}>{v.name}<OwnerTag ownerId={v.ownerId} /></div><div style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{v.lang}</div></td>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                           <button className="btn btn-secondary btn-icon" onClick={() => audio.toggle(v.id, fileUrl(v.refFile))} style={{ width: 30, height: 30 }}><Icon name={playing ? "pause" : "play"} size={14} /></button>

@@ -3,18 +3,27 @@ import { maybeUser } from "./auth/context";
 import * as repo from "./repo";
 import type { AppState } from "./types";
 
+/** The workbench state: the content in the current 查看范围 (one's own; an admin's choice of everyone or one user). */
 export function getAppState(): AppState {
   ensureTracker();
+  const me = maybeUser();
+  const packs = repo.listPacks().filter((p) => repo.inScope(p.ownerId));
+  const videos = repo.listVideos().filter((v) => repo.inScope(v.ownerId));
+  const packIds = new Set(packs.map((p) => p.id)), videoIds = new Set(videos.map((v) => v.id));
+  const segments = repo.listSegments().filter((s) => videoIds.has(s.videoId));
+  const segmentIds = new Set(segments.map((s) => s.id));
   return {
-    me: maybeUser(),
+    me,
+    scope: repo.viewScope(),
+    owners: me?.role === "admin" ? Object.fromEntries(repo.listUsers().map((u) => [u.id, u.name])) : {},
     comfy: { url: repo.getPlatform().comfyUrl, ...trackerStatus() },
     config: repo.maskConfig(repo.currentConfig()),
-    packs: repo.listPacks(), resources: repo.listResources(), voices: repo.listVoices(),
-    videos: repo.listVideos(), segments: repo.listSegments(), takes: repo.listTakes(), subjects: repo.listSubjects(),
-    jobs: repo.listActiveJobs().map((j) => {
+    packs, resources: repo.listResources().filter((r) => packIds.has(r.packId)), voices: repo.listVoices().filter((v) => repo.inScope(v.ownerId)),
+    videos, segments, takes: repo.listTakes().filter((t) => segmentIds.has(t.segmentId)), subjects: repo.listSubjects().filter((s) => videoIds.has(s.videoId)),
+    jobs: repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId)).map((j) => {
       const p = livePreview(j.id);
       return { ...j, queuePos: queuePosition(j.id), preview: p && { mime: p.mime, w: p.w, h: p.h, step: p.step, total: p.total, at: p.at } };
     }),
-    exports: repo.listRecentExports(),
+    exports: repo.listRecentExports().filter((e) => videoIds.has(e.videoId)),
   };
 }

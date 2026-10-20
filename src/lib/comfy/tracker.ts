@@ -1,3 +1,4 @@
+import { outsideAuth } from "../auth/context";
 import { debugOn, dlog } from "../log";
 import * as repo from "../repo";
 import type { Job } from "../types";
@@ -37,11 +38,14 @@ export const queuePosition = (jobId: string): number | null => S().positions.get
 
 export function ensureTracker(): void {
   if (process.env.H3V_DISABLE_TRACKER === "1") return;
-  const s = S();
-  const url = comfyClient().wsUrl(repo.getClientId());
-  const stuck = !s.connected && Date.now() - (s.connectingSince ?? 0) > CONNECT_MS;
-  if (!s.ws || s.wsUrl !== url || stuck) connect(s, url);
-  s.timer ??= setInterval(() => void reconcile().catch(() => undefined), 2000);
+  // Started by whichever request comes first, but the socket and the timer work for every user's jobs.
+  outsideAuth(() => {
+    const s = S();
+    const url = comfyClient().wsUrl(repo.getClientId());
+    const stuck = !s.connected && Date.now() - (s.connectingSince ?? 0) > CONNECT_MS;
+    if (!s.ws || s.wsUrl !== url || stuck) connect(s, url);
+    s.timer ??= setInterval(() => void reconcile().catch(() => undefined), 2000);
+  });
 }
 
 function connect(s: State, url: string): void {
@@ -114,6 +118,9 @@ function storePreview(data: Record<string, unknown>): void {
  * [metadata length u32][metadata json][image]. Kept for image jobs only; segments preview through the KJ override.
  */
 export function handleBinary(buf: Buffer): void {
+  outsideAuth(() => onBinary(buf));
+}
+function onBinary(buf: Buffer): void {
   if (buf.length < 8) return;
   const s = S();
   const type = buf.readUInt32BE(0);
@@ -139,6 +146,9 @@ const samplerNodes = (job: Job): string[] => (job.samplerNode ? job.samplerNode.
 
 type Msg = { type: string; data?: Record<string, unknown> };
 export function handleMessage(msg: Msg): void {
+  outsideAuth(() => onMessage(msg));
+}
+function onMessage(msg: Msg): void {
   if (msg.type === "kj_preview_override") return storePreview(msg.data ?? {});
   const pid = msg.data?.prompt_id;
   if (typeof pid !== "string") return;
@@ -205,7 +215,8 @@ function trackCurrent(type: string, pid: string, node: unknown): void {
 }
 
 /** Fetch history for a job and finish it; network errors leave it for the next reconcile. */
-export async function settle(jobId: string, client: ComfyClient = comfyClient()): Promise<void> {
+export const settle = (jobId: string, client: ComfyClient = comfyClient()): Promise<void> => outsideAuth(() => settleJob(jobId, client));
+async function settleJob(jobId: string, client: ComfyClient): Promise<void> {
   const s = S();
   if (s.busy.has(jobId)) return;
   s.busy.add(jobId);
@@ -239,7 +250,8 @@ export async function settle(jobId: string, client: ComfyClient = comfyClient())
   }
 }
 
-export async function reconcile(client: ComfyClient = comfyClient()): Promise<void> {
+export const reconcile = (client: ComfyClient = comfyClient()): Promise<void> => outsideAuth(() => reconcileAll(client));
+async function reconcileAll(client: ComfyClient): Promise<void> {
   const s = S();
   const active = repo.listActiveJobs();
   if (!active.length) return void s.positions.clear();
@@ -275,8 +287,9 @@ export async function cancelJob(jobId: string, client: ComfyClient = comfyClient
   await cancelTargets(job, client);
 }
 
+/** 终止全部: the active jobs in the current 查看范围 (an ordinary user's own). */
 export async function cancelAll(client: ComfyClient = comfyClient()): Promise<void> {
-  const active = repo.listActiveJobs();
+  const active = repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId));
   if (!active.length) return;
   let running = active.filter((j) => j.status === "running").map((j) => j.promptId);
   try { running = (await client.queue()).running; } catch { /* fall back to DB status */ }

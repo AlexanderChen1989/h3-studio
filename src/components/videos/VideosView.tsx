@@ -1,5 +1,6 @@
 "use client";
 import { api } from "../api";
+import { OwnerTag } from "../Owner";
 import { useWb } from "../ctx";
 import { Corners } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -40,7 +41,7 @@ export function VideosView() {
                   {!segs.length && <div style={{ flex: 1, border: "1px dashed var(--color-divider)" }} />}
                 </div>
                 <div>
-                  <div className="card-title">{v.name}</div>
+                  <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>{v.name}<OwnerTag ownerId={v.ownerId} /></div>
                   <div className="card-meta" style={{ marginTop: 4 }}>{videoSummary(segs)} · {v.ratio} {v.res}</div>
                 </div>
                 <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
