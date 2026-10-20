@@ -2,7 +2,8 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { dataPath } from "@/lib/files";
 import { useTempDataDir } from "@/test/env";
-import { testCookie } from "@/test/routes";
+import * as repo from "@/lib/repo";
+import { testCookie, userCookie } from "@/test/routes";
 import { GET } from "./route";
 
 useTempDataDir();
@@ -14,6 +15,13 @@ describe("GET /api/files", () => {
     fs.mkdirSync(dataPath("files"), { recursive: true });
     fs.writeFileSync(dataPath("files/a.png"), "img");
     expect((await GET(new Request("http://x/api/files"), { params: Promise.resolve({ path: ["files", "a.png"] }) })).status).toBe(401);
+  });
+  it("asks a user who must change their password to do that first", async () => {
+    fs.mkdirSync(dataPath("files"), { recursive: true });
+    fs.writeFileSync(dataPath("files/a.png"), "img");
+    const { user, cookie } = userCookie("su@x.cn");
+    repo.updateUser(user.id, { mustChangePassword: true });
+    expect((await GET(new Request("http://x/api/files", { headers: { cookie } }), { params: Promise.resolve({ path: ["files", "a.png"] }) })).status).toBe(403);
   });
   it("serves files under the allowed roots", async () => {
     fs.mkdirSync(dataPath("files"), { recursive: true });

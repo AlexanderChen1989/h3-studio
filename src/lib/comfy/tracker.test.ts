@@ -274,6 +274,24 @@ describe("tracker — usage (design v29 额度)", () => {
   });
 });
 
+describe("tracker — usage of discarded results", () => {
+  it("a result thrown away because its target went while it was being fetched costs nothing", async () => {
+    const { withAuth } = await import("../auth/context");
+    const { monthUsage } = await import("../quota");
+    const u = repo.createUser({ name: "su", email: "su@x.cn", role: "user", status: "active" });
+    const as = <T>(fn: () => T): T => withAuth({ user: u, token: "t" }, fn);
+    const p = as(() => repo.createPack("包"));
+    const img = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating" });
+    const job = as(() => repo.createJob({ kind: "image", targetId: img.id, promptId: "pi", status: "running", samplerNode: "sample", workflowName: "Qwen", label: img.name, whereLabel: p.name, remoteInputs: [], meta: {} }));
+    repo.updateResource(img.id, { jobId: job.id });
+    fake.finish("pi", "img.png", makeImage(path.join(dir(), "g.png"), "1344x736"));
+    fake.onDownload = () => repo.deleteResource(img.id);
+    await settle(job.id);
+    expect(repo.getJob(job.id)!.status).toBe("success");
+    expect(monthUsage(u.id)).toEqual({ videoSec: 0, images: 0 });
+  });
+});
+
 describe("tracker — review fixes", () => {
   it("I1: a stale reconcile snapshot does not fail a job another pass just finalized", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

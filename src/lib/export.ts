@@ -1,6 +1,8 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { outsideAuth } from "./auth/context";
 import { dimsLabel, type Dims } from "./dims";
 import { finalDims, segSig } from "./video-settings";
 import { dataPath, removeFiles } from "./files";
@@ -78,11 +80,17 @@ export async function startExport(videoId: string, segmentIds: string[], transit
   const inputs = probed.map(({ s, info }) => ({ file: dataPath(s.outputFile!), durationSec: info.durationSec ?? s.durationSec, hasAudio: info.hasAudio }));
   // 后处理 (design v24): upscaled takes set the size; the others are scaled up to match.
   for (const { info } of probed) if (info.width && info.height && info.width * info.height > dims.width * dims.height) Object.assign(dims, { width: info.width, height: info.height });
-  const rel = `exports/${safeName(video.name)}_${stamp()}.mp4`;
+  // The random part keeps the path unguessable (/api/files only asks for a session) and apart from a same-second export.
+  const rel = `exports/${safeName(video.name)}_${stamp()}_${randomBytes(8).toString("hex")}.mp4`;
   fs.mkdirSync(path.dirname(dataPath(rel)), { recursive: true });
   const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel));
   const run = repo.createExport({ id: newId("ex"), videoId, status: "running", progress: 0, file: rel });
-  const child = spawn(FFMPEG, args);
+  // ffmpeg's callbacks are background work: they must not act as the requesting user (whose access may change meanwhile).
+  outsideAuth(() => follow(run.id, rel, totalSec, spawn(FFMPEG, args)));
+  return run;
+}
+
+function follow(runId: string, rel: string, totalSec: number, child: ChildProcessWithoutNullStreams): void {
   let stderr = "";
   let last = 0;
   child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-4000); });
@@ -90,21 +98,20 @@ export async function startExport(videoId: string, segmentIds: string[], transit
     const us = Number([...d.toString().matchAll(/out_time_us=(\d+)/g)].at(-1)?.[1]);
     if (!us || Date.now() - last < 300) return;
     last = Date.now();
-    repo.updateExport(run.id, { progress: Math.min(99, Math.round((us / 1e6 / totalSec) * 100)) });
+    repo.updateExport(runId, { progress: Math.min(99, Math.round((us / 1e6 / totalSec) * 100)) });
   });
   child.on("error", (e) => {
-    repo.updateExport(run.id, { status: "failed", error: `无法启动 ffmpeg：${e.message}` });
+    repo.updateExport(runId, { status: "failed", error: `无法启动 ffmpeg：${e.message}` });
     removeFiles([rel]);
   });
   child.on("close", (code) => {
-    if (code === null && repo.getExport(run.id)?.status !== "running") return;
-    if (code === 0) repo.updateExport(run.id, { status: "done", progress: 100 });
+    if (code === null && repo.getExport(runId)?.status !== "running") return;
+    if (code === 0) repo.updateExport(runId, { status: "done", progress: 100 });
     else {
-      repo.updateExport(run.id, { status: "failed", error: stderr.trim().split("\n").slice(-5).join("\n") || `ffmpeg 退出码 ${code}` });
+      repo.updateExport(runId, { status: "failed", error: stderr.trim().split("\n").slice(-5).join("\n") || `ffmpeg 退出码 ${code}` });
       removeFiles([rel]);
     }
   });
-  return run;
 }
 
 /** Called at server start: an export that was running when the process died can never finish. */

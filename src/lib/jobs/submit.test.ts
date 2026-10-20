@@ -272,6 +272,22 @@ describe("submit — monthly quota (design v29)", () => {
   });
 });
 
+describe("submit — monthly quota under parallel submissions", () => {
+  it("two generates at once cannot both spend the same remaining seconds", async () => {
+    const { withAuth } = await import("../auth/context");
+    const u = repo.createUser({ name: "su", email: "su@x.cn", role: "user", status: "active", quotaVideoSec: 10, quotaImages: 0 });
+    const as = <T>(fn: () => T): T => withAuth({ user: u, token: "t" }, fn);
+    const v = as(() => repo.createVideo({ name: "v", ratio: "16:9", res: "720P" }));
+    const segs = [0, 1, 2].map(() => repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 8 }));
+    for (const x of segs) repo.updateSegment(x.id, { prompt: "雨夜" });
+    const results = await Promise.allSettled(segs.map((x) => as(() => submitSegment(x.id))));
+    expect(results.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected", "rejected"]);
+    expect(fake.queued).toHaveLength(1);
+    // Once the job is queued it counts as such; nothing stays held.
+    await expect(as(() => submitSegment(segs[1].id))).rejects.toThrow("本月视频额度剩余 2 秒（排队中的任务已预留 8 秒），本片段需要 8 秒");
+  });
+});
+
 describe("submit — hidden rewrite module", () => {
   it("uses the original prompt when AI 改写 is hidden in the config", async () => {
     setConfig({ features: { rewrite: false } });

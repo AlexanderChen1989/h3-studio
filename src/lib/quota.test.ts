@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import { withAuth } from "./auth/context";
-import { checkQuota, monthStart, monthUsage } from "./quota";
+import { monthStart, monthUsage, reserveQuota } from "./quota";
 import * as repo from "./repo";
 import type { User } from "./types";
 
@@ -29,15 +29,15 @@ describe("quota months", () => {
   });
 });
 
-describe("checkQuota", () => {
+describe("reserveQuota", () => {
   it("counts what is used, what is queued and what is asked for; refuses (409) with what is left", () => {
     const u = user(20, 2);
     repo.recordUsage({ userId: u.id, jobId: "j1", kind: "video", amount: 5, at: Date.now() });
     job(u, "segment", { durationSec: 8 }, "running");
     job(u, "tts");
     withAuth({ user: u, token: "t" }, () => {
-      expect(() => checkQuota("video", 7, "本片段")).not.toThrow();
-      const e = (() => { try { checkQuota("video", 8, "本片段"); } catch (x) { return x as Error & { status: number }; } })();
+      expect(() => reserveQuota("video", 7, "本片段")()).not.toThrow(); // released at once
+      const e = (() => { try { reserveQuota("video", 8, "本片段"); } catch (x) { return x as Error & { status: number }; } })();
       expect(e?.status).toBe(409);
       expect(e?.message).toBe("本月视频额度剩余 7 秒（排队中的任务已预留 8 秒），本片段需要 8 秒");
     });
@@ -48,9 +48,21 @@ describe("checkQuota", () => {
     job(u, "image");
     job(u, "post", { durationSec: 10 });
     withAuth({ user: u, token: "t" }, () => {
-      expect(() => checkQuota("image", 1, "本次")).not.toThrow();
-      expect(() => checkQuota("image", 2, "本次")).toThrow("本月图片额度剩余 1 张（排队中的任务已预留 1 张），本次需要 2 张");
-      expect(() => checkQuota("video", 11, "本次后处理")).toThrow("本月视频额度剩余 10 秒（排队中的任务已预留 10 秒），本次后处理需要 11 秒");
+      expect(() => reserveQuota("image", 1, "本次")()).not.toThrow();
+      expect(() => reserveQuota("image", 2, "本次")).toThrow("本月图片额度剩余 1 张（排队中的任务已预留 1 张），本次需要 2 张");
+      expect(() => reserveQuota("video", 11, "本次后处理")).toThrow("本月视频额度剩余 10 秒（排队中的任务已预留 10 秒），本次后处理需要 11 秒");
+    });
+  });
+
+  it("holds what it allows until released, so submissions that run at the same time cannot both use the rest", () => {
+    const u = user(10, 2);
+    withAuth({ user: u, token: "t" }, () => {
+      const release = reserveQuota("video", 8, "本片段");
+      expect(() => reserveQuota("video", 5, "本片段")).toThrow("本月视频额度剩余 2 秒（排队中的任务已预留 8 秒），本片段需要 5 秒");
+      release();
+      release(); // twice is harmless
+      reserveQuota("video", 5, "本片段")();
+      expect(() => reserveQuota("video", 10, "本片段")).not.toThrow();
     });
   });
 
@@ -58,9 +70,9 @@ describe("checkQuota", () => {
     const u = user(5, 0);
     repo.recordUsage({ userId: u.id, jobId: "j", kind: "video", amount: 6, at: Date.now() });
     withAuth({ user: u, token: "t" }, () => {
-      expect(() => checkQuota("video", 5, "本片段")).toThrow("本月视频额度已用完（5 秒），本片段需要 5 秒");
-      expect(() => checkQuota("image", 1, "本次")).toThrow("本月图片额度已用完（0 张），本次需要 1 张");
+      expect(() => reserveQuota("video", 5, "本片段")).toThrow("本月视频额度已用完（5 秒），本片段需要 5 秒");
+      expect(() => reserveQuota("image", 1, "本次")).toThrow("本月图片额度已用完（0 张），本次需要 1 张");
     });
-    expect(() => checkQuota("video", 999, "本片段")).not.toThrow();
+    expect(() => reserveQuota("video", 999, "本片段")).not.toThrow();
   });
 });

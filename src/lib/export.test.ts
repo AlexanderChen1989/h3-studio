@@ -53,7 +53,8 @@ describe("startExport", () => {
     await expect(startExport(v.id, [s1.id, stale.id], "none")).rejects.toThrow("不一致");
     await expect(startExport(v.id, [draft.id], "none")).rejects.toThrow("尚未完成");
     const run = await startExport(v.id, [s2.id, s1.id], "fade");
-    expect(run.file).toMatch(/^exports\/雨夜追踪_\d{8}-\d{6}\.mp4$/);
+    // Readable, plus 64 random bits: /api/files only asks for a session, so a path must not be guessable (design v29).
+    expect(run.file).toMatch(/^exports\/雨夜追踪_\d{8}-\d{6}_[0-9a-f]{16}\.mp4$/);
     await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });
     const info = await probe(dataPath(run.file!));
     expect(info).toMatchObject({ width: 1280, height: 720, hasAudio: true });

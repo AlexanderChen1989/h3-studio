@@ -47,7 +47,9 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
 export function safeNext(next: string | null, origin: string): string {
   try {
     const u = new URL(next ?? "/", origin);
-    return u.origin === origin ? u.pathname + u.search + u.hash : "/";
+    const to = u.pathname + u.search + u.hash;
+    // Dot segments can normalise to "//host" (e.g. "/.//evil.com"), which the browser would read as another site.
+    return u.origin === origin && !/^\/[\/\\]/.test(to) && new URL(to, origin).origin === origin ? to : "/";
   } catch {
     return "/";
   }

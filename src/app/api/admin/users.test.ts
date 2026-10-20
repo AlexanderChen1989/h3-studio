@@ -57,6 +57,11 @@ describe("admin · users", () => {
     expect(await actions()).toContain("新建用户 · 周宁 · 管理员");
   });
 
+  it("two creates with one email at the same moment: one account, the other is told it exists", async () => {
+    const rs = await Promise.all([newUser("pwd"), newUser("pwd")]);
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+
   it("lists everyone with this month's usage and how far their config is from the template", async () => {
     const { user: su } = userCookie("su@x.cn");
     repo.recordUsage({ userId: su.id, jobId: "j", kind: "video", amount: 8 });

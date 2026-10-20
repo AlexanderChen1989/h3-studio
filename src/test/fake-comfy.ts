@@ -27,7 +27,9 @@ export class FakeComfy {
   onHistory?: (id: string) => Promise<void>;
   failDownloads = false;
   async history(id: string) { this.log("history", id); if (this.onHistory) await this.onHistory(id); return this.histories.get(id) ?? null; }
-  async download(ref: ComfyFileRef, dest: string) { this.log("download", ref.filename); if (this.failDownloads) { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, "partial"); throw new ComfyError("ComfyUI 未连接：download reset"); } fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.copyFileSync(this.fixtures.get(ref.filename)!, dest); }
+  /** Runs as a download starts: lets a test change things while results are being fetched. */
+  onDownload?: () => void;
+  async download(ref: ComfyFileRef, dest: string) { this.log("download", ref.filename); this.onDownload?.(); if (this.failDownloads) { fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, "partial"); throw new ComfyError("ComfyUI 未连接：download reset"); } fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.copyFileSync(this.fixtures.get(ref.filename)!, dest); }
   async cleanup(files: ComfyFileRef[]) { this.calls.push({ method: "cleanup", args: [files] }); }
   async deleteHistory(id: string) { this.calls.push({ method: "deleteHistory", args: [id] }); this.histories.delete(id); }
   wsUrl(clientId: string) { return `ws://fake/ws?clientId=${clientId}`; }

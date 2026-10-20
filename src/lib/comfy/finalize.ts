@@ -14,9 +14,12 @@ const AUDIO_RE = /\.(flac|wav|mp3|ogg|m4a)$/i;
 
 /**
  * Downloaded files plus the target write that publishes them, and what the result costs its owner (design v29: video
- * seconds or one image; TTS is free); null when the job is stale and its result is discarded.
+ * seconds or one image; TTS is free); null when the job is stale and its result is discarded. `commit` says whether it kept
+ * the result: only a kept result is charged.
  */
-type Prepared = { files: string[]; commit: () => void; usage?: { kind: "video" | "image"; amount: number } } | null;
+type Prepared = { files: string[]; commit: () => boolean; usage?: { kind: "video" | "image"; amount: number } } | null;
+/** A commit that finds its target gone drops the downloaded files and reports that nothing was kept. */
+const discard = (files: string[]): false => (removeFiles(files), false);
 
 function pick(outs: ComfyFileRef[], re: RegExp, what: string): ComfyFileRef {
   const ref = outs.find((o) => re.test(o.filename));
@@ -58,7 +61,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
       usage: { kind: "video", amount: job.meta.durationSec ?? Math.round(info.durationSec ?? 0) },
       commit: () => {
         const now = repo.getSegment(job.targetId);
-        if (!now || now.jobId !== job.id) return void removeFiles([rel, thumbRel]);
+        if (!now || now.jobId !== job.id) return discard([rel, thumbRel]);
         // 历史片段: every success is kept as a take (older takes stay on disk) and becomes the one used for export.
         const m = job.meta;
         const take = repo.createTake({
@@ -70,6 +73,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
         });
         repo.pickTake(now.id, take.id);
         repo.updateSegment(now.id, { status: "done", stopped: false });
+        return true;
       },
     };
   } catch (e) {
@@ -95,7 +99,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
       usage: { kind: "video", amount: source.durationSec },
       commit: () => {
         const now = repo.getSegment(source.segmentId);
-        if (!now) return void removeFiles([rel, thumbRel]);
+        if (!now) return discard([rel, thumbRel]);
         const take = repo.createTake({
           segmentId: now.id, jobId: job.id, file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
           prompt: source.prompt, sentPrompt: source.sentPrompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
@@ -103,6 +107,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
           createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims,
         });
         if (now.takeId === source.id) repo.pickTake(now.id, take.id);
+        return true;
       },
     };
   } catch (e) {
@@ -126,11 +131,12 @@ async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient)
       usage: { kind: "image", amount: 1 },
       commit: () => {
         const now = repo.getResource(res.id);
-        if (!now) return void removeFiles([rel, thumbRel]);
+        if (!now) return discard([rel, thumbRel]);
         repo.updateResource(res.id, {
           status: "ready", file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null, width: info.width, height: info.height,
           meta: { ...now.meta, size: info.width && info.height ? `${info.width}×${info.height}` : now.meta.size },
         });
+        return true;
       },
     };
   } catch (e) {
@@ -158,9 +164,10 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
       files: [rel],
       commit: () => {
         const now = repo.getResource(res.id);
-        if (!now) return void removeFiles([rel]);
+        if (!now) return discard([rel]);
         repo.updateResource(res.id, { status: "ready", file: rel, durationSec: info.durationSec, name: now.name.endsWith(ext) ? now.name : `${now.name}${ext}` });
         repo.addVoiceUses(job.meta.voiceIds ?? []);
+        return true;
       },
     };
   } catch (e) {
@@ -177,8 +184,8 @@ export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyCl
   const prepared = await prepare(job, outs, client);
   const won = atomically(() => {
     if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return false;
-    prepared?.commit();
-    if (prepared?.usage && job.ownerId) repo.recordUsage({ userId: job.ownerId, jobId: job.id, ...prepared.usage });
+    const kept = prepared?.commit() ?? false;
+    if (kept && prepared?.usage && job.ownerId) repo.recordUsage({ userId: job.ownerId, jobId: job.id, ...prepared.usage });
     return true;
   });
   if (!won) return void removeFiles(prepared?.files ?? []);

@@ -9,7 +9,7 @@ import { newId, randomSeed } from "../ids";
 import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
 import { imageWorkflowLabel, TTS_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
-import { checkQuota } from "../quota";
+import { reserveQuota } from "../quota";
 import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
@@ -97,72 +97,75 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
     const ids = (t: string) => refRes.filter((r) => r.type === t).map((r) => r.id);
     build(() => checkRefs({ images: [...subjRes.map((r) => r.id), ...ids("image")], videos: ids("video"), audios: ids("audio") }));
   }
-  checkQuota("video", seg.durationSec, "本片段");
-
-  const jobId = newId("jb");
-  const up = new Uploader(client, jobId);
-  const siblings = repo.listSegmentsForVideo(video.id);
-  const index = siblings.findIndex((s) => s.id === seg.id);
-  // Motion continues the previous segment's finished take; without one there is nothing to pin.
-  const prev = connects(seg, index) ? siblings[index - 1] : undefined;
-  const motionSrc = prev?.status === "done" && prev.outputFile ? prev : undefined;
-  // 首尾帧: a connected segment opens on the previous take's tail, which takes the first frame's place.
-  if (seg.mode === "frames" && !motionSrc && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
-  let motion: MotionArgs | undefined;
-  let first: string | undefined;
-  let last: string | undefined;
-  let refs: RefInputs | undefined;
-  const kinds: RefKind[] = [];
+  const release = reserveQuota("video", seg.durationSec, "本片段");
   try {
-    if (motionSrc) motion = { video: await up.put(motionSrc.outputFile!, "prev"), ctx: video.motion.ctx, actx: video.motion.actx };
-    if (seg.mode === "frames") {
-      if (!motionSrc) {
-        const f = ready(seg.firstRes, "首帧图片");
-        if (f.type !== "image") throw new UserError("首帧必须是图片");
-        first = await up.put(f.file, "first");
+    const jobId = newId("jb");
+    const up = new Uploader(client, jobId);
+    const siblings = repo.listSegmentsForVideo(video.id);
+    const index = siblings.findIndex((s) => s.id === seg.id);
+    // Motion continues the previous segment's finished take; without one there is nothing to pin.
+    const prev = connects(seg, index) ? siblings[index - 1] : undefined;
+    const motionSrc = prev?.status === "done" && prev.outputFile ? prev : undefined;
+    // 首尾帧: a connected segment opens on the previous take's tail, which takes the first frame's place.
+    if (seg.mode === "frames" && !motionSrc && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
+    let motion: MotionArgs | undefined;
+    let first: string | undefined;
+    let last: string | undefined;
+    let refs: RefInputs | undefined;
+    const kinds: RefKind[] = [];
+    try {
+      if (motionSrc) motion = { video: await up.put(motionSrc.outputFile!, "prev"), ctx: video.motion.ctx, actx: video.motion.actx };
+      if (seg.mode === "frames") {
+        if (!motionSrc) {
+          const f = ready(seg.firstRes, "首帧图片");
+          if (f.type !== "image") throw new UserError("首帧必须是图片");
+          first = await up.put(f.file, "first");
+        }
+        if (seg.lastRes) last = await up.put(ready(seg.lastRes, "尾帧图片").file, "last");
       }
-      if (seg.lastRes) last = await up.put(ready(seg.lastRes, "尾帧图片").file, "last");
-    }
-    if (seg.mode === "ref") {
-      refs = { images: [], videos: [], audios: [] };
-      for (const [i, r] of subjRes.entries()) refs.images.push(await up.put(r.file, `subj${i}`));
-      for (const [i, r] of refRes.entries()) {
-        const name = await up.put(r.file, `ref${i}`);
-        (r.type === "image" ? refs.images : r.type === "video" ? refs.videos : refs.audios).push(name);
-        kinds.push(r.type);
+      if (seg.mode === "ref") {
+        refs = { images: [], videos: [], audios: [] };
+        for (const [i, r] of subjRes.entries()) refs.images.push(await up.put(r.file, `subj${i}`));
+        for (const [i, r] of refRes.entries()) {
+          const name = await up.put(r.file, `ref${i}`);
+          (r.type === "image" ? refs.images : r.type === "video" ? refs.videos : refs.audios).push(name);
+          kinds.push(r.type);
+        }
       }
+    } catch (e) {
+      await up.discard();
+      throw e;
     }
-  } catch (e) {
-    await up.discard();
-    throw e;
+    const gen = genDims(video.ratio, video.res);
+    const final = finalDims(video.ratio, video.res, video.refine);
+    const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
+    const seed = randomSeed();
+    const config = repo.currentConfig();
+    // Weights for 标准 / Turbo, the base model for Fast.
+    const recipe = recipeFor(config, videoCap(seg.mode, seg.model));
+    const graph = build(() => buildSegmentGraph({
+      mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
+      ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
+      outputSize: final, weights: recipe.weights, fastModel: recipe.unet ? { unet: recipe.unet, attention: recipe.attention, sparse: recipe.sparse, vsaGate: recipe.vsaGate, steps: recipe.steps, sampler: recipe.sampler, shift: recipe.shift } : undefined,
+      motion, refine, preview: true, faceFix: seg.faceFix,
+    }));
+    const promptId = await queue(client, up, graph);
+    const idx = index + 1;
+    const job = repo.createJob({
+      id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
+      workflowName: segmentWorkflowName(config, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
+      whereLabel: video.name, remoteInputs: up.names,
+      meta: {
+        genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
+        prompt, sentPrompt: String(graph.workflow.condition.inputs.prompt), seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
+      },
+    });
+    repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
+    ensureTracker();
+    return job;
+  } finally {
+    release(); // the job row (if any) now counts instead
   }
-  const gen = genDims(video.ratio, video.res);
-  const final = finalDims(video.ratio, video.res, video.refine);
-  const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
-  const seed = randomSeed();
-  const config = repo.currentConfig();
-  // Weights for 标准 / Turbo, the base model for Fast.
-  const recipe = recipeFor(config, videoCap(seg.mode, seg.model));
-  const graph = build(() => buildSegmentGraph({
-    mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
-    ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-    outputSize: final, weights: recipe.weights, fastModel: recipe.unet ? { unet: recipe.unet, attention: recipe.attention, sparse: recipe.sparse, vsaGate: recipe.vsaGate, steps: recipe.steps, sampler: recipe.sampler, shift: recipe.shift } : undefined,
-    motion, refine, preview: true, faceFix: seg.faceFix,
-  }));
-  const promptId = await queue(client, up, graph);
-  const idx = index + 1;
-  const job = repo.createJob({
-    id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
-    workflowName: segmentWorkflowName(config, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
-    whereLabel: video.name, remoteInputs: up.names,
-    meta: {
-      genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
-      prompt, sentPrompt: String(graph.workflow.condition.inputs.prompt), seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
-    },
-  });
-  repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
-  ensureTracker();
-  return job;
 }
 
 export const ImageGenSchema = z.object({
@@ -185,41 +188,45 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
   const refs = refIds.map((id, i) => ready(id, `参考图 @${i + 1} `));
   if (input.workflow === "edit" && !refs.length) throw new UserError("引用编辑需要至少一张参考图");
   if (refs.some((r) => r.type !== "image")) throw new UserError("参考素材必须是图片");
-  checkQuota("image", input.count, "本次");
-  const src = refs[0]?.width && refs[0]?.height ? { width: refs[0].width, height: refs[0].height } : undefined;
-  const dims = build(() => imageSize(input.size, src));
-  const prompt = qwenRefPrompt(input.prompt, refs.length);
-  const seed0 = input.seed ?? randomSeed();
-  const config = repo.currentConfig();
-  const asked = input.model ?? "qwen";
-  const model = input.workflow === "edit" || (asked === "krea" && !featureOn(config, "krea")) ? "qwen" : asked;
-  const recipe = recipeFor(config, input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : "img_t2i_qwen");
-  const label = `${imageWorkflowLabel(input.workflow, model)} · ${recipe.short}`;
-  const out: Resource[] = [];
-  for (let i = 0; i < input.count; i++) {
-    const jobId = newId("jb");
-    const seq = String(repo.nextResourceSeq(pack.id)).padStart(2, "0");
-    const res = repo.createResource({
-      packId: pack.id, type: "image", source: "comfy", name: `${input.workflow === "edit" ? "编辑" : "生成"}_${seq}.png`, status: "generating", jobId,
-      meta: { workflow: label, prompt: input.prompt, seed: seed0 + i, size: dimsLabel(dims), refIds },
-    });
-    const up = new Uploader(client, jobId);
-    try {
-      const names: string[] = [];
-      for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
-      const graph = build(() => model === "krea"
-        ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, unet: recipe.unet, lora: recipe.lora, loraStrength: recipe.loraStrength, steps: recipe.steps, sampler: recipe.sampler })
-        : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names, steps: recipe.steps }));
-      const promptId = await queue(client, up, graph);
-      repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
-      out.push(res);
-    } catch (e) {
-      repo.deleteResource(res.id);
-      throw e;
+  const release = reserveQuota("image", input.count, "本次");
+  try {
+    const src = refs[0]?.width && refs[0]?.height ? { width: refs[0].width, height: refs[0].height } : undefined;
+    const dims = build(() => imageSize(input.size, src));
+    const prompt = qwenRefPrompt(input.prompt, refs.length);
+    const seed0 = input.seed ?? randomSeed();
+    const config = repo.currentConfig();
+    const asked = input.model ?? "qwen";
+    const model = input.workflow === "edit" || (asked === "krea" && !featureOn(config, "krea")) ? "qwen" : asked;
+    const recipe = recipeFor(config, input.workflow === "edit" ? "img_edit" : model === "krea" ? "img_t2i_krea" : "img_t2i_qwen");
+    const label = `${imageWorkflowLabel(input.workflow, model)} · ${recipe.short}`;
+    const out: Resource[] = [];
+    for (let i = 0; i < input.count; i++) {
+      const jobId = newId("jb");
+      const seq = String(repo.nextResourceSeq(pack.id)).padStart(2, "0");
+      const res = repo.createResource({
+        packId: pack.id, type: "image", source: "comfy", name: `${input.workflow === "edit" ? "编辑" : "生成"}_${seq}.png`, status: "generating", jobId,
+        meta: { workflow: label, prompt: input.prompt, seed: seed0 + i, size: dimsLabel(dims), refIds },
+      });
+      const up = new Uploader(client, jobId);
+      try {
+        const names: string[] = [];
+        for (const [k, r] of refs.entries()) names.push(await up.put(r.file, `ref${k}`));
+        const graph = build(() => model === "krea"
+          ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, unet: recipe.unet, lora: recipe.lora, loraStrength: recipe.loraStrength, steps: recipe.steps, sampler: recipe.sampler })
+          : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names, steps: recipe.steps }));
+        const promptId = await queue(client, up, graph);
+        repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+        out.push(res);
+      } catch (e) {
+        repo.deleteResource(res.id);
+        throw e;
+      }
     }
+    ensureTracker();
+    return out;
+  } finally {
+    release(); // the job row (if any) now counts instead
   }
-  ensureTracker();
-  return out;
 }
 
 export const FaceSwapSchema = z.object({
@@ -243,29 +250,33 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
   if (face.type !== "image" || body.type !== "image") throw new UserError("Face / Body 必须是图片");
   const pack = repo.getPack(input.packId || body.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
-  checkQuota("image", 1, "本次");
-  const dims = build(() => imageSize(input.size, body.width && body.height ? { width: body.width, height: body.height } : undefined));
-  const recipe = recipeFor(config, "faceswap");
-  const label = `FaceSwap · ${recipe.short}`;
-  const seed = input.seed ?? randomSeed();
-  const jobId = newId("jb");
-  const res = repo.createResource({
-    packId: pack.id, type: "image", source: "comfy", name: `FaceSwap_${body.name.replace(/\.[^.]+$/, "")}.png`, status: "generating", jobId,
-    meta: { workflow: label, prompt: `Face：${face.name} → Body：${body.name}`, seed, size: dimsLabel(dims), refIds: [face.id, body.id] },
-  });
-  const up = new Uploader(client, jobId);
+  const release = reserveQuota("image", 1, "本次");
   try {
-    const bodyImage = await up.put(body.file, "body");
-    const headImage = await up.put(face.file, "face");
-    const graph = build(() => buildHeadSwap({ bodyImage, headImage, ...dims, seed, outputPrefix: `h3v/${jobId}`, unet: recipe.unet }));
-    const promptId = await queue(client, up, graph);
-    repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
-  } catch (e) {
-    repo.deleteResource(res.id);
-    throw e;
+    const dims = build(() => imageSize(input.size, body.width && body.height ? { width: body.width, height: body.height } : undefined));
+    const recipe = recipeFor(config, "faceswap");
+    const label = `FaceSwap · ${recipe.short}`;
+    const seed = input.seed ?? randomSeed();
+    const jobId = newId("jb");
+    const res = repo.createResource({
+      packId: pack.id, type: "image", source: "comfy", name: `FaceSwap_${body.name.replace(/\.[^.]+$/, "")}.png`, status: "generating", jobId,
+      meta: { workflow: label, prompt: `Face：${face.name} → Body：${body.name}`, seed, size: dimsLabel(dims), refIds: [face.id, body.id] },
+    });
+    const up = new Uploader(client, jobId);
+    try {
+      const bodyImage = await up.put(body.file, "body");
+      const headImage = await up.put(face.file, "face");
+      const graph = build(() => buildHeadSwap({ bodyImage, headImage, ...dims, seed, outputPrefix: `h3v/${jobId}`, unet: recipe.unet }));
+      const promptId = await queue(client, up, graph);
+      repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+    } catch (e) {
+      repo.deleteResource(res.id);
+      throw e;
+    }
+    ensureTracker();
+    return res;
+  } finally {
+    release(); // the job row (if any) now counts instead
   }
-  ensureTracker();
-  return res;
 }
 
 export const UpscaleSchema = z.object({
@@ -291,32 +302,36 @@ export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = com
   if (!upscaleFits({ width: src.width, height: src.height }, input.scale)) throw new UserError(`放大后最长边超过 ${UP_MAX_SIDE} 像素，请选更小的倍数`);
   const pack = repo.getPack(src.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
-  checkQuota("image", 1, "本次超分");
-  const out = scaleDims({ width: src.width, height: src.height }, input.scale);
-  const label = `SeedVR2 超分 · ${svModelLabel(input.model)}`;
-  // Upscaling the same image twice at one multiplier gets _2, _3… rather than two identical names side by side.
-  const stem = `${src.name.replace(/\.[^.]+$/, "")}_sv${input.scale}x`;
-  const taken = new Set(repo.listPackResources(pack.id).map((r) => r.name));
-  let name = `${stem}.png`;
-  for (let i = 2; taken.has(name); i++) name = `${stem}_${i}.png`;
-  const jobId = newId("jb");
-  const seed = randomSeed();
-  const res = repo.createResource({
-    packId: pack.id, type: "image", source: "comfy", name, status: "generating", jobId, description: src.description,
-    meta: { workflow: label, ...(src.meta.prompt ? { prompt: src.meta.prompt } : {}), seed, size: dimsLabel(out), refIds: [src.id], upscaleOf: src.id },
-  });
-  const up = new Uploader(client, jobId);
+  const release = reserveQuota("image", 1, "本次超分");
   try {
-    const image = await up.put(src.file, "src");
-    const graph = build(() => buildImageUpscaleGraph({ image, sv: { ...DEF_SV, seed, scale: input.scale, unet: input.model, color: input.color }, ...out, outputPrefix: `h3v/${jobId}` }));
-    const promptId = await queue(client, up, graph);
-    repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
-  } catch (e) {
-    repo.deleteResource(res.id);
-    throw e;
+    const out = scaleDims({ width: src.width, height: src.height }, input.scale);
+    const label = `SeedVR2 超分 · ${svModelLabel(input.model)}`;
+    // Upscaling the same image twice at one multiplier gets _2, _3… rather than two identical names side by side.
+    const stem = `${src.name.replace(/\.[^.]+$/, "")}_sv${input.scale}x`;
+    const taken = new Set(repo.listPackResources(pack.id).map((r) => r.name));
+    let name = `${stem}.png`;
+    for (let i = 2; taken.has(name); i++) name = `${stem}_${i}.png`;
+    const jobId = newId("jb");
+    const seed = randomSeed();
+    const res = repo.createResource({
+      packId: pack.id, type: "image", source: "comfy", name, status: "generating", jobId, description: src.description,
+      meta: { workflow: label, ...(src.meta.prompt ? { prompt: src.meta.prompt } : {}), seed, size: dimsLabel(out), refIds: [src.id], upscaleOf: src.id },
+    });
+    const up = new Uploader(client, jobId);
+    try {
+      const image = await up.put(src.file, "src");
+      const graph = build(() => buildImageUpscaleGraph({ image, sv: { ...DEF_SV, seed, scale: input.scale, unet: input.model, color: input.color }, ...out, outputPrefix: `h3v/${jobId}` }));
+      const promptId = await queue(client, up, graph);
+      repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+    } catch (e) {
+      repo.deleteResource(res.id);
+      throw e;
+    }
+    ensureTracker();
+    return res;
+  } finally {
+    release(); // the job row (if any) now counts instead
   }
-  ensureTracker();
-  return res;
 }
 
 export const TtsSchema = z.object({
@@ -384,29 +399,33 @@ export async function submitPost(videoId: string, segmentIds: string[], sv: Seed
     if (upscaling.has(seg.id)) throw new UserError(`片段「${seg.name}」正在后处理`);
     return { seg, take, index: order.indexOf(seg), out: scaleDims(src, sv.scale) };
   });
-  checkQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");
-  const tag = `SeedVR2 ×${sv.scale}`;
-  const { randSeed, ...args } = sv;
-  const jobs: Job[] = [];
-  for (const p of plans) {
-    const jobId = newId("jb");
-    const up = new Uploader(client, jobId);
-    let file: string;
-    try {
-      file = await up.put(p.take.file, "src");
-    } catch (e) {
-      await up.discard();
-      throw e;
+  const release = reserveQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");
+  try {
+    const tag = `SeedVR2 ×${sv.scale}`;
+    const { randSeed, ...args } = sv;
+    const jobs: Job[] = [];
+    for (const p of plans) {
+      const jobId = newId("jb");
+      const up = new Uploader(client, jobId);
+      let file: string;
+      try {
+        file = await up.put(p.take.file, "src");
+      } catch (e) {
+        await up.discard();
+        throw e;
+      }
+      const graph = build(() => buildPostGraph({ video: file, sv: { ...args, seed: randSeed ? randomSeed() : args.seed }, ...p.out, outputPrefix: `h3v/${jobId}` }));
+      const promptId = await queue(client, up, graph);
+      jobs.push(repo.createJob({
+        id: jobId, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
+        label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
+        meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec },
+      }));
     }
-    const graph = build(() => buildPostGraph({ video: file, sv: { ...args, seed: randSeed ? randomSeed() : args.seed }, ...p.out, outputPrefix: `h3v/${jobId}` }));
-    const promptId = await queue(client, up, graph);
-    jobs.push(repo.createJob({
-      id: jobId, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
-      label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
-      meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec },
-    }));
+    ensureTracker();
+    return jobs;
+  } finally {
+    release(); // the job row (if any) now counts instead
   }
-  ensureTracker();
-  return jobs;
 }
 

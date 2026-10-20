@@ -5,6 +5,7 @@ import { configDiff } from "@/lib/config-diff";
 import { json, readJson, route, UserError } from "@/lib/http";
 import { ROLE_LABEL } from "@/lib/labels";
 import { monthStart } from "@/lib/quota";
+import { atomically } from "@/lib/db";
 import * as repo from "@/lib/repo";
 
 /** 用户管理: everyone, with this month's usage and how many 配置管理 sections differ from the template. */
@@ -26,11 +27,13 @@ export const POST = route(async (req: Request) => {
   if (repo.getUserByEmail(b.email)) throw new UserError("该邮箱已存在", 409);
   const link = b.method === "link";
   const temp = link ? null : tempPassword();
-  const user = repo.createUser({
-    name: b.name, email: b.email, role: b.role, status: link ? "invited" : "active", passwordHash: temp ? await hashPassword(temp) : null,
-    mustChangePassword: !link, quotaVideoSec: b.quotaVideoSec, quotaImages: b.quotaImages,
+  const passwordHash = temp ? await hashPassword(temp) : null;
+  const user = atomically(() => {
+    if (repo.getUserByEmail(b.email)) throw new UserError("该邮箱已存在", 409); // again: another create may have run meanwhile
+    const u = repo.createUser({ name: b.name, email: b.email, role: b.role, status: link ? "invited" : "active", passwordHash, mustChangePassword: !link, quotaVideoSec: b.quotaVideoSec, quotaImages: b.quotaImages });
+    repo.userConfig(u.id);
+    return u;
   });
-  repo.userConfig(user.id);
   repo.logEvent("user", link ? "邀请用户" : "新建用户", `${user.name} · ${ROLE_LABEL[user.role]}`);
   return json(link ? { user, inviteUrl: `/invite/${repo.createInvite(user.id)}` } : { user, tempPassword: temp });
 }, { admin: true });

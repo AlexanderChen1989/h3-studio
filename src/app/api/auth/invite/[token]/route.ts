@@ -22,7 +22,9 @@ export const POST = route(async (req: Request, ctx: Ctx) => {
   const { token } = await ctx.params;
   const { password } = await readJson(req, z.object({ password: PasswordSchema }));
   const u = invited(token);
-  const user = repo.updateUser(u.id, { passwordHash: await hashPassword(password), status: "active", mustChangePassword: false, lastLoginAt: Date.now() })!;
+  const passwordHash = await hashPassword(password);
+  if (!repo.inviteUser(token)) throw new UserError("邀请链接无效或已过期", 404); // used, replaced or the account deleted meanwhile
+  const user = repo.updateUser(u.id, { passwordHash, status: "active", mustChangePassword: false, lastLoginAt: Date.now() })!;
   repo.useInvite(token);
   repo.logEvent("user", "接受邀请", user.name, { id: user.id, name: user.name });
   return withSession(json({ user }), repo.createSession(user.id));

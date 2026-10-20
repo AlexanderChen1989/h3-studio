@@ -58,7 +58,9 @@ export function route<A extends unknown[]>(fn: (...args: A) => Promise<Response>
   return async (...args: A): Promise<Response> => {
     const req = args[0] instanceof Request ? args[0] : null;
     const fail = (message: string, status: number, code?: string): Response => {
-      dlog("api", `${req ? `${req.method} ${new URL(req.url).pathname}` : "?"} → ${status} ${message}`);
+      // An invite link's path is its secret: the log shows that it was one, not which.
+      const where = req ? `${req.method} ${new URL(req.url).pathname.replace(/^(\/api\/auth\/invite\/)[^/]+/, "$1…")}` : "?";
+      dlog("api", `${where} → ${status} ${message}`);
       return json(code ? { error: message, code } : { error: message }, status);
     };
     try {

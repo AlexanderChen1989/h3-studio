@@ -43,6 +43,12 @@ describe("first admin (/setup)", () => {
     expect(repo.userConfig(r.body.user.id).workflows.img_t2i_qwen).toBe("qwen-12");
     expect(repo.templateConfig().workflows.img_t2i_qwen).toBe("qwen-25");
   });
+  it("two setups at the same moment make one admin; the other is told to sign in", async () => {
+    const body = (email: string) => ({ body: { name: "林舟", email, password: "s3cret-pass" }, ...anon });
+    const rs = await Promise.all([call(setup.POST, body("a@x.co")), call(setup.POST, body("b@x.co")), call(setup.POST, body("a@x.co"))]);
+    expect(rs.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(repo.countUsers()).toBe(1);
+  });
   it("wants a name, an email and a password of 8+ characters", async () => {
     expect((await call(setup.POST, { body: { name: "", email: "a@b.co", password: "12345678" }, ...anon })).status).toBe(400);
     expect((await call(setup.POST, { body: { name: "a", email: "nope", password: "12345678" }, ...anon })).body.error).toBe("邮箱格式不正确");
@@ -82,6 +88,31 @@ describe("login / logout", () => {
     const r = await call(login.POST, { body: { email: "su@x.co", password: "right-pass" }, ...anon });
     expect(r.status).toBe(429);
     expect(r.body.error).toBe("登录失败次数过多，请 15 分钟后再试");
+  });
+
+  it("a burst of parallel guesses is held to the same 5 tries", async () => {
+    resetLoginThrottle();
+    await user();
+    const tries = [...Array.from({ length: 29 }, () => "nope-nope"), "right-pass"].map((password) => call(login.POST, { body: { email: "su@x.co", password }, ...anon }));
+    const statuses = (await Promise.all(tries)).map((r) => r.status);
+    expect(statuses.filter((s) => s === 401).length).toBeLessThanOrEqual(5);
+    expect(statuses.filter((s) => s === 429).length).toBeGreaterThanOrEqual(24);
+    expect(statuses.at(-1)).toBe(429); // the right password, too late
+  });
+});
+
+describe("invite links in the debug log", () => {
+  it("never shows the token, also when the request fails", async () => {
+    const { captureDebugLog } = await import("@/test/debug-log");
+    const { vi } = await import("vitest");
+    const out = captureDebugLog();
+    const inv = await import("./invite/[token]/route");
+    const u = repo.createUser({ name: "周宁", email: "zhou@x.co", role: "user", status: "invited" });
+    const token = repo.createInvite(u.id);
+    expect((await call(inv.POST, { params: { token }, body: { password: "short" }, url: `http://x/api/auth/invite/${token}`, ...anon })).status).toBe(400);
+    expect(out.join("\n")).toContain("/api/auth/invite/…");
+    expect(out.join("\n")).not.toContain(token);
+    vi.restoreAllMocks(); vi.unstubAllEnvs();
   });
 });
 

@@ -72,15 +72,16 @@ describe("admin · usage (用量统计)", () => {
     repo.recordUsage({ userId: su.id, jobId: "j1", kind: "video", amount: 8, at: now });
     repo.recordUsage({ userId: su.id, jobId: "j2", kind: "image", amount: 1, at: now });
     repo.recordUsage({ userId: chen.id, jobId: "j3", kind: "video", amount: 5, at: now });
+    repo.recordUsage({ userId: "us_deleted", jobId: "j4", kind: "video", amount: 2, at: now }); // an account deleted since
     const job = (status: "success" | "error" | "cancelled") => withAuth({ user: su, token: "t" }, () => repo.createJob({ kind: "image", targetId: "x", promptId: `p${Math.random()}`, status, samplerNode: null, workflowName: "w", label: "l", whereLabel: "w", remoteInputs: [], meta: {} }));
     job("success"); job("error"); job("cancelled");
     const r = await call(usage.GET, { method: "GET" });
     expect(r.status).toBe(200);
-    expect(r.body.totals).toMatchObject({ videoSec: 13, images: 1, tasks: 2, failed: 1 });
+    expect(r.body.totals).toMatchObject({ videoSec: 15, images: 1, tasks: 2, failed: 1 }); // the month's totals, chart and cards agree
     const row = r.body.users.find((x: { user: { id: string } }) => x.user.id === su.id);
     expect(row).toMatchObject({ videoSec: 8, images: 1, tasks: 2, failed: 1 });
     expect(r.body.daily).toHaveLength(14);
-    expect(r.body.daily.at(-1)).toMatchObject({ videoSec: 13 }); // today, everyone
+    expect(r.body.daily.at(-1)).toMatchObject({ videoSec: 15 }); // today, everyone
     expect(r.body.daily.slice(0, -1).every((d: { videoSec: number }) => d.videoSec === 0)).toBe(true);
     expect(r.body.daily.at(-1).day).toMatch(/^\d{1,2}\/\d{1,2}$/);
     expect((await call(usage.GET, { method: "GET", cookie })).status).toBe(403);

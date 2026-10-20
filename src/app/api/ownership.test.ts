@@ -112,6 +112,21 @@ describe("content ownership", () => {
     expect([ids(su.packs), su.scope, su.owners]).toEqual([[c.pack.id], "me", {}]);
   });
 
+  it("deleting your own resource or segment stops the jobs writing into it, whoever started them", async () => {
+    const c = await suContent();
+    const admin = repo.getUserByEmail("test-admin@h3v.local") ?? userCookie("test-admin@h3v.local", "admin").user;
+    const gen = repo.createResource({ packId: c.pack.id, type: "image", source: "comfy", name: "生成_01.png", status: "generating" });
+    const byAdmin = withAuth({ user: admin, token: "t" }, () => repo.createJob({ kind: "image", targetId: gen.id, promptId: "pa", status: "queued", samplerNode: null, workflowName: "w", label: "l", whereLabel: "w", remoteInputs: [], meta: {} }));
+    repo.updateResource(gen.id, { jobId: byAdmin.id });
+    expect((await call(resource.DELETE, { method: "DELETE", params: { id: gen.id }, cookie: c.su.cookie })).status).toBe(200);
+    expect(repo.getJob(byAdmin.id)!.status).toBe("cancelled");
+    // A 后处理 leaves its segment "done": deleting the segment still stops it.
+    repo.updateSegment(c.seg.id, { status: "done" });
+    const post = withAuth({ user: c.su.user, token: "t" }, () => repo.createJob({ kind: "post", targetId: c.seg.id, promptId: "pp", status: "running", samplerNode: null, workflowName: "后处理", label: "l", whereLabel: "w", remoteInputs: [], meta: { durationSec: 5 } }));
+    expect((await call(segment.DELETE, { method: "DELETE", params: { id: c.seg.id }, cookie: c.su.cookie })).status).toBe(200);
+    expect(repo.getJob(post.id)!.status).toBe("cancelled");
+  });
+
   it("an ordinary user's 终止全部 stops only their own jobs", async () => {
     const su = userCookie("su@x.cn"), chen = userCookie("chen@x.cn");
     const job = (u: typeof su) => withAuth({ user: u.user, token: "t" }, () => repo.createJob({ kind: "image", targetId: "rs_x", promptId: `p_${u.user.id}`, status: "queued", samplerNode: null, workflowName: "w", label: "l", whereLabel: "w", remoteInputs: [], meta: {} }));

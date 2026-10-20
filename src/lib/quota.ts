@@ -21,10 +21,14 @@ function estimate(j: Job): UsageTotals {
   if (j.kind === "post") return { videoSec: j.meta.durationSec ?? (j.meta.sourceTakeId ? repo.getTake(j.meta.sourceTakeId)?.durationSec ?? 0 : 0), images: 0 };
   return { videoSec: 0, images: j.kind === "image" ? 1 : 0 };
 }
-/** The signed-in user's jobs still in the queue, as they would count once they succeed. */
+/** Amounts held by submissions still on their way to the queue (uploads, ComfyUI), per user. */
+const g = globalThis as unknown as { __h3vQuotaHolds?: Map<string, UsageTotals[]> };
+const holds = (g.__h3vQuotaHolds ??= new Map<string, UsageTotals[]>());
+const sum = (xs: UsageTotals[]): UsageTotals => xs.reduce((a, b) => ({ videoSec: a.videoSec + b.videoSec, images: a.images + b.images }), { videoSec: 0, images: 0 });
+
+/** What the user's queued jobs will cost once they succeed, plus what submissions in flight hold. */
 export function pendingUsage(userId: string): UsageTotals {
-  return repo.listActiveJobs().filter((j) => j.ownerId === userId).map(estimate)
-    .reduce((a, b) => ({ videoSec: a.videoSec + b.videoSec, images: a.images + b.images }), { videoSec: 0, images: 0 });
+  return sum([...repo.listActiveJobs().filter((j) => j.ownerId === userId).map(estimate), ...(holds.get(userId) ?? [])]);
 }
 
 const UNIT = { video: { name: "视频", unit: "秒", key: "videoSec", quota: "quotaVideoSec" }, image: { name: "图片", unit: "张", key: "images", quota: "quotaImages" } } as const;
@@ -32,17 +36,24 @@ const UNIT = { video: { name: "视频", unit: "秒", key: "videoSec", quota: "qu
 /**
  * Before queueing (design v29): this month's usage + what is queued + `amount` may not pass the signed-in user's quota,
  * else 409 with what is left — e.g. 「本月视频额度剩余 12 秒，本片段需要 15 秒」. `what` names the request (本片段 / 本次).
- * Outside a request nothing is limited.
+ * The amount is held until the returned release is called — once the job row exists, or the submission failed — so
+ * submissions running at the same time cannot spend the same remainder. Outside a request nothing is limited.
  */
-export function checkQuota(kind: UsageKind, amount: number, what: string): void {
+export function reserveQuota(kind: UsageKind, amount: number, what: string): () => void {
   const u = maybeUser();
-  if (!u || amount <= 0) return;
+  if (!u || amount <= 0) return () => undefined;
   const { name, unit, key, quota } = UNIT[kind];
   const limit = repo.getUser(u.id)?.[quota] ?? u[quota]; // a change by an admin applies at once
   const used = monthUsage(u.id)[key], queued = pendingUsage(u.id)[key];
   const left = Math.max(0, limit - used - queued);
-  if (amount <= left) return;
   const ask = `${what}需要 ${amount} ${unit}`;
-  if (used >= limit) throw new UserError(`本月${name}额度已用完（${limit} ${unit}），${ask}`, 409);
-  throw new UserError(`本月${name}额度剩余 ${left} ${unit}${queued ? `（排队中的任务已预留 ${queued} ${unit}）` : ""}，${ask}`, 409);
+  if (amount > left && used >= limit) throw new UserError(`本月${name}额度已用完（${limit} ${unit}），${ask}`, 409);
+  if (amount > left) throw new UserError(`本月${name}额度剩余 ${left} ${unit}${queued ? `（排队中的任务已预留 ${queued} ${unit}）` : ""}，${ask}`, 409);
+  const hold: UsageTotals = { videoSec: kind === "video" ? amount : 0, images: kind === "image" ? amount : 0 };
+  holds.set(u.id, [...(holds.get(u.id) ?? []), hold]);
+  return () => {
+    const rest = (holds.get(u.id) ?? []).filter((h) => h !== hold);
+    if (rest.length) holds.set(u.id, rest);
+    else holds.delete(u.id);
+  };
 }

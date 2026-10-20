@@ -17,9 +17,7 @@ async function call(method, p, body) {
 }
 const state = () => call("GET", "/api/state");
 async function waitFor(pred, label, timeoutMs = 15 * 60_000) {
-  if (!process.env.H3V_EMAIL || !process.env.H3V_PASSWORD) throw new Error("需要 H3V_EMAIL 和 H3V_PASSWORD（一个已启用的账号）");
-cookie = (await call("POST", "/api/auth/login", { email: process.env.H3V_EMAIL, password: process.env.H3V_PASSWORD })).setCookie.split(";")[0];
-const t0 = Date.now();
+  const t0 = Date.now();
   for (;;) {
     const v = pred(await state());
     if (v) return v;

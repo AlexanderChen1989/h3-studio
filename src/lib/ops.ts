@@ -1,3 +1,4 @@
+import { outsideAuth } from "./auth/context";
 import { cancelJob } from "./comfy/tracker";
 import { dataPath, extOf, mediaKind, moveFile, removeFiles, uploadRel } from "./files";
 import { UserError } from "./http";
@@ -56,10 +57,20 @@ export async function createVoiceFromUpload(input: UploadRef & { name: string; t
   });
 }
 
+/**
+ * Stops every active job writing into `targetId`, which the caller may delete — also one another user (an admin)
+ * started, which the caller cannot see; so it runs outside the request.
+ */
+async function stopJobsFor(targetId: string): Promise<void> {
+  await outsideAuth(async () => {
+    for (const j of repo.listActiveJobs().filter((x) => x.targetId === targetId)) await cancelJob(j.id);
+  });
+}
+
 export async function removeResource(id: string): Promise<void> {
   const r = repo.getResource(id);
   if (!r) throw new UserError("资源不存在", 404);
-  if (r.status === "generating" && r.jobId) await cancelJob(r.jobId);
+  if (r.status === "generating") await stopJobsFor(id);
   if (repo.getResource(id)) {
     removeFiles([r.file, r.thumb]);
     repo.deleteResource(id);
@@ -80,7 +91,7 @@ export async function removeResources(ids: string[]): Promise<number> {
 export async function removeSegment(id: string): Promise<void> {
   const s = repo.getSegment(id);
   if (!s) throw new UserError("片段不存在", 404);
-  if (s.status === "running" && s.jobId) await cancelJob(s.jobId);
+  await stopJobsFor(id); // its generation, or a 后处理 (which leaves the segment "done")
   const now = repo.getSegment(id);
   removeFiles([now?.outputFile, now?.thumb, ...repo.listTakesForSegment(id).flatMap((t) => [t.file, t.thumb])]);
   repo.deleteSegment(id);

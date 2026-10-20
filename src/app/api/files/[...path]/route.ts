@@ -13,7 +13,9 @@ type Ctx = { params: Promise<{ path: string[] }> };
 
 async function serve(req: Request, ctx: Ctx, head: boolean): Promise<Response> {
   // Streams bytes outside route(), so it signs the request in itself. Paths carry random ids: any signed-in user may fetch.
-  if (!requestAuth(req)) return new Response("unauthorized", { status: 401 });
+  const auth = requestAuth(req);
+  if (!auth) return new Response("unauthorized", { status: 401 });
+  if (auth.user.mustChangePassword) return new Response("must change password", { status: 403 });
   const parts = (await ctx.params).path;
   // Segments arrive already decoded ("..%2F" becomes "../"), so reject separators and dot segments outright,
   // then check the resolved path's top-level folder rather than the raw first segment.
