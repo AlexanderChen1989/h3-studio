@@ -78,6 +78,8 @@ describe("per-user configs", () => {
     getDb().insert(userConfigs).values({ owner: a.id, value: { defRes: "768P", defRatio: "9:16", workflows: { tts: "gone" } }, updatedAt: 0 }).run();
     expect(repo.userConfig(a.id)).toMatchObject({ defRes: "720P", defRatio: "9:16", workflows: { tts: DEFAULT_WORKFLOWS.tts }, features: DEFAULT_FEATURES });
     expect(() => repo.saveConfig("template", { ...repo.templateConfig(), defDur: 99 })).toThrow();
+    expect(() => repo.saveConfig("template", { ...repo.templateConfig(), defDur: 1 })).toThrow();
+    expect(repo.saveConfig("template", { ...repo.templateConfig(), defDur: 2 }).defDur).toBe(2);
     expect(() => repo.saveConfig("template", { ...repo.templateConfig(), workflows: { ...DEFAULT_WORKFLOWS, tts: "gone" } })).toThrow();
   });
 });

@@ -62,6 +62,8 @@ describe("API", () => {
     expect(s2.name).toBe("片段 2");
     const bad = await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { durationSec: 16 } });
     expect(bad.status).toBe(400);
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { durationSec: 1 } })).body.error).toBe("时长 2–15 秒");
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { durationSec: 2 } })).body.segment.durationSec).toBe(2);
     const ok = await call(segment.PATCH, { method: "PATCH", params: { id: s2.id }, body: { prompt: "雨夜", mode: "frames", model: "fast" } });
     expect(ok.body.segment).toMatchObject({ prompt: "雨夜", mode: "frames", model: "fast" });
     const linked = await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { ratio: "9:16", res: "0.60MP", packIds: [] } });

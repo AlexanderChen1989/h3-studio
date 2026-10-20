@@ -78,7 +78,7 @@ mirrored into the URL (`?view=packs|pack|videos|video|voices&id=…&seg=…`).
   the design's `LAYOUTS` table, collapsible 片段 and 资源 panels (rail mode). Resource panel: tabs for
   linked packs + 「其他资源包」, type tabs, pick hint per mode. Segment editor: index, name, status tag,
   mode seg (文字/首尾帧/引用), first/last slots or ref grid (max 9 with the subjects, `@n` badges), 提示词 with 原始/改写 tabs
-  + AI 改写 dialog (design v21) + 生成使用 (原始/改写), 时长 seg (5/8/10/15s + custom 5–15),
+  + AI 改写 dialog (design v21) + 生成使用 (原始/改写), 时长 seg (5/8/10/15s + custom 2–15; the floor was 5 s until 2026-10-21),
   模型 select (3 options), 生成 button + workflow name, 删除片段; preview pane (video player when done,
   queue position / progress / 终止生成 when running, 尚未生成, failure with real error + 重试),
   stale-resolution notice.

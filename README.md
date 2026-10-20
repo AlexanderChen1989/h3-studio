@@ -1,6 +1,6 @@
 # H3 视频工坊
 
-多用户 Next.js 应用（邮箱 + 密码登录），实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS）、音色库、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。所有生成都提交到 video-pc 上的 ComfyUI（租户 `alex`，`http://100.64.0.16:8288`）。
+多用户 Next.js 应用（邮箱 + 密码登录），实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS）、音色库、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。生成提交到每人配置里的 ComfyUI（video-pc 上；本地出厂默认是租户 `alex`，`http://100.64.0.16:8288`）。
 
 设计与实现文档：`docs/superpowers/specs/2026-10-05-h3-video-design.md`、`docs/superpowers/plans/2026-10-05-h3-video.md`。设计稿副本在 `design/`。
 
@@ -97,6 +97,8 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
 | 引用 | REF2VA + `MiniMaxH3ReferenceToVideo`，图片 / 视频 / 音频合计最多 9 个、其中视频和音频各最多 3 个（节点 `ref_images` 上限 9；参考图用 `ref_image_size: max` 原尺寸送入，短边最长 2048，人物还原更好但更慢），`@n` 自动换成 `<Picture k>` / `<Video k>` / `<Audio k>`（中文输入法打出的全角 `＠１` 也认） | 同上（不加引用前缀） |
 
+- 片段时长：快捷按钮 5 / 8 / 10 / 15 秒，「自定义」可填 2–15 秒的整数（`SEG_MIN_SEC` / `SEG_MAX_SEC`）。按 24 fps 取整到 17k+5 帧，2 秒采样 56 帧；
+  开着 Motion 衔接时 context_length 最大 56 帧，正好不超过 2 秒片段的成片帧数。
 - 输出分辨率：360P / 480P / 720P（0.23 / 0.41 / 0.92 MP）或自定义 0.10–0.98 MP，宽高按设计稿公式取 8 的倍数（16:9 720P = 1280×720）。
 - Motion · 运动衔接（设计 v9：衔接与否在片段编辑器里按片段勾选「Motion 衔接前一片段」，默认开，新建或切换到首尾帧时默认关（切到其他模式默认开，之后可手动改），第一个片段不衔接；
   context 参数在视频输出设置里，默认 22 / 22，context_length 只能选 5 / 22 / 39 / 56，即 H3 能整段编码的 17k+5 帧，其他长度节点会退化成逐帧静态引导；

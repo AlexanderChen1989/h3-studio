@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { customRes, dimsLabel, isPresetRes, MP_MAX, MP_MIN, mpOf, RATIOS, RES_PRESETS, videoDims, type Ratio, type Res } from "@/lib/dims";
+import { customRes, dimsLabel, isPresetRes, MP_MAX, MP_MIN, mpOf, RATIOS, RES_PRESETS, SEG_MAX_SEC, SEG_MIN_SEC, videoDims, type Ratio, type Res } from "@/lib/dims";
 import { connects, DEF_REFINE, finalDims, MOTION_CTX, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -149,7 +149,7 @@ export function OutputDialog({ videoId }: { videoId: string }) {
             <span style={{ fontSize: 20, fontWeight: 700, color: "var(--color-accent-800)" }}>{dimsLabel(fin)}</span>
           </div>
         )}
-        <span style={{ fontSize: 12, color: "var(--color-neutral-700)", textAlign: "right" }}>24 fps · 片段 5–15s</span>
+        <span style={{ fontSize: 12, color: "var(--color-neutral-700)", textAlign: "right" }}>24 fps · 片段 {SEG_MIN_SEC}–{SEG_MAX_SEC}s</span>
       </div>
       {hasFrames && <div style={{ fontSize: 12, lineHeight: 1.5, color: "var(--color-neutral-700)" }}>提示：首尾帧图片会按画幅居中裁剪，请确保首帧构图与所选画幅一致。</div>}
       {stale > 0 && <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>更改后，{stale} 个已完成片段需要按新设置（分辨率 / Motion / Refine）重新生成才能导出。</div>}

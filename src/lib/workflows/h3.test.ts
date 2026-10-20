@@ -73,7 +73,10 @@ describe("buildSegmentGraph", () => {
     expect(buildSegmentGraph({ ...base, mode: "ref", refs: { images: nine, videos: [], audios: [] } }).workflow.condition.inputs["ref_images.ref_image_8"]).toEqual(["ri8", 0]);
     expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: [...nine, "10"], videos: [], audios: [] } })).toThrow("MiniMax H3 最多 9 个引用");
     expect(() => buildSegmentGraph({ ...base, mode: "ref", refs: { images: nine.slice(0, 7), videos: ["v"], audios: ["a", "b"] } })).toThrow("MiniMax H3 最多 9 个引用");
-    expect(() => buildSegmentGraph({ ...base, durationSec: 16 })).toThrow("5–15");
+    expect(() => buildSegmentGraph({ ...base, durationSec: 16 })).toThrow("2–15");
+    expect(() => buildSegmentGraph({ ...base, durationSec: 1 })).toThrow("2–15");
+    // Short clips down to 2 s: 48 frames at 24 fps, sampled as 56 (17k+5).
+    expect(buildSegmentGraph({ ...base, durationSec: 2 }).workflow.condition.inputs.length).toBe(56);
     expect(() => buildSegmentGraph({ ...base, width: 1280, height: 720 })).toThrow("32");
     expect(buildSegmentGraph({ ...base, mode: "ref", prompt: "", refs: { images: ["a.png"], videos: [], audios: [] } }).samplerNode).toBe("sample");
   });

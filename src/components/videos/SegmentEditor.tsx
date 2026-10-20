@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { SEG_MAX_SEC, SEG_MIN_SEC } from "@/lib/dims";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { rewriteChanges } from "@/lib/rewrite-inputs";
 import { featureOn, segmentWorkflowName } from "@/lib/recipes";
@@ -113,7 +114,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     if (await run(api.del(`/api/segments/${seg.id}`), "已删除片段")) onDeleted();
   };
   const commitDur = (raw: string) => {
-    const n = Math.min(15, Math.max(5, Math.round(Number(raw) || 5)));
+    const n = Math.min(SEG_MAX_SEC, Math.max(SEG_MIN_SEC, Math.round(Number(raw) || 5)));
     setDurDraft(String(n));
     if (n !== seg.durationSec) void patchRun({ durationSec: n });
   };
@@ -276,14 +277,14 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
           )}
 
           <div style={{ display: "flex", gap: "var(--space-3)", flexWrap: "wrap", alignItems: "flex-end" }}>
-            <div className="field" style={{ flex: "none" }}><label>时长（5–15 秒）</label>
+            <div className="field" style={{ flex: "none" }}><label>时长（{SEG_MIN_SEC}–{SEG_MAX_SEC} 秒）</label>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <Seg<number> small value={custom ? -1 : seg.durationSec}
                   onChange={(v) => { if (v === -1) { setCustom(true); if (DURS.includes(seg.durationSec)) { setDurDraft("12"); void patchRun({ durationSec: 12 }); } } else { setCustom(false); void patchRun({ durationSec: v }); } }}
                   options={[...DURS.map((d) => ({ value: d, label: `${d}s`, title: `${d} 秒` })), { value: -1, label: <Icon name="slider" size={14} />, title: "自定义时长" }]} />
                 {custom && (
                   <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                    <input className="input" type="number" min={5} max={15} step={1} value={durDraft} onChange={(e) => setDurDraft(e.target.value)} onBlur={(e) => commitDur(e.target.value)} onKeyDown={(e) => e.key === "Enter" && commitDur((e.target as HTMLInputElement).value)} style={{ width: 56, minHeight: 30, padding: "3px 6px", fontSize: 13, textAlign: "center" }} />
+                    <input className="input" type="number" min={SEG_MIN_SEC} max={SEG_MAX_SEC} step={1} value={durDraft} onChange={(e) => setDurDraft(e.target.value)} onBlur={(e) => commitDur(e.target.value)} onKeyDown={(e) => e.key === "Enter" && commitDur((e.target as HTMLInputElement).value)} style={{ width: 56, minHeight: 30, padding: "3px 6px", fontSize: 13, textAlign: "center" }} />
                     <span style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>秒</span>
                   </div>
                 )}

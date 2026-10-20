@@ -3,7 +3,7 @@ import { z } from "zod";
 import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { userConfigs } from "../db/schema";
-import { DEFAULT_RES, isRes, RATIOS } from "../dims";
+import { DEFAULT_RES, isRes, RATIOS, SEG_MAX_SEC, SEG_MIN_SEC } from "../dims";
 import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, normalizeFeatures, normalizeWorkflows, RECIPES } from "../recipes";
 import type { UserConfig } from "../types";
 
@@ -25,7 +25,7 @@ export const ConfigSchema = z.object({
   defRatio: z.enum(RATIOS.map((r) => r.r) as [string, ...string[]]),
   defRes: z.string().refine(isRes, "默认分辨率无效"),
   defMode: z.enum(["text", "frames", "ref"]),
-  defDur: z.number().int().min(5).max(15),
+  defDur: z.number().int().min(SEG_MIN_SEC).max(SEG_MAX_SEC),
   defVideoModel: z.enum(["standard", "turbo", "fast"]),
   rwModel: z.string().max(100),
   autoUseRw: z.boolean(),

@@ -1,4 +1,4 @@
-import { h3Frames, h3Length } from "../dims";
+import { h3Frames, h3Length, SEG_MAX_SEC, SEG_MIN_SEC } from "../dims";
 import type { SegmentMode, VideoModel } from "../labels";
 import { H3 } from "./models";
 import { addReferenceInputs, checkRefs, refPrefix, type RefInputs } from "./reference-inputs";
@@ -38,7 +38,7 @@ export type MotionArgs = { video: string; ctx: number; actx: number };
 export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
 
 function validate(a: SegmentGraphArgs): void {
-  if (!Number.isInteger(a.durationSec) || a.durationSec < 5 || a.durationSec > 15) throw new Error("时长须为 5–15 秒的整数");
+  if (!Number.isInteger(a.durationSec) || a.durationSec < SEG_MIN_SEC || a.durationSec > SEG_MAX_SEC) throw new Error(`时长须为 ${SEG_MIN_SEC}–${SEG_MAX_SEC} 秒的整数`);
   if (a.width % 32 || a.height % 32) throw new Error("H3 生成尺寸须为 32 的倍数");
   if (a.mode === "text" && !a.prompt.trim()) throw new Error("请先填写提示词");
   if (a.mode === "frames" && !a.first && !a.motion) throw new Error("首尾帧模式需要首帧图片");

@@ -62,6 +62,9 @@ export function parseDims(label: string | null | undefined): Dims | null {
 
 /** MiniMax H3 needs 17k+5 frames: the first valid count at or above `frames`. */
 export const h3Frames = (frames: number): number => frames + ((5 - (frames % 17) + 17) % 17);
+/** A segment's length in whole seconds: 2 s (48 frames, sampled as 56) up to 15 s. */
+export const SEG_MIN_SEC = 2;
+export const SEG_MAX_SEC = 15;
 /** Frames for a 24 fps duration, snapped upward to 17k+5. */
 export function h3Length(durationSec: number, fps = 24): number {
   return h3Frames(Math.max(5, Math.round(durationSec * fps)));
