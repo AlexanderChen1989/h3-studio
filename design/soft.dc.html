@@ -70,14 +70,42 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
       </sc-for>
     </nav>
     <div style="display:flex;align-items:center;gap:var(--space-3);font-size:12px;white-space:nowrap;flex:none">
-      <button class="btn btn-secondary btn-icon" onClick="{{ openSettings }}" title="全局设置" style="width:30px;height:30px">{{ icons.gear }}</button>
+      <sc-if value="{{ isAdmin }}" hint-placeholder-val="{{ true }}">
+        <a class="btn btn-secondary btn-icon" href="Admin.dc.html" title="后台管理（仅管理员）" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:inherit">{{ icons.gear }}</a>
+      </sc-if>
       <button class="btn btn-secondary btn-icon" onClick="{{ toggleTheme }}" title="{{ themeTitle }}" style="width:30px;height:30px">{{ themeIcon }}</button>
-      <button onClick="{{ openRunMode }}" title="运行模式（点击切换）" style="padding:4px 9px;border-radius:6px;border:1px solid var(--color-divider);background:{{ runModeBg }};color:{{ runModeColor }};font:inherit;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer">{{ runModeLabel }}</button>
+
       <sc-if value="{{ featComfyStatus }}" hint-placeholder-val="{{ true }}">
       <span style="display:flex;align-items:center;gap:6px"><span style="width:7px;height:7px;border-radius:50%;background:var(--color-accent)"></span>ComfyUI 已连接</span>
       <span class="tag tag-accent">MiniMax H3</span>
       </sc-if>
       <sc-if value="{{ featQueue }}" hint-placeholder-val="{{ true }}">      <button onClick="{{ toggleQueue }}" title="ComfyUI 任务队列" style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;border:1px solid var(--color-divider);background:{{ queueBtnBg }};color:{{ queueBtnColor }};font:inherit;font-size:12px;font-weight:600;cursor:pointer">{{ queueSpin }}队列 {{ queueCount }}</button></sc-if>
+      <div style="position:relative">
+        <button onClick="{{ toggleIdMenu }}" title="当前身份" style="display:flex;align-items:center;gap:7px;padding:2px 9px 2px 2px;border-radius:16px;border:1px solid var(--color-divider);background:var(--color-surface);font:inherit;color:inherit;cursor:pointer">
+          <span style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:11px;font-weight:700">{{ meU.initial }}</span>
+          <span style="font-size:12px;font-weight:600">{{ meU.name }}</span>
+        </button>
+        <sc-if value="{{ idMenu }}">
+          <div onClick="{{ closeIdMenu }}" style="position:fixed;inset:0;z-index:40"></div>
+          <div style="position:absolute;right:0;top:38px;z-index:41;width:270px;display:flex;flex-direction:column;background:var(--color-surface);border-radius:10px;box-shadow:var(--shadow-lg);border:1px solid var(--color-divider);overflow:hidden;white-space:normal">
+            <div style="display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-bottom:1px solid var(--color-divider)">
+              <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:700;font-size:14px;flex:1">{{ meU.name }}</span><span class="{{ meU.roleClass }}" style="font-size:10px;padding:0 6px">{{ meU.roleLabel }}</span></div>
+              <span style="font-size:11px;color:var(--color-neutral-600)">{{ meU.email }}</span>
+              <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:11px;color:var(--color-neutral-700)">本月视频 {{ meU.uv }} / {{ meU.qv }} 秒</span><span style="height:4px;border-radius:2px;background:var(--color-neutral-200);display:block"><span style="display:block;height:100%;width:{{ meU.pvW }};border-radius:2px;background:var(--color-accent)"></span></span></div>
+              <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:11px;color:var(--color-neutral-700)">本月图片 {{ meU.ui }} / {{ meU.qi }} 张</span><span style="height:4px;border-radius:2px;background:var(--color-neutral-200);display:block"><span style="display:block;height:100%;width:{{ meU.piW }};border-radius:2px;background:var(--color-accent)"></span></span></div>
+            </div>
+            <sc-if value="{{ isAdmin }}"><a href="Admin.dc.html?tab=config&amp;u={{ meU.id }}" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;color:inherit;text-decoration:none;border-bottom:1px solid var(--color-divider)" style-hover="background:var(--color-neutral-100)">{{ icons.slider }}我的配置</a><a href="Admin.dc.html" style="display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:13px;font-weight:600;color:inherit;text-decoration:none;border-bottom:1px solid var(--color-divider)" style-hover="background:var(--color-neutral-100)">{{ icons.gear }}后台管理</a></sc-if>
+            <div style="padding:8px 14px 4px;font-size:11px;color:var(--color-neutral-600)">演示 · 切换登录身份</div>
+            <sc-for list="{{ idList }}" as="u" hint-placeholder-count="4">
+              <button onClick="{{ u.pick }}" disabled="{{ u.disabled }}" style="display:flex;align-items:center;gap:10px;padding:7px 14px;border:0;background:{{ u.bg }};font:inherit;color:inherit;text-align:left;cursor:pointer" style-hover="background:var(--color-neutral-100)">
+                <span style="width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:10px;font-weight:700;flex:none">{{ u.initial }}</span>
+                <span style="flex:1;font-size:13px">{{ u.name }}</span><span class="{{ u.roleClass }}" style="font-size:10px;padding:0 6px">{{ u.roleLabel }}</span>
+              </button>
+            </sc-for>
+            <div style="height:6px"></div>
+          </div>
+        </sc-if>
+      </div>
     </div>
     <sc-if value="{{ queueOpen }}">
       <div onClick="{{ closeQueue }}" style="position:fixed;inset:0;z-index:40"></div>
@@ -229,7 +257,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
       <div style="flex:1;overflow:auto;padding:var(--space-8)">
         <div style="max-width:1280px;margin:0 auto">
           <div style="margin-bottom:var(--space-6)">
-            <h6 style="color:var(--color-accent-700)">Tools · 仅 Dev 模式</h6>
+            <h6 style="color:var(--color-accent-700)">Tools</h6>
             <h2 style="margin:0">功能</h2>
             <p class="text-muted" style="margin:4px 0 0;font-size:14px">独立的 ComfyUI 工作流应用，直接读写资源包。</p>
           </div>
@@ -999,143 +1027,6 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     </div>
   </sc-if>
 
-  <sc-if value="{{ mSettings }}">
-    <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
-      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(820px,100%);height:min(600px,92vh);background:var(--color-bg);padding:0;gap:0;overflow:hidden">
-        <div style="display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--color-divider)"><span class="dialog-title" style="flex:1">全局设置</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
-        <div style="display:flex;flex:1 1 auto;flex-shrink:1;min-height:0;overflow:auto">
-          <nav style="flex:0 0 150px;display:flex;flex-direction:column;gap:2px;padding:12px;border-right:1px solid var(--color-divider)">
-            <sc-for list="{{ setTabs }}" as="t" hint-placeholder-count="3">
-              <button onClick="{{ t.on }}" style="text-align:left;padding:8px 10px;border-radius:6px;border:0;background:{{ t.bg }};color:{{ t.color }};font:inherit;font-size:13px;font-weight:{{ t.weight }};cursor:pointer">{{ t.label }}</button>
-            </sc-for>
-          </nav>
-          <div style="flex:1 1 400px;min-width:0;padding:16px 20px;display:flex;flex-direction:column;gap:18px">
-
-            <sc-if value="{{ setIsDefaults }}">
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">新建视频 · 输出</h6>
-                <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
-                  <div class="field"><label>画幅</label><select class="input" value="{{ sd.defRatio }}" onChange="{{ onSdRatio }}" style="width:120px"><sc-for list="{{ sdRatioOpts }}" as="r" hint-placeholder-count="6"><option value="{{ r }}">{{ r }}</option></sc-for></select></div>
-                  <div class="field"><label>分辨率</label><div class="seg"><sc-for list="{{ sdResOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
-                </div>
-              </section>
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">新建片段</h6>
-                <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
-                  <div class="field"><label>生成方式</label><div class="seg"><sc-for list="{{ sdModeOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
-                  <div class="field"><label>时长</label><div class="seg"><sc-for list="{{ sdDurOpts }}" as="o" hint-placeholder-count="4"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
-                  <div class="field"><label>视频模型</label><select class="input" value="{{ sd.defVideoModel }}" onChange="{{ onSdVideoModel }}" style="width:170px"><option value="MiniMax H3">MiniMax H3</option><option value="MiniMax H3 Fast">MiniMax H3 Fast</option></select></div>
-                </div>
-              </section>
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">提示词 AI 改写</h6>
-                <div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end">
-                  <div class="field"><label>默认改写模型</label><select class="input" value="{{ sd.rwModel }}" onChange="{{ onSdRw }}" style="width:180px"><sc-for list="{{ sdRwNames }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select></div>
-                  <button onClick="{{ toggleAuto }}" style="display:flex;align-items:center;gap:10px;padding:6px 0;border:0;background:none;font:inherit;font-size:13px;color:inherit;cursor:pointer">
-                    <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ sdAutoBg }};transition:background .15s;flex:none"><span style="position:absolute;top:2px;left:{{ sdAutoX }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm);transition:left .15s"></span></span>
-                    改写完成后自动切换为使用改写提示词
-                  </button>
-                </div>
-              </section>
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">TTS</h6>
-                <div class="field"><label>默认语速</label><div class="seg"><sc-for list="{{ sdSpeedOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
-              </section>
-            </sc-if>
-
-            <sc-if value="{{ setIsMode }}">
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">当前模式</h6>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px">
-                  <sc-for list="{{ rmCards }}" as="c" hint-placeholder-count="2">
-                    <button onClick="{{ c.on }}" style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ c.border }};background:{{ c.bg }}">
-                      <span style="width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:{{ c.dot }}"></span>
-                      <span style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:700;font-size:14px">{{ c.label }}</span><span style="font-size:12px;color:var(--color-neutral-700);line-height:1.5">{{ c.desc }}</span></span>
-                    </button>
-                  </sc-for>
-                </div>
-              </section>
-              <section style="display:flex;flex-direction:column;gap:8px">
-                <h6 style="margin:0">生成工作流</h6>
-                <div style="font-size:12px;color:var(--color-neutral-600)">同一生成能力在不同模式下提交到不同的 ComfyUI 工作流。</div>
-                <div style="display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:6px 8px;align-items:center">
-                  <span style="font-size:11px;color:var(--color-neutral-600)">能力</span>
-                  <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;background:{{ rmDevBg }}">Dev</span>
-                  <span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;background:{{ rmProdBg }}">Prod</span>
-                  <sc-for list="{{ rmCaps }}" as="c" hint-placeholder-count="7">
-                    <span style="display:flex;align-items:center;gap:6px;font-size:13px;min-width:0"><span class="tag tag-neutral" style="font-size:10px;padding:0 6px;flex:none">{{ c.g }}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.l }}</span></span>
-                    <input class="input" value="{{ c.dev }}" onChange="{{ c.onDev }}" style="min-height:30px;font-size:12px;font-family:var(--font-mono,monospace);border-color:{{ c.devBorder }}">
-                    <input class="input" value="{{ c.prod }}" onChange="{{ c.onProd }}" style="min-height:30px;font-size:12px;font-family:var(--font-mono,monospace);border-color:{{ c.prodBorder }}">
-                  </sc-for>
-                </div>
-              </section>
-              <section style="display:flex;flex-direction:column;gap:8px">
-                <h6 style="margin:0">功能模块可见性</h6>
-                <div style="display:grid;grid-template-columns:minmax(0,1fr) 56px 56px;gap:4px 8px;align-items:center">
-                  <span style="font-size:11px;color:var(--color-neutral-600)">模块</span>
-                  <span style="font-size:11px;font-weight:700;text-align:center;padding:2px 0;border-radius:4px;background:{{ rmDevBg }}">Dev</span>
-                  <span style="font-size:11px;font-weight:700;text-align:center;padding:2px 0;border-radius:4px;background:{{ rmProdBg }}">Prod</span>
-                  <sc-for list="{{ rmFeats }}" as="f" hint-placeholder-count="5">
-                    <span style="display:flex;flex-direction:column;gap:1px;padding:6px 0;border-top:1px solid var(--color-divider)"><span style="font-size:13px;font-weight:600">{{ f.l }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ f.d }}</span></span>
-                    <label style="display:flex;justify-content:center;padding:6px 0;border-top:1px solid var(--color-divider);cursor:pointer"><input type="checkbox" checked="{{ f.dev }}" onChange="{{ f.onDev }}" style="width:16px;height:16px;accent-color:var(--color-accent)"></label>
-                    <label style="display:flex;justify-content:center;padding:6px 0;border-top:1px solid var(--color-divider);cursor:pointer"><input type="checkbox" checked="{{ f.prod }}" onChange="{{ f.onProd }}" style="width:16px;height:16px;accent-color:var(--color-accent)"></label>
-                  </sc-for>
-                </div>
-              </section>
-            </sc-if>
-
-            <sc-if value="{{ setIsModels }}">
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">提示词改写模型（LLM）</h6>
-                <div style="display:flex;flex-direction:column;gap:6px">
-                  <sc-for list="{{ sdModels }}" as="m" hint-placeholder-count="4">
-                    <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-surface)">
-                      <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">
-                        <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:700;font-size:14px">{{ m.name }}</span><sc-if value="{{ m.isDef }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">默认</span></sc-if></div>
-                        <span style="font-size:11px;color:var(--color-neutral-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.provider }} · {{ m.endpoint }} · Key {{ m.keyMask }}</span>
-                      </div>
-                      <sc-if value="{{ m.isDef }}"><span></span></sc-if>
-                      <button class="btn btn-ghost" onClick="{{ m.makeDef }}" style="font-size:12px;padding:3px 8px">设为默认</button>
-                      <button class="btn btn-ghost btn-icon" onClick="{{ m.remove }}" style="width:28px;height:28px">{{ icons.trash }}</button>
-                    </div>
-                  </sc-for>
-                </div>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;padding:12px;border-radius:8px;background:var(--color-neutral-100)">
-                  <div class="field"><label>模型名称</label><input class="input" value="{{ nm.name }}" onChange="{{ onNmName }}" placeholder="如 GLM-4.6"></div>
-                  <div class="field"><label>服务商</label><select class="input" value="{{ nm.provider }}" onChange="{{ onNmProvider }}"><option>OpenAI 兼容</option><option>阿里云百炼</option><option>DeepSeek</option><option>MiniMax</option><option>Moonshot</option><option>本地 Ollama</option></select></div>
-                  <div class="field"><label>接口地址</label><input class="input" value="{{ nm.endpoint }}" onChange="{{ onNmEndpoint }}" placeholder="https://…/v1"></div>
-                  <div class="field"><label>API Key</label><input class="input" type="password" value="{{ nm.key }}" onChange="{{ onNmKey }}" placeholder="sk-…"></div>
-                  <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn btn-secondary" onClick="{{ addModel }}" disabled="{{ nmInvalid }}">{{ icons.plusSm }}添加模型</button></div>
-                </div>
-              </section>
-              <section style="display:flex;flex-direction:column;gap:6px">
-                <h6 style="margin:0">生成模型（经 ComfyUI）</h6>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:13px">
-                  <span class="tag tag-neutral">视频 · MiniMax H3</span><span class="tag tag-neutral">视频 · MiniMax H3 Fast</span><span class="tag tag-neutral">图片 · Qwen Image 2.1</span><span class="tag tag-neutral">图片 · Krea 2 Turbo</span>
-                </div>
-              </section>
-            </sc-if>
-
-            <sc-if value="{{ setIsComfy }}">
-              <section style="display:flex;flex-direction:column;gap:10px">
-                <h6 style="margin:0">ComfyUI 服务</h6>
-                <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
-                  <div class="field" style="flex:1 1 260px"><label>服务地址</label><input class="input" value="{{ sd.comfyUrl }}" onChange="{{ onSdComfyUrl }}" placeholder="http://127.0.0.1:8188"></div>
-                  <button class="btn btn-secondary" onClick="{{ testComfy }}">测试连接</button>
-                </div>
-                <div style="font-size:12px;color:var(--color-neutral-600);line-height:1.6">所有图片、视频、TTS 生成任务均提交到该 ComfyUI 服务执行，任务按提交顺序排队，可在顶部「队列」中终止。</div>
-              </section>
-            </sc-if>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--color-divider)">
-          <button class="btn btn-ghost" onClick="{{ resetSettings }}" style="margin-right:auto;color:var(--color-neutral-700)">恢复默认</button>
-          <button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button>
-          <button class="btn btn-primary" onClick="{{ saveSettings }}">保存设置</button>
-        </div>
-      </div>
-    </div>
-  </sc-if>
 
   <sc-if value="{{ mTts }}">
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
@@ -1500,6 +1391,13 @@ const DEF_SETTINGS={runMode:'dev',
   defRatio:'16:9',defRes:'720P',defMode:'text',defDur:5,defVideoModel:'MiniMax H3',rwModel:'Qwen3-Max',autoUseRw:true,ttsSpeed:'1.0x',comfyUrl:'http://127.0.0.1:8188',
   models:[{id:'m1',name:'Qwen3-Max',provider:'阿里云百炼',endpoint:'https://dashscope.aliyuncs.com/compatible-mode/v1',key:'sk-xxxx8f2a'},{id:'m2',name:'DeepSeek-V3',provider:'DeepSeek',endpoint:'https://api.deepseek.com/v1',key:'sk-xxxx91c0'},{id:'m3',name:'MiniMax-M2',provider:'MiniMax',endpoint:'https://api.minimaxi.com/v1',key:''},{id:'m4',name:'Kimi-K2',provider:'Moonshot',endpoint:'https://api.moonshot.cn/v1',key:''}]};
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const DEF_USERS=[
+{id:'u1',name:'林舟',email:'lin.zhou@aceguardian.co',role:'admin',status:'active',qv:900,qi:600,uv:412,ui:236,tasks:58,fails:3,last:'今天 10:42'},
+{id:'u2',name:'苏晴',email:'su.qing@aceguardian.co',role:'user',status:'active',qv:300,qi:200,uv:276,ui:171,tasks:47,fails:5,last:'今天 09:18'},
+{id:'u3',name:'陈默',email:'chen.mo@aceguardian.co',role:'user',status:'active',qv:300,qi:200,uv:95,ui:42,tasks:16,fails:1,last:'昨天 21:05'},
+{id:'u4',name:'何川',email:'he.chuan@aceguardian.co',role:'admin',status:'active',qv:900,qi:600,uv:60,ui:18,tasks:9,fails:0,last:'10月17日'},
+{id:'u5',name:'王一帆',email:'wang.yifan@aceguardian.co',role:'user',status:'disabled',qv:300,qi:200,uv:0,ui:0,tasks:0,fails:0,last:'9月28日'},
+{id:'u6',name:'赵小满',email:'zhao.xm@aceguardian.co',role:'user',status:'invited',qv:300,qi:200,uv:0,ui:0,tasks:0,fails:0,last:'—'}];
 let uid=100;
 const MODE_L={text:'文字',frames:'首尾帧',ref:'引用'};
 const histOf=(g,i)=>{if(g.hist)return g.hist;if(g.status!=='done')return [];const n=(i%3)+1;const T=['昨天 16:42','今天 09:15','今天 11:08'];return Array.from({length:n},(_,k)=>({id:g.id+'-h'+(k+1),at:T[3-n+k],prompt:g.prompt,mode:g.mode,model:g.model,dims:dims(g.ratio,g.res),dur:g.dur}));};
@@ -1509,11 +1407,13 @@ const nowHM=()=>{const d=new Date();return '今天 '+String(d.getHours()).padSta
 class Component extends DCLogic {
   state={view:null,packId:'p2',videoId:'v1',segId:'s4',typeF:'all',srcF:'all',panelTab:'p1',panelType:'all',modal:null,previewId:null,packs:DATA.packs,videos:DATA.videos,voices:DATA.voices,layout:null,playing:null,toast:null,
     comfy:{wf:'t2i',prompt:'',count:1,refs:[],size:null},tts:{voices:['vo1','vo2'],text:'[旁白] 夜色压低了整座城市，雨声把所有脚步都藏了起来。\n[阿离] 别回头，他们已经跟上来了。',speed:'1.0x'},vu:{name:'',text:'',file:false},exp:{order:[],sel:{},res:'1080p',trans:'无',phase:'idle',progress:0}};
-  componentDidMount(){this.t=setInterval(()=>this.tick(),350);let t=null;try{t=localStorage.getItem('h3studio-theme');}catch(e){}if(t)this.setState({theme:t});try{const st=JSON.parse(localStorage.getItem('h3studio-settings')||'null');if(st)this.setState({settings:st});}catch(e){}this.applyTheme();}
+  componentDidMount(){this.t=setInterval(()=>this.tick(),350);let t=null;try{t=localStorage.getItem('h3studio-theme');}catch(e){}if(t)this.setState({theme:t});this.loadShared();this.onStorage=()=>{this.loadShared();let th=null;try{th=localStorage.getItem('h3studio-theme');}catch(e){}if(th)this.setState({theme:th});};window.addEventListener('storage',this.onStorage);window.addEventListener('focus',this.onStorage);this.applyTheme();}
+  loadShared(){const g=(k)=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};const cf=g('h3studio-configs'),us=g('h3studio-users'),me=g('h3studio-me')||'u1';const st=cf?((cf.users||{})[me]||cf.template):g('h3studio-settings');this.setState({...(st?{settings:st}:{}),users:us||DEF_USERS,me});}
+  meU(){const U=this.state.users||DEF_USERS;return U.find(u=>u.id===this.state.me)||U[0];}
   componentDidUpdate(){this.applyTheme();}
   theme(){return this.state.theme||this.props.theme||'light';}
   applyTheme(){document.documentElement.setAttribute('data-theme',this.theme());}
-  componentWillUnmount(){clearInterval(this.t);clearTimeout(this.tt);}
+  componentWillUnmount(){clearInterval(this.t);clearTimeout(this.tt);window.removeEventListener('storage',this.onStorage);window.removeEventListener('focus',this.onStorage);}
   tick(){
     const s=this.state;let ch=false;const head=(this.tasks()[0]||{}).key;
     const packs=s.packs.map(p=>{if(!p.res.some(r=>r.status==='generating'))return p;ch=true;return {...p,res:p.res.map(r=>{if(r.status!=='generating'||'r:'+r.id!==head)return r;const pr=(r.progress||0)+3+Math.random()*6;return pr>=100?{...r,status:'ready',progress:100}:{...r,progress:pr};})};});
@@ -1734,8 +1634,8 @@ class Component extends DCLogic {
   }
   S(){const x=this.state.settings||{};return {...DEF_SETTINGS,...x,wfMap:{...DEF_SETTINGS.wfMap,...(x.wfMap||{})},features:{...DEF_SETTINGS.features,...(x.features||{})}};}
   runMode(){return this.S().runMode==='prod'?'prod':'dev';}
-  wf(k){const m=this.S().wfMap[k]||{};return m[this.runMode()]||'—';}
-  feat(k){const f=this.S().features[k];return !f||f[this.runMode()]!==false;}
+  wf(k){const S=this.S();if(S.wf&&S.wf[k])return S.wf[k];const m=S.wfMap[k]||{};return m[this.runMode()]||'—';}
+  feat(k){const S=this.S();if(S.feat&&k in S.feat)return S.feat[k]!==false;const f=S.features[k];return !f||f[this.runMode()]!==false;}
   toolsVals(){
     const s=this.state,fs=s.fs||{face:null,body:null,slot:'face',packF:'all'};const setF=x=>this.setState({fs:{...fs,...x}});
     const all=this.allRes().filter(r=>r.type==='image'&&r.status==='ready');
@@ -2033,6 +1933,11 @@ class Component extends DCLogic {
       startExport:()=>this.setState({exp:{...ex,phase:'running',progress:0}}),downloadExport:()=>this.toast('开始下载成片'),
       ...this.settingsVals(),
       hasToast:!!s.toast,toast:s.toast,
+      ...(()=>{const U=s.users||DEF_USERS,m=this.meU()||{};const RL={admin:'管理员',user:'普通用户'},rc=r=>r==='admin'?'tag tag-accent':'tag tag-neutral',pc=(a,b)=>(b?Math.min(100,Math.round(a/b*100)):0)+'%';
+        return {isAdmin:m.role==='admin'&&m.status==='active',idMenu:!!s.idMenu,toggleIdMenu:()=>this.setState({idMenu:!s.idMenu}),closeIdMenu:()=>this.setState({idMenu:false}),
+          meU:{...m,initial:(m.name||'?').slice(0,1),roleLabel:RL[m.role]||'',roleClass:rc(m.role),pvW:pc(m.uv,m.qv),piW:pc(m.ui,m.qi)},
+          idList:U.filter(u=>u.status!=='invited').map(u=>({name:u.name+(u.status==='disabled'?'（已禁用）':''),initial:u.name.slice(0,1),roleLabel:RL[u.role],roleClass:rc(u.role),disabled:u.status==='disabled',bg:u.id===m.id?'var(--color-accent-100)':'transparent',
+            pick:()=>{try{localStorage.setItem('h3studio-me',JSON.stringify(u.id));}catch(e){}this.setState({idMenu:false});this.loadShared();this.toast('已切换为 '+u.name+' · '+RL[u.role]+(u.role==='admin'?'':' · 仅使用权限'));}}))};})(),
       themeIcon:ic(this.theme()==='dark'?'sun':'moon',15),themeTitle:this.theme()==='dark'?'切换到白天模式':'切换到夜间模式',
       toggleTheme:()=>{const t=this.theme()==='dark'?'light':'dark';try{localStorage.setItem('h3studio-theme',t);}catch(e){}this.setState({theme:t});}
     };

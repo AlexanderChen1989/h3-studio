@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/industry-49aba74a-564c-4bbe-a268-2b77436cf266/styles.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&amp;display=swap">
+<script src="_ds/industry-49aba74a-564c-4bbe-a268-2b77436cf266/_ds_bundle.js"></script>
+<style>
+html,body{margin:0;height:100%}
+a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-800)}
+:root{--font-heading:"Nunito","PingFang SC","Noto Sans SC",system-ui,sans-serif;--font-body:"Nunito","PingFang SC","Noto Sans SC",system-ui,sans-serif;--font-heading-weight:700;
+--color-bg:#f2f6fa;--color-surface:#ffffff;--color-text:#24303c;--color-accent:#3d86ca;--color-accent-2:#3d86ca;
+--color-divider:color-mix(in srgb,#24303c 9%,transparent);
+--color-neutral-100:#f5f8fb;--color-neutral-200:#eaeff5;--color-neutral-300:#dbe2ea;--color-neutral-400:#bcc6d2;--color-neutral-500:#98a3b1;--color-neutral-600:#77828f;--color-neutral-700:#5a6470;--color-neutral-800:#3f4752;--color-neutral-900:#27303a;
+--color-accent-100:#eef6fd;--color-accent-200:#dcecfa;--color-accent-300:#bfdcf5;--color-accent-400:#94c3ec;--color-accent-500:#69a8e0;--color-accent-600:#3276b8;--color-accent-700:#2a659f;--color-accent-800:#235480;--color-accent-900:#1b3f63;
+--color-accent-2-100:#eef6fd;--color-accent-2-200:#dcecfa;--color-accent-2-300:#bfdcf5;--color-accent-2-400:#94c3ec;--color-accent-2-500:#69a8e0;--color-accent-2-600:#3276b8;--color-accent-2-700:#2a659f;--color-accent-2-800:#235480;--color-accent-2-900:#1b3f63;
+--shadow-sm:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05);--shadow-md:0 2px 6px rgba(30,60,100,.06),0 8px 24px rgba(30,60,100,.08);--shadow-lg:0 8px 20px rgba(30,60,100,.08),0 24px 60px rgba(30,60,100,.14)}
+html[data-theme="dark"]{color-scheme:dark;
+--color-bg:#121820;--color-surface:#1a222c;--color-text:#e6edf4;--color-accent:#69a8e0;--color-accent-2:#69a8e0;
+--color-divider:color-mix(in srgb,#e6edf4 10%,transparent);
+--color-neutral-100:#1d252f;--color-neutral-200:#252e39;--color-neutral-300:#333d4a;--color-neutral-400:#4b5664;--color-neutral-500:#6b7685;--color-neutral-600:#909ba8;--color-neutral-700:#b2bcc7;--color-neutral-800:#d2d9e1;--color-neutral-900:#ecf0f4;
+--color-accent-100:#14273a;--color-accent-200:#1a3450;--color-accent-300:#224468;--color-accent-400:#2f72b3;--color-accent-500:#3d86ca;--color-accent-600:#69a8e0;--color-accent-700:#94c3ec;--color-accent-800:#bfdcf5;--color-accent-900:#dcecfa;
+--color-accent-2-100:#14273a;--color-accent-2-200:#1a3450;--color-accent-2-300:#224468;--color-accent-2-400:#2f72b3;--color-accent-2-500:#3d86ca;--color-accent-2-600:#69a8e0;--color-accent-2-700:#94c3ec;--color-accent-2-800:#bfdcf5;--color-accent-2-900:#dcecfa;
+--shadow-sm:0 1px 3px rgba(0,0,0,.35);--shadow-md:0 6px 20px rgba(0,0,0,.4);--shadow-lg:0 20px 50px rgba(0,0,0,.5)}
+html[data-theme="dark"] .btn-primary{color:#11131f}
+body{font-family:var(--font-body)}
+h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neutral-700)}
+.blueprint>.corner{display:none}
+.blueprint{border-radius:8px}
+.btn,.btn.blueprint{border-radius:7px;font-weight:600;padding:8px 14px;transition:background .15s,box-shadow .15s}
+.btn-primary{box-shadow:0 2px 8px color-mix(in srgb,var(--color-accent) 30%,transparent)}
+.btn-secondary{background:var(--color-surface);border-color:var(--color-divider)}
+.btn-icon{padding:0;border-radius:6px}
+.input{border-radius:6px;background:var(--color-surface);border-color:var(--color-divider)}
+.tag{border-radius:5px;padding:3px 10px}
+.seg{border:0;border-radius:7px;background:var(--color-neutral-200);padding:3px;gap:2px}
+.seg-opt{border-radius:5px;padding:6px 12px}
+.seg-opt+.seg-opt{border-left:0}
+.seg-opt:has(input:checked){background:var(--color-surface);color:var(--color-accent-800);box-shadow:var(--shadow-sm)}
+.seg-opt:not(:has(input:checked)):hover{background:color-mix(in srgb,var(--color-surface) 50%,transparent)}
+.dialog,.dialog.blueprint{border:0;border-radius:7px;background:var(--color-surface)!important;box-shadow:var(--shadow-lg)}
+.dialog-backdrop{background:color-mix(in srgb,var(--color-neutral-900) 28%,transparent);backdrop-filter:blur(6px)}
+.table th{text-transform:none;letter-spacing:.02em;font-size:12px}
+.table td{vertical-align:middle}
+.dialog{max-height:92vh;overflow:auto}
+.dialog>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="display:flex;flex-direction:column;height:100vh;min-height:640px;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body);overflow:hidden">
+
+  <header class="nav" style="position:relative;z-index:30;gap:var(--space-4);border-bottom:1px solid var(--color-divider);padding:0 var(--space-6);height:56px;flex:none">
+    <a href="视频生成平台%20柔和版.dc.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit">
+      <div class="blueprint" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--color-bg);background:var(--color-accent);border:0;border-radius:6px">{{ icons.film }}</div>
+      <span style="font-family:var(--font-heading);font-weight:600;font-size:19px">H3 视频工坊</span>
+    </a>
+    <span class="tag tag-neutral" style="display:flex;align-items:center;gap:5px;font-size:12px">{{ icons.shieldSm }}后台管理</span>
+    <span style="flex:1"></span>
+    <a class="btn btn-ghost" href="视频生成平台%20柔和版.dc.html" style="display:flex;align-items:center;gap:6px;font-size:13px;text-decoration:none;padding:6px 10px">{{ icons.back }}返回工作台</a>
+    <button class="btn btn-secondary btn-icon" onClick="{{ toggleTheme }}" title="{{ themeTitle }}" style="width:30px;height:30px">{{ themeIcon }}</button>
+    <div style="position:relative">
+      <button onClick="{{ toggleMenu }}" title="当前身份（演示：点击切换）" style="display:flex;align-items:center;gap:8px;padding:3px 10px 3px 3px;border-radius:18px;border:1px solid var(--color-divider);background:var(--color-surface);font:inherit;color:inherit;cursor:pointer">
+        <span style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:12px;font-weight:700">{{ me.initial }}</span>
+        <span style="font-size:13px;font-weight:600">{{ me.name }}</span>
+        <span class="{{ me.roleClass }}" style="font-size:10px;padding:0 6px">{{ me.roleLabel }}</span>
+      </button>
+      <sc-if value="{{ menu }}">
+        <div onClick="{{ closeMenu }}" style="position:fixed;inset:0;z-index:40"></div>
+        <div style="position:absolute;right:0;top:40px;z-index:41;width:260px;display:flex;flex-direction:column;background:var(--color-surface);border-radius:10px;box-shadow:var(--shadow-lg);border:1px solid var(--color-divider);overflow:hidden">
+          <div style="padding:10px 14px 6px;font-size:11px;color:var(--color-neutral-600)">演示 · 切换登录身份</div>
+          <sc-for list="{{ ids }}" as="u" hint-placeholder-count="4">
+            <button onClick="{{ u.pick }}" disabled="{{ u.disabled }}" style="display:flex;align-items:center;gap:10px;padding:8px 14px;border:0;background:{{ u.bg }};font:inherit;color:inherit;text-align:left;cursor:pointer" style-hover="background:var(--color-neutral-100)">
+              <span style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:11px;font-weight:700;flex:none">{{ u.initial }}</span>
+              <span style="flex:1;font-size:13px">{{ u.name }}</span>
+              <span class="{{ u.roleClass }}" style="font-size:10px;padding:0 6px">{{ u.roleLabel }}</span>
+              <sc-if value="{{ u.current }}"><span style="color:var(--color-accent)">{{ icons.checkSm }}</span></sc-if>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+  </header>
+
+  <sc-if value="{{ denied }}">
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:40px">
+      <div style="width:min(420px,100%);display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:36px 28px;border-radius:10px;background:var(--color-surface);box-shadow:var(--shadow-md)">
+        <span style="width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-neutral-200);color:var(--color-neutral-700)">{{ icons.lockLg }}</span>
+        <h3 style="margin:0;font-family:var(--font-heading)">仅管理员可访问后台</h3>
+        <p style="margin:0;font-size:13px;line-height:1.6;color:var(--color-neutral-700);text-wrap:pretty">{{ deniedMsg }}</p>
+        <a class="btn btn-primary" href="视频生成平台%20柔和版.dc.html" style="text-decoration:none;margin-top:6px">返回工作台</a>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ allowed }}" hint-placeholder-val="{{ true }}">
+  <div style="flex:1;min-height:0;display:flex">
+    <aside style="flex:0 0 212px;border-right:1px solid var(--color-divider);padding:18px 12px;display:flex;flex-direction:column;gap:18px;overflow:auto">
+      <sc-for list="{{ navGroups }}" as="g" hint-placeholder-count="2">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:11px;color:var(--color-neutral-600);padding:0 10px 6px">{{ g.label }}</span>
+          <sc-for list="{{ g.items }}" as="t" hint-placeholder-count="3">
+            <button onClick="{{ t.on }}" style="display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;border:0;background:{{ t.bg }};color:{{ t.color }};font:inherit;font-size:13px;font-weight:{{ t.weight }};text-align:left;cursor:pointer" style-hover="background:var(--color-neutral-100)">
+              {{ t.icon }}<span style="flex:1">{{ t.label }}</span>
+              <sc-if value="{{ t.hasCount }}"><span style="font-size:11px;color:var(--color-neutral-600)">{{ t.count }}</span></sc-if>
+              <sc-if value="{{ t.dirty }}"><span title="有未保存的更改" style="width:7px;height:7px;border-radius:50%;background:var(--color-accent)"></span></sc-if>
+            </button>
+          </sc-for>
+        </div>
+      </sc-for>
+    </aside>
+
+    <main style="flex:1;min-width:0;overflow:auto;display:flex;flex-direction:column">
+      <div style="flex:1;width:100%;max-width:1120px;margin:0 auto;padding:24px 28px 32px;box-sizing:border-box;display:flex;flex-direction:column;gap:20px">
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <h6 style="margin:0;color:var(--color-accent-700)">{{ tabGroup }}</h6>
+          <h2 style="margin:0;font-family:var(--font-heading)">{{ tabTitle }}</h2>
+          <p style="margin:0;font-size:13px;color:var(--color-neutral-700)">{{ tabDesc }}</p>
+        </div>
+
+        <sc-if value="{{ isUsers }}">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="position:relative;flex:0 1 260px;min-width:180px"><span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--color-neutral-500)">{{ icons.search }}</span><input class="input" value="{{ q }}" onChange="{{ onQ }}" placeholder="搜索姓名或邮箱" style="width:100%;padding-left:32px;box-sizing:border-box"></div>
+            <select class="input" value="{{ roleF }}" onChange="{{ onRoleF }}" style="width:120px"><option value="all">全部角色</option><option value="admin">管理员</option><option value="user">普通用户</option></select>
+            <select class="input" value="{{ statusF }}" onChange="{{ onStatusF }}" style="width:130px"><option value="all">全部状态</option><option value="active">正常</option><option value="invited">待接受邀请</option><option value="disabled">已禁用</option></select>
+            <span style="flex:1"></span>
+            <span style="font-size:12px;color:var(--color-neutral-600)">{{ userCountLabel }}</span>
+            <button class="btn btn-primary blueprint" onClick="{{ openInvite }}" style="gap:6px">{{ icons.plus }}邀请 / 新建用户</button>
+          </div>
+          <div style="background:var(--color-surface);border-radius:8px;box-shadow:var(--shadow-sm);overflow:auto">
+            <table class="table" style="width:100%;min-width:960px">
+              <thead><tr><th>用户</th><th style="width:120px">角色</th><th style="width:110px">状态</th><th style="width:200px">本月额度</th><th style="width:110px">配置</th><th style="width:100px">最近登录</th><th style="width:150px;text-align:right">操作</th></tr></thead>
+              <tbody>
+                <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+                  <tr style="opacity:{{ r.op }}">
+                    <td><div style="display:flex;align-items:center;gap:10px;min-width:0">
+                      <span style="width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:13px;font-weight:700;flex:none">{{ r.initial }}</span>
+                      <div style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600">{{ r.name }}<sc-if value="{{ r.self }}"><span class="tag tag-outline" style="font-size:10px;padding:0 5px">你</span></sc-if></span><span style="font-size:12px;color:var(--color-neutral-600);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ r.email }}</span></div>
+                    </div></td>
+                    <td><select class="input" value="{{ r.role }}" onChange="{{ r.onRole }}" disabled="{{ r.roleDis }}" title="{{ r.roleTitle }}" style="min-height:30px;font-size:12px;width:104px;padding:2px 8px"><option value="admin">管理员</option><option value="user">普通用户</option></select></td>
+                    <td><span class="{{ r.statusClass }}" style="font-size:11px;padding:1px 8px">{{ r.statusLabel }}</span></td>
+                    <td><div style="display:flex;flex-direction:column;gap:5px">
+                      <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:11px;color:var(--color-neutral-700)">视频 {{ r.uv }} / {{ r.qv }} 秒</span><span style="height:4px;border-radius:2px;background:var(--color-neutral-200);display:block"><span style="display:block;height:100%;width:{{ r.pvW }};border-radius:2px;background:{{ r.pvC }}"></span></span></div>
+                      <div style="display:flex;flex-direction:column;gap:3px"><span style="font-size:11px;color:var(--color-neutral-700)">图片 {{ r.ui }} / {{ r.qi }} 张</span><span style="height:4px;border-radius:2px;background:var(--color-neutral-200);display:block"><span style="display:block;height:100%;width:{{ r.piW }};border-radius:2px;background:{{ r.piC }}"></span></span></div>
+                    </div></td>
+                    <td><button onClick="{{ r.openCfg }}" title="查看 / 调整该用户的配置" style="display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:5px;border:1px solid var(--color-divider);background:var(--color-surface);font:inherit;font-size:12px;color:inherit;cursor:pointer;white-space:nowrap" style-hover="border-color:var(--color-accent)"><sc-if value="{{ r.cfgCustom }}"><span style="width:6px;height:6px;border-radius:50%;background:var(--color-accent)"></span></sc-if>{{ r.cfgLabel }}</button></td>
+                    <td style="font-size:12px;color:var(--color-neutral-700)">{{ r.last }}</td>
+                    <td><div style="display:flex;justify-content:flex-end;gap:2px">
+                      <button class="btn btn-ghost btn-icon" onClick="{{ r.openQuota }}" title="调整额度" style="width:30px;height:30px">{{ icons.slider }}</button>
+                      <sc-if value="{{ r.isInvited }}"><button class="btn btn-ghost btn-icon" onClick="{{ r.resend }}" title="重新发送邀请" style="width:30px;height:30px">{{ icons.mail }}</button></sc-if>
+                      <sc-if value="{{ r.notInvited }}"><button class="btn btn-ghost btn-icon" onClick="{{ r.openReset }}" title="重置密码" style="width:30px;height:30px">{{ icons.key }}</button></sc-if>
+                      <button class="btn btn-ghost btn-icon" onClick="{{ r.toggle }}" disabled="{{ r.toggleDis }}" title="{{ r.toggleLabel }}" style="width:30px;height:30px">{{ r.toggleIcon }}</button>
+                      <button class="btn btn-ghost btn-icon" onClick="{{ r.openDel }}" disabled="{{ r.delDis }}" title="删除用户" style="width:30px;height:30px">{{ icons.trash }}</button>
+                    </div></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+            <sc-if value="{{ noRows }}"><div style="padding:28px;text-align:center;font-size:13px;color:var(--color-neutral-600)">没有符合条件的用户</div></sc-if>
+          </div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--color-neutral-600);line-height:1.6">
+            <span><b style="color:var(--color-text)">管理员</b> 可进入后台：管理用户、额度与每个人的配置</span>
+            <span><b style="color:var(--color-text)">普通用户</b> 仅使用工作台：生成、资源包、导出；受额度限制</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isUsage }}">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+            <sc-for list="{{ usageStats }}" as="c" hint-placeholder-count="4">
+              <div style="display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:8px;background:var(--color-surface);box-shadow:var(--shadow-sm)">
+                <span style="font-size:12px;color:var(--color-neutral-600)">{{ c.l }}</span>
+                <span style="font-family:var(--font-heading);font-weight:700;font-size:28px;line-height:1.1">{{ c.v }}</span>
+                <span style="font-size:12px;color:var(--color-neutral-700)">{{ c.sub }}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:8px;background:var(--color-surface);box-shadow:var(--shadow-sm)">
+            <div style="display:flex;align-items:baseline;gap:8px"><span style="font-weight:700;font-size:14px;flex:1">近 14 天 · 视频生成秒数</span><span style="font-size:12px;color:var(--color-neutral-600)">全体用户</span></div>
+            <div style="display:flex;align-items:flex-end;gap:6px;height:150px">
+              <sc-for list="{{ daily }}" as="d" hint-placeholder-count="14">
+                <div title="{{ d.tip }}" style="flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px">
+                  <span style="font-size:10px;color:var(--color-neutral-600)">{{ d.v }}</span>
+                  <span style="width:100%;max-width:34px;height:{{ d.h }};border-radius:3px 3px 0 0;background:{{ d.c }};display:block"></span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:6px;border-top:1px solid var(--color-divider);padding-top:6px">
+              <sc-for list="{{ daily }}" as="d" hint-placeholder-count="14"><span style="flex:1;min-width:0;text-align:center;font-size:10px;color:var(--color-neutral-600)">{{ d.label }}</span></sc-for>
+            </div>
+          </div>
+          <div style="background:var(--color-surface);border-radius:8px;box-shadow:var(--shadow-sm);overflow:auto">
+            <table class="table" style="width:100%;min-width:720px">
+              <thead><tr><th>用户</th><th style="width:220px">视频（秒）</th><th style="width:110px">图片（张）</th><th style="width:90px">任务</th><th style="width:90px">失败率</th></tr></thead>
+              <tbody>
+                <sc-for list="{{ usageRows }}" as="r" hint-placeholder-count="5">
+                  <tr>
+                    <td><span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600"><span style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:11px;font-weight:700">{{ r.initial }}</span>{{ r.name }}<sc-if value="{{ r.near }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">额度将用尽</span></sc-if></span></td>
+                    <td><div style="display:flex;align-items:center;gap:8px"><span style="flex:1;height:6px;border-radius:3px;background:var(--color-neutral-200);display:block"><span style="display:block;height:100%;width:{{ r.pvW }};border-radius:3px;background:{{ r.pvC }}"></span></span><span style="font-size:12px;width:72px;text-align:right">{{ r.uv }} / {{ r.qv }}</span></div></td>
+                    <td style="font-size:13px">{{ r.ui }}</td>
+                    <td style="font-size:13px">{{ r.tasks }}</td>
+                    <td style="font-size:13px">{{ r.failRate }}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isLog }}">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="seg"><sc-for list="{{ logTabs }}" as="o" hint-placeholder-count="4"><label class="seg-opt" style="font-size:13px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div>
+            <span style="flex:1"></span><span style="font-size:12px;color:var(--color-neutral-600)">{{ logCountLabel }}</span>
+          </div>
+          <div style="background:var(--color-surface);border-radius:8px;box-shadow:var(--shadow-sm);overflow:auto">
+            <table class="table" style="width:100%;min-width:640px">
+              <thead><tr><th style="width:120px">时间</th><th style="width:110px">操作人</th><th style="width:80px">类型</th><th style="width:150px">操作</th><th>对象 / 详情</th></tr></thead>
+              <tbody>
+                <sc-for list="{{ logRows }}" as="l" hint-placeholder-count="6">
+                  <tr><td style="font-size:12px;color:var(--color-neutral-700)">{{ l.at }}</td><td style="font-size:13px;font-weight:600">{{ l.who }}</td><td><span class="{{ l.cls }}" style="font-size:10px;padding:0 6px">{{ l.typeLabel }}</span></td><td style="font-size:13px">{{ l.act }}</td><td style="font-size:13px;color:var(--color-neutral-700)">{{ l.obj }}</td></tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isConfig }}">
+        <div style="display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:16px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:2px;padding:8px;border-radius:8px;background:var(--color-surface);box-shadow:var(--shadow-sm)">
+            <button onClick="{{ cfgTpl.on }}" style="display:flex;align-items:center;gap:10px;padding:10px;border-radius:7px;border:1px solid {{ cfgTpl.border }};background:{{ cfgTpl.bg }};font:inherit;color:inherit;text-align:left;cursor:pointer">
+              <span style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--color-accent);color:var(--color-bg);flex:none">{{ icons.copy }}</span>
+              <span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="font-size:13px;font-weight:700">默认配置模板</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ cfgTpl.sub }}</span></span>
+            </button>
+            <span style="font-size:11px;color:var(--color-neutral-600);padding:12px 8px 4px">用户配置</span>
+            <sc-for list="{{ cfgList }}" as="c" hint-placeholder-count="5">
+              <button onClick="{{ c.on }}" style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;border:0;background:{{ c.bg }};opacity:{{ c.op }};font:inherit;color:inherit;text-align:left;cursor:pointer" style-hover="background:var(--color-neutral-100)">
+                <span style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:11px;font-weight:700;flex:none">{{ c.initial }}</span>
+                <span style="display:flex;flex-direction:column;gap:1px;flex:1;min-width:0"><span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600">{{ c.name }}<span class="{{ c.roleClass }}" style="font-size:9px;padding:0 5px">{{ c.roleLabel }}</span></span><span style="font-size:11px;color:var(--color-neutral-600)">{{ c.sub }}</span></span>
+                <sc-if value="{{ c.custom }}"><span title="与模板不同" style="width:7px;height:7px;border-radius:50%;background:var(--color-accent);flex:none"></span></sc-if>
+              </button>
+            </sc-for>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
+            <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap">
+              <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0"><span style="font-size:12px;color:var(--color-neutral-600)">{{ cfgKicker }}</span><h3 style="margin:0;font-family:var(--font-heading)">{{ cfgTitle }}</h3></div>
+              <sc-if value="{{ cfgIsUser }}"><button class="btn btn-secondary" onClick="{{ resetToTpl }}" style="font-size:12px;padding:5px 10px;gap:6px">{{ icons.copy }}重置为模板</button></sc-if>
+            </div>
+            <div style="font-size:12px;line-height:1.6;padding:9px 12px;border-radius:7px;background:var(--color-neutral-100);color:var(--color-neutral-800)">{{ cfgNote }}</div>
+            <div style="display:flex;gap:4px;border-bottom:1px solid var(--color-divider);overflow-x:auto">
+              <sc-for list="{{ subTabs }}" as="t" hint-placeholder-count="5">
+                <button onClick="{{ t.on }}" style="display:flex;align-items:center;gap:6px;padding:8px 12px;border:0;border-bottom:2px solid {{ t.line }};margin-bottom:-1px;background:none;color:{{ t.color }};font:inherit;font-size:13px;font-weight:{{ t.weight }};cursor:pointer;white-space:nowrap">{{ t.label }}<sc-if value="{{ t.diff }}"><span title="与模板不同" style="width:6px;height:6px;border-radius:50%;background:var(--color-accent)"></span></sc-if></button>
+              </sc-for>
+            </div>
+            <span style="font-size:12px;color:var(--color-neutral-600);margin-top:-4px">{{ subDesc }}</span>
+
+        <sc-if value="{{ isWf }}">
+          <div style="background:var(--color-surface);border-radius:8px;box-shadow:var(--shadow-sm);padding:6px 16px">
+            <div style="display:grid;grid-template-columns:minmax(170px,0.9fr) minmax(0,1.4fr);gap:0 12px;align-items:center">
+              <sc-for list="{{ rmCaps }}" as="c" hint-placeholder-count="8">
+                <span style="display:flex;align-items:center;gap:6px;font-size:13px;min-width:0;padding:9px 0;border-bottom:1px solid var(--color-divider);align-self:stretch"><span class="tag tag-neutral" style="font-size:10px;padding:0 6px;flex:none">{{ c.g }}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.l }}</span></span>
+                <div style="display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--color-divider);min-width:0">
+                  <input class="input" value="{{ c.v }}" onChange="{{ c.on }}" style="min-height:30px;font-size:12px;font-family:var(--font-mono,monospace);border-color:{{ c.border }}">
+                  <sc-if value="{{ c.differs }}"><span style="font-size:10px;color:var(--color-neutral-600);font-family:var(--font-mono,monospace);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ c.tpl }}</span></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isFeat }}">
+          <div style="background:var(--color-surface);border-radius:8px;box-shadow:var(--shadow-sm);padding:2px 16px">
+            <sc-for list="{{ rmFeats }}" as="f" hint-placeholder-count="6">
+              <button onClick="{{ f.toggle }}" style="width:100%;display:flex;align-items:center;gap:12px;padding:11px 0;border:0;border-bottom:1px solid var(--color-divider);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer">
+                <span style="flex:1;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600">{{ f.l }}<sc-if value="{{ f.differs }}"><span class="tag tag-outline" style="font-size:9px;padding:0 5px">与模板不同</span></sc-if></span><span style="font-size:11px;color:var(--color-neutral-600)">{{ f.d }}</span></span>
+                <span style="font-size:12px;color:var(--color-neutral-700);width:28px;text-align:right">{{ f.state }}</span>
+                <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ f.bg }};flex:none"><span style="position:absolute;top:2px;left:{{ f.x }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm)"></span></span>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isModels }}">
+          <section style="display:flex;flex-direction:column;gap:10px">
+            <h6 style="margin:0">提示词改写模型（LLM）</h6>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <sc-for list="{{ sdModels }}" as="m" hint-placeholder-count="4">
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-divider);background:var(--color-surface)">
+                  <div style="display:flex;flex-direction:column;gap:2px;flex:1;min-width:0">
+                    <div style="display:flex;align-items:center;gap:6px"><span style="font-weight:700;font-size:14px">{{ m.name }}</span><sc-if value="{{ m.isDef }}"><span class="tag tag-accent" style="font-size:10px;padding:0 6px">默认</span></sc-if></div>
+                    <span style="font-size:11px;color:var(--color-neutral-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ m.provider }} · {{ m.endpoint }} · Key {{ m.keyMask }}</span>
+                  </div>
+                  <button class="btn btn-ghost" onClick="{{ m.makeDef }}" style="font-size:12px;padding:3px 8px">设为默认</button>
+                  <button class="btn btn-ghost btn-icon" onClick="{{ m.remove }}" title="删除" style="width:28px;height:28px">{{ icons.trash }}</button>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;padding:12px;border-radius:8px;background:var(--color-neutral-100)">
+              <div class="field"><label>模型名称</label><input class="input" value="{{ nm.name }}" onChange="{{ onNmName }}" placeholder="如 GLM-4.6"></div>
+              <div class="field"><label>服务商</label><select class="input" value="{{ nm.provider }}" onChange="{{ onNmProvider }}"><option>OpenAI 兼容</option><option>阿里云百炼</option><option>DeepSeek</option><option>MiniMax</option><option>Moonshot</option><option>本地 Ollama</option></select></div>
+              <div class="field"><label>接口地址</label><input class="input" value="{{ nm.endpoint }}" onChange="{{ onNmEndpoint }}" placeholder="https://…/v1"></div>
+              <div class="field"><label>API Key</label><input class="input" type="password" value="{{ nm.key }}" onChange="{{ onNmKey }}" placeholder="sk-…"></div>
+              <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn btn-secondary" onClick="{{ addModel }}" disabled="{{ nmInvalid }}" style="gap:6px">{{ icons.plus }}添加模型</button></div>
+            </div>
+          </section>
+          <section style="display:flex;flex-direction:column;gap:6px">
+            <h6 style="margin:0">生成模型（经 ComfyUI）</h6>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:13px"><span class="tag tag-neutral">视频 · MiniMax H3</span><span class="tag tag-neutral">视频 · MiniMax H3 Fast</span><span class="tag tag-neutral">图片 · Qwen Image 2.1</span><span class="tag tag-neutral">图片 · Krea 2 Turbo</span><span class="tag tag-neutral">超分 · SeedVR2</span></div>
+          </section>
+        </sc-if>
+
+        <sc-if value="{{ isComfy }}">
+          <div style="display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:8px;background:var(--color-surface);box-shadow:var(--shadow-sm)">
+            <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+              <div class="field" style="flex:1 1 300px"><label>服务地址</label><input class="input" value="{{ sd.comfyUrl }}" onChange="{{ onSdComfyUrl }}" placeholder="http://127.0.0.1:8188"></div>
+              <button class="btn btn-secondary" onClick="{{ testComfy }}">测试连接</button>
+            </div>
+            <div style="font-size:12px;color:var(--color-neutral-600);line-height:1.6">所有用户的图片、视频、TTS、超分任务都提交到这个 ComfyUI 服务，按提交顺序排队。</div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isDefaults }}">
+          <div style="display:flex;flex-direction:column;gap:18px;padding:16px 18px;border-radius:8px;background:var(--color-surface);box-shadow:var(--shadow-sm)">
+            <section style="display:flex;flex-direction:column;gap:10px">
+              <h6 style="margin:0">新建视频 · 输出</h6>
+              <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
+                <div class="field"><label>画幅</label><select class="input" value="{{ sd.defRatio }}" onChange="{{ onSdRatio }}" style="width:120px"><sc-for list="{{ sdRatioOpts }}" as="r" hint-placeholder-count="6"><option value="{{ r }}">{{ r }}</option></sc-for></select></div>
+                <div class="field"><label>分辨率</label><div class="seg"><sc-for list="{{ sdResOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+              </div>
+            </section>
+            <section style="display:flex;flex-direction:column;gap:10px">
+              <h6 style="margin:0">新建片段</h6>
+              <div style="display:flex;gap:var(--space-4);flex-wrap:wrap">
+                <div class="field"><label>生成方式</label><div class="seg"><sc-for list="{{ sdModeOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+                <div class="field"><label>时长</label><div class="seg"><sc-for list="{{ sdDurOpts }}" as="o" hint-placeholder-count="4"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+                <div class="field"><label>视频模型</label><select class="input" value="{{ sd.defVideoModel }}" onChange="{{ onSdVideoModel }}" style="width:170px"><option value="MiniMax H3">MiniMax H3</option><option value="MiniMax H3 Fast">MiniMax H3 Fast</option></select></div>
+              </div>
+            </section>
+            <section style="display:flex;flex-direction:column;gap:10px">
+              <h6 style="margin:0">提示词 AI 改写</h6>
+              <div style="display:flex;gap:var(--space-4);flex-wrap:wrap;align-items:flex-end">
+                <div class="field"><label>默认改写模型</label><select class="input" value="{{ sd.rwModel }}" onChange="{{ onSdRw }}" style="width:180px"><sc-for list="{{ sdRwNames }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select></div>
+                <button onClick="{{ toggleAuto }}" style="display:flex;align-items:center;gap:10px;padding:6px 0;border:0;background:none;font:inherit;font-size:13px;color:inherit;cursor:pointer">
+                  <span style="position:relative;width:38px;height:22px;border-radius:11px;background:{{ sdAutoBg }};flex:none"><span style="position:absolute;top:2px;left:{{ sdAutoX }};width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:var(--shadow-sm)"></span></span>
+                  改写完成后自动切换为使用改写提示词
+                </button>
+              </div>
+            </section>
+            <section style="display:flex;flex-direction:column;gap:10px">
+              <h6 style="margin:0">TTS</h6>
+              <div class="field"><label>默认语速</label><div class="seg"><sc-for list="{{ sdSpeedOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+            </section>
+          </div>
+        </sc-if>
+          </div>
+        </div>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{ isConfig }}">
+        <div style="position:sticky;bottom:0;border-top:1px solid var(--color-divider);background:var(--color-bg)">
+          <div style="max-width:1120px;margin:0 auto;padding:12px 28px;box-sizing:border-box;display:flex;align-items:center;gap:8px">
+            <span style="display:flex;align-items:center;gap:8px;flex:1;font-size:13px;color:{{ saveColor }}"><span style="width:7px;height:7px;border-radius:50%;background:{{ saveDot }}"></span>{{ saveLabel }}</span>
+            <sc-if value="{{ cfgIsTpl }}"><button class="btn btn-ghost" onClick="{{ resetFactory }}" style="color:var(--color-neutral-700)">恢复出厂默认</button></sc-if>
+            <button class="btn btn-secondary" onClick="{{ discard }}" disabled="{{ clean }}">放弃更改</button>
+            <button class="btn btn-primary blueprint" onClick="{{ saveSettings }}" disabled="{{ clean }}">保存并生效</button>
+          </div>
+        </div>
+      </sc-if>
+    </main>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ dInvite }}">
+    <div class="dialog-backdrop" onClick="{{ closeDlg }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(520px,100%);display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">邀请 / 新建用户</span><button class="btn btn-ghost btn-icon" onClick="{{ closeDlg }}">{{ icons.x }}</button></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <div class="field"><label>姓名</label><input class="input" value="{{ inv.name }}" onChange="{{ onInvName }}" placeholder="如 周宁"></div>
+          <div class="field"><label>邮箱（登录账号）</label><input class="input" value="{{ inv.email }}" onChange="{{ onInvEmail }}" placeholder="name@aceguardian.co"></div>
+        </div>
+        <div class="field"><label>角色</label><div class="seg" style="align-self:flex-start"><sc-for list="{{ invRoles }}" as="o" hint-placeholder-count="2"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <div class="field"><label>视频额度（秒 / 月）</label><input class="input" type="number" min="0" step="30" value="{{ inv.qv }}" onChange="{{ onInvQv }}"></div>
+          <div class="field"><label>图片额度（张 / 月）</label><input class="input" type="number" min="0" step="10" value="{{ inv.qi }}" onChange="{{ onInvQi }}"></div>
+        </div>
+        <div class="field"><label>开通方式</label>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+            <sc-for list="{{ invMethods }}" as="o" hint-placeholder-count="2">
+              <button onClick="{{ o.on }}" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid {{ o.border }};background:{{ o.bg }}"><span style="font-size:13px;font-weight:700">{{ o.label }}</span><span style="font-size:11px;color:var(--color-neutral-700);line-height:1.45">{{ o.desc }}</span></button>
+            </sc-for>
+          </div>
+        </div>
+        <sc-if value="{{ invErr }}"><span style="font-size:12px;color:var(--color-accent-800)">{{ invErrMsg }}</span></sc-if>
+        <div class="dialog-actions" style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeDlg }}">取消</button><button class="btn btn-primary" onClick="{{ submitInvite }}">{{ invSubmitLabel }}</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ dPwd }}">
+    <div class="dialog-backdrop" onClick="{{ closeDlg }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(440px,100%);display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">{{ pwdTitle }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeDlg }}">{{ icons.x }}</button></div>
+        <sc-if value="{{ pwdAsk }}">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:var(--color-neutral-700)">将为 <b style="color:var(--color-text)">{{ dlgUser.name }}</b>（{{ dlgUser.email }}）生成一个临时密码，原密码立即失效，已登录的会话会被退出。</p>
+          <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeDlg }}">取消</button><button class="btn btn-primary" onClick="{{ doReset }}">生成临时密码</button></div>
+        </sc-if>
+        <sc-if value="{{ pwdShow }}">
+          <p style="margin:0;font-size:13px;line-height:1.6;color:var(--color-neutral-700)">请通过安全渠道把临时密码发给 <b style="color:var(--color-text)">{{ dlgUser.name }}</b>。首次登录时需要修改密码，关闭窗口后不会再显示。</p>
+          <div style="display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:8px;background:var(--color-neutral-100)">
+            <span style="flex:1;font-family:var(--font-mono,monospace);font-size:18px;font-weight:700;letter-spacing:.06em">{{ tempPwd }}</span>
+            <button class="btn btn-secondary" onClick="{{ copyPwd }}" style="gap:6px;font-size:12px;padding:5px 10px">{{ icons.copy }}复制</button>
+          </div>
+          <div style="display:flex;justify-content:flex-end"><button class="btn btn-primary" onClick="{{ closeDlg }}">完成</button></div>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ dQuota }}">
+    <div class="dialog-backdrop" onClick="{{ closeDlg }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(460px,100%);display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">调整额度 · {{ dlgUser.name }}</span><button class="btn btn-ghost btn-icon" onClick="{{ closeDlg }}">{{ icons.x }}</button></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><sc-for list="{{ quotaPresets }}" as="p" hint-placeholder-count="3"><button class="btn btn-secondary" onClick="{{ p.on }}" style="font-size:12px;padding:4px 10px;min-height:28px">{{ p.label }}</button></sc-for></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <div class="field"><label>视频（秒 / 月）· 已用 {{ dlgUser.uv }}</label><input class="input" type="number" min="0" step="30" value="{{ quota.qv }}" onChange="{{ onQv }}"></div>
+          <div class="field"><label>图片（张 / 月）· 已用 {{ dlgUser.ui }}</label><input class="input" type="number" min="0" step="10" value="{{ quota.qi }}" onChange="{{ onQi }}"></div>
+        </div>
+        <span style="font-size:12px;color:var(--color-neutral-600);line-height:1.5">额度每月 1 日重置。用尽后不能再提交新的生成任务，已在队列中的任务照常完成。</span>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeDlg }}">取消</button><button class="btn btn-primary" onClick="{{ saveQuota }}">保存</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ dDel }}">
+    <div class="dialog-backdrop" onClick="{{ closeDlg }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(420px,100%);display:flex;flex-direction:column;gap:14px">
+        <span class="dialog-title">删除用户 {{ dlgUser.name }}？</span>
+        <p style="margin:0;font-size:13px;line-height:1.6;color:var(--color-neutral-700)">删除后该账号无法再登录。TA 创建的视频和资源包会保留，并转给你管理。此操作无法撤销。</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn btn-secondary" onClick="{{ closeDlg }}">取消</button><button class="btn btn-primary" onClick="{{ doDelete }}">删除</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ hasToast }}">
+    <div style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;padding:10px 16px;border-radius:8px;background:var(--color-neutral-900);color:var(--color-bg);font-size:13px;box-shadow:var(--shadow-lg)">{{ toast }}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+const IC={
+film:['r:3,3,18,18','M7 3v18','M17 3v18','M3 7.5h4','M3 12h18','M3 16.5h4','M17 7.5h4','M17 16.5h4'],
+x:['M18 6 6 18','m6 6 12 12'],plus:['M5 12h14','M12 5v14'],check:['M20 6 9 17l-5-5'],back:['m15 18-6-6 6-6'],
+trash:['M3 6h18','M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6','M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'],
+slider:['M4 21v-7','M4 10V3','M12 21v-9','M12 8V3','M20 21v-5','M20 12V3','M2 14h4','M10 8h4','M18 16h4'],
+moon:['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],sun:['c:12,12,4','M12 2v2','M12 20v2','m4.93 4.93 1.41 1.41','m17.66 17.66 1.41 1.41','M2 12h2','M20 12h2','m6.34 17.66-1.41 1.41','m19.07 4.93-1.41 1.41'],
+copy:['r:8,8,14,14','M4 16V4a2 2 0 0 1 2-2h10'],
+users:['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2','c:9,7,4','M22 21v-2a4 4 0 0 0-3-3.87','M16 3.13a4 4 0 0 1 0 7.75'],
+shield:['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z'],
+key:['c:7.5,15.5,5.5','m21 2-9.6 9.6','m15.5 7.5 3 3L22 7l-3-3'],search:['c:11,11,8','m21 21-4.3-4.3'],
+chart:['M3 3v18h18','M18 17V9','M13 17V5','M8 17v-3'],list:['M8 6h13','M8 12h13','M8 18h13','M3 6h.01','M3 12h.01','M3 18h.01'],
+toggle:['r:2,6,20,12','c:16,12,2'],cpu:['r:4,4,16,16','r:9,9,6,6','M15 2v2','M15 20v2','M2 15h2','M2 9h2','M20 15h2','M20 9h2','M9 2v2','M9 20v2'],
+server:['r:2,2,20,8','r:2,14,20,8','M6 6h.01','M6 18h.01'],lock:['r:3,11,18,11','M7 11V7a5 5 0 0 1 10 0v4'],unlock:['r:3,11,18,11','M7 11V7a5 5 0 0 1 9.9-1'],
+mail:['r:2,4,20,16','m22 7-10 5L2 7'],workflow:['r:3,3,8,8','r:13,13,8,8','M7 11v4a2 2 0 0 0 2 2h4'],mode:['M4 12h16','m14 6 6 6-6 6','M4 6h6','M4 18h6']};
+function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1.5});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
+const LS={set:'h3studio-settings',cfg:'h3studio-configs',users:'h3studio-users',me:'h3studio-me',log:'h3studio-log',theme:'h3studio-theme'};
+const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const DEF_USERS=[
+{id:'u1',name:'林舟',email:'lin.zhou@aceguardian.co',role:'admin',status:'active',qv:900,qi:600,uv:412,ui:236,tasks:58,fails:3,last:'今天 10:42'},
+{id:'u2',name:'苏晴',email:'su.qing@aceguardian.co',role:'user',status:'active',qv:300,qi:200,uv:276,ui:171,tasks:47,fails:5,last:'今天 09:18'},
+{id:'u3',name:'陈默',email:'chen.mo@aceguardian.co',role:'user',status:'active',qv:300,qi:200,uv:95,ui:42,tasks:16,fails:1,last:'昨天 21:05'},
+{id:'u4',name:'何川',email:'he.chuan@aceguardian.co',role:'admin',status:'active',qv:900,qi:600,uv:60,ui:18,tasks:9,fails:0,last:'10月17日'},
+{id:'u5',name:'王一帆',email:'wang.yifan@aceguardian.co',role:'user',status:'disabled',qv:300,qi:200,uv:0,ui:0,tasks:0,fails:0,last:'9月28日'},
+{id:'u6',name:'赵小满',email:'zhao.xm@aceguardian.co',role:'user',status:'invited',qv:300,qi:200,uv:0,ui:0,tasks:0,fails:0,last:'—'}];
+const DEF_LOG=[
+{id:'l1',at:'今天 10:42',who:'林舟',type:'login',act:'登录后台',obj:'—'},
+{id:'l2',at:'今天 10:20',who:'林舟',type:'setting',act:'修改平台设置',obj:'运行模式 Prod → Dev'},
+{id:'l3',at:'今天 09:31',who:'何川',type:'user',act:'调整额度',obj:'苏晴 · 视频 200 → 300 秒'},
+{id:'l4',at:'昨天 18:12',who:'林舟',type:'user',act:'邀请用户',obj:'赵小满 · 普通用户'},
+{id:'l5',at:'昨天 16:40',who:'何川',type:'setting',act:'修改平台设置',obj:'模型管理 · 添加 Kimi-K2'},
+{id:'l6',at:'10月17日',who:'林舟',type:'user',act:'禁用用户',obj:'王一帆'},
+{id:'l7',at:'10月16日',who:'林舟',type:'user',act:'重置密码',obj:'陈默'},
+{id:'l8',at:'10月15日',who:'何川',type:'setting',act:'修改平台设置',obj:'工作流映射'}];
+const OLD_WF={img_t2i_qwen:{dev:'dev/qwen_image_t2i_fp8.json',prod:'prod/qwen_image_t2i_bf16.json'},img_t2i_krea:{dev:'dev/krea2_turbo_t2i.json',prod:'prod/krea2_turbo_t2i.json'},img_edit:{dev:'dev/qwen_image_edit_fp8.json',prod:'prod/qwen_image_edit_bf16.json'},tts:{dev:'dev/tts_indextts2_local.json',prod:'prod/tts_minimax_speech.json'},vid_text:{dev:'dev/h3_t2v_fast.json',prod:'prod/h3_t2v.json'},vid_frames:{dev:'dev/h3_flf2v_fast.json',prod:'prod/h3_flf2v.json'},vid_ref:{dev:'dev/h3_ref2v_fast.json',prod:'prod/h3_ref2v.json'},faceswap:{dev:'dev/faceswap_reactor.json',prod:'prod/faceswap_reactor.json'}};
+const pickWf=m=>Object.fromEntries(Object.entries(OLD_WF).map(([k,v])=>[k,v[m]]));
+const DEV_PATCH={wf:pickWf('dev'),feat:{tools:true,queue:true,rewrite:true,krea:true,wfHint:true,comfyStatus:true}};
+const DEF_SETTINGS={
+  wf:pickWf('prod'),
+  feat:{tools:false,queue:true,rewrite:true,krea:false,wfHint:false,comfyStatus:false},
+  defRatio:'16:9',defRes:'720P',defMode:'text',defDur:5,defVideoModel:'MiniMax H3',rwModel:'Qwen3-Max',autoUseRw:true,ttsSpeed:'1.0x',comfyUrl:'http://127.0.0.1:8188',
+  models:[{id:'m1',name:'Qwen3-Max',provider:'阿里云百炼',endpoint:'https://dashscope.aliyuncs.com/compatible-mode/v1',key:'sk-xxxx8f2a'},{id:'m2',name:'DeepSeek-V3',provider:'DeepSeek',endpoint:'https://api.deepseek.com/v1',key:'sk-xxxx91c0'},{id:'m3',name:'MiniMax-M2',provider:'MiniMax',endpoint:'https://api.minimaxi.com/v1',key:''},{id:'m4',name:'Kimi-K2',provider:'Moonshot',endpoint:'https://api.moonshot.cn/v1',key:''}]};
+const CAPS=[{k:'img_t2i_qwen',g:'图片',l:'文生图 · Qwen Image 2.1'},{k:'img_t2i_krea',g:'图片',l:'文生图 · Krea 2 Turbo'},{k:'img_edit',g:'图片',l:'引用编辑 · Qwen Image 2.1'},{k:'tts',g:'TTS',l:'语音合成（独白 / 对话）'},{k:'vid_text',g:'视频',l:'H3 · 文生视频'},{k:'vid_frames',g:'视频',l:'H3 · 首尾帧生视频'},{k:'vid_ref',g:'视频',l:'H3 · 参考生视频'},{k:'faceswap',g:'功能',l:'FaceSwap'}];
+const FEATS=[{k:'tools',l:'功能分页',d:'顶栏「功能」：FaceSwap 等独立工作流'},{k:'queue',l:'任务队列',d:'顶栏队列入口与终止任务'},{k:'rewrite',l:'提示词 AI 改写',d:'片段编辑器中的改写入口'},{k:'krea',l:'Krea 2 Turbo 生图',d:'文生图模型可选项'},{k:'wfHint',l:'工作流名称提示',d:'生成按钮旁显示所用工作流'},{k:'comfyStatus',l:'ComfyUI 连接状态',d:'顶栏服务状态与模型标签'}];
+const RATIOS=['21:9','16:9','4:3','1:1','3:4','9:16'];
+const TABS=[
+{k:'users',g:'m',l:'用户管理',ic:'users',d:'邀请、禁用、删除成员，分配角色和每月生成额度'},
+{k:'usage',g:'m',l:'用量统计',ic:'chart',d:'本月全体用户的生成用量与额度消耗'},
+{k:'log',g:'m',l:'操作日志',ic:'list',d:'后台中的用户与设置变更记录'},
+{k:'config',g:'s',l:'配置管理',ic:'slider',d:'每份配置是工作流、功能开关、模型、ComfyUI 和默认值的一整套组合。新用户会复制默认模板作为自己的配置，之后由管理员单独调整。'}];
+const SUB=[{k:'wf',l:'工作流',d:'每项生成能力提交到哪个 ComfyUI 工作流文件'},{k:'feat',l:'功能开关',d:'工作台中各功能模块是否对该用户可见'},{k:'models',l:'模型管理',d:'提示词改写所用的 LLM 接口与默认模型'},{k:'comfy',l:'ComfyUI',d:'生成任务提交的 ComfyUI 服务'},{k:'defaults',l:'默认值',d:'新建视频与片段时的默认参数'}];
+const SECS={wf:['wf'],feat:['feat'],models:['models','rwModel'],comfy:['comfyUrl'],defaults:['defRatio','defRes','defMode','defDur','defVideoModel','autoUseRw','ttsSpeed']};
+const mergeCfg=x=>{x=x||{};const {runMode,wfMap,features,...rest}=x;const rm=runMode==='prod'?'prod':'dev';
+  const wf=x.wf||(wfMap?Object.fromEntries(Object.entries(wfMap).map(([k,v])=>[k,(v||{})[rm]])):{});
+  const feat=x.feat||(features?Object.fromEntries(Object.entries(features).map(([k,v])=>[k,!v||v[rm]!==false])):{});
+  return {...DEF_SETTINGS,...rest,wf:{...DEF_SETTINGS.wf,...wf},feat:{...DEF_SETTINGS.feat,...feat}};};
+const clone=x=>JSON.parse(JSON.stringify(x));
+const diffSecs=(a,b)=>SUB.filter(t=>SECS[t.k].some(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])));
+const ROLE_L={admin:'管理员',user:'普通用户'};
+const STATUS={active:{l:'正常',c:'tag tag-accent'},disabled:{l:'已禁用',c:'tag tag-neutral'},invited:{l:'待接受邀请',c:'tag tag-outline'}};
+const LOG_T={login:{l:'登录',c:'tag tag-neutral'},user:{l:'用户',c:'tag tag-accent'},setting:{l:'设置',c:'tag tag-outline'}};
+const DAILY=[38,52,0,61,74,48,90,66,58,83,0,71,96,64];
+let uid=500;
+const nowHM=()=>{const d=new Date();return '今天 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+const genPwd=()=>{const c='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<10;i++)s+=c[Math.floor(Math.random()*c.length)];return s;};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+class Component extends DCLogic {
+  state={tab:'users',users:DEF_USERS,me:'u1',configs:null,cfgSel:'template',sub:'wf',draft:null,log:DEF_LOG,q:'',roleF:'all',statusF:'all',logF:'all',dlg:null,dlgId:null,inv:null,invErr:'',quota:null,tempPwd:'',menu:false,newModel:null,toast:null,theme:'light'};
+  componentDidMount(){
+    let P={};try{const u=new URLSearchParams(location.search);P={tab:u.get('tab'),sub:u.get('sub'),u:u.get('u')};}catch(e){}
+    if(['mode','wf','feat','models','comfy','defaults'].includes(P.tab)){P.sub=P.tab;P.tab='config';}
+    const users=ld(LS.users,null)||DEF_USERS;sv(LS.users,users);
+    const log=ld(LS.log,null);if(!log)sv(LS.log,DEF_LOG);
+    let cf=ld(LS.cfg,null),fresh=!cf;if(fresh)cf={template:clone(DEF_SETTINGS),users:{}};
+    cf={template:mergeCfg(cf.template),users:Object.fromEntries(Object.entries(cf.users||{}).map(([k,v])=>[k,mergeCfg(v)]))};
+    users.forEach(u=>{if(!cf.users[u.id])cf.users[u.id]=fresh&&(u.id==='u1'||u.id==='u4')?mergeCfg({...clone(cf.template),...clone(DEV_PATCH)}):clone(cf.template);});sv(LS.cfg,cf);
+    let theme='light';try{theme=localStorage.getItem(LS.theme)||'light';}catch(e){}
+    this.setState({tab:TABS.some(t=>t.k===P.tab)?P.tab:'users',sub:SUB.some(t=>t.k===P.sub)?P.sub:'mode',cfgSel:P.u&&cf.users[P.u]?P.u:'template',users,me:ld(LS.me,'u1'),configs:cf,log:log||DEF_LOG,theme});
+    this.onStorage=()=>{let th='light';try{th=localStorage.getItem(LS.theme)||'light';}catch(e){}this.setState({users:ld(LS.users,DEF_USERS),me:ld(LS.me,'u1'),configs:ld(LS.cfg,this.state.configs),log:ld(LS.log,DEF_LOG),theme:th});};
+    window.addEventListener('storage',this.onStorage);this.applyTheme();
+  }
+  componentDidUpdate(){this.applyTheme();}
+  componentWillUnmount(){window.removeEventListener('storage',this.onStorage);clearTimeout(this.tt);}
+  applyTheme(){document.documentElement.setAttribute('data-theme',this.state.theme||'light');}
+  toast(m){clearTimeout(this.tt);this.setState({toast:m});this.tt=setTimeout(()=>this.setState({toast:null}),2400);}
+  cfg(){return this.state.configs||{template:mergeCfg({}),users:{}};}
+  T0(){return mergeCfg(this.cfg().template);}
+  cfgOf(k){const c=this.cfg();return mergeCfg(k==='template'?c.template:(c.users[k]||c.template));}
+  S(){return this.cfgOf(this.state.cfgSel);}
+  patchCfg(fn){this.setState(st=>{const c=fn(clone(st.configs||{template:mergeCfg({}),users:{}}));sv(LS.cfg,c);return {configs:c};});}
+  D(){return this.state.draft||this.S();}
+  meU(){const U=this.state.users;return U.find(u=>u.id===this.state.me)||U[0];}
+  addLog(type,act,obj){const e={id:'l'+(++uid),at:nowHM(),who:(this.meU()||{}).name||'—',type,act,obj:obj||'—'};this.setState(st=>{const log=[e,...st.log];sv(LS.log,log);return {log};});}
+  patchUsers(fn){this.setState(st=>{const users=fn(st.users);sv(LS.users,users);return {users};});}
+  patchUser(id,x){this.patchUsers(U=>U.map(u=>u.id===id?{...u,...x}:u));}
+  renderVals(){
+    const s=this.state,U=s.users,me=this.meU()||{};
+    const isAdmin=me.role==='admin'&&me.status==='active';
+    const T=TABS.find(t=>t.k===s.tab)||TABS[0];
+    const S0=this.S(),d=this.D(),dirty=!same(d,S0);
+    const set=x=>this.setState({draft:{...d,...x}});
+    const segO=(list,val,key)=>list.map(o=>{const v=o.v??o,l=o.l??o;return {label:l,checked:val===v,on:()=>set({[key]:v})};});
+    const go=k=>()=>{this.setState({tab:k,menu:false});try{history.replaceState(null,'','?tab='+k);}catch(e){}};
+    const navItem=t=>{const on=t.k===T.k;return {label:t.l,icon:ic(t.ic,16),on:go(t.k),bg:on?'var(--color-accent-100)':'transparent',color:on?'var(--color-accent-800)':'var(--color-neutral-800)',weight:on?700:500,
+      hasCount:t.k==='users',count:U.length,dirty:t.k==='config'&&dirty};};
+    const T0=this.T0(),isC=T.k==='config',sub=SUB.find(t=>t.k===s.sub)||SUB[0],selT=s.cfgSel==='template',selU=U.find(u=>u.id===s.cfgSel);
+    const cfgDiff=k=>diffSecs(this.cfgOf(k),T0);
+    const selCfg=k=>()=>{if(k===s.cfgSel)return;if(dirty)return this.toast('当前配置有未保存的更改，请先保存或放弃');this.setState({cfgSel:k,draft:null,newModel:null});};
+    const dDiff=selT?[]:diffSecs(d,T0);
+    const roleCls=r=>r==='admin'?'tag tag-accent':'tag tag-neutral';
+    const adminsActive=U.filter(u=>u.role==='admin'&&u.status==='active').length;
+    const pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+    const barC=p=>p>=90?'var(--color-accent-800)':'var(--color-accent)';
+    const q=s.q.trim().toLowerCase();
+    const rows=U.filter(u=>(!q||u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q))&&(s.roleF==='all'||u.role===s.roleF)&&(s.statusF==='all'||u.status===s.statusF)).map(u=>{
+      const self=u.id===me.id,lastAdmin=u.role==='admin'&&u.status==='active'&&adminsActive<=1;const pv=pct(u.uv,u.qv),pi=pct(u.ui,u.qi);
+      return {...u,initial:u.name.slice(0,1),self,op:u.status==='disabled'?0.6:1,statusLabel:STATUS[u.status].l,statusClass:STATUS[u.status].c,
+        pvW:pv+'%',piW:pi+'%',pvC:barC(pv),piC:barC(pi),roleDis:self,roleTitle:self?'不能修改自己的角色':'修改角色',
+        onRole:e=>{const r=e.target.value;if(r===u.role)return;if(r==='user'&&lastAdmin)return this.toast('至少保留一名启用的管理员');this.patchUser(u.id,{role:r});this.addLog('user','修改角色',u.name+' · '+ROLE_L[u.role]+' → '+ROLE_L[r]);this.toast(u.name+' 已设为'+ROLE_L[r]);},
+        isInvited:u.status==='invited',notInvited:u.status!=='invited',
+        resend:()=>{this.addLog('user','重发邀请',u.name);this.toast('已重新发送邀请至 '+u.email);},
+        openReset:()=>this.setState({dlg:'reset',dlgId:u.id,tempPwd:''}),
+        openQuota:()=>this.setState({dlg:'quota',dlgId:u.id,quota:{qv:u.qv,qi:u.qi}}),
+        toggleDis:self||u.status==='invited',toggleLabel:u.status==='disabled'?'启用用户':'禁用用户',toggleIcon:ic(u.status==='disabled'?'unlock':'lock',16),
+        toggle:()=>{if(self)return;if(u.status==='active'&&lastAdmin)return this.toast('至少保留一名启用的管理员');const ns=u.status==='disabled'?'active':'disabled';this.patchUser(u.id,{status:ns});this.addLog('user',ns==='active'?'启用用户':'禁用用户',u.name);this.toast(ns==='active'?'已启用 '+u.name:'已禁用 '+u.name+'，TA 将无法登录');},
+        cfgCustom:cfgDiff(u.id).length>0,cfgLabel:cfgDiff(u.id).length?'已自定义 '+cfgDiff(u.id).length+' 项':'同模板',
+        openCfg:()=>{if(dirty)return this.toast('配置有未保存的更改，请先保存或放弃');this.setState({tab:'config',cfgSel:u.id,draft:null});},
+        delDis:self,openDel:()=>{if(lastAdmin)return this.toast('至少保留一名启用的管理员');this.setState({dlg:'delete',dlgId:u.id});}};});
+    const dU=U.find(u=>u.id===s.dlgId)||{};
+    const inv=s.inv||{name:'',email:'',role:'user',qv:300,qi:200,method:'link'};const setI=x=>this.setState({inv:{...inv,...x},invErr:''});
+    const act=U.filter(u=>u.status!=='invited');const sum=k=>act.reduce((a,u)=>a+(u[k]||0),0);const tv=sum('uv'),ti=sum('ui'),tt=sum('tasks'),tf=sum('fails');
+    const mx=Math.max(...DAILY,1);const days=DAILY.map((v,i)=>{const dt=new Date(2026,9,20-(DAILY.length-1-i));return {v:v||'',h:Math.max(2,Math.round(v/mx*120))+'px',c:i===DAILY.length-1?'var(--color-accent)':'var(--color-accent-300)',label:(dt.getMonth()+1)+'/'+dt.getDate(),tip:(dt.getMonth()+1)+'月'+dt.getDate()+'日 · '+v+' 秒'};});
+    const L=s.log.filter(l=>s.logF==='all'||l.type===s.logF);
+    const featOn=c=>FEATS.filter(f=>c.feat[f.k]!==false).length+'/'+FEATS.length+' 功能';
+    const nm=s.newModel||{name:'',provider:'OpenAI 兼容',endpoint:'',key:''};
+    return {
+      icons:{film:ic('film',16),x:ic('x',16),plus:ic('plus',15),back:ic('back',15),trash:ic('trash',16),slider:ic('slider',16),copy:ic('copy',14),key:ic('key',16),mail:ic('mail',16),search:ic('search',15),checkSm:ic('check',14),shieldSm:ic('shield',13),lockLg:ic('lock',24)},
+      themeIcon:ic(s.theme==='dark'?'sun':'moon',15),themeTitle:s.theme==='dark'?'切换到白天模式':'切换到夜间模式',
+      toggleTheme:()=>{const t=s.theme==='dark'?'light':'dark';try{localStorage.setItem(LS.theme,t);}catch(e){}this.setState({theme:t});},
+      me:{name:me.name||'—',initial:(me.name||'?').slice(0,1),roleLabel:ROLE_L[me.role]||'',roleClass:roleCls(me.role)},
+      menu:s.menu,toggleMenu:()=>this.setState({menu:!s.menu}),closeMenu:()=>this.setState({menu:false}),
+      ids:U.filter(u=>u.status!=='invited').map(u=>({name:u.name+(u.status==='disabled'?'（已禁用）':''),initial:u.name.slice(0,1),roleLabel:ROLE_L[u.role],roleClass:roleCls(u.role),current:u.id===me.id,disabled:u.status==='disabled',bg:u.id===me.id?'var(--color-accent-100)':'transparent',
+        pick:()=>{sv(LS.me,u.id);this.setState({me:u.id,menu:false});this.toast('已切换为 '+u.name+' · '+ROLE_L[u.role]);}})),
+      denied:!isAdmin,allowed:isAdmin,deniedMsg:'当前身份「'+(me.name||'—')+' · '+(ROLE_L[me.role]||'')+'」只有工作台的使用权限。需要调整用户或平台设置时，请联系管理员。',
+      navGroups:[{label:'成员',items:TABS.filter(t=>t.g==='m').map(navItem)},{label:'平台',items:TABS.filter(t=>t.g==='s').map(navItem)}],
+      tabGroup:T.g==='m'?'成员':'平台',tabTitle:T.l,tabDesc:T.d,
+      isUsers:T.k==='users',isUsage:T.k==='usage',isLog:T.k==='log',isConfig:isC,
+      isMode:isC&&sub.k==='mode',isWf:isC&&sub.k==='wf',isFeat:isC&&sub.k==='feat',isModels:isC&&sub.k==='models',isComfy:isC&&sub.k==='comfy',isDefaults:isC&&sub.k==='defaults',
+      cfgTpl:{bg:selT?'var(--color-accent-100)':'transparent',border:selT?'var(--color-accent)':'var(--color-divider)',on:selCfg('template'),sub:featOn(T0)+' · 新用户从这里复制'},
+      cfgList:U.map(u=>{const n=cfgDiff(u.id).length,on=u.id===s.cfgSel;return {name:u.name,initial:u.name.slice(0,1),roleLabel:ROLE_L[u.role],roleClass:roleCls(u.role),
+        sub:n?'已自定义 '+n+' 项':'同模板',custom:n>0,op:u.status==='disabled'?0.55:1,
+        bg:on?'var(--color-accent-100)':'transparent',on:selCfg(u.id)};}),
+      cfgTitle:selT?'默认配置模板':(selU?selU.name+' 的配置':'—'),cfgIsTpl:selT,cfgIsUser:!selT,
+      cfgKicker:selT?'模板 · 只影响之后新建的用户':(selU?selU.email+' · '+ROLE_L[selU.role]:''),
+      cfgNote:selT?'修改模板不会改动已有用户的配置。需要让某个用户跟模板一致时，打开 TA 的配置点「重置为模板」。':(dDiff.length?'与模板不同：'+dDiff.map(t=>t.l).join('、'):'与默认模板完全一致'),
+      cfgDiffer:dDiff.length>0,
+      subTabs:SUB.map(t=>{const on=t.k===sub.k,df=!selT&&dDiff.some(x=>x.k===t.k);return {label:t.l,on:()=>this.setState({sub:t.k}),line:on?'var(--color-accent)':'transparent',color:on?'var(--color-accent-800)':'var(--color-neutral-700)',weight:on?700:500,diff:df};}),
+      subDesc:sub.d,
+      resetToTpl:()=>{this.setState({draft:clone(T0),newModel:null});this.toast('已载入模板内容，保存后生效');},
+      resetFactory:()=>this.setState({draft:clone(DEF_SETTINGS)}),
+      q:s.q,onQ:e=>this.setState({q:e.target.value}),roleF:s.roleF,onRoleF:e=>this.setState({roleF:e.target.value}),statusF:s.statusF,onStatusF:e=>this.setState({statusF:e.target.value}),
+      rows,noRows:!rows.length,userCountLabel:rows.length+' / '+U.length+' 人 · 管理员 '+U.filter(u=>u.role==='admin').length,
+      openInvite:()=>this.setState({dlg:'invite',inv:null,invErr:''}),
+      dInvite:s.dlg==='invite',inv,onInvName:e=>setI({name:e.target.value}),onInvEmail:e=>setI({email:e.target.value}),
+      onInvQv:e=>setI({qv:Math.max(0,parseInt(e.target.value)||0)}),onInvQi:e=>setI({qi:Math.max(0,parseInt(e.target.value)||0)}),
+      invRoles:['user','admin'].map(r=>({label:ROLE_L[r],checked:inv.role===r,on:()=>setI({role:r})})),
+      invMethods:[{k:'link',label:'发送邀请链接',desc:'邮件发送链接，对方自行设置密码后激活'},{k:'pwd',label:'直接创建账号',desc:'立即生成临时密码，首次登录时需修改'}].map(o=>{const on=inv.method===o.k;return {...o,on:()=>setI({method:o.k}),border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)'};}),
+      invErr:!!s.invErr,invErrMsg:s.invErr,invSubmitLabel:inv.method==='link'?'发送邀请':'创建并生成密码',
+      submitInvite:()=>{const name=inv.name.trim(),email=inv.email.trim().toLowerCase();
+        if(!name)return this.setState({invErr:'请填写姓名'});if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return this.setState({invErr:'邮箱格式不正确'});
+        if(U.some(u=>u.email.toLowerCase()===email))return this.setState({invErr:'该邮箱已存在'});
+        const id='u'+(++uid),link=inv.method==='link';
+        this.patchUsers(L=>[...L,{id,name,email,role:inv.role,status:link?'invited':'active',qv:inv.qv,qi:inv.qi,uv:0,ui:0,tasks:0,fails:0,last:'—'}]);
+        this.patchCfg(c=>{c.users[id]=clone(c.template);return c;});
+        this.addLog('user',link?'邀请用户':'新建用户',name+' · '+ROLE_L[inv.role]);
+        if(link){this.setState({dlg:null,inv:null});this.toast('邀请已发送至 '+email);}else this.setState({dlg:'created',dlgId:id,tempPwd:genPwd(),inv:null});},
+      dPwd:s.dlg==='reset'||s.dlg==='created',pwdAsk:s.dlg==='reset'&&!s.tempPwd,pwdShow:!!s.tempPwd,pwdTitle:s.dlg==='created'?'账号已创建 · '+(dU.name||''):'重置密码',dlgUser:dU,tempPwd:s.tempPwd,
+      doReset:()=>{this.setState({tempPwd:genPwd()});this.addLog('user','重置密码',dU.name);},
+      copyPwd:()=>{try{navigator.clipboard.writeText(s.tempPwd);}catch(e){}this.toast('临时密码已复制');},
+      dQuota:s.dlg==='quota',quota:s.quota||{qv:0,qi:0},
+      onQv:e=>this.setState({quota:{...s.quota,qv:Math.max(0,parseInt(e.target.value)||0)}}),onQi:e=>this.setState({quota:{...s.quota,qi:Math.max(0,parseInt(e.target.value)||0)}}),
+      quotaPresets:[{l:'标准 · 300 秒 / 200 张',qv:300,qi:200},{l:'进阶 · 600 秒 / 400 张',qv:600,qi:400},{l:'团队主力 · 900 秒 / 600 张',qv:900,qi:600}].map(p=>({label:p.l,on:()=>this.setState({quota:{qv:p.qv,qi:p.qi}})})),
+      saveQuota:()=>{const qq=s.quota;const ch=[];if(qq.qv!==dU.qv)ch.push('视频 '+dU.qv+' → '+qq.qv+' 秒');if(qq.qi!==dU.qi)ch.push('图片 '+dU.qi+' → '+qq.qi+' 张');
+        this.setState({dlg:null});if(!ch.length)return;this.patchUser(dU.id,{qv:qq.qv,qi:qq.qi});this.addLog('user','调整额度',dU.name+' · '+ch.join('，'));this.toast('已更新 '+dU.name+' 的额度');},
+      dDel:s.dlg==='delete',doDelete:()=>{this.patchUsers(L=>L.filter(u=>u.id!==dU.id));this.patchCfg(c=>{delete c.users[dU.id];return c;});if(s.cfgSel===dU.id)this.setState({cfgSel:'template',draft:null});this.addLog('user','删除用户',dU.name);this.setState({dlg:null});this.toast('已删除 '+dU.name);},
+      closeDlg:()=>this.setState({dlg:null,tempPwd:''}),stop:e=>e.stopPropagation(),
+      usageStats:[{l:'视频生成',v:tv+' 秒',sub:'约 '+(tv/60).toFixed(1)+' 分钟成片'},{l:'图片生成',v:ti+' 张',sub:'含超分与引用编辑'},{l:'任务数',v:String(tt),sub:act.filter(u=>u.tasks>0).length+' 位用户有生成'},{l:'失败率',v:(tt?(tf/tt*100).toFixed(1):'0')+'%',sub:tf+' 个任务失败'}],
+      daily:days,
+      usageRows:[...act].sort((a,b)=>b.uv-a.uv).map(u=>{const pv=pct(u.uv,u.qv);return {name:u.name,initial:u.name.slice(0,1),uv:u.uv,qv:u.qv,ui:u.ui,tasks:u.tasks,failRate:u.tasks?(u.fails/u.tasks*100).toFixed(1)+'%':'—',pvW:pv+'%',pvC:barC(pv),near:pv>=90||pct(u.ui,u.qi)>=90};}),
+      logTabs:[['all','全部'],['user','用户'],['setting','设置'],['login','登录']].map(([k,l])=>({label:l,checked:s.logF===k,on:()=>this.setState({logF:k})})),
+      logRows:L.map(l=>({...l,typeLabel:(LOG_T[l.type]||LOG_T.user).l,cls:(LOG_T[l.type]||LOG_T.user).c})),logCountLabel:L.length+' 条记录',
+      sd:d,
+      rmCaps:CAPS.map(c=>{const v=d.wf[c.k]||'',tv=T0.wf[c.k]||'',df=!selT&&v!==tv;return {...c,v,on:e=>set({wf:{...d.wf,[c.k]:e.target.value}}),differs:df,tpl:'模板：'+tv,border:df?'var(--color-accent)':'var(--color-divider)'};}),
+      rmFeats:FEATS.map(f=>{const on=d.feat[f.k]!==false,df=!selT&&on!==(T0.feat[f.k]!==false);return {...f,toggle:()=>set({feat:{...d.feat,[f.k]:!on}}),bg:on?'var(--color-accent)':'var(--color-neutral-300)',x:on?'18px':'2px',state:on?'开启':'关闭',differs:df};}),
+      sdRatioOpts:RATIOS,onSdRatio:e=>set({defRatio:e.target.value}),
+      sdResOpts:segO(['360P','480P','720P'],d.defRes,'defRes'),
+      sdModeOpts:segO([{v:'text',l:'文字'},{v:'frames',l:'首尾帧'},{v:'ref',l:'引用'}],d.defMode,'defMode'),
+      sdDurOpts:segO([{v:5,l:'5s'},{v:8,l:'8s'},{v:10,l:'10s'},{v:15,l:'15s'}],d.defDur,'defDur'),
+      sdSpeedOpts:segO(['0.8x','1.0x','1.2x'],d.ttsSpeed,'ttsSpeed'),
+      onSdVideoModel:e=>set({defVideoModel:e.target.value}),onSdRw:e=>set({rwModel:e.target.value}),sdRwNames:d.models.map(m=>m.name),
+      sdAutoBg:d.autoUseRw?'var(--color-accent)':'var(--color-neutral-300)',sdAutoX:d.autoUseRw?'18px':'2px',toggleAuto:()=>set({autoUseRw:!d.autoUseRw}),
+      sdModels:d.models.map(m=>({...m,isDef:m.name===d.rwModel,keyMask:m.key?'••••'+m.key.slice(-4):'未配置',makeDef:()=>set({rwModel:m.name}),
+        remove:()=>{if(d.models.length<=1)return this.toast('至少保留一个模型');const rest=d.models.filter(x=>x.id!==m.id);set({models:rest,rwModel:m.name===d.rwModel?rest[0].name:d.rwModel});}})),
+      nm,onNmName:e=>this.setState({newModel:{...nm,name:e.target.value}}),onNmProvider:e=>this.setState({newModel:{...nm,provider:e.target.value}}),onNmEndpoint:e=>this.setState({newModel:{...nm,endpoint:e.target.value}}),onNmKey:e=>this.setState({newModel:{...nm,key:e.target.value}}),
+      nmInvalid:!nm.name.trim(),addModel:()=>{if(d.models.some(m=>m.name===nm.name.trim()))return this.toast('模型名称已存在');set({models:[...d.models,{...nm,name:nm.name.trim(),id:'m'+(++uid)}]});this.setState({newModel:null});},
+      onSdComfyUrl:e=>set({comfyUrl:e.target.value}),testComfy:()=>this.toast('连接成功 · '+d.comfyUrl+' · 延迟 28ms'),
+      clean:!dirty,saveLabel:dirty?(selT?'模板有未保存的更改 · 保存后用于之后新建的用户':'有未保存的更改 · 保存后 '+(selU?selU.name:'')+' 下次刷新工作台即生效'):'已保存',saveColor:dirty?'var(--color-accent-800)':'var(--color-neutral-600)',saveDot:dirty?'var(--color-accent)':'var(--color-neutral-400)',
+      discard:()=>this.setState({draft:null,newModel:null}),
+      saveSettings:()=>{const ch=diffSecs(d,S0).map(t=>t.l);const k=s.cfgSel;
+        this.patchCfg(c=>{if(k==='template')c.template=clone(d);else c.users[k]=clone(d);return c;});this.setState({draft:null});
+        this.addLog('setting','修改配置',(k==='template'?'默认模板':(selU?selU.name:k))+' · '+ch.join('、'));this.toast(k==='template'?'模板已保存':'已保存 '+(selU?selU.name:'')+' 的配置');},
+      hasToast:!!s.toast,toast:s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>
