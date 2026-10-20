@@ -6,8 +6,7 @@ import { call, userCookie } from "@/test/routes";
 import * as state from "../state/route";
 import * as configs from "./configs/route";
 import * as config from "./configs/[owner]/route";
-import * as platform from "./platform/route";
-import * as testComfy from "./platform/test-comfy/route";
+import * as testComfy from "./test-comfy/route";
 import * as usage from "./usage/route";
 import * as me from "../auth/me/route";
 
@@ -22,7 +21,7 @@ describe("admin · configs", () => {
     expect(r.status).toBe(200);
     expect(r.body.template.models[0].key).toBe("••••8f2a");
     expect(r.body.factory.workflows).toEqual(DEFAULT_WORKFLOWS);
-    expect(r.body.platform.comfyUrl).toMatch(/^http/);
+    expect(r.body).not.toHaveProperty("platform");
     const row = r.body.users.find((u: { user: { id: string } }) => u.user.id === su.id);
     expect(row.config.models[0].key).toBe("••••8f2a");
     expect(row.user).not.toHaveProperty("passwordHash");
@@ -48,18 +47,18 @@ describe("admin · configs", () => {
     const { cookie } = userCookie("su@x.cn");
     expect((await call(configs.GET, { method: "GET", cookie })).status).toBe(403);
     expect((await call(config.PUT, { method: "PUT", params: { owner: "template" }, body: repo.templateConfig(), cookie })).status).toBe(403);
-    expect((await call(platform.PUT, { method: "PUT", body: { comfyUrl: "http://evil:1" }, cookie })).status).toBe(403);
     expect((await call(testComfy.POST, { body: { url: "http://127.0.0.1:9" }, cookie })).status).toBe(403);
   });
 });
 
-describe("admin · platform", () => {
-  it("one ComfyUI address for everyone", async () => {
-    expect((await call(platform.PUT, { method: "PUT", body: { comfyUrl: "not a url" } })).status).toBe(400);
-    const r = await call(platform.PUT, { method: "PUT", body: { comfyUrl: "http://100.64.0.16:8188" } });
-    expect(r.body.platform).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
-    const { cookie } = userCookie("su@x.cn");
-    expect((await call(state.GET, { method: "GET", cookie })).body.comfy.url).toBe("http://100.64.0.16:8188");
+describe("admin · each user's ComfyUI", () => {
+  it("is part of the user's config; the workbench shows the user's own server", async () => {
+    const { user: su, cookie } = userCookie("su@x.cn");
+    const body = { ...repo.userConfig(su.id), comfyUrl: "http://100.64.0.16:8288" };
+    expect((await call(config.PUT, { method: "PUT", params: { owner: su.id }, body: { ...body, comfyUrl: "not a url" } })).status).toBe(400);
+    expect((await call(config.PUT, { method: "PUT", params: { owner: su.id }, body })).status).toBe(200);
+    expect((await call(state.GET, { method: "GET", cookie })).body.comfy.url).toBe("http://100.64.0.16:8288");
+    expect((await call(state.GET, { method: "GET" })).body.comfy.url).toBe(repo.templateConfig().comfyUrl);
   });
 });
 

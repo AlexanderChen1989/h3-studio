@@ -7,14 +7,14 @@ import { DEFAULT_RES, isRes, RATIOS } from "../dims";
 import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, normalizeFeatures, normalizeWorkflows, RECIPES } from "../recipes";
 import type { UserConfig } from "../types";
 
-/** 恢复出厂默认: the standard recipes and defaults, plus the rewrite model from LLM_* in the environment, if set. */
+/** 恢复出厂默认: the standard recipes and defaults, the rewrite model from LLM_* and the ComfyUI from COMFY_URL, if set. */
 export function factoryConfig(): UserConfig {
   const { LLM_BASE_URL: endpoint, LLM_MODEL: name, LLM_API_KEY: key } = process.env;
   const env = endpoint && name && key ? [{ id: "m_env", name, provider: "OpenAI 兼容", endpoint, key }] : [];
   return {
     workflows: { ...DEFAULT_WORKFLOWS }, features: { ...DEFAULT_FEATURES },
     defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "fast",
-    rwModel: env[0]?.name ?? "", autoUseRw: true, ttsSpeed: 1, models: env,
+    rwModel: env[0]?.name ?? "", autoUseRw: true, ttsSpeed: 1, models: env, comfyUrl: process.env.COMFY_URL || "http://100.64.0.16:8288",
   };
 }
 
@@ -31,6 +31,7 @@ export const ConfigSchema = z.object({
   autoUseRw: z.boolean(),
   ttsSpeed: z.union([z.literal(0.8), z.literal(1), z.literal(1.2)]),
   models: z.array(ModelSchema).max(20),
+  comfyUrl: z.url("ComfyUI 地址无效"),
 });
 
 /** A stored config with anything missing or stale filled in from the factory config. */

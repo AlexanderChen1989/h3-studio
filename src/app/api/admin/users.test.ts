@@ -10,7 +10,6 @@ import * as login from "../auth/login/route";
 import * as state from "../state/route";
 import * as config from "./configs/[owner]/route";
 import * as log from "./log/route";
-import * as platform from "./platform/route";
 import * as userInvite from "./users/[id]/invite/route";
 import * as userPassword from "./users/[id]/password/route";
 import * as user from "./users/[id]/route";
@@ -129,15 +128,16 @@ describe("admin · users", () => {
 });
 
 describe("admin · 操作日志", () => {
-  it("logs sign-ins (failed ones too), config and platform saves; filters by type; admins only", async () => {
+  it("logs sign-ins (failed ones too) and config saves (which sections); filters by type; admins only", async () => {
     resetLoginThrottle();
     repo.createUser({ name: "苏晴", email: "su@x.cn", role: "user", status: "active", passwordHash: await hashPassword("su-pass-1") });
     await call(login.POST, { body: { email: "su@x.cn", password: "wrong-pass" }, ...anon });
     await call(login.POST, { body: { email: "su@x.cn", password: "su-pass-1" }, ...anon });
     await call(config.PUT, { method: "PUT", params: { owner: "template" }, body: { ...repo.templateConfig(), defDur: 10, features: { ...repo.templateConfig().features, krea: true } } });
-    await call(platform.PUT, { method: "PUT", body: { comfyUrl: "http://100.64.0.16:8188" } });
+    const { user: su } = userCookie("chen@x.cn");
+    await call(config.PUT, { method: "PUT", params: { owner: su.id }, body: { ...repo.userConfig(su.id), comfyUrl: "http://10.0.0.9:8188" } });
     expect(await actions("login")).toEqual(["登录 · su@x.cn", "登录失败 · su@x.cn · 邮箱或密码错误"]);
-    expect(await actions("setting")).toEqual([expect.stringMatching(/^修改平台设置 · ComfyUI 地址 .* → http:\/\/100\.64\.0\.16:8188$/), "修改配置 · 默认模板 · 功能开关、默认值"]);
+    expect(await actions("setting")).toEqual(["修改配置 · chen · ComfyUI", "修改配置 · 默认模板 · 功能开关、默认值"]);
     const all = (await call(log.GET, { method: "GET" })).body.entries;
     expect(all[0]).toMatchObject({ type: "setting", actorName: "测试管理员" });
     expect(all.at(-1)).toMatchObject({ type: "login", actorName: "su@x.cn", actorId: null });

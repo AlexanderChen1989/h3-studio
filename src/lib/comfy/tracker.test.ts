@@ -274,6 +274,45 @@ describe("tracker — usage (design v29 额度)", () => {
   });
 });
 
+describe("tracker — several ComfyUI servers", () => {
+  it("settles, reconciles and cancels each job on the server it was sent to", async () => {
+    const A = new FakeComfy("http://a:8188"), B = new FakeComfy("http://b:8288");
+    setComfyClientFactory((url) => (url === A.base ? A : B).asClient());
+    const p = repo.createPack("包");
+    const imageJob = (promptId: string, comfyUrl: string) => {
+      const r = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: `${promptId}.png`, status: "generating" });
+      const j = repo.createJob({ kind: "image", targetId: r.id, promptId, status: "running", samplerNode: "sample", workflowName: "Qwen", label: r.name, whereLabel: p.name, remoteInputs: [], meta: {}, comfyUrl });
+      repo.updateResource(r.id, { jobId: j.id });
+      return { r, j };
+    };
+    const onA = imageJob("pa", A.base), onB = imageJob("pb", B.base), cancelMe = imageJob("pc", B.base);
+    A.running = ["pa"]; B.running = ["pb", "pc"];
+    await reconcile();
+    expect([queuePosition(onA.j.id), queuePosition(onB.j.id), queuePosition(cancelMe.j.id)]).toEqual([0, 0, 1]);
+    A.finish("pa", "a.png", makeImage(path.join(dir(), "a.png"), "640x360"));
+    B.finish("pb", "b.png", makeImage(path.join(dir(), "b.png"), "640x360"));
+    await reconcile();
+    expect([repo.getJob(onA.j.id)!.status, repo.getJob(onB.j.id)!.status]).toEqual(["success", "success"]);
+    expect(A.calls.filter((c) => c.method === "download").map((c) => c.args[0])).toEqual(["a.png"]);
+    expect(B.calls.filter((c) => c.method === "download").map((c) => c.args[0])).toEqual(["b.png"]);
+    await cancelJob(cancelMe.j.id);
+    expect(B.calls.some((c) => c.method === "interrupt" && c.args[0] === "pc")).toBe(true);
+    expect(A.calls.some((c) => c.method === "interrupt")).toBe(false);
+  });
+
+  it("an error reported by one server fails the job there and cleans up there", async () => {
+    const A = new FakeComfy("http://a:8188"), B = new FakeComfy("http://b:8288");
+    setComfyClientFactory((url) => (url === A.base ? A : B).asClient());
+    const { s, job } = segmentJob("pe");
+    repo.updateJob(job.id, { comfyUrl: B.base });
+    handleMessage({ type: "execution_error", data: { prompt_id: "pe", node_type: "VAEDecode", exception_message: "CUDA out of memory" } }, B.base);
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    expect(repo.getSegment(s.id)!.status).toBe("failed");
+    expect(B.calls.some((c) => c.method === "cleanup")).toBe(true);
+    expect(A.calls).toEqual([]);
+  });
+});
+
 describe("tracker — usage of discarded results", () => {
   it("a result thrown away because its target went while it was being fetched costs nothing", async () => {
     const { withAuth } = await import("../auth/context");

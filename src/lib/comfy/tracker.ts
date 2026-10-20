@@ -2,53 +2,95 @@ import { outsideAuth } from "../auth/context";
 import { debugOn, dlog } from "../log";
 import * as repo from "../repo";
 import type { Job } from "../types";
-import { ComfyError, comfyClient, historyOutcome, type ComfyClient, type HistoryEntry } from "./client";
+import { ComfyError, comfyClient, comfyKey, historyOutcome, type ComfyClient, type HistoryEntry } from "./client";
 import { cancelTargets, failJob, finalizeJob } from "./finalize";
 
-type State = {
+/**
+ * One ComfyUI server (design v29: each user's config names its own). `current` is the prompt it is executing for us:
+ * preview events carry no prompt id, and a server runs one prompt at a time.
+ */
+type Server = {
   ws: WebSocket | null; wsUrl: string | null; connected: boolean; error?: string; retry: number;
   /** When the current socket started connecting; an attempt still pending after CONNECT_MS is abandoned. */
   connectingSince?: number;
+  current: string | null;
+  /** When a workbench last showed this server's status; an idle server's socket closes after IDLE_MS. */
+  wantedAt: number;
+};
+type State = {
+  servers: Map<string, Server>;
   timer: ReturnType<typeof setInterval> | null; positions: Map<string, number>; samplerDone: Set<string>;
   busy: Set<string>; lastWrite: Map<string, number>; downloadRetries: Map<string, number>;
-  /** Prompt ComfyUI is executing for us (preview events carry no prompt id; ComfyUI runs one prompt at a time). */
-  current: string | null; previews: Map<string, LivePreview>;
+  previews: Map<string, LivePreview>;
   /** Latest sampler step per job, stamped on ComfyUI's default previews (they carry no step). */
   steps: Map<string, { step: number; total: number }>;
 };
 const g = globalThis as unknown as { __h3vTracker?: State };
-const S = (): State => (g.__h3vTracker ??= { ws: null, wsUrl: null, connected: false, retry: 0, timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map(), current: null, previews: new Map(), steps: new Map() });
+const S = (): State => (g.__h3vTracker ??= { servers: new Map(), timer: null, positions: new Map(), samplerDone: new Set(), busy: new Set(), lastWrite: new Map(), downloadRetries: new Map(), previews: new Map(), steps: new Map() });
+const server = (key: string): Server => {
+  const servers = S().servers;
+  let v = servers.get(key);
+  if (!v) servers.set(key, (v = { ws: null, wsUrl: null, connected: false, retry: 0, current: null, wantedAt: 0 }));
+  return v;
+};
 const LOST_MS = 30_000;
 const CONNECT_MS = 15_000;
+const IDLE_MS = 5 * 60_000;
 const MAX_DOWNLOAD_RETRIES = 5;
 
+/** The server a job was sent to; jobs from before per-user ComfyUI went to the one everyone shared (now the template's). */
+const jobServer = (job: Job): string => comfyKey(job.comfyUrl ?? repo.templateConfig().comfyUrl);
+const jobClient = (job: Job): ComfyClient => comfyClient(jobServer(job));
+
+function close(v: Server): void {
+  v.wsUrl = null; // a reconnect already scheduled for this server stands down
+  v.ws?.close();
+}
 export function resetTrackerForTests(): void {
   const s = S();
   if (s.timer) clearInterval(s.timer);
-  s.wsUrl = null; // a reconnect already scheduled for this state stands down
-  s.ws?.close();
+  for (const v of s.servers.values()) close(v);
   g.__h3vTracker = undefined;
 }
 
-export function trackerStatus(): { connected: boolean; error?: string } {
-  const s = S();
-  return { connected: s.connected, error: s.connected ? undefined : s.error };
+/** Whether we hold a socket to the ComfyUI at `url` (the workbench shows its user's own). */
+export function trackerStatus(url: string): { connected: boolean; error?: string } {
+  const v = S().servers.get(comfyKey(url));
+  return { connected: !!v?.connected, error: v?.connected ? undefined : v?.error };
 }
 export const queuePosition = (jobId: string): number | null => S().positions.get(jobId) ?? null;
 
-export function ensureTracker(): void {
+/**
+ * Keeps a socket to every server with active jobs, and to `url` (a workbench's ComfyUI) for a while; starts the
+ * reconcile timer. Started by whichever request comes first, but the sockets and the timer work for every user's jobs.
+ */
+export function ensureTracker(url?: string): void {
   if (process.env.H3V_DISABLE_TRACKER === "1") return;
-  // Started by whichever request comes first, but the socket and the timer work for every user's jobs.
   outsideAuth(() => {
-    const s = S();
-    const url = comfyClient().wsUrl(repo.getClientId());
-    const stuck = !s.connected && Date.now() - (s.connectingSince ?? 0) > CONNECT_MS;
-    if (!s.ws || s.wsUrl !== url || stuck) connect(s, url);
-    s.timer ??= setInterval(() => void reconcile().catch(() => undefined), 2000);
+    if (url) server(comfyKey(url)).wantedAt = Date.now();
+    for (const key of watched()) watch(key);
+    S().timer ??= setInterval(tick, 2000);
   });
 }
+function watched(): Set<string> {
+  const keys = new Set(repo.listActiveJobs().map(jobServer));
+  for (const [key, v] of S().servers) if (Date.now() - v.wantedAt < IDLE_MS) keys.add(key);
+  return keys;
+}
+function watch(key: string): void {
+  const v = server(key);
+  const url = comfyClient(key).wsUrl(repo.getClientId());
+  const stuck = !v.connected && Date.now() - (v.connectingSince ?? 0) > CONNECT_MS;
+  if (!v.ws || v.wsUrl !== url || stuck) connect(v, key, url);
+}
+function tick(): void {
+  const keep = watched();
+  for (const key of keep) watch(key);
+  for (const [key, v] of S().servers) if (!keep.has(key) && key) { close(v); S().servers.delete(key); }
+  void reconcile().catch(() => undefined);
+}
 
-function connect(s: State, url: string): void {
+function connect(s: Server, key: string, url: string): void {
   const prev = s.ws;
   s.ws = null;
   prev?.close();
@@ -62,8 +104,8 @@ function connect(s: State, url: string): void {
   ws.onopen = () => { s.connected = true; s.error = undefined; s.retry = 0; dlog("ws", `connected ${url}`); };
   ws.onmessage = (ev) => {
     try {
-      if (typeof ev.data === "string") handleMessage(JSON.parse(ev.data));
-      else handleBinary(Buffer.from(ev.data as ArrayBuffer));
+      if (typeof ev.data === "string") handleMessage(JSON.parse(ev.data), key);
+      else handleBinary(Buffer.from(ev.data as ArrayBuffer), key);
     } catch { /* malformed frame */ }
   };
   // A failed handshake fires "error" without a "close" in Node, so both mean the socket is gone.
@@ -74,7 +116,7 @@ function connect(s: State, url: string): void {
     try { ws.close(); } catch { /* already closing */ }
     const delay = Math.min(30_000, 1000 * 2 ** s.retry++);
     dlog("ws", `lost ${url}${s.error ? ` (${s.error})` : ""}, retry in ${delay}ms`);
-    setTimeout(() => { if (!s.ws && s.wsUrl === url) connect(s, url); }, delay);
+    setTimeout(() => { if (!s.ws && s.wsUrl === url) connect(s, key, url); }, delay);
   };
   ws.onerror = () => { s.error = "无法连接 ComfyUI WebSocket"; lost(); };
   ws.onclose = lost;
@@ -103,9 +145,10 @@ export function livePreview(jobId: string): LivePreview | null {
   return null;
 }
 
-function storePreview(data: Record<string, unknown>): void {
+function storePreview(data: Record<string, unknown>, key: string): void {
   const s = S();
-  const job = s.current ? repo.getJobByPromptId(s.current) : undefined;
+  const current = server(key).current;
+  const job = current ? repo.getJobByPromptId(current) : undefined;
   if (!job || !repo.isActive(job) || typeof data.image !== "string" || !data.image) return;
   s.previews.set(job.id, {
     data: Buffer.from(data.image, "base64"), mime: typeof data.mime === "string" ? data.mime : "image/jpeg",
@@ -117,14 +160,14 @@ function storePreview(data: Record<string, unknown>): void {
  * ComfyUI's default sampler previews (binary frames): type 1 = [format u32: 1 jpeg / 2 png][image], type 4 =
  * [metadata length u32][metadata json][image]. Kept for image jobs only; segments preview through the KJ override.
  */
-export function handleBinary(buf: Buffer): void {
-  outsideAuth(() => onBinary(buf));
+export function handleBinary(buf: Buffer, key = ""): void {
+  outsideAuth(() => onBinary(buf, key));
 }
-function onBinary(buf: Buffer): void {
+function onBinary(buf: Buffer, key: string): void {
   if (buf.length < 8) return;
   const s = S();
   const type = buf.readUInt32BE(0);
-  let promptId = s.current, mime: string, data: Buffer;
+  let promptId = server(key).current, mime: string, data: Buffer;
   if (type === 1) {
     mime = buf.readUInt32BE(4) === 2 ? "image/png" : "image/jpeg";
     data = buf.subarray(8);
@@ -145,14 +188,15 @@ function onBinary(buf: Buffer): void {
 const samplerNodes = (job: Job): string[] => (job.samplerNode ? job.samplerNode.split(",") : []);
 
 type Msg = { type: string; data?: Record<string, unknown> };
-export function handleMessage(msg: Msg): void {
-  outsideAuth(() => onMessage(msg));
+/** One socket message from the ComfyUI `key` (the server it came from; tests leave it out). */
+export function handleMessage(msg: Msg, key = ""): void {
+  outsideAuth(() => onMessage(msg, key));
 }
-function onMessage(msg: Msg): void {
-  if (msg.type === "kj_preview_override") return storePreview(msg.data ?? {});
+function onMessage(msg: Msg, key: string): void {
+  if (msg.type === "kj_preview_override") return storePreview(msg.data ?? {}, key);
   const pid = msg.data?.prompt_id;
   if (typeof pid !== "string") return;
-  trackCurrent(msg.type, pid, msg.data?.node);
+  trackCurrent(server(key), msg.type, pid, msg.data?.node);
   const job = repo.getJobByPromptId(pid);
   if (!job || !repo.isActive(job)) return;
   if (debugOn()) logEvent(job, msg);
@@ -187,10 +231,10 @@ function onMessage(msg: Msg): void {
       void settle(job.id);
       break;
     case "execution_error":
-      void failJob(job, `${String(msg.data?.node_type ?? "")} ${String(msg.data?.exception_message ?? "执行失败")}`.trim().slice(0, 500), comfyClient());
+      void failJob(job, `${String(msg.data?.node_type ?? "")} ${String(msg.data?.exception_message ?? "执行失败")}`.trim().slice(0, 500), jobClient(job));
       break;
     case "execution_interrupted":
-      void cancelTargets(job, comfyClient());
+      void cancelTargets(job, jobClient(job));
       break;
   }
 }
@@ -207,22 +251,22 @@ function logEvent(job: Job, msg: Msg): void {
   else if (LOGGED_EVENTS.has(msg.type)) dlog("ws", `${job.id} ${msg.type}`);
 }
 
-function trackCurrent(type: string, pid: string, node: unknown): void {
-  const s = S();
+function trackCurrent(s: Server, type: string, pid: string, node: unknown): void {
   // A socket that (re)connected mid-run missed execution_start: the prompt's sampler progress tells us instead.
   if (type === "execution_start" || (type === "progress" && !s.current)) s.current = pid;
   else if (s.current === pid && (type === "execution_success" || type === "execution_error" || type === "execution_interrupted" || (type === "executing" && node == null))) s.current = null;
 }
 
-/** Fetch history for a job and finish it; network errors leave it for the next reconcile. */
-export const settle = (jobId: string, client: ComfyClient = comfyClient()): Promise<void> => outsideAuth(() => settleJob(jobId, client));
-async function settleJob(jobId: string, client: ComfyClient): Promise<void> {
+/** Fetch history for a job from its server and finish it; network errors leave it for the next reconcile. */
+export const settle = (jobId: string, client?: ComfyClient): Promise<void> => outsideAuth(() => settleJob(jobId, client));
+async function settleJob(jobId: string, given?: ComfyClient): Promise<void> {
   const s = S();
   if (s.busy.has(jobId)) return;
   s.busy.add(jobId);
   try {
     const job = repo.getJob(jobId);
     if (!job || !repo.isActive(job)) return;
+    const client = given ?? jobClient(job);
     let entry: HistoryEntry | null;
     try { entry = await client.history(job.promptId); } catch (e) { return dlog("job", `${job.id} history unavailable, will retry: ${(e as Error).message}`); }
     if (!entry) return;
@@ -250,16 +294,32 @@ async function settleJob(jobId: string, client: ComfyClient): Promise<void> {
   }
 }
 
-export const reconcile = (client: ComfyClient = comfyClient()): Promise<void> => outsideAuth(() => reconcileAll(client));
-async function reconcileAll(client: ComfyClient): Promise<void> {
+/** Active jobs grouped by the server they were sent to (all on `client` when one is given). */
+function byServer(jobs: Job[], client?: ComfyClient): [ComfyClient, Job[]][] {
+  const groups = new Map<string, Job[]>();
+  for (const j of jobs) {
+    const key = client ? "" : jobServer(j);
+    groups.set(key, [...(groups.get(key) ?? []), j]);
+  }
+  return [...groups].map(([key, js]) => [client ?? comfyClient(key), js]);
+}
+
+/** Queue positions and finished or lost jobs, server by server; a server that does not answer keeps its jobs as they are. */
+export const reconcile = (client?: ComfyClient): Promise<void> => outsideAuth(() => reconcileAll(client));
+async function reconcileAll(client?: ComfyClient): Promise<void> {
   const s = S();
   const active = repo.listActiveJobs();
-  if (!active.length) return void s.positions.clear();
+  const ids = new Set(active.map((j) => j.id));
+  for (const id of s.positions.keys()) if (!ids.has(id)) s.positions.delete(id);
+  for (const [c, jobs] of byServer(active, client)) await reconcileServer(c, jobs);
+}
+async function reconcileServer(client: ComfyClient, active: Job[]): Promise<void> {
+  const s = S();
   let q: { running: string[]; pending: string[] };
   try { q = await client.queue(); } catch { return; }
   const order = [...q.running, ...q.pending];
-  s.positions.clear();
   for (const snapshot of active) {
+    s.positions.delete(snapshot.id);
     // Earlier iterations await finalizes; re-read so a job settled meanwhile is never judged on the old snapshot.
     const job = repo.getJob(snapshot.id);
     if (!job || !repo.isActive(job) || s.busy.has(job.id)) continue;
@@ -276,9 +336,10 @@ async function reconcileAll(client: ComfyClient): Promise<void> {
   }
 }
 
-export async function cancelJob(jobId: string, client: ComfyClient = comfyClient()): Promise<void> {
+export async function cancelJob(jobId: string, given?: ComfyClient): Promise<void> {
   const job = repo.getJob(jobId);
   if (!job || !repo.isActive(job)) return;
+  const client = given ?? jobClient(job);
   // Ask ComfyUI what is really running (the DB can lag a just-started job), drop it from pending first, then interrupt it.
   let running = job.status === "running";
   try { running = (await client.queue()).running.includes(job.promptId); } catch { /* fall back to DB status */ }
@@ -287,10 +348,11 @@ export async function cancelJob(jobId: string, client: ComfyClient = comfyClient
   await cancelTargets(job, client);
 }
 
-/** 终止全部: the active jobs in the current 查看范围 (an ordinary user's own). */
-export async function cancelAll(client: ComfyClient = comfyClient()): Promise<void> {
-  const active = repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId));
-  if (!active.length) return;
+/** 终止全部: the active jobs in the current 查看范围 (an ordinary user's own), on each server they were sent to. */
+export async function cancelAll(client?: ComfyClient): Promise<void> {
+  for (const [c, jobs] of byServer(repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId)), client)) await cancelOn(c, jobs);
+}
+async function cancelOn(client: ComfyClient, active: Job[]): Promise<void> {
   let running = active.filter((j) => j.status === "running").map((j) => j.promptId);
   try { running = (await client.queue()).running; } catch { /* fall back to DB status */ }
   // Remove every pending prompt before interrupting, so ComfyUI cannot promote our next job in between.

@@ -5,7 +5,7 @@ import { pipeline } from "node:stream/promises";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { dataPath } from "../files";
 import { dlog, dumpWorkflow } from "../log";
-import { getPlatform } from "../repo/settings";
+import { currentConfig } from "../repo/configs";
 import type { Workflow } from "../workflows/types";
 
 export type ComfyFileRef = { filename: string; subfolder: string; type: string };
@@ -155,8 +155,11 @@ export function historyOutcome(entry: HistoryEntry): HistoryOutcome {
   return { kind: "error", message: message.slice(0, 500) };
 }
 
-let factory: () => ComfyClient = () => new ComfyClient(getPlatform().comfyUrl);
-export const comfyClient = (): ComfyClient => factory();
-export function setComfyClientFactory(f: () => ComfyClient): void {
+/** One server, however its address was typed: no trailing slash. */
+export const comfyKey = (url: string): string => url.replace(/\/+$/, "");
+let factory: (url: string) => ComfyClient = (url) => new ComfyClient(url);
+/** A client for `url`; by default the ComfyUI of the signed-in user's config (the template's outside a request). */
+export const comfyClient = (url: string = currentConfig().comfyUrl): ComfyClient => factory(comfyKey(url));
+export function setComfyClientFactory(f: (url: string) => ComfyClient): void {
   factory = f;
 }

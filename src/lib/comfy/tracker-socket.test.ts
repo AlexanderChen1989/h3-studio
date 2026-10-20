@@ -45,10 +45,12 @@ async function until(ok: () => boolean, ms = 4000): Promise<void> {
 }
 
 let port = 0;
+let url = "";
 let comfy: ReturnType<typeof comfyAt> | null = null;
 beforeEach(async () => {
   port = await freePort();
   setComfyClientFactory(() => ({ wsUrl: (id: string) => `ws://127.0.0.1:${port}/ws?clientId=${id}` }) as unknown as ComfyClient);
+  url = `http://127.0.0.1:${port}`;
   vi.stubEnv("H3V_DISABLE_TRACKER", "0");
   resetTrackerForTests();
 });
@@ -64,26 +66,26 @@ afterEach(async () => {
 describe("ComfyUI WebSocket", () => {
   // Node's WebSocket reports a failed handshake with "error" only — no "close" follows.
   it("connects again once ComfyUI is back after a failed attempt (down or restarting)", async () => {
-    ensureTracker();
-    await until(() => trackerStatus().error !== undefined);
+    ensureTracker(url);
+    await until(() => trackerStatus(url).error !== undefined);
     comfy = comfyAt(port);
     await comfy.ready;
-    await until(() => { ensureTracker(); return trackerStatus().connected; });
+    await until(() => { ensureTracker(url); return trackerStatus(url).connected; });
   });
 
   it("gives up on an attempt that hangs mid-handshake and tries again", async () => {
     comfy = comfyAt(port, { answer: false });
     await comfy.ready;
     vi.useFakeTimers({ toFake: ["Date"] });
-    ensureTracker();
+    ensureTracker(url);
     await until(() => comfy!.attempts() === 1);
-    ensureTracker();
+    ensureTracker(url);
     vi.setSystemTime(Date.now() + 5_000);
-    ensureTracker();
+    ensureTracker(url);
     await new Promise((r) => setTimeout(r, 200));
     expect(comfy.attempts()).toBe(1);
     vi.setSystemTime(Date.now() + 30_000);
-    ensureTracker();
+    ensureTracker(url);
     await until(() => comfy!.attempts() === 2);
   });
 });
@@ -91,11 +93,11 @@ describe("ComfyUI WebSocket", () => {
 describe("ComfyUI WebSocket debug log (H3V_DEBUG=1)", () => {
   it("logs a lost socket with its retry delay and the reconnect", async () => {
     const out = captureDebugLog();
-    ensureTracker();
+    ensureTracker(url);
     await until(() => out.some((l) => /^ws +lost ws:\/\/127\.0\.0\.1:\d+\/ws\?clientId=\S+ \(无法连接 ComfyUI WebSocket\), retry in 1000ms$/.test(l)));
     comfy = comfyAt(port);
     await comfy.ready;
-    await until(() => { ensureTracker(); return trackerStatus().connected; });
+    await until(() => { ensureTracker(url); return trackerStatus(url).connected; });
     expect(out).toContainEqual(expect.stringMatching(/^ws +connected ws:\/\/127\.0\.0\.1:\d+\/ws\?clientId=/));
   });
 });

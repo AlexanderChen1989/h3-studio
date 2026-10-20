@@ -3,6 +3,7 @@ import { DEFAULT_RES, isPresetRes, RATIOS, RES_PRESETS, type Ratio } from "@/lib
 import { MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { CAPS, FEATS, RECIPES } from "@/lib/recipes";
 import type { LlmModel, UserConfig } from "@/lib/types";
+import { api } from "../api";
 import { Icon } from "../ui/Icon";
 import { Seg } from "../ui/Seg";
 
@@ -124,6 +125,32 @@ export function ModelsPanel({ c, set, toast }: Panel) {
         </div>
       </section>
     </>
+  );
+}
+
+/** ComfyUI: the server this person's (or new users') image, video, TTS and upscale jobs are sent to. */
+export function ComfyPanel({ c, tpl, set, toast }: Panel) {
+  const test = async () => {
+    try {
+      const r = await api.post<{ ok: boolean; latencyMs?: number; error?: string }>("/api/admin/test-comfy", { url: c.comfyUrl });
+      toast(r.ok ? `连接成功 · ${c.comfyUrl} · 延迟 ${r.latencyMs}ms` : `连接失败：${r.error}`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  return (
+    <div style={{ ...card, display: "flex", flexDirection: "column", gap: 10, padding: "16px 18px" }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+        <div className="field" style={{ flex: "1 1 300px" }}><label>服务地址</label>
+          <input className="input" value={c.comfyUrl} onChange={(e) => set({ comfyUrl: e.target.value.trim() })} placeholder="http://100.64.0.16:8188" style={{ borderColor: tpl && tpl.comfyUrl !== c.comfyUrl ? "var(--color-accent)" : undefined }} />
+        </div>
+        <button className="btn btn-secondary" onClick={() => void test()}>测试连接</button>
+      </div>
+      {tpl && tpl.comfyUrl !== c.comfyUrl && <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>模板：{tpl.comfyUrl}</span>}
+      <div style={{ fontSize: 12, color: "var(--color-neutral-600)", lineHeight: 1.6 }}>
+        {tpl ? "该用户的图片、视频、TTS、超分任务都提交到这个 ComfyUI 服务，按提交顺序排队。" : "新用户的任务提交到这个 ComfyUI 服务。"}改地址后，已经在排队或运行的任务仍在原来的服务上完成。
+      </div>
+    </div>
   );
 }
 

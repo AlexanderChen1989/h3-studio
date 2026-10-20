@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import * as repo from "../repo";
 import { rewriteInputs } from "../rewrite-inputs";
-import { runDataMigrations, splitUserConfigs, splitVideoRows, switchFastToErosMax6 } from "./data-migrations";
+import { comfyPerUser, runDataMigrations, splitUserConfigs, splitVideoRows, switchFastToErosMax6 } from "./data-migrations";
 import { getDb } from "./index";
 import { segments, segmentTakes, settings, userConfigs, videos } from "./schema";
 
@@ -122,6 +122,18 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
     repo.claimFirstAdminConfig(admin.id);
     expect(stored("first-admin")).toBeUndefined();
     expect(repo.userConfig(admin.id).workflows.img_t2i_qwen).toBe("qwen-12");
+  });
+
+  it("then every config takes the ComfyUI address everyone shared; one a config already has stays", () => {
+    const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
+    legacyApp(legacy);
+    splitUserConfigs(getDb());
+    const su = repo.createUser({ name: "苏晴", email: "su@x.cn", role: "user", status: "active" });
+    getDb().insert(userConfigs).values({ owner: su.id, value: { comfyUrl: "http://100.64.0.16:8288" }, updatedAt: 0 }).run();
+    comfyPerUser(getDb());
+    expect(repo.templateConfig().comfyUrl).toBe("http://100.64.0.16:8188");
+    expect(repo.userConfig(admin.id).comfyUrl).toBe("http://100.64.0.16:8188");
+    expect(repo.userConfig(su.id).comfyUrl).toBe("http://100.64.0.16:8288");
   });
 
   it("a new database has nothing to convert", () => {

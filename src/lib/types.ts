@@ -80,6 +80,8 @@ export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;
   samplerNode: string | null; workflowName: string; label: string; whereLabel: string;
   remoteInputs: string[]; meta: JobMeta; error: string | null; ownerId: string | null;
+  /** The ComfyUI the job was sent to (its submitter's at the time); null for jobs from before per-user ComfyUI. */
+  comfyUrl: string | null;
   createdAt: number; startedAt: number | null; finishedAt: number | null;
 };
 export type ExportStatus = "running" | "done" | "failed";
@@ -87,15 +89,13 @@ export type ExportRun = { id: string; videoId: string; status: ExportStatus; pro
 export type LlmModel = { id: string; name: string; provider: string; endpoint: string; key: string };
 /**
  * One person's workbench config (design v29), and the template new users copy: recipes, module switches, the rewrite
- * models and the defaults for new videos and segments.
+ * models, the ComfyUI their jobs go to, and the defaults for new videos and segments.
  */
 export type UserConfig = {
   workflows: Workflows; features: Features;
   defRatio: Ratio; defRes: Res; defMode: SegmentMode; defDur: number; defVideoModel: VideoModel;
-  rwModel: string; autoUseRw: boolean; ttsSpeed: number; models: LlmModel[];
+  rwModel: string; autoUseRw: boolean; ttsSpeed: number; models: LlmModel[]; comfyUrl: string;
 };
-/** Settings that are the same for everyone: the one ComfyUI all jobs go to. */
-export type Platform = { comfyUrl: string };
 /** Metadata of the latest live preview; the bytes are served by /api/jobs/[id]/preview. */
 export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };
 export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo | null };

@@ -5,18 +5,33 @@ import { DEFAULT_FEATURES, DEFAULT_WORKFLOWS } from "../recipes";
 import * as repo from "./index";
 
 useTempDataDir();
-afterEach(() => { delete process.env.LLM_BASE_URL; delete process.env.LLM_MODEL; delete process.env.LLM_API_KEY; });
+const comfyEnv = process.env.COMFY_URL;
+afterEach(() => {
+  delete process.env.LLM_BASE_URL; delete process.env.LLM_MODEL; delete process.env.LLM_API_KEY;
+  if (comfyEnv === undefined) delete process.env.COMFY_URL; // assigning undefined would store the string "undefined"
+  else process.env.COMFY_URL = comfyEnv;
+});
 const user = (email: string) => repo.createUser({ name: email, email, role: "user", status: "active" });
 const qwen = { id: "m1", name: "Qwen3-Max", provider: "阿里云百炼", endpoint: "https://x/v1", key: "sk-abcdef8f2a" };
 
 describe("per-user configs", () => {
+  it("each config has its own ComfyUI: the factory one is COMFY_URL; a user copies the template's and may get another", () => {
+    process.env.COMFY_URL = "http://10.0.0.5:8188";
+    expect(repo.templateConfig().comfyUrl).toBe("http://10.0.0.5:8188");
+    const a = user("a@x.cn");
+    expect(repo.userConfig(a.id).comfyUrl).toBe("http://10.0.0.5:8188");
+    repo.saveConfig(a.id, { ...repo.userConfig(a.id), comfyUrl: "http://100.64.0.16:8288" });
+    expect(repo.userConfig(a.id).comfyUrl).toBe("http://100.64.0.16:8288");
+    expect(repo.templateConfig().comfyUrl).toBe("http://10.0.0.5:8188");
+    expect(() => repo.saveConfig(a.id, { ...repo.userConfig(a.id), comfyUrl: "not a url" })).toThrow("ComfyUI 地址无效");
+  });
+
   it("the template starts from the factory config, with the env model seeded once", () => {
     process.env.LLM_BASE_URL = "https://api.deepseek.com"; process.env.LLM_MODEL = "deepseek-chat"; process.env.LLM_API_KEY = "sk-1234567890";
     const t = repo.templateConfig();
     expect(t).toMatchObject({ workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES, defRatio: "16:9", defRes: "720P", defVideoModel: "fast", rwModel: "deepseek-chat", autoUseRw: true, ttsSpeed: 1 });
     expect(t.models).toEqual([{ id: "m_env", name: "deepseek-chat", provider: "OpenAI 兼容", endpoint: "https://api.deepseek.com", key: "sk-1234567890" }]);
     expect(t).not.toHaveProperty("runMode");
-    expect(t).not.toHaveProperty("comfyUrl");
     delete process.env.LLM_MODEL;
     expect(repo.templateConfig().models).toHaveLength(1); // stored, not re-derived
   });

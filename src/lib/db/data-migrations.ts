@@ -138,6 +138,19 @@ export function splitUserConfigs(db: Db): void {
   db.update(settings).set({ value: comfyUrl ? { comfyUrl } : {} }).where(eq(settings.key, "app")).run();
 }
 
+/**
+ * Then each config gets its own ComfyUI (design v29 配置 · ComfyUI): every config without one takes the address everyone
+ * shared (`app`), so jobs keep going where they went.
+ */
+export function comfyPerUser(db: Db): void {
+  const url = (db.select().from(settings).where(eq(settings.key, "app")).get()?.value as { comfyUrl?: unknown } | undefined)?.comfyUrl;
+  if (typeof url !== "string" || !url) return;
+  for (const r of db.select().from(userConfigs).all()) {
+    const value = r.value as Record<string, unknown>;
+    if (typeof value.comfyUrl !== "string") db.update(userConfigs).set({ value: { ...value, comfyUrl: url } }).where(eq(userConfigs.owner, r.owner)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -146,6 +159,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:rewrite-inputs", run: recordRewriteInputs },
   { key: "migration:video-rows", run: splitVideoRows },
   { key: "migration:user-configs", run: splitUserConfigs },
+  { key: "migration:comfy-per-user", run: comfyPerUser },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

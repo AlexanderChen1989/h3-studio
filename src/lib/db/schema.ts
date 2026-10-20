@@ -216,6 +216,8 @@ export const jobs = sqliteTable("jobs", {
   finishedAt: integer("finished_at"),
   /** Who submitted it: their config, quota and usage. */
   ownerId: text("owner_id"),
+  /** The ComfyUI the job was sent to (design v29: each user's config has its own). */
+  comfyUrl: text("comfy_url"),
 });
 export const exportRuns = sqliteTable("exports", {
   id: text("id").primaryKey(),

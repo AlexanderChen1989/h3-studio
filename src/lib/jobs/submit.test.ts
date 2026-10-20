@@ -252,6 +252,25 @@ describe("submit — each person's config", () => {
   });
 });
 
+describe("submit — each person's ComfyUI", () => {
+  it("a job goes to the ComfyUI of the person who submits it, and remembers which one", async () => {
+    const { withAuth } = await import("../auth/context");
+    const servers = { "http://100.64.0.16:8188": new FakeComfy("http://100.64.0.16:8188"), "http://100.64.0.16:8288": new FakeComfy("http://100.64.0.16:8288") };
+    setComfyClientFactory((url) => servers[url as keyof typeof servers].asClient());
+    const a = repo.createUser({ name: "a", email: "a@x.cn", role: "user", status: "active" });
+    const b = repo.createUser({ name: "b", email: "b@x.cn", role: "user", status: "active" });
+    repo.saveConfig(a.id, { ...repo.userConfig(a.id), comfyUrl: "http://100.64.0.16:8188" });
+    repo.saveConfig(b.id, { ...repo.userConfig(b.id), comfyUrl: "http://100.64.0.16:8288/" }); // a trailing slash is the same server
+    const size = { mode: "preset" as const, ratio: "1:1" as const, mp: 1 };
+    const gen = (u: typeof a) => withAuth({ user: u, token: "t" }, () => submitImages({ packId: repo.createPack().id, workflow: "t2i", model: "qwen", refIds: [], prompt: "x", count: 1, size }));
+    const [ra] = await gen(a);
+    const [rb] = await gen(b);
+    expect([servers["http://100.64.0.16:8188"].queued.length, servers["http://100.64.0.16:8288"].queued.length]).toEqual([1, 1]);
+    expect(repo.getJob(ra.jobId!)!.comfyUrl).toBe("http://100.64.0.16:8188");
+    expect(repo.getJob(rb.jobId!)!.comfyUrl).toBe("http://100.64.0.16:8288");
+  });
+});
+
 describe("submit — monthly quota (design v29)", () => {
   it("refuses a segment or images that would go over the month's quota, counting queued jobs; nothing is queued", async () => {
     const { withAuth } = await import("../auth/context");

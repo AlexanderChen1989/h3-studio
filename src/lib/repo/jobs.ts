@@ -7,11 +7,11 @@ import { debugOn, dlog } from "../log";
 import type { Job } from "../types";
 import { visible } from "./access";
 
-export type NewJob = Omit<Job, "id" | "progress" | "error" | "ownerId" | "createdAt" | "startedAt" | "finishedAt"> & { id?: string };
+export type NewJob = Omit<Job, "id" | "progress" | "error" | "ownerId" | "comfyUrl" | "createdAt" | "startedAt" | "finishedAt"> & { id?: string; comfyUrl?: string | null };
 export const isActive = (j: Pick<Job, "status">): boolean => j.status === "queued" || j.status === "running";
 export function createJob(input: NewJob): Job {
   // ownerId is the submitter: their config, quota and usage (design v29).
-  const row: Job = { progress: 0, error: null, ownerId: maybeUser()?.id ?? null, createdAt: Date.now(), startedAt: null, finishedAt: null, ...input, id: input.id ?? newId("jb") };
+  const row: Job = { progress: 0, error: null, ownerId: maybeUser()?.id ?? null, createdAt: Date.now(), startedAt: null, finishedAt: null, ...input, comfyUrl: input.comfyUrl ?? null, id: input.id ?? newId("jb") };
   getDb().insert(jobs).values(row).run();
   dlog("job", `${row.id} queued · ${row.kind} ${row.targetId} · ${row.workflowName} · prompt ${row.promptId}${row.remoteInputs.length ? ` · inputs ${row.remoteInputs.join(", ")}` : ""}`);
   if (row.meta.sentPrompt) dlog("job", `${row.id} sent prompt: ${JSON.stringify(row.meta.sentPrompt)}`);

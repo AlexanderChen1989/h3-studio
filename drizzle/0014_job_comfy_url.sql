@@ -1,0 +1,1 @@
+ALTER TABLE `jobs` ADD `comfy_url` text;

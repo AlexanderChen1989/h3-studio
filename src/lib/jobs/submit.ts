@@ -152,7 +152,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
     const promptId = await queue(client, up, graph);
     const idx = index + 1;
     const job = repo.createJob({
-      id: jobId, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
+      id: jobId, comfyUrl: client.base, kind: "segment", targetId: seg.id, promptId, status: "queued", samplerNode: graph.samplerNode,
       workflowName: segmentWorkflowName(config, seg.mode, seg.model), label: `${String(idx).padStart(2, "0")} ${seg.name}`,
       whereLabel: video.name, remoteInputs: up.names,
       meta: {
@@ -161,7 +161,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
       },
     });
     repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
-    ensureTracker();
+    ensureTracker(client.base);
     return job;
   } finally {
     release(); // the job row (if any) now counts instead
@@ -215,14 +215,14 @@ export async function submitImages(raw: ImageGenInput, client: ComfyClient = com
           ? buildKrea2Image({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, unet: recipe.unet, lora: recipe.lora, loraStrength: recipe.loraStrength, steps: recipe.steps, sampler: recipe.sampler })
           : buildQwenImage({ prompt, ...dims, seed: seed0 + i, outputPrefix: `h3v/${jobId}`, referenceImageNames: names, steps: recipe.steps }));
         const promptId = await queue(client, up, graph);
-        repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+        repo.createJob({ id: jobId, comfyUrl: client.base, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
         out.push(res);
       } catch (e) {
         repo.deleteResource(res.id);
         throw e;
       }
     }
-    ensureTracker();
+    ensureTracker(client.base);
     return out;
   } finally {
     release(); // the job row (if any) now counts instead
@@ -267,12 +267,12 @@ export async function submitFaceSwap(raw: FaceSwapInput, client: ComfyClient = c
       const headImage = await up.put(face.file, "face");
       const graph = build(() => buildHeadSwap({ bodyImage, headImage, ...dims, seed, outputPrefix: `h3v/${jobId}`, unet: recipe.unet }));
       const promptId = await queue(client, up, graph);
-      repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+      repo.createJob({ id: jobId, comfyUrl: client.base, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
     } catch (e) {
       repo.deleteResource(res.id);
       throw e;
     }
-    ensureTracker();
+    ensureTracker(client.base);
     return res;
   } finally {
     release(); // the job row (if any) now counts instead
@@ -322,12 +322,12 @@ export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = com
       const image = await up.put(src.file, "src");
       const graph = build(() => buildImageUpscaleGraph({ image, sv: { ...DEF_SV, seed, scale: input.scale, unet: input.model, color: input.color }, ...out, outputPrefix: `h3v/${jobId}` }));
       const promptId = await queue(client, up, graph);
-      repo.createJob({ id: jobId, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
+      repo.createJob({ id: jobId, comfyUrl: client.base, kind: "image", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: label, label: res.name, whereLabel: pack.name, remoteInputs: up.names, meta: {} });
     } catch (e) {
       repo.deleteResource(res.id);
       throw e;
     }
-    ensureTracker();
+    ensureTracker(client.base);
     return res;
   } finally {
     release(); // the job row (if any) now counts instead
@@ -369,12 +369,12 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
     for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.refFile, `v${i}`), refText: v.refText });
     const graph = build(() => buildDialogueTts({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), language: ttsLanguage(roleVoices[0].lang), seed: 42, outputPrefix: `h3v/${jobId}`, model: recipe.ttsModel }));
     const promptId = await queue(client, up, graph);
-    repo.createJob({ id: jobId, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
+    repo.createJob({ id: jobId, comfyUrl: client.base, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
   } catch (e) {
     repo.deleteResource(res.id);
     throw e;
   }
-  ensureTracker();
+  ensureTracker(client.base);
   return res;
 }
 
@@ -417,12 +417,12 @@ export async function submitPost(videoId: string, segmentIds: string[], sv: Seed
       const graph = build(() => buildPostGraph({ video: file, sv: { ...args, seed: randSeed ? randomSeed() : args.seed }, ...p.out, outputPrefix: `h3v/${jobId}` }));
       const promptId = await queue(client, up, graph);
       jobs.push(repo.createJob({
-        id: jobId, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
+        id: jobId, comfyUrl: client.base, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
         label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
         meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec },
       }));
     }
-    ensureTracker();
+    ensureTracker(client.base);
     return jobs;
   } finally {
     release(); // the job row (if any) now counts instead

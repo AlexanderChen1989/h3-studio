@@ -5,6 +5,8 @@ import { ComfyError } from "@/lib/comfy/client";
 import type { Workflow } from "@/lib/workflows/types";
 
 export class FakeComfy {
+  /** The address this fake ComfyUI answers for (a test with several servers gives each its own). */
+  constructor(readonly base = "http://fake") {}
   online = true;
   running: string[] = [];
   pending: string[] = [];
