@@ -151,6 +151,25 @@ export function comfyPerUser(db: Db): void {
   }
 }
 
+/**
+ * Turbo and Fast moved to the defaults benchmarked on video-pc in 2026-10. In every config (the template and one waiting
+ * for the first admin too) a row still on the old default switches: Turbo INT8 → INT8 · kitchen, Fast ErosMax beta6 →
+ * FastH3-Omni. Any other choice was made on purpose and stays.
+ */
+export function switchToKitchenAndOmni(db: Db): void {
+  const turbo = ["h3-int8", "turbo-kitchen"], fast = ["fast-erosmax6", "fast-omni"];
+  const moves: Partial<Record<CapKey, string[]>> = {
+    vid_turbo_text: turbo, vid_turbo_frames: turbo, vid_turbo_ref: turbo, vid_fast: fast, vid_fast_frames: fast, vid_fast_ref: fast,
+  };
+  for (const r of db.select().from(userConfigs).all()) {
+    const value = r.value as { workflows?: Record<string, unknown> } & Record<string, unknown>;
+    if (!value.workflows) continue;
+    const workflows = { ...value.workflows };
+    for (const [k, [was, now]] of Object.entries(moves)) if (workflows[k] === was) workflows[k] = now;
+    db.update(userConfigs).set({ value: { ...value, workflows } }).where(eq(userConfigs.owner, r.owner)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -160,6 +179,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:video-rows", run: splitVideoRows },
   { key: "migration:user-configs", run: splitUserConfigs },
   { key: "migration:comfy-per-user", run: comfyPerUser },
+  { key: "migration:turbo-kitchen-fast-omni", run: switchToKitchenAndOmni },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

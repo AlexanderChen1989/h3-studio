@@ -142,3 +142,37 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
     expect(app()).toBeUndefined();
   });
 });
+
+describe("data migration — Turbo and Fast move to the defaults benchmarked in 2026-10", () => {
+  const stored = (owner: string) => (getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as { workflows: Record<string, string> }).workflows;
+  const put = (owner: string, workflows: Record<string, string>) =>
+    getDb().insert(userConfigs).values({ owner, value: { comfyUrl: "http://100.64.0.16:8288", workflows }, updatedAt: 0 }).run();
+  const rerun = () => {
+    getDb().delete(settings).where(eq(settings.key, "migration:turbo-kitchen-fast-omni")).run();
+    runDataMigrations(getDb());
+  };
+
+  it("a row still on the old default switches (Turbo INT8 → INT8 · kitchen, Fast ErosMax beta6 → Omni); a deliberate choice stays", () => {
+    const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
+    put(admin.id, {
+      vid_text: "h3-int8", vid_turbo_text: "h3-int8", vid_turbo_frames: "h3-w6a8", vid_turbo_ref: "h3-int8",
+      vid_fast: "fast-erosmax6", vid_fast_frames: "fast-fused", vid_fast_ref: "fast-erosmax6-r2vsa", img_t2i_qwen: "qwen-12",
+    });
+    rerun();
+    expect(stored(admin.id)).toEqual({
+      vid_text: "h3-int8", vid_turbo_text: "turbo-kitchen", vid_turbo_frames: "h3-w6a8", vid_turbo_ref: "turbo-kitchen",
+      vid_fast: "fast-omni", vid_fast_frames: "fast-fused", vid_fast_ref: "fast-erosmax6-r2vsa", img_t2i_qwen: "qwen-12",
+    });
+  });
+
+  it("covers the template and a config waiting for the first admin; the rest of a config is untouched", () => {
+    put("template", { vid_turbo_frames: "h3-int8", vid_fast_ref: "fast-erosmax6" });
+    put("first-admin", { vid_fast_frames: "fast-erosmax6" });
+    getDb().insert(userConfigs).values({ owner: "bare", value: { comfyUrl: "http://100.64.0.16:8188" }, updatedAt: 0 }).run();
+    rerun();
+    expect(stored("template")).toEqual({ vid_turbo_frames: "turbo-kitchen", vid_fast_ref: "fast-omni" });
+    expect(stored("first-admin")).toEqual({ vid_fast_frames: "fast-omni" });
+    expect(getDb().select().from(userConfigs).all().find((r) => r.owner === "template")?.value).toMatchObject({ comfyUrl: "http://100.64.0.16:8288" });
+    expect(getDb().select().from(userConfigs).all().find((r) => r.owner === "bare")?.value).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
+  });
+});

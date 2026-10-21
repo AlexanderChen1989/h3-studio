@@ -237,7 +237,8 @@ Fast 默认 [FastH3-Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy)（
 REF2VA 架构、自带 VSA 门控，一个模型三种方式都能用：文生 / 首尾帧走 `MiniMaxH3ImageToVideo`，引用走 `MiniMaxH3ReferenceToVideo`，
 提示词带和 REF2VA 一样的引用前缀）：`UNETLoader → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0) → ModelAttentionBackend(comfy
 kitchen attention) → MiniMaxH3SigmaShift(12 / 3)`，`BasicScheduler` simple 8 步 + euler。「4 步 LoRA（极速）」用对应方式的 INT8 基础模型
-加 4 步 LoRA 和 kitchen。已保存的配置不会自动换到新默认，在配置管理 · 工作流里切换。
+加 4 步 LoRA 和 kitchen。一次性数据迁移 `migration:turbo-kitchen-fast-omni` 把各份配置（含模板）里还停在旧默认的行切过来：
+Turbo「INT8」→「INT8 · kitchen」，Fast「ErosMax β6」→「Omni」；选了别的（W6A8、Ref2VA-VSA 等）的行不动，之后都可在配置管理里改回。
 Omni 还没和 Motion / Refine / 人脸修复一起实测过；W6A8 或标准档加 kitchen 也没测。
 
 ErosMax beta6 照 video-pc 的 `h3director.json`：`UNETLoader(h3ErosMax_beta6) → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0)
