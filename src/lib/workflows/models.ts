@@ -8,6 +8,13 @@ export const H3 = {
   audioVae: "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
   i2vTurboLora: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
   r2vTurboLora: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+  /** lightx2v Minimax-h3-Turbo 768p LoRAs (2026-10): 8-step v1.1 and 4-step, sampled euler; the FL2V ones at video shift 6. */
+  i2vTurboLora11: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+  r2vTurboLora11: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+  i2vTurbo4Lora: "minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors",
+  r2vTurbo4Lora: "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
+  /** FastVideo FastH3-Omni: an 8-step REF2VA-based checkpoint with VSA gates that serves 文生 / 首尾帧 / 引用 alike. */
+  omni: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
   fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
   /** REF2VA-based few-step LoRA merge (same layout as the fused model); MiniMax_Extender.json runs it at 4 steps. */
   erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",

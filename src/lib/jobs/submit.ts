@@ -141,12 +141,15 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
     const refine = video.refine.on ? { ...refineCanvas(gen, final), steps: video.refine.steps, denoise: video.refine.denoise } : undefined;
     const seed = randomSeed();
     const config = repo.currentConfig();
-    // Weights for 标准 / Turbo, the base model for Fast.
+    // Weights for 标准; weights and a LoRA for Turbo (and Fast 极速); otherwise the base model for Fast.
     const recipe = recipeFor(config, videoCap(seg.mode, seg.model));
+    const sampling = { attention: recipe.attention, sparse: recipe.sparse, shift: recipe.shift, steps: recipe.steps, sampler: recipe.sampler };
     const graph = build(() => buildSegmentGraph({
       mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? h3RefPrompt(prompt, kinds, subjRes.length) : prompt,
       ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
-      outputSize: final, weights: recipe.weights, fastModel: recipe.unet ? { unet: recipe.unet, attention: recipe.attention, sparse: recipe.sparse, vsaGate: recipe.vsaGate, steps: recipe.steps, sampler: recipe.sampler, shift: recipe.shift } : undefined,
+      outputSize: final, weights: recipe.weights,
+      fastModel: recipe.unet ? { unet: recipe.unet, vsaGate: recipe.vsaGate, refPrefix: recipe.refPrefix, ...sampling } : undefined,
+      lora: recipe.lora && !recipe.unet ? { file: recipe.lora, ...sampling } : undefined,
       motion, refine, preview: true, faceFix: seg.faceFix,
     }));
     const promptId = await queue(client, up, graph);

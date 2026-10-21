@@ -9,7 +9,8 @@ export type CapKey =
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
 export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
-  weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number }; ttsModel?: string;
+  weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number };
+  refPrefix?: boolean; ttsModel?: string;
 };
 /** A config's recipe per capability and switch per workbench module (one set per user, design v29). */
 export type Workflows = Record<CapKey, string>;
@@ -37,6 +38,31 @@ const h3Weights: Recipe[] = [
   { id: "h3-int8", label: "H3 · INT8 权重", short: "INT8", weights: "int8" },
   { id: "h3-w6a8", label: "H3 · W6A8 权重（省显存）", short: "W6A8", weights: "w6a8" },
 ];
+const kitchen: AttentionBackend = "comfy kitchen attention";
+const vsa: SparseAttention = { keepPercent: 10, start: 0.2, end: 1 };
+/** lightx2v's 768p FL2V LoRAs were distilled at video shift 6; the REF2V ones keep the model's own 12/3. */
+const fl2vShift = (ref: boolean) => (ref ? {} : { shift: { video: 6, audio: 3 } });
+/**
+ * Turbo per mode (FL2V and REF2V LoRAs differ). Benchmarked on video-pc 2026-10: comfy kitchen (INT8) attention samples
+ * ~40% faster with practically the same picture; VSA on a LoRA saves more but changes the composition.
+ */
+const turboRecipes = (ref: boolean): Recipe[] => [
+  {
+    id: "turbo-kitchen", label: "Turbo · INT8 · LoRA v1.0 · comfy kitchen attention", short: "INT8 · kitchen",
+    weights: "int8", lora: ref ? H3.r2vTurboLora : H3.i2vTurboLora, steps: 8, sampler: "res_multistep", attention: kitchen,
+  },
+  // The recipes from before, with the builder's own v1.0 LoRA and no attention patch (configs saved before keep them).
+  { ...h3Weights[0], label: "Turbo · INT8 · LoRA v1.0（原方案）" },
+  { ...h3Weights[1], label: "Turbo · W6A8 · LoRA v1.0（原方案，省显存）" },
+  {
+    id: "turbo-v11-kitchen", label: "Turbo · LoRA v1.1 768p · comfy kitchen attention · euler", short: "v1.1 · kitchen",
+    weights: "int8", lora: ref ? H3.r2vTurboLora11 : H3.i2vTurboLora11, steps: 8, sampler: "euler", attention: kitchen, ...fl2vShift(ref),
+  },
+  {
+    id: "turbo-v11-vsa", label: "Turbo · LoRA v1.1 768p · VSA + comfy kitchen attention · euler", short: "v1.1 · VSA",
+    weights: "int8", lora: ref ? H3.r2vTurboLora11 : H3.i2vTurboLora11, steps: 8, sampler: "euler", attention: kitchen, sparse: vsa, ...fl2vShift(ref),
+  },
+];
 /** Real recipe variants that exist on video-pc (models / LoRAs / step counts). */
 const fastRecipes: Recipe[] = [
   { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
@@ -54,6 +80,23 @@ const fastRecipes: Recipe[] = [
     unet: H3.erosMax6R2V, vsaGate: { file: H3.fastH3VsaGate, sparsity: 0.9 }, steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
   },
 ];
+
+/**
+ * Fast per mode: FastH3-Omni first (one checkpoint for all three modes; kept the reference clothing that ErosMax lost),
+ * then 极速, the mode's 4-step LoRA on the INT8 base model, then the merged models above.
+ */
+const fastRecipesFor = (ref: boolean): Recipe[] => [
+  {
+    id: "fast-omni", label: "Fast · FastH3-Omni · VSA + comfy kitchen attention · 8 步 euler", short: "Omni", unet: H3.omni,
+    sparse: vsa, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true,
+  },
+  {
+    id: "fast-lora4", label: `Fast · INT8 + ${ref ? "REF2V" : "FL2V"} 4 步 LoRA · comfy kitchen attention（极速）`, short: "4 步 LoRA",
+    weights: "int8", lora: ref ? H3.r2vTurbo4Lora : H3.i2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen, ...fl2vShift(ref),
+  },
+  ...fastRecipes,
+];
+const turboFl = turboRecipes(false), fastFl = fastRecipesFor(false);
 
 export const RECIPES: Record<CapKey, Recipe[]> = {
   img_t2i_qwen: [
@@ -74,13 +117,12 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
-  vid_turbo_text: h3Weights,
-  vid_turbo_frames: h3Weights,
-  vid_turbo_ref: h3Weights,
-  // Fast-tier base model, one row per mode with the same choices (标准 / Turbo use the weights rows above).
-  vid_fast: fastRecipes,
-  vid_fast_frames: fastRecipes,
-  vid_fast_ref: fastRecipes,
+  vid_turbo_text: turboFl,
+  vid_turbo_frames: turboFl,
+  vid_turbo_ref: turboRecipes(true),
+  vid_fast: fastFl,
+  vid_fast_frames: fastFl,
+  vid_fast_ref: fastRecipesFor(true),
   faceswap: [
     { id: "headswap-bf16", label: "HeadSwap · Qwen 2.1 BF16（headswap.json）", short: "HeadSwap BF16", unet: HEADSWAP.unet },
     { id: "headswap-int8", label: "HeadSwap · Qwen 2.1 INT8（省显存）", short: "HeadSwap INT8", unet: QWEN.unet },
@@ -96,7 +138,7 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
   { k: "comfyStatus", l: "ComfyUI 连接状态", d: "顶栏服务状态与模型标签" },
 ];
 
-/** Factory recipes: the standard variants (what the Prod column held before per-user configs). */
+/** Factory recipes: what the Prod column held before per-user configs; Turbo and Fast as benchmarked on video-pc 2026-10. */
 export const DEFAULT_WORKFLOWS: Workflows = {
   img_t2i_qwen: "qwen-25",
   img_t2i_krea: "krea-realism",
@@ -105,12 +147,12 @@ export const DEFAULT_WORKFLOWS: Workflows = {
   vid_text: "h3-int8",
   vid_frames: "h3-int8",
   vid_ref: "h3-int8",
-  vid_turbo_text: "h3-int8",
-  vid_turbo_frames: "h3-int8",
-  vid_turbo_ref: "h3-int8",
-  vid_fast: "fast-erosmax6",
-  vid_fast_frames: "fast-erosmax6",
-  vid_fast_ref: "fast-erosmax6",
+  vid_turbo_text: "turbo-kitchen",
+  vid_turbo_frames: "turbo-kitchen",
+  vid_turbo_ref: "turbo-kitchen",
+  vid_fast: "fast-omni",
+  vid_fast_frames: "fast-omni",
+  vid_fast_ref: "fast-omni",
   faceswap: "headswap-bf16",
 };
 /** Factory switches: stable modules on, experimental ones off. */
@@ -119,7 +161,7 @@ export const DEFAULT_FEATURES: Features = { tools: false, queue: true, rewrite: 
 export function recipeFor(c: { workflows: Workflows }, cap: CapKey): Recipe {
   return RECIPES[cap].find((r) => r.id === c.workflows[cap]) ?? RECIPES[cap][0];
 }
-/** The run-mode row a segment generates with: 标准 / Turbo pick weights, Fast a base model, each per mode. */
+/** The run-mode row a segment generates with: 标准 picks weights, Turbo a LoRA, Fast a base model, each per mode. */
 export function videoCap(mode: SegmentMode, model: VideoModel): CapKey {
   if (model === "fast") return mode === "text" ? "vid_fast" : `vid_fast_${mode}`;
   return model === "turbo" ? `vid_turbo_${mode}` : `vid_${mode}`;

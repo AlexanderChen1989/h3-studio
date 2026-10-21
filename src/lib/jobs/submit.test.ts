@@ -385,19 +385,47 @@ describe("submitFaceSwap", () => {
 });
 
 describe("submitSegment — H3 Fast base model", () => {
-  it("by default Fast runs ErosMax beta6 with VSA sparse attention, shift 10 / 3, 10 steps lcm / simple", async () => {
+  it("by default Fast runs FastH3-Omni with VSA sparse attention and comfy kitchen attention, shift 12 / 3, 8 steps euler", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(t.id, { prompt: "雨夜街口" });
     const j = await submitSegment(t.id);
     const wf = fake.queued[0].workflow;
-    expect(j.workflowName).toBe("H3 · 文生视频 · Fast · ErosMax β6");
-    expect(wf.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta6.safetensors");
+    expect(j.workflowName).toBe("H3 · 文生视频 · Fast · Omni");
+    expect(wf.model.inputs.unet_name).toBe("minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors");
     expect(wf.sparse.inputs).toMatchObject({ selection: "vsa", "selection.keep_percent": 10 });
     expect(wf.attention.inputs.attention).toBe("comfy kitchen attention");
-    expect(wf.shift.inputs).toMatchObject({ shift_video: 10, shift_audio: 3 });
-    expect(wf.sigmas.inputs).toMatchObject({ steps: 10, scheduler: "simple" });
-    expect(wf.sampler.inputs.sampler_name).toBe("lcm");
+    expect(wf.shift.inputs).toMatchObject({ shift_video: 12, shift_audio: 3 });
+    expect(wf.sigmas.inputs).toMatchObject({ steps: 8, scheduler: "simple" });
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+  });
+  it("Omni 引用 prompts carry the reference tags, as the REF2VA base model's do", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 撑伞", motion: false });
+    const j = await submitSegment(r.id);
+    expect(fake.queued[0].workflow.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
+    expect(String(j.meta.sentPrompt)).toMatch(/^使用 <Picture 1> 作为引用素材/);
+  });
+  it("极速 (4 步 LoRA): the mode's base model with its 4-step LoRA and comfy kitchen attention; the face pass refines in 4", async () => {
+    setConfig({ workflows: { vid_fast_frames: "fast-lora4" } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });
+    repo.updateSegment(f.id, { firstRes: a.id, prompt: "推近", motion: false, faceFix: true });
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · 4 步 LoRA");
+    const wf = fake.queued[0].workflow;
+    expect(wf.model).toBeUndefined();
+    expect(wf.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors");
+    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors");
+    expect(wf.attention.inputs).toEqual({ model: ["lora", 0], attention: "comfy kitchen attention" });
+    expect(wf.shift.inputs).toMatchObject({ model: ["attention", 0], shift_video: 6, shift_audio: 3 });
+    expect(wf.sigmas.inputs.steps).toBe(4);
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+    expect(wf.faceFix.inputs.steps).toBe(4);
   });
   it("Fast segments use the Fast base-model rows (文生 / 首尾帧, and 引用's own); Standard/Turbo ignore them", async () => {
     setConfig({ workflows: { vid_fast: "fast-erosmax", vid_fast_ref: "fast-erosmax" } });
@@ -623,6 +651,40 @@ describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
   });
 });
 
+describe("submitSegment — Turbo LoRA recipes", () => {
+  it("by default Turbo adds comfy kitchen attention after its v1.0 LoRA (INT8, 8 steps res_multistep)", async () => {
+    setConfig({ workflows: { vid_turbo_ref: "turbo-kitchen" } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
+    const j = await submitSegment(r.id);
+    const wf = fake.queued[0].workflow;
+    expect(j.workflowName).toBe("H3 · 参考生视频 · Turbo · INT8 · kitchen");
+    expect(wf.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors");
+    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors");
+    expect(wf.attention.inputs).toEqual({ model: ["lora", 0], attention: "comfy kitchen attention" });
+    expect(wf.sparse).toBeUndefined();
+    expect(wf.shift).toBeUndefined();
+    expect(wf.sampler.inputs.sampler_name).toBe("res_multistep");
+    expect(wf.sigmas.inputs.steps).toBe(8);
+    expect(String(j.meta.sentPrompt)).toMatch(/^使用 <Picture 1> 作为引用素材/);
+  });
+  it("v1.1 · VSA: the 768p v1.1 LoRA → VSA → comfy kitchen attention → shift 6 / 3, 8 steps euler", async () => {
+    setConfig({ workflows: { vid_turbo_text: "turbo-v11-vsa" } });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Turbo · v1.1 · VSA");
+    const wf = fake.queued[0].workflow;
+    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors");
+    expect(wf.sparse.inputs).toMatchObject({ model: ["lora", 0], selection: "vsa" });
+    expect(wf.shift.inputs).toMatchObject({ model: ["attention", 0], shift_video: 6, shift_audio: 3 });
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+  });
+});
+
 describe("submitSegment — a workflow row per mode and tier", () => {
   it("标准 and Turbo of the same mode follow their own rows", async () => {
     setConfig({ workflows: { vid_text: "h3-int8", vid_turbo_text: "h3-w6a8" } });
@@ -646,7 +708,7 @@ describe("submitSegment — a workflow row per mode and tier", () => {
     repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
     expect((await submitSegment(r.id)).workflowName).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
     expect(fake.queued[0].workflow.vsaGate).toBeDefined();
-    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · ErosMax β6");
+    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · Omni");
     expect(fake.queued[1].workflow.vsaGate).toBeUndefined();
     expect(fake.queued[1].workflow.sparse.inputs.selection).toBe("vsa");
     const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });

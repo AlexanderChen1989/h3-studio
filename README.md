@@ -91,7 +91,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 
 ## 工作流对照
 
-| 片段模式 | MiniMax H3（标准 20 步） / Turbo（8 步 LoRA） | MiniMax H3 Fast（ErosMax beta6 · 10 步） |
+| 片段模式 | MiniMax H3（标准 20 步） / Turbo（8 步 LoRA） | MiniMax H3 Fast（FastH3-Omni · 8 步） |
 |---|---|---|
 | 文字 | FL2VA + `MiniMaxH3ImageToVideo`（仅提示词） | 同节点，fused 模型 + 4 个手动 sigma |
 | 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
@@ -145,7 +145,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   两处 LIVE 画面用同一套固定深色，浅色 / 深色主题下一致（设计 v22）。
 - 人脸修复（片段勾选）：生成、Refine、Motion 剪头之后，用 video-pc 上的 `h3v_face_refine` 节点（`H3VFaceRefine`）调用
   MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 按脸裁剪（`auto_capped_768`：脸 × 2.5 取 32 的倍数，
-  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（Fast 档按模型步数：ErosMax beta6 10 步，融合 / beta4 4 步；标准 / 加速 8 步）
+  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（按模型步数：Omni 8 步，ErosMax beta6 10 步，融合 / beta4 / 4 步 LoRA 4 步；标准 / Turbo 8 步）
   → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
   节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
 - 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
@@ -207,17 +207,40 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | Qwen 文生图 / 引用编辑 | 25 步 | 12 步（快速） |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
-| H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 | W6A8 |
-| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | ErosMax beta6 · VSA · 10 步 lcm（可换融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
+| H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 · LoRA v1.0 · comfy kitchen attention（可换原方案 INT8 / W6A8、LoRA v1.1 768p + kitchen、LoRA v1.1 + VSA + kitchen） | W6A8 |
+| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 4 步 LoRA（极速）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 功能开关 | 任务队列、AI 改写开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
 
 选项只列 video-pc 上实际存在的模型和参数。视频按「档位 × 生成方式」各一行，共 9 行（标准 / Turbo / Fast ×
-文生视频 / 首尾帧 / 引用），片段用自己档位和方式的那一行，方便分开优化各个工作流；同一档位的三行选项相同。
+文生视频 / 首尾帧 / 引用），片段用自己档位和方式的那一行，方便分开优化各个工作流。标准的三行选项相同；Turbo 和 Fast 的 LoRA
+分 FL2V（文生视频、首尾帧）和 REF2V（引用）两种，选项名相同、文件按方式区分。
 拆分时一次性数据迁移 `migration:video-rows` 让新行沿用原来的选择：Turbo 各行复制同方式的标准行，Fast 的首尾帧 / 引用复制原来的 Fast 行。
-H3 Fast 默认
-ErosMax beta6，照 video-pc 的 `h3director.json`：`UNETLoader(h3ErosMax_beta6) → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0)
+Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 5090，alex 的 8288，720P 5 秒，同种子，ComfyUI 采样耗时）：
+
+| 方案 | 文生 / 首尾帧 / 引用采样 | 观察 |
+|---|---|---|
+| Turbo 原方案：LoRA v1.0 · res_multistep 8 步 | 97 / 104 / 105 秒 | 基准 |
+| LoRA v1.1 768p · euler 8 步（FL2V shift 6 / 3） | 95 / 104 / 103 秒 | 速度同 v1.0 |
+| 　+ comfy kitchen attention | 57 / 60 / 59 秒 | 画面与不加几乎一致，快约 40% |
+| 　+ VSA + kitchen | 43 / 48 / 49 秒 | 构图会变 |
+| 4 步 LoRA（FL2V v1.3 / REF2V v1.0）+ kitchen | 29 / 31 / 31 秒 | 最快 |
+| FastH3-Omni · VSA + kitchen · euler 8 步 | 48 / 53 / 52 秒 | VSA 不改构图；引用保留了参考图服装 |
+| Fast 原方案：ErosMax beta6 · VSA · lcm 10 步 | 60 / 64 / 64 秒 | 引用丢了参考图服装 |
+
+所以 Turbo 默认在原来的 v1.0 LoRA 后加 `ModelAttentionBackend(comfy kitchen attention)`（INT8 量化注意力，这个组合没单独测，按 v1.1
+的结果估计快约 40%），v1.1 + kitchen、v1.1 + VSA + kitchen 和原方案 INT8 / W6A8 作为选项。
+`UNETLoader → LoraLoaderModelOnly → [BlockSparseAttention] → ModelAttentionBackend → [MiniMaxH3SigmaShift]`，LoRA v1.1 和 4 步 LoRA
+用 euler，FL2V 的按训练时的 shift 6 / 3，REF2V 的不加 shift。
+Fast 默认 [FastH3-Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy)（`minimaxh3/fasth3_omniref_8step_pruned_int8_convrot`，
+REF2VA 架构、自带 VSA 门控，一个模型三种方式都能用：文生 / 首尾帧走 `MiniMaxH3ImageToVideo`，引用走 `MiniMaxH3ReferenceToVideo`，
+提示词带和 REF2VA 一样的引用前缀）：`UNETLoader → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0) → ModelAttentionBackend(comfy
+kitchen attention) → MiniMaxH3SigmaShift(12 / 3)`，`BasicScheduler` simple 8 步 + euler。「4 步 LoRA（极速）」用对应方式的 INT8 基础模型
+加 4 步 LoRA 和 kitchen。已保存的配置不会自动换到新默认，在配置管理 · 工作流里切换。
+Omni 还没和 Motion / Refine / 人脸修复一起实测过；W6A8 或标准档加 kitchen 也没测。
+
+ErosMax beta6 照 video-pc 的 `h3director.json`：`UNETLoader(h3ErosMax_beta6) → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0)
 → ModelAttentionBackend(comfy kitchen attention) → MiniMaxH3SigmaShift(10 / 3)`，`BasicScheduler` simple 10 步 + lcm，CFG 1
 （工作流里的文件名是 `10Eros_Max_h3_8stepTURBO_beta6_int8`，video-pc 上实际是 `h3ErosMax_beta6.safetensors`；
 采样参数按 Director「高级采样」调过：工作流原为 8 步、shift_video 12）。

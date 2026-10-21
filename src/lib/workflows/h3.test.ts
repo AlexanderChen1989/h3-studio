@@ -323,3 +323,71 @@ describe("buildSegmentGraph — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
     expect(wf.sigmas.inputs).toMatchObject({ steps: 10, scheduler: "simple" });
   });
 });
+
+describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model", () => {
+  const kitchen = "comfy kitchen attention" as const;
+  const lora = "minimaxh3/some_turbo_lora.safetensors";
+  it("Turbo: UNET → the LoRA → comfy kitchen attention, sampled as given; the preview wraps the patched model", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, lora: { file: lora, steps: 8, sampler: "res_multistep", attention: kitchen }, preview: true });
+    expect(wf.unet.inputs.unet_name).toBe(H3.fl2va);
+    expect(wf.lora).toEqual({ class_type: "LoraLoaderModelOnly", inputs: { model: ["unet", 0], lora_name: lora, strength_model: 1 } });
+    expect(wf.attention).toEqual({ class_type: "ModelAttentionBackend", inputs: { model: ["lora", 0], attention: kitchen } });
+    expect(wf.sparse).toBeUndefined();
+    expect(wf.shift).toBeUndefined();
+    expect(wf.preview.inputs.model).toEqual(["attention", 0]);
+    expect(wf.sampler.inputs.sampler_name).toBe("res_multistep");
+    expect(wf.sigmas.inputs).toMatchObject({ model: ["preview", 0], steps: 8, scheduler: "simple" });
+  });
+  it("with VSA and a shift: LoRA → VSA sparse attention → kitchen → sigma shift, like the Director loads ErosMax", () => {
+    const { workflow: wf } = buildSegmentGraph({
+      ...base, mode: "frames", first: "f.png", weights: "w6a8",
+      lora: { file: lora, steps: 8, sampler: "euler", attention: kitchen, sparse: { keepPercent: 10, start: 0.2, end: 1 }, shift: { video: 6, audio: 3 } },
+    });
+    expect(wf.unet.inputs.unet_name).toBe(H3.fl2vaW6a8);
+    expect(wf.sparse.inputs).toMatchObject({ model: ["lora", 0], selection: "vsa", "selection.keep_percent": 10, start_percent: 0.2, end_percent: 1 });
+    expect(wf.attention.inputs.model).toEqual(["sparse", 0]);
+    expect(wf.shift.inputs).toEqual({ model: ["attention", 0], shift_video: 6, shift_audio: 3 });
+    expect(wf.guider.inputs.model).toEqual(["shift", 0]);
+    expect(wf.sigmas.inputs).toMatchObject({ model: ["shift", 0], steps: 8 });
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+  });
+  it("Fast with a 4-step LoRA: the 引用 base model and tag prefix, 4 steps, and the face pass refines in 4", () => {
+    const refs = { images: ["a.png"], videos: [], audios: [] };
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", model: "fast", refs, faceFix: true, lora: { file: lora, steps: 4, sampler: "euler", attention: kitchen } });
+    expect(wf.model).toBeUndefined();
+    expect(wf.unet.inputs.unet_name).toBe(H3.ref2va);
+    expect(wf.lora.inputs.lora_name).toBe(lora);
+    expect(String(wf.condition.inputs.prompt)).toMatch(/^使用 <Picture 1> 作为引用素材/);
+    expect(wf.sigmas.inputs.steps).toBe(4);
+    expect(wf.faceFix.inputs).toMatchObject({ steps: 4, model: ["attention", 0] });
+  });
+  it("the Refine pass samples the patched model too", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, lora: { file: lora, steps: 8, sampler: "euler", attention: kitchen }, refine: { width: 1920, height: 1088, steps: 3, denoise: 0.3 } });
+    expect(wf.refineSample.inputs.model).toEqual(["attention", 0]);
+  });
+});
+
+describe("buildSegmentGraph — Fast · FastH3-Omni", () => {
+  const omni = RECIPES.vid_fast[0] as FastModel;
+  it("UNET → VSA sparse attention → comfy kitchen attention → sigma shift 12/3, then 8 steps euler / simple", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast", fastModel: omni, preview: true });
+    expect(wf.model).toEqual({ class_type: "UNETLoader", inputs: { unet_name: H3.omni, weight_dtype: "default" } });
+    expect(wf.sparse.inputs.model).toEqual(["model", 0]);
+    expect(wf.attention.inputs).toEqual({ model: ["sparse", 0], attention: "comfy kitchen attention" });
+    expect(wf.shift.inputs).toEqual({ model: ["attention", 0], shift_video: 12, shift_audio: 3 });
+    expect(wf.preview.inputs.model).toEqual(["shift", 0]);
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+    expect(wf.sigmas.inputs).toMatchObject({ model: ["preview", 0], steps: 8, scheduler: "simple" });
+  });
+  it("one checkpoint for every mode: 文生 / 首尾帧 condition through the FL2VA node, 引用 through the reference node with the tag prefix", () => {
+    expect(buildSegmentGraph({ ...base, model: "fast", fastModel: omni }).workflow.condition.class_type).toBe("MiniMaxH3ImageToVideo");
+    expect(buildSegmentGraph({ ...base, mode: "frames", first: "f.png", model: "fast", fastModel: omni }).workflow.condition.inputs.first_frame).toEqual(["first_fit", 0]);
+    const ref = buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["a.png"], videos: [], audios: [] }, model: "fast", fastModel: omni }).workflow;
+    expect(ref.model.inputs.unet_name).toBe(H3.omni);
+    expect(ref.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
+    expect(String(ref.condition.inputs.prompt)).toMatch(/^使用 <Picture 1> 作为引用素材/);
+  });
+  it("the face pass refines in Omni's 8 steps", () => {
+    expect(buildSegmentGraph({ ...base, model: "fast", fastModel: omni, faceFix: true }).workflow.faceFix.inputs.steps).toBe(8);
+  });
+});
