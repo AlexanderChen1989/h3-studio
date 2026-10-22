@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { z } from "zod";
 import { comfyClient, type ComfyClient } from "../comfy/client";
+import { beforeQueue } from "../comfy/memory";
 import { ensureTracker } from "../comfy/tracker";
 import { dimsLabel, genDims, parseDims } from "../dims";
 import { dataPath, extOf } from "../files";
@@ -54,6 +55,7 @@ function build<T>(fn: () => T): T {
 
 async function queue(client: ComfyClient, up: Uploader, graph: Graph): Promise<string> {
   try {
+    await beforeQueue(client, graph.workflow);
     return await client.queuePrompt(graph.workflow, repo.getClientId());
   } catch (e) {
     await up.discard();

@@ -8,7 +8,7 @@ import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { dataPath } from "../files";
 import * as repo from "../repo";
 import { setComfyClientFactory } from "./client";
-import { cancelJob, handleBinary, handleMessage, livePreview, queuePosition, reconcile, resetTrackerForTests, settle } from "./tracker";
+import { cancelJob, handleBinary, handleMessage, livePreview, queuePosition, reconcile, resetTrackerForTests, settle, trackerStatus } from "./tracker";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -152,6 +152,33 @@ describe("tracker", () => {
     await reconcile();
     expect(repo.getJob(job.id)).toMatchObject({ status: "error", error: "ComfyUI 丢失了该任务（服务可能已重启）" });
     expect(repo.getSegment(s.id)!.status).toBe("failed");
+  });
+
+  it("fails the jobs of a ComfyUI that has not answered for a minute (stopped, e.g. killed for memory); one back in time keeps them", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { s, job } = segmentJob();
+    const stopped = "ComfyUI 已停止响应超过 1 分钟（可能因内存不足被系统终止），任务未完成";
+    fake.pending = ["p1"];
+    fake.online = false;
+    const t0 = Date.now();
+    await reconcile();
+    expect(trackerStatus(fake.base)).toMatchObject({ connected: false, downSince: t0 });
+    vi.setSystemTime(t0 + 45_000);
+    await reconcile();
+    expect(repo.getJob(job.id)!.status).toBe("queued");
+    fake.online = true;
+    await reconcile(); // answered again: the clock starts over
+    expect(trackerStatus(fake.base).downSince).toBeUndefined();
+    fake.online = false;
+    vi.setSystemTime(t0 + 90_000);
+    await reconcile();
+    vi.setSystemTime(t0 + 145_000);
+    await reconcile();
+    expect(repo.getJob(job.id)!.status).toBe("queued");
+    vi.setSystemTime(t0 + 151_000);
+    await reconcile();
+    expect(repo.getJob(job.id)).toMatchObject({ status: "error", error: stopped });
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "failed", error: stopped });
   });
 
   it("reports queue positions including foreign tasks", async () => {

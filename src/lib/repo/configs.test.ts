@@ -26,6 +26,14 @@ describe("per-user configs", () => {
     expect(() => repo.saveConfig(a.id, { ...repo.userConfig(a.id), comfyUrl: "not a url" })).toThrow("ComfyUI 地址无效");
   });
 
+  it("lists every ComfyUI the configs name, however the address was typed, with whose configs name it", () => {
+    process.env.COMFY_URL = "http://10.0.0.5:8188";
+    const a = user("a@x.cn"), b = user("b@x.cn");
+    repo.userConfig(a.id);
+    repo.saveConfig(b.id, { ...repo.userConfig(b.id), comfyUrl: "http://100.64.0.16:8288/" });
+    expect(repo.comfyUsers()).toEqual(new Map([["http://10.0.0.5:8188", ["template", a.id]], ["http://100.64.0.16:8288", [b.id]]]));
+  });
+
   it("the template starts from the factory config, with the env model seeded once", () => {
     process.env.LLM_BASE_URL = "https://api.deepseek.com"; process.env.LLM_MODEL = "deepseek-chat"; process.env.LLM_API_KEY = "sk-1234567890";
     const t = repo.templateConfig();

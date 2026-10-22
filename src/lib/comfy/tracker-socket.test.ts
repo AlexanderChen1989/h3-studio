@@ -4,8 +4,9 @@ import net from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { captureDebugLog } from "@/test/debug-log";
 import { useTempDataDir } from "@/test/env";
-import { setComfyClientFactory, type ComfyClient } from "./client";
-import { ensureTracker, resetTrackerForTests, trackerStatus } from "./tracker";
+import * as repo from "../repo";
+import { ComfyError, setComfyClientFactory, type ComfyClient } from "./client";
+import { ensureTracker, reconcile, resetTrackerForTests, trackerStatus } from "./tracker";
 
 useTempDataDir();
 
@@ -87,6 +88,40 @@ describe("ComfyUI WebSocket", () => {
     vi.setSystemTime(Date.now() + 30_000);
     ensureTracker(url);
     await until(() => comfy!.attempts() === 2);
+  });
+});
+
+describe("a ComfyUI that stops answering", () => {
+  it("keeps its jobs while the socket is still connected (busy or slow, not stopped)", async () => {
+    comfy = comfyAt(port);
+    await comfy.ready;
+    const queue = vi.fn(async () => { throw new ComfyError("ComfyUI 未连接：timeout"); });
+    setComfyClientFactory(() => ({ base: url, queue, wsUrl: (id: string) => `ws://127.0.0.1:${port}/ws?clientId=${id}` }) as unknown as ComfyClient);
+    const p = repo.createPack("包");
+    const r = repo.createResource({ packId: p.id, type: "image", source: "comfy", name: "a.png", status: "generating" });
+    const job = repo.createJob({ kind: "image", targetId: r.id, promptId: "p1", status: "running", samplerNode: "sample", workflowName: "Qwen", label: "a", whereLabel: "包", remoteInputs: [], meta: {}, comfyUrl: url });
+    ensureTracker(url);
+    await until(() => trackerStatus(url).connected);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await reconcile();
+    vi.setSystemTime(Date.now() + 120_000);
+    await reconcile();
+    expect(queue).toHaveBeenCalled();
+    expect(repo.getJob(job.id)!.status).toBe("running");
+  });
+});
+
+describe("memory housekeeping", () => {
+  it("checks the memory of every config's ComfyUI and of H3V_COMFY_WATCH's while the tracker runs", async () => {
+    vi.stubEnv("H3V_COMFY_WATCH", "http://10.0.0.7:8288, http://10.0.0.8:8188");
+    const asked = new Set<string>();
+    setComfyClientFactory((u) => ({
+      base: u, wsUrl: (id: string) => `ws://127.0.0.1:${port}/ws?clientId=${id}`, queue: async () => ({ running: ["x"], pending: [] }),
+      systemStats: async () => { asked.add(u); return { ramTotal: 1, ramFree: 1, vramTotal: 1, vramFree: 1 }; },
+    }) as unknown as ComfyClient);
+    ensureTracker(url);
+    const expected = [repo.templateConfig().comfyUrl.replace(/\/+$/, ""), "http://10.0.0.7:8288", "http://10.0.0.8:8188", url];
+    await until(() => expected.every((u) => asked.has(u)));
   });
 });
 

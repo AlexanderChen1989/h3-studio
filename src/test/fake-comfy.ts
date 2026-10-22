@@ -26,6 +26,9 @@ export class FakeComfy {
   async interrupt(id: string) { this.log("interrupt", id); }
   async deletePending(ids: string[]) { this.log("deletePending", ids); this.pending = this.pending.filter((p) => !ids.includes(p)); }
   async queue() { this.log("queue"); return { running: [...this.running], pending: [...this.pending] }; }
+  stats = { ramTotal: 85 * 2 ** 30, ramFree: 60 * 2 ** 30, vramTotal: 32 * 2 ** 30, vramFree: 30 * 2 ** 30 };
+  async systemStats() { this.log("systemStats"); return { ...this.stats }; }
+  async free() { this.log("free"); }
   onHistory?: (id: string) => Promise<void>;
   failDownloads = false;
   async history(id: string) { this.log("history", id); if (this.onHistory) await this.onHistory(id); return this.histories.get(id) ?? null; }

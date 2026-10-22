@@ -25,6 +25,18 @@ describe("ComfyClient", () => {
     expect(await c.queue()).toEqual({ running: ["run"], pending: ["a", "b"] });
   });
 
+  it("reads RAM / VRAM from /system_stats and asks /free to unload models and clear the cache", async () => {
+    const GiB = 2 ** 30;
+    const posts: unknown[] = [];
+    const c = new ComfyClient("http://c", fakeFetch((url, init) => {
+      if (url.endsWith("/free")) { posts.push(JSON.parse(String(init?.body))); return new Response(null, { status: 200 }); }
+      return Response.json({ system: { ram_total: 85 * GiB, ram_free: 12 * GiB, comfyui_version: "0.4.1" }, devices: [{ vram_total: 32 * GiB, vram_free: 30 * GiB }] });
+    }));
+    expect(await c.systemStats()).toEqual({ ramTotal: 85 * GiB, ramFree: 12 * GiB, vramTotal: 32 * GiB, vramFree: 30 * GiB });
+    await c.free();
+    expect(posts).toEqual([{ unload_models: true, free_memory: true }]);
+  });
+
   it("maps network failures to ComfyError", async () => {
     const c = new ComfyClient("http://c", fakeFetch(() => { throw new TypeError("fetch failed"); }));
     await expect(c.queue()).rejects.toBeInstanceOf(ComfyError);

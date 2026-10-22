@@ -58,6 +58,19 @@ export class ComfyClient {
     }
   }
 
+  /** The machine's RAM and the first GPU's VRAM, in bytes (free RAM counts what the OS can reclaim). */
+  async systemStats(): Promise<{ ramTotal: number; ramFree: number; vramTotal: number; vramFree: number }> {
+    type Stats = { system?: { ram_total?: number; ram_free?: number }; devices?: { vram_total?: number; vram_free?: number }[] };
+    const { system = {}, devices = [] } = await this.json<Stats>("/system_stats", { timeoutMs: 4000 });
+    return { ramTotal: system.ram_total ?? 0, ramFree: system.ram_free ?? 0, vramTotal: devices[0]?.vram_total ?? 0, vramFree: devices[0]?.vram_free ?? 0 };
+  }
+
+  /** Unloads every model and clears the node cache: at once when idle, otherwise after the prompt it is running. */
+  async free(): Promise<void> {
+    const res = await this.req("/free", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ unload_models: true, free_memory: true }) });
+    if (!res.ok) throw new ComfyError(`ComfyUI /free 返回 ${res.status}`);
+  }
+
   async upload(localPath: string, remoteName: string): Promise<string> {
     const form = new FormData();
     const blob = await fs.openAsBlob(localPath);

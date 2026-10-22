@@ -213,6 +213,22 @@ describe("submitImages — model choice", () => {
   });
 });
 
+describe("submit — ComfyUI memory", () => {
+  it("frees ComfyUI's memory before a job that loads other models than the last one (文生 FL2VA → 引用 REF2VA)", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
+    await submitSegment(t.id);
+    await submitSegment(r.id);
+    const order = fake.calls.map((c) => c.method).filter((m) => m === "free" || m === "queuePrompt");
+    expect(order).toEqual(["queuePrompt", "free", "queuePrompt"]);
+  });
+});
+
 describe("submit — config recipes", () => {
   it("Qwen steps and H3 weights follow the config; job names carry the recipe", async () => {
     const p = repo.createPack();

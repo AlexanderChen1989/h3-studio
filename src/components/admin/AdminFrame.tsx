@@ -16,6 +16,7 @@ export const ADMIN_PAGES: { href: string; group: "成员" | "平台"; label: str
     href: "/admin/configs", group: "平台", label: "配置管理", icon: "slider",
     desc: "每份配置是工作流、功能开关、模型、ComfyUI 和默认值的一整套组合。新用户会复制默认模板作为自己的配置，之后由管理员单独调整。",
   },
+  { href: "/admin/comfy", group: "平台", label: "ComfyUI 服务", icon: "server", desc: "各台 ComfyUI 的内存、显存和队列，每 5 秒刷新；可手动释放内存，平台也会按下方规则自动释放。" },
 ];
 
 type Admin = { me: User; toast: (msg: string) => void };

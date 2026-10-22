@@ -86,6 +86,18 @@ export function saveConfig(owner: string, input: UserConfig): UserConfig {
 
 export const deleteConfig = (owner: string): void => void getDb().delete(userConfigs).where(eq(userConfigs.owner, owner)).run();
 
+/** Every ComfyUI the configs name (no trailing slash), with the owners naming it: "template" and user ids. */
+export function comfyUsers(): Map<string, string[]> {
+  templateConfig(); // stored from here on
+  const out = new Map<string, string[]>();
+  for (const r of getDb().select().from(userConfigs).all()) {
+    if (r.owner === "first-admin") continue; // set aside for /setup, nobody generates with it
+    const url = normalize(r.value as Partial<UserConfig>).comfyUrl.replace(/\/+$/, "");
+    out.set(url, [...(out.get(url) ?? []), r.owner]);
+  }
+  return out;
+}
+
 /** /setup: the first admin takes the former Dev settings that the run-mode migration set aside, if there are any. */
 export function claimFirstAdminConfig(userId: string): void {
   const pending = read("first-admin");

@@ -4,6 +4,7 @@ import * as repo from "../repo";
 import type { Job } from "../types";
 import { ComfyError, comfyClient, comfyKey, historyOutcome, type ComfyClient, type HistoryEntry } from "./client";
 import { cancelTargets, failJob, finalizeJob } from "./finalize";
+import { checkMemory, knownComfyUrls, resetMemoryForTests } from "./memory";
 
 /**
  * One ComfyUI server (design v29: each user's config names its own). `current` is the prompt it is executing for us:
@@ -16,6 +17,8 @@ type Server = {
   current: string | null;
   /** When a workbench last showed this server's status; an idle server's socket closes after IDLE_MS. */
   wantedAt: number;
+  /** Since when its queue has not answered (cleared by the next answer). */
+  downSince?: number;
 };
 type State = {
   servers: Map<string, Server>;
@@ -34,6 +37,9 @@ const server = (key: string): Server => {
   return v;
 };
 const LOST_MS = 30_000;
+/** A server silent this long, with no socket either, has stopped (e.g. killed by systemd-oomd): its jobs fail. */
+const DOWN_MS = 60_000;
+const STOPPED = "ComfyUI 已停止响应超过 1 分钟（可能因内存不足被系统终止），任务未完成";
 const CONNECT_MS = 15_000;
 const IDLE_MS = 5 * 60_000;
 const MAX_DOWNLOAD_RETRIES = 5;
@@ -51,12 +57,13 @@ export function resetTrackerForTests(): void {
   if (s.timer) clearInterval(s.timer);
   for (const v of s.servers.values()) close(v);
   g.__h3vTracker = undefined;
+  resetMemoryForTests();
 }
 
-/** Whether we hold a socket to the ComfyUI at `url` (the workbench shows its user's own). */
-export function trackerStatus(url: string): { connected: boolean; error?: string } {
+/** Whether we hold a socket to the ComfyUI at `url` (the workbench shows its user's own), and since when it is silent. */
+export function trackerStatus(url: string): { connected: boolean; error?: string; downSince?: number } {
   const v = S().servers.get(comfyKey(url));
-  return { connected: !!v?.connected, error: v?.connected ? undefined : v?.error };
+  return { connected: !!v?.connected, error: v?.connected ? undefined : v?.error, downSince: v?.downSince };
 }
 export const queuePosition = (jobId: string): number | null => S().positions.get(jobId) ?? null;
 
@@ -88,6 +95,7 @@ function tick(): void {
   for (const key of keep) watch(key);
   for (const [key, v] of S().servers) if (!keep.has(key) && key) { close(v); S().servers.delete(key); }
   void reconcile().catch(() => undefined);
+  void outsideAuth(() => checkMemory([...knownComfyUrls(), ...keep])).catch(() => undefined);
 }
 
 function connect(s: Server, key: string, url: string): void {
@@ -315,8 +323,18 @@ async function reconcileAll(client?: ComfyClient): Promise<void> {
 }
 async function reconcileServer(client: ComfyClient, active: Job[]): Promise<void> {
   const s = S();
+  const srv = server(comfyKey(client.base));
   let q: { running: string[]; pending: string[] };
-  try { q = await client.queue(); } catch { return; }
+  try {
+    q = await client.queue();
+    srv.downSince = undefined;
+  } catch {
+    srv.downSince ??= Date.now();
+    // A live socket means a busy or slow ComfyUI, not a stopped one.
+    if (Date.now() - srv.downSince < DOWN_MS || srv.connected) return;
+    for (const job of active) if (!s.busy.has(job.id)) await failJob(job, STOPPED, client);
+    return;
+  }
   const order = [...q.running, ...q.pending];
   for (const snapshot of active) {
     s.positions.delete(snapshot.id);
