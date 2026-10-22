@@ -42,6 +42,24 @@ describe("admin · ComfyUI 服务", () => {
     expect(onB.stats).toBeUndefined();
   });
 
+  it("lists the latest segment jobs with the machine's peak RAM while each ran (those without a record left out)", async () => {
+    const { user: su } = userCookie("su@x.cn");
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 15 });
+    const job = (promptId: string, meta: object) => repo.createJob({
+      kind: "segment", targetId: s.id, promptId, status: "success", samplerNode: "sample", workflowName: "H3 · 参考生视频 · Turbo · INT8 · kitchen",
+      label: "01 片段 1", whereLabel: v.name, remoteInputs: [], meta: { genDims: "1280×720", durationSec: 15, mode: "ref", model: "turbo", ...meta }, comfyUrl: `${a.base}/`,
+    });
+    const { withAuth } = await import("@/lib/auth/context");
+    const j = withAuth({ user: su, token: "t" }, () => job("p1", { mem: { total: 85 * GiB, minFree: 5 * GiB } }));
+    job("p2", {});
+    const r = await call(comfy.GET, { method: "GET" });
+    expect(r.body.jobs).toEqual([{
+      id: j.id, at: j.createdAt, user: "su", workflowName: "H3 · 参考生视频 · Turbo · INT8 · kitchen", label: "01 片段 1", whereLabel: "雨夜",
+      genDims: "1280×720", durationSec: 15, status: "success", server: a.base, peakUsed: 80 * GiB, total: 85 * GiB,
+    }]);
+  });
+
   it("释放内存 asks that ComfyUI to free its memory and records who did it", async () => {
     const r = await call(free.POST, { body: { url: `${a.base}/` } });
     expect(r.status).toBe(200);

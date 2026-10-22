@@ -5,6 +5,7 @@ import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoMod
 import { rewriteChanges } from "@/lib/rewrite-inputs";
 import { featureOn, segmentWorkflowName } from "@/lib/recipes";
 import { connects } from "@/lib/video-settings";
+import type { MemoryRisk } from "@/lib/comfy/memory";
 import type { Segment, Video } from "@/lib/types";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 import { api } from "../api";
@@ -15,6 +16,7 @@ import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
 import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
+import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
@@ -34,6 +36,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const [tab, setTab] = useState<"orig" | "rw">("orig");
   const [submitting, setSubmitting] = useState(false);
   const [staleAsk, setStaleAsk] = useState(false);
+  const [memAsk, setMemAsk] = useState<{ risk: MemoryRisk; orig: boolean } | null>(null);
   const [custom, setCustom] = useState(!DURS.includes(seg.durationSec));
   const [durDraft, setDurDraft] = useState(String(seg.durationSec));
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
@@ -85,17 +88,23 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     await run(api.post(`/api/segments/${seg.id}/generate`, orig ? { prompt: "orig" } : {}), `已提交至 ComfyUI · ${MODE_WORKFLOW[seg.mode]} · 使用${useRw && !orig ? "改写" : "原始"}提示词`);
     setSubmitting(false);
   };
+  // 内存风险: when comparable segments took the machine near its RAM limit, the user decides (no answer: just go).
+  const checkedSubmit = async (orig = false) => {
+    const { risk } = await api.get<{ risk: MemoryRisk | null }>(`/api/segments/${seg.id}/memory-risk`).catch(() => ({ risk: null }));
+    if (risk) setMemAsk({ risk, orig });
+    else await submit(orig);
+  };
   // A rewrite written for other materials is never used silently: ask first.
-  const generate = () => (useRw && stale.length ? setStaleAsk(true) : void submit());
+  const generate = () => (useRw && stale.length ? setStaleAsk(true) : void checkedSubmit());
   const staleChoice = async (c: "rewrite" | "orig" | "keep") => {
     setStaleAsk(false);
-    if (c === "orig") return submit(true);
+    if (c === "orig") return checkedSubmit(true);
     if (c === "keep") {
-      if (await run(api.patch(`/api/segments/${seg.id}`, { rewriteCurrent: true }))) await submit();
+      if (await run(api.patch(`/api/segments/${seg.id}`, { rewriteCurrent: true }))) await checkedSubmit();
       return;
     }
     setTab("rw");
-    if (await rewrite()) await submit();
+    if (await rewrite()) await checkedSubmit();
   };
   const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
   const rewrite = async () => {
@@ -266,6 +275,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </div>
             )}
           </div>
+          {memAsk && <MemoryRiskDialog risk={memAsk.risk} onGo={() => { setMemAsk(null); void submit(memAsk.orig); }} onClose={() => setMemAsk(null)} />}
           {staleAsk && (
             <StaleRewriteDialog changed={stale} onRewrite={() => void staleChoice("rewrite")} onOrig={() => void staleChoice("orig")}
               onKeep={() => void staleChoice("keep")} onClose={() => setStaleAsk(false)} />

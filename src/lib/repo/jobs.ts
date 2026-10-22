@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { jobs } from "../db/schema";
@@ -27,6 +27,9 @@ export function updateJob(id: string, patch: Partial<Omit<Job, "id">>): Job | un
   if (Object.keys(patch).length) getDb().update(jobs).set(patch).where(eq(jobs.id, id)).run();
   return getJob(id);
 }
+/** Everyone's latest jobs of a kind, newest first (in writing order within a millisecond). */
+export const recentJobs = (kind: Job["kind"], limit: number): Job[] =>
+  getDb().select().from(jobs).where(eq(jobs.kind, kind)).orderBy(desc(jobs.createdAt), desc(sql`rowid`)).limit(limit).all();
 export const listActiveJobs = (): Job[] =>
   getDb().select().from(jobs).where(inArray(jobs.status, ["queued", "running"])).orderBy(asc(jobs.createdAt)).all();
 

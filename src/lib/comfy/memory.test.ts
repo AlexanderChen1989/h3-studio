@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
+import * as repo from "../repo";
+import type { JobMeta } from "../types";
 import { buildSegmentGraph, type SegmentGraphArgs } from "../workflows/h3";
 import { H3 } from "../workflows/models";
 import { setComfyClientFactory } from "./client";
-import { beforeQueue, checkMemory, memoryStatus, modelFiles, resetMemoryForTests } from "./memory";
+import { beforeQueue, checkMemory, memoryRisk, memoryStatus, modelFiles, resetMemoryForTests } from "./memory";
 
 useTempDataDir();
 const GiB = 2 ** 30;
@@ -94,11 +96,76 @@ describe("memory checks", () => {
     expect([frees(fake), frees(busy)]).toEqual([2, 0]);
   });
 
+  it("checks a busy server every 5 s (to catch a job's peak), an idle one every 15 s", async () => {
+    const stats = () => fake.calls.filter((c) => c.method === "systemStats").length;
+    fake.running = ["x"];
+    await checkMemory(["http://c:8188"]);
+    vi.setSystemTime(Date.now() + 5_000);
+    await checkMemory(["http://c:8188"]);
+    expect(stats()).toBe(2);
+    fake.running = [];
+    vi.setSystemTime(Date.now() + 5_000);
+    await checkMemory(["http://c:8188"]); // still counted from the busy check before it
+    vi.setSystemTime(Date.now() + 5_000);
+    await checkMemory(["http://c:8188"]);
+    expect(stats()).toBe(3);
+  });
+
   it("an unreachable server has no stats until it answers again", async () => {
     await checkMemory(["http://c:8188"]);
     fake.online = false;
     vi.setSystemTime(Date.now() + 15_000);
     await checkMemory(["http://c:8188"]);
     expect(memoryStatus("http://c:8188").stats).toBeUndefined();
+  });
+});
+
+/** A finished segment job on `comfyUrl` whose run took the machine down to `minFree` of 85 GB. */
+function pastSegment(genDims: string, durationSec: number, minFreeGB: number | null, comfyUrl = "http://c:8188", promptId = `p${Math.random()}`) {
+  const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+  const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec });
+  const meta: JobMeta = { genDims, durationSec, ...(minFreeGB === null ? {} : { mem: { total: 85 * GiB, minFree: minFreeGB * GiB } }) };
+  return repo.createJob({ kind: "segment", targetId: s.id, promptId, status: "success", samplerNode: "sample", workflowName: "H3", label: "01", whereLabel: "v", remoteInputs: [], meta, comfyUrl });
+}
+
+describe("memory of each job", () => {
+  it("records the machine's lowest free RAM while a job of ours runs", async () => {
+    const job = pastSegment("1280×720", 15, null, "http://c:8188", "run1");
+    repo.updateJob(job.id, { status: "running" });
+    fake.running = ["run1"];
+    fake.stats.ramFree = 30 * GiB;
+    await checkMemory(["http://c:8188"]);
+    expect(repo.getJob(job.id)!.meta.mem).toEqual({ total: 85 * GiB, minFree: 30 * GiB });
+    for (const free of [12, 40]) {
+      vi.setSystemTime(Date.now() + 5_000);
+      fake.stats.ramFree = free * GiB;
+      await checkMemory(["http://c:8188"]);
+    }
+    expect(repo.getJob(job.id)!.meta).toMatchObject({ genDims: "1280×720", mem: { total: 85 * GiB, minFree: 12 * GiB } });
+  });
+});
+
+describe("memory risk of a segment", () => {
+  it("warns when comparable segments (about as many frames × pixels, same ComfyUI) took the machine to ≥ 90% of its RAM", () => {
+    pastSegment("1280×720", 15, 6);
+    pastSegment("1280×720", 14, 5);
+    expect(memoryRisk("http://c:8188", "1280×720", 15)).toEqual({ peakUsed: 79.5 * GiB, total: 85 * GiB, jobs: 2 });
+    expect(memoryRisk("http://c:8188/", "1280×720", 13)).not.toBeNull();
+    expect(memoryRisk("http://c:8188", "854×480", 15)).toBeNull(); // far lighter: not comparable
+    expect(memoryRisk("http://c:8188", "1280×720", 5)).toBeNull();
+    expect(memoryRisk("http://other:8188", "1280×720", 15)).toBeNull();
+  });
+
+  it("goes by the median of the last five comparable runs, so one bad run alone does not warn", () => {
+    pastSegment("1280×720", 15, 4);
+    for (let i = 0; i < 4; i++) pastSegment("1280×720", 15, 30);
+    expect(memoryRisk("http://c:8188", "1280×720", 15)).toBeNull();
+    for (let i = 0; i < 3; i++) pastSegment("1280×720", 15, 3);
+    expect(memoryRisk("http://c:8188", "1280×720", 15)).toMatchObject({ jobs: 5, peakUsed: 82 * GiB });
+  });
+
+  it("says nothing without comparable runs on record", () => {
+    pastSegment("1280×720", 15, null);
+    expect(memoryRisk("http://c:8188", "1280×720", 15)).toBeNull();
   });
 });

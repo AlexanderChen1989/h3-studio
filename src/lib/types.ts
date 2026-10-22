@@ -75,6 +75,8 @@ export type JobMeta = {
   sentPrompt?: string; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
   /** 后处理 jobs: the take being upscaled and the tag its result carries. */
   sourceTakeId?: string; post?: string;
+  /** The machine's RAM and its lowest free RAM while the job ran (bytes), as its ComfyUI reported them. */
+  mem?: { total: number; minFree: number };
 };
 export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;
