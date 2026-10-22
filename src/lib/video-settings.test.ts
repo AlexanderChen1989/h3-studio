@@ -53,10 +53,11 @@ describe("Refine is latent only; SeedVR2 is a 后处理 step (design v24)", () =
     expect(finalDims("16:9", "720P", vRefine({ refine: v23 as never }))).toEqual({ width: 1920, height: 1080 });
     expect(segSig({ refine: v23 as never }, { motion: true }, 0)).toBe("m0|r1.5/4/0.3");
   });
-  it("后处理 defaults to the reference workflow's parameters (split_latent off, as in the workflow)", () => {
+  it("后处理 defaults to the reference workflow's parameters, except split_latent on with 2 latent frames of overlap", () => {
+    // Unsplit, 5 s 720P at ×2 (2560×1440) nearly fills the 32 GB GPU on video-pc (out of memory in tests, 2026-10-22).
     expect(DEF_SV).toEqual({
       scale: 2, seed: 959948902156062, randSeed: false, sampler: "euler", scheduler: "simple", denoise: 1, color: "lab",
-      split: false, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
+      split: true, overlap: 2, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
     });
   });
   it("only offers the SeedVR2 models installed on video-pc", () => {

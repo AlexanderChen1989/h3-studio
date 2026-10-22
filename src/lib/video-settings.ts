@@ -45,9 +45,13 @@ export const SeedVR2Schema = z.object({
   vae: oneOf(SV_OPTS.vae),
 });
 export type SeedVR2Cfg = z.infer<typeof SeedVR2Schema>;
+/**
+ * The workflow's parameters, except split_latent: on, with 2 latent frames (~8 video frames) crossfaded between chunks.
+ * Unsplit, 5 s 720P at ×2 (2560×1440) nearly fills video-pc's 32 GB GPU (it ran out in tests, 2026-10-22).
+ */
 export const DEF_SV: SeedVR2Cfg = {
   scale: 2, seed: 959948902156062, randSeed: false, sampler: "euler", scheduler: "simple", denoise: 1, color: "lab",
-  split: false, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
+  split: true, overlap: 2, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
 };
 
 /** 后处理 · RTX: NVIDIA VFX upscale by `scale`, after a same-size Deblur when `deblur`. */

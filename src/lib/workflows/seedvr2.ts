@@ -7,7 +7,7 @@ export type SeedVR2Args = {
 
 /**
  * Tiling of SeedVR2's VAE encode / decode, where most of its time goes (the one sampling step is ~10 s). Video: 1024 px
- * tiles with 64 px overlap, 128 frames with 8 overlap; on video-pc (5 s 720P → 1080P, 3B, 2026-10-22) 170 s against
+ * tiles with 64 px overlap, 128 frames with 8 overlap; on video-pc (5 s 720P at ×2, i.e. 2560×1440, 3B, 2026-10-22) 170 s against
  * 301 s with the workflows' 512 / 128 / 64 / 8, at the same sharpness. Images keep the workflow's tiling (not measured),
  * whole in time.
  */

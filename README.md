@@ -115,11 +115,11 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 - 后处理 · SeedVR2（设计 v24，视频顶栏「后处理」）：对已完成片段当前「拼接使用」的版本做超分精修，照 video-pc 上的
   `utility_seedvr2_3b_int8_upscale_video`：`LoadVideo → GetVideoComponents` → `ResizeImageMaskNode`（× scale_multiplier，lanczos）→
   `SeedVR2Preprocess` → 分块 VAE 编码（视频用 1024 像素 / 重叠 64、128 帧 / 重叠 8；SeedVR2 的时间几乎都在 VAE 编解码，采样一步只要约 10 秒。
-  2026-10-22 实测 5 秒 720P 放大到 1080P：工作流原来的 512 / 128 / 64 / 8 要 301 秒，这组 170 秒，清晰度相同）→（split_latent 时 `SeedVR2TemporalChunk` / `Merge` 按时间分块）→ `SeedVR2Conditioning` + 1 步
+  2026-10-22 实测 5 秒 720P 放大 2 倍（2560×1440）：工作流原来的 512 / 128 / 64 / 8 要 301 秒，这组 170 秒，清晰度相同；放大 1.5 倍到 1080P 用现在的默认设置约 109 秒）→（split_latent 时 `SeedVR2TemporalChunk` / `Merge` 按时间分块）→ `SeedVR2Conditioning` + 1 步
   `KSampler` → 分块解码 → `SeedVR2PostProcessing` 调色 → 居中裁剪到原尺寸 × scale_multiplier（8 的倍数）→ `CreateVideo`（原片的声音、
   帧率）→ `SaveVideo`。每个片段一个任务（队列里显示为「后处理」），完成后作为该片段的新历史版本（标「SeedVR2 ×2 · 源 vN」），
   如果期间没有改选别的版本就自动设为拼接使用；失败或终止不影响原片段。放大版本按它生成时的尺寸和设置判断是否过期，
-  导出时以选中版本里最大的尺寸为准，其余片段放大到同一尺寸。默认 2×、denoise 1、euler / simple、lab、split_latent 关（同工作流），
+  导出时以选中版本里最大的尺寸为准，其余片段放大到同一尺寸。默认 2×、denoise 1、euler / simple、lab（同工作流）；split_latent 默认开、相邻分段重叠 2 个潜帧（约 8 帧画面，拼接时交叉淡化）——不分段时 5 秒 720P 放大 2 倍会把 32 GB 显存用满，测试中出现过显存不足，
   种子可固定或每次随机，参数记在浏览器本地；模型只列 video-pc 已安装的 `seedvr2_3b_int8_convrot`（默认）/ `seedvr2_7b_int8_convrot`
   / `seedvr2_7b_sharp_int8_convrot` / `seedvr2_7b_sharp_nvfp4`（NVFP4，需 Blackwell，video-pc 的 5090 可用）与 `seedvr2_ema_vae_fp16`。设计 v23 的「Refine · SeedVR2」已取消：一次性数据迁移把选了 SeedVR2 的 Refine 关掉，
   并把它生成的版本改记为后处理版本（`migration:seedvr2-post`）。
