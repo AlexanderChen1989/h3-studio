@@ -15,8 +15,9 @@ import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
 import type { Job, Resource } from "../types";
-import { connects, DEF_SV, finalDims, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type SeedVR2Cfg } from "../video-settings";
+import { connects, DEF_SV, finalDims, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
+import { buildRtxPostGraph } from "../workflows/rtx";
 import { buildHeadSwap } from "../workflows/headswap";
 import { buildKrea2Image } from "../workflows/krea2";
 import { buildQwenImage } from "../workflows/qwen-image";
@@ -384,10 +385,12 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
 }
 
 /**
- * 后处理 · SeedVR2 (design v24): one job per chosen segment, upscaling the take it uses for export; the result becomes a
- * new take of that segment (finalize). The segment itself stays done and exportable while the job runs.
+ * 后处理 (design v24): one job per chosen segment, upscaling the take it uses for export with SeedVR2 or, with
+ * `method: "rtx"`, NVIDIA RTX VFX (seconds, no generated detail); the result becomes a new take of that segment
+ * (finalize). The segment itself stays done and exportable while the job runs.
  */
-export async function submitPost(videoId: string, segmentIds: string[], sv: SeedVR2Cfg, client: ComfyClient = comfyClient()): Promise<Job[]> {
+export async function submitPost(videoId: string, segmentIds: string[], cfg: SeedVR2Cfg | ({ method: "rtx" } & RtxPostCfg), client: ComfyClient = comfyClient()): Promise<Job[]> {
+  const rtx = "method" in cfg ? cfg : null;
   const video = repo.getVideo(videoId);
   if (!video) throw new UserError("视频不存在", 404);
   if (!segmentIds.length) throw new UserError("请选择要放大的片段");
@@ -402,12 +405,11 @@ export async function submitPost(videoId: string, segmentIds: string[], sv: Seed
     if (!take || !src) throw new UserError(`片段「${seg.name}」尚未完成`);
     if (!fs.existsSync(dataPath(take.file))) throw new UserError(`片段「${seg.name}」的成片文件不存在`);
     if (upscaling.has(seg.id)) throw new UserError(`片段「${seg.name}」正在后处理`);
-    return { seg, take, index: order.indexOf(seg), out: scaleDims(src, sv.scale) };
+    return { seg, take, index: order.indexOf(seg), out: scaleDims(src, cfg.scale) };
   });
   const release = reserveQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");
   try {
-    const tag = `SeedVR2 ×${sv.scale}`;
-    const { randSeed, ...args } = sv;
+    const tag = `${rtx ? "RTX" : "SeedVR2"} ×${cfg.scale}`;
     const jobs: Job[] = [];
     for (const p of plans) {
       const jobId = newId("jb");
@@ -419,7 +421,11 @@ export async function submitPost(videoId: string, segmentIds: string[], sv: Seed
         await up.discard();
         throw e;
       }
-      const graph = build(() => buildPostGraph({ video: file, sv: { ...args, seed: randSeed ? randomSeed() : args.seed }, ...p.out, outputPrefix: `h3v/${jobId}` }));
+      const graph = build(() => {
+        if (rtx) return buildRtxPostGraph({ video: file, deblur: rtx.deblur, ...p.out, outputPrefix: `h3v/${jobId}` });
+        const { randSeed, ...sv } = cfg as SeedVR2Cfg;
+        return buildPostGraph({ video: file, sv: { ...sv, seed: randSeed ? randomSeed() : sv.seed }, ...p.out, outputPrefix: `h3v/${jobId}` });
+      });
       const promptId = await queue(client, up, graph);
       jobs.push(repo.createJob({
         id: jobId, comfyUrl: client.base, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,

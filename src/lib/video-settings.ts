@@ -50,6 +50,11 @@ export const DEF_SV: SeedVR2Cfg = {
   split: false, overlap: 0, unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
 };
 
+/** 后处理 · RTX: NVIDIA VFX upscale by `scale`, after a same-size Deblur when `deblur`. */
+export const RtxPostSchema = z.object({ scale: z.number().min(1).max(4), deblur: z.boolean() });
+export type RtxPostCfg = z.infer<typeof RtxPostSchema>;
+export const DEF_RTX: RtxPostCfg = { scale: 1.5, deblur: true };
+
 /** Refine · 精修放大: learned latent upscale + a low-denoise second pass (SeedVR2 moved to 后处理 in design v24). */
 export const RefineSchema = z.object({
   on: z.boolean(),

@@ -598,6 +598,23 @@ describe("submitPost — 后处理 · SeedVR2 (design v24)", () => {
     expect(jobs[1].label).toBe("02 街口 · SeedVR2 ×1.5");
     expect(repo.getSegment(a.s.id)).toMatchObject({ status: "done", jobId: null }); // stays exportable while it runs
   });
+  it("RTX (fast): Deblur Ultra, then High Bitrate straight to the take × multiplier; tagged RTX ×k like a SeedVR2 take", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const a = doneSeg(v.id, "城市");
+    const [job] = await submitPost(v.id, [a.s.id], { method: "rtx", scale: 1.5, deblur: true });
+    const wf = fake.queued[0].workflow;
+    expect(wf.src.inputs.file).toBe(`h3v_${job.id}_src.mp4`);
+    expect(wf.rtx).toMatchObject({
+      class_type: "DenoRTXVFXVideoFinisher",
+      inputs: { images: ["parts", 0], first_pass: "Deblur", first_quality: "Ultra", upscale_pass: "High Bitrate", upscale_quality: "High", resize_type: "Manual", width: 1920, height: 1080 },
+    });
+    expect(wf.video.inputs).toMatchObject({ images: ["rtx", 0], audio: ["parts", 1], fps: ["parts", 2], bit_depth: ["parts", 3] });
+    expect(wf.svUnet).toBeUndefined();
+    expect(job).toMatchObject({ kind: "post", workflowName: "后处理 · RTX ×1.5", label: "01 城市 · RTX ×1.5", meta: { sourceTakeId: a.t.id, post: "RTX ×1.5", genDims: "1920×1080" } });
+    const b = doneSeg(v.id, "街口");
+    await submitPost(v.id, [b.s.id], { method: "rtx", scale: 2, deblur: false });
+    expect(fake.queued[1].workflow.rtx.inputs).toMatchObject({ first_pass: "Off", width: 2560, height: 1440 });
+  });
   it("draws a fresh seed when 每次随机, and refuses unfinished segments and ones already being upscaled", async () => {
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
     const a = doneSeg(v.id, "城市");

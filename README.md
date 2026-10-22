@@ -122,6 +122,10 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   种子可固定或每次随机，参数记在浏览器本地；模型只列 video-pc 已安装的 `seedvr2_3b_int8_convrot`（默认）/ `seedvr2_7b_int8_convrot`
   / `seedvr2_7b_sharp_int8_convrot` / `seedvr2_7b_sharp_nvfp4`（NVFP4，需 Blackwell，video-pc 的 5090 可用）与 `seedvr2_ema_vae_fp16`。设计 v23 的「Refine · SeedVR2」已取消：一次性数据迁移把选了 SeedVR2 的 Refine 关掉，
   并把它生成的版本改记为后处理版本（`migration:seedvr2-post`）。
+- 后处理 · RTX 快速放大（同一弹窗切换）：用 Deno Custom Nodes 的 `DenoRTXVFXVideoFinisher`（NVIDIA VFX，`nvidia-vfx` 装在 ComfyUI
+  的 Python 环境里，Linux 可用）：`LoadVideo` →（可选）同尺寸 Deblur Ultra → High Bitrate（High）直接放大到原尺寸 × 倍数（×1.5 / ×2，
+  8 的倍数）→ `CreateVideo`（原片的声音、帧率、位深）→ `SaveVideo`。5 秒 720P 只要几秒（SeedVR2 要几分钟），版本标「RTX ×1.5」；
+  它只锐化和放大，不像 SeedVR2 那样生成新细节，大片虚化的背景可能出现轻微色块。片段已开「清晰增强」时可以不勾「先去模糊」。
 - 图片超分（设计 v25，图片预览弹窗「超分 · SeedVR2」）：选模型（同上四个，默认 `seedvr2_7b_int8_convrot`）、调色
   （lab / wavelet / adain / none，默认 lab）和倍数 ×1.5 / ×2 / ×3 / ×4，照 video-pc 上的 `utility_seedvr2_7b_int8_upscale_image`：
   `LoadImage` → `JoinImageWithAlpha`（保留透明）→ 同一条 SeedVR2 链（单帧，VAE 分块 512/128/4096/8）→ 居中裁剪到原尺寸 × 倍数
@@ -148,6 +152,10 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（按模型步数：Omni 8 步，ErosMax beta6 10 步，融合 / beta4 / 4 步 LoRA 4 步；标准 / Turbo 8 步）
   → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
   节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
+- 清晰增强（片段勾选，默认关）：人脸修复和裁剪之后，用 Deno Custom Nodes 的 `DenoRTXVFXEasyUpscale`（NVIDIA RTX，同尺寸 Deblur Ultra）
+  处理成片画面再编码。2026-10-22 在 video-pc（RTX 5090）上：5 秒 720P 多约 3 秒，睫毛、发丝、衣服边缘明显更清楚；大片虚化背景可能有轻微色块、
+  皮肤略过锐。成片发糊不是编码造成的（`SaveVideo` 默认 h264 CRF 18），而是画面本身细节少。需要 ComfyUI 装了 `deno-custom-nodes`（重启后生效）
+  和 `nvidia-vfx`。
 - 片段记录生成时的 Motion / Refine 设置，与视频当前设置不一致的成片需重新生成才能导出（与分辨率不一致同理）。
 - 图片描述（设计 v16）：图片资源带一段身份描述，在资源卡片上显示（为空时可「AI 自动加描述」），在预览里编辑；
   AI 识图用改写模型看图（≤768px JPEG），输入框已有内容时作为要求一起发送。AI 改写时引用图片的描述优先使用它。
@@ -236,7 +244,10 @@ Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 509
 Fast 默认 [FastH3-Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy)（`minimaxh3/fasth3_omniref_8step_pruned_int8_convrot`，
 REF2VA 架构、自带 VSA 门控，一个模型三种方式都能用：文生 / 首尾帧走 `MiniMaxH3ImageToVideo`，引用走 `MiniMaxH3ReferenceToVideo`，
 提示词带和 REF2VA 一样的引用前缀）：`UNETLoader → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0) → ModelAttentionBackend(comfy
-kitchen attention) → MiniMaxH3SigmaShift(12 / 3)`，`BasicScheduler` simple 8 步 + euler。「4 步 LoRA（极速）」用对应方式的 INT8 基础模型
+kitchen attention) → MiniMaxH3SigmaShift(12 / 3)`，`BasicScheduler` simple 8 步 + euler。「Singularity」（只在文生视频、首尾帧两行）用 WarmBloodAban 的 Minimax-h3_Singularity v2（WAS 的裁剪 INT8，
+`minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot`，REF2VA 架构的 HDR 微调）加 REF2V 4 步 LoRA v1.0 768p 和 kitchen，euler 4 步：
+2026-10-22 实测采样约 30 秒（和极速一样），画面偏电影感、街景细节多；引用模式下每种 LoRA 都丢了参考图的衣服，所以引用不提供。
+「4 步 LoRA（极速）」用对应方式的 INT8 基础模型
 加 4 步 LoRA 和 kitchen。一次性数据迁移 `migration:turbo-kitchen-fast-omni` 把各份配置（含模板）里还停在旧默认的行切过来：
 Turbo「INT8」→「INT8 · kitchen」，Fast「ErosMax β6」→「Omni」；选了别的（W6A8、Ref2VA-VSA 等）的行不动，之后都可在配置管理里改回。
 Omni 还没和 Motion / Refine / 人脸修复一起实测过；W6A8 或标准档加 kitchen 也没测。

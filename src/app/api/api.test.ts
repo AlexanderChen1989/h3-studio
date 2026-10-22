@@ -367,6 +367,20 @@ describe("API — 后处理 (design v24)", () => {
     expect(ok.status).toBe(200);
     expect(ok.body.jobs[0]).toMatchObject({ kind: "post", targetId: s.id, meta: { post: "SeedVR2 ×2", genDims: "2560×1440" } });
   });
+  it("RTX instead of SeedVR2 when the body carries rtx (scale 1–4, deblur), never both", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    const rel = `files/segments/${s.id}.mp4`;
+    makeVideo(dataPath(rel), { size: "1280x720" });
+    const t = repo.createTake({ segmentId: s.id, jobId: null, file: rel, thumb: null, prompt: "雨夜", mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    repo.updateSegment(s.id, { status: "done" });
+    repo.pickTake(s.id, t.id);
+    expect((await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], sv: DEF_SV, rtx: { scale: 2, deblur: true } } })).status).toBe(400);
+    expect((await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], rtx: { scale: 5, deblur: true } } })).status).toBe(400);
+    const ok = await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], rtx: { scale: 2, deblur: true } } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.jobs[0]).toMatchObject({ kind: "post", meta: { post: "RTX ×2", genDims: "2560×1440" } });
+  });
 });
 
 

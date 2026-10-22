@@ -2,40 +2,48 @@
 import { useState } from "react";
 import { clock, dimsLabel, parseDims } from "@/lib/dims";
 import { fileUrl } from "@/lib/urls";
-import { DEF_SV, scaleDims, SeedVR2Schema, type SeedVR2Cfg } from "@/lib/video-settings";
+import { DEF_RTX, DEF_SV, RtxPostSchema, scaleDims, SeedVR2Schema, type RtxPostCfg, type SeedVR2Cfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { Seg } from "../ui/Seg";
 import { segIndex, takeHistory } from "../vm";
 import { SeedVR2Fields } from "./SeedVR2Fields";
 
-const KEY = "h3studio-post-sv";
+type Method = "seedvr2" | "rtx";
 /** 后处理 parameters stay in this browser (localStorage), like the image dialog's. */
-function loadSv(): SeedVR2Cfg {
+function load<T>(key: string, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }, def: T): T {
   try {
-    const parsed = SeedVR2Schema.safeParse({ ...DEF_SV, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") });
-    return parsed.success ? parsed.data : DEF_SV;
+    const parsed = schema.safeParse(typeof def === "object" ? { ...def, ...JSON.parse(localStorage.getItem(key) ?? "{}") } : JSON.parse(localStorage.getItem(key) ?? "null"));
+    return parsed.success ? (parsed.data as T) : def;
   } catch {
-    return DEF_SV;
+    return def;
   }
 }
-const saveSv = (sv: SeedVR2Cfg) => {
-  try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch { /* storage unavailable */ }
+const save = (key: string, v: unknown) => {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ }
 };
+const METHOD_SCHEMA = { safeParse: (v: unknown) => (v === "seedvr2" || v === "rtx" ? { success: true, data: v as Method } : { success: false }) };
+const RTX_SCALES = [1.5, 2];
 const upLabel = (dims: string | null, k: number) => {
   const d = parseDims(dims);
   return d ? dimsLabel(scaleDims(d, k)) : "—";
 };
 
-/** 后处理 · SeedVR2 精修放大 (design v24): upscale finished segments; each result becomes a new take used for export. */
+/** 后处理 (design v24): SeedVR2 精修放大, or the fast RTX upscale; each result becomes a new take used for export. */
 export function PostDialog({ videoId }: { videoId: string }) {
   const { state, close, run } = useWb();
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [focusId, setFocusId] = useState<string | null>(null);
-  const [sv, setSvState] = useState<SeedVR2Cfg>(loadSv);
+  const [sv, setSvState] = useState<SeedVR2Cfg>(() => load("h3studio-post-sv", SeedVR2Schema, DEF_SV));
+  const [rtx, setRtxState] = useState<RtxPostCfg>(() => load("h3studio-post-rtx", RtxPostSchema, DEF_RTX));
+  const [method, setMethodState] = useState<Method>(() => load("h3studio-post-method", METHOD_SCHEMA, "seedvr2"));
   const [submitting, setSubmitting] = useState(false);
-  const setSv = (next: SeedVR2Cfg) => { setSvState(next); saveSv(next); };
+  const setSv = (next: SeedVR2Cfg) => { setSvState(next); save("h3studio-post-sv", next); };
+  const setRtx = (next: RtxPostCfg) => { setRtxState(next); save("h3studio-post-rtx", next); };
+  const setMethod = (next: Method) => { setMethodState(next); save("h3studio-post-method", next); };
+  const scale = method === "rtx" ? rtx.scale : sv.scale;
   const video = state.videos.find((v) => v.id === videoId);
   if (!video) return null;
   const upscaling = new Set(state.jobs.filter((j) => j.kind === "post").map((j) => j.targetId));
@@ -56,7 +64,8 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const submit = async () => {
     if (!chosen.length || submitting) return;
     setSubmitting(true);
-    const ok = await run(api.post(`/api/videos/${videoId}/post`, { segmentIds: chosen.map((r) => r.seg.id), sv }), `已提交 SeedVR2 ×${sv.scale} · ${chosen.length} 个片段，完成后作为新版本并设为拼接使用`);
+    const body = method === "rtx" ? { segmentIds: chosen.map((r) => r.seg.id), rtx } : { segmentIds: chosen.map((r) => r.seg.id), sv };
+    const ok = await run(api.post(`/api/videos/${videoId}/post`, body), `已提交 ${method === "rtx" ? "RTX" : "SeedVR2"} ×${scale} · ${chosen.length} 个片段，完成后作为新版本并设为拼接使用`);
     setSubmitting(false);
     if (ok) close();
   };
@@ -65,7 +74,7 @@ export function PostDialog({ videoId }: { videoId: string }) {
   return (
     <Dialog width={1080} onClose={close} corners={false} style={{ height: "min(720px,92vh)", padding: 0, gap: 0, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "14px 18px", borderBottom: "1px solid var(--color-divider)" }}>
-        <span className="dialog-title" style={{ flex: 1 }}>后处理 · SeedVR2 精修放大</span>
+        <span className="dialog-title" style={{ flex: 1 }}>后处理 · 放大</span>
         <button className="btn btn-ghost btn-icon" onClick={close} aria-label="关闭"><Icon name="x" /></button>
       </div>
       {!rows.length && <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 40, fontSize: 13, color: "var(--color-neutral-700)" }}>还没有已完成的片段，生成后再来放大。</div>}
@@ -114,15 +123,28 @@ export function PostDialog({ videoId }: { videoId: string }) {
             </div>
             <span title={focus.take.prompt} style={{ fontSize: 12, color: "var(--color-neutral-700)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{focus.take.prompt}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                <span style={{ fontWeight: 700, fontSize: 14 }}>SeedVR2 · 精修放大</span>
-                <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>对片段当前拼接版本做超分精修，结果作为该片段的新历史版本并自动设为拼接使用，原版本保留。</span>
-              </div>
-              <SeedVR2Fields sv={sv} set={(x) => setSv({ ...sv, ...x })} reset={() => setSv(DEF_SV)} />
+              <Seg<Method> small value={method} onChange={setMethod}
+                options={[{ value: "seedvr2", label: "SeedVR2 精修放大", title: "生成式超分，会补出细节；较慢（几分钟）" }, { value: "rtx", label: "RTX 快速放大", title: "NVIDIA RTX 超分，几秒完成" }]} />
+              <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>
+                {method === "rtx"
+                  ? "NVIDIA RTX 去模糊 + 超分，几秒完成。只做锐化和放大，不会像 SeedVR2 那样生成新细节；大片虚化的背景可能出现轻微色块。"
+                  : "对片段当前拼接版本做超分精修，会补出细节，较慢。"}
+                结果作为该片段的新历史版本并自动设为拼接使用，原版本保留。
+              </span>
+              {method === "rtx" ? (
+                <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>放大倍数
+                    <Seg<number> small value={rtx.scale} onChange={(v) => setRtx({ ...rtx, scale: v })} options={RTX_SCALES.map((k) => ({ value: k, label: `×${k}`, title: `放大 ${k} 倍` }))} />
+                  </div>
+                  <label title="放大前先做一遍 RTX 去模糊（Deblur）；片段已开清晰增强时可以关掉" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+                    <input type="checkbox" checked={rtx.deblur} onChange={(e) => setRtx({ ...rtx, deblur: e.target.checked })} style={check} />先去模糊
+                  </label>
+                </div>
+              ) : <SeedVR2Fields sv={sv} set={(x) => setSv({ ...sv, ...x })} reset={() => setSv(DEF_SV)} />}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "12px 14px", borderRadius: 8, background: "var(--color-neutral-100)" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>当前尺寸</span><span style={{ fontSize: 18, fontWeight: 700 }}>{focus.take.genDims}</span></div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>放大后</span><span style={{ fontSize: 18, fontWeight: 700, color: "var(--color-accent-800)" }}>{upLabel(focus.take.genDims, sv.scale)}</span></div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>放大后</span><span style={{ fontSize: 18, fontWeight: 700, color: "var(--color-accent-800)" }}>{upLabel(focus.take.genDims, scale)}</span></div>
               <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>{clock(focus.take.durationSec)}</span>
             </div>
           </div>
