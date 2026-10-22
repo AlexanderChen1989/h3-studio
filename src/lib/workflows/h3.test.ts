@@ -400,3 +400,24 @@ describe("buildSegmentGraph — Fast · FastH3-Omni", () => {
     expect(buildSegmentGraph({ ...base, model: "fast", fastModel: omni, faceFix: true }).workflow.faceFix.inputs.steps).toBe(8);
   });
 });
+
+describe("buildSegmentGraph — 清晰增强", () => {
+  it("runs NVIDIA RTX Deblur Ultra (Deno Custom Nodes) on the delivered frames: after the face pass and the crop, same size", () => {
+    const { workflow: wf, samplerNode } = buildSegmentGraph({ ...base, faceFix: true, outputSize: { width: 1280, height: 720 }, sharpen: true });
+    expect(wf.sharpen).toEqual({
+      class_type: "DenoRTXVFXEasyUpscale",
+      inputs: {
+        images: ["outFit", 0], mode: "Deblur Ultra", resize_type: "Same Size", scale: 2, megapixels: 2, width: 1920, height: 1080,
+        divisible_by: "1", device: 0, ratio_preset: "16:9", resize_method: "Center Crop (Fill)",
+      },
+    });
+    expect(wf.outFit.inputs.image).toEqual(["faceFix", 0]);
+    expect(wf.video.inputs.images).toEqual(["sharpen", 0]);
+    expect(samplerNode).toBe("sample,faceFix");
+  });
+  it("is off unless asked for", () => {
+    const { workflow: wf } = buildSegmentGraph(base);
+    expect(wf.sharpen).toBeUndefined();
+    expect(wf.video.inputs.images).toEqual(["decode", 0]);
+  });
+});

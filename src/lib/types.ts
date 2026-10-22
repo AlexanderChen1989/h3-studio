@@ -45,7 +45,7 @@ export type Segment = {
   durationSec: number; prompt: string; rewrite: SegmentRewrite | null;
   firstRes: string | null; lastRes: string | null; refs: string[];
   status: SegmentStatus; stopped: boolean; outputFile: string | null; thumb: string | null;
-  faceFix: boolean; motion: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
+  faceFix: boolean; sharpen: boolean; motion: boolean; genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; error: string | null; jobId: string | null; seed: number | null;
   /** 历史片段: the picked take; outputFile … genSig are a copy of it. */
   takeId: string | null;
   /** Retired per-segment 全局主体 ticks: since design v27 every 引用 segment uses all of its video's subjects. */

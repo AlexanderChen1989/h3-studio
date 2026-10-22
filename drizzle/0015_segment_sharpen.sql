@@ -1,0 +1,1 @@
+ALTER TABLE `segments` ADD `sharpen` integer DEFAULT false NOT NULL;

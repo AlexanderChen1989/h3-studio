@@ -152,7 +152,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
       outputSize: final, weights: recipe.weights,
       fastModel: recipe.unet ? { unet: recipe.unet, vsaGate: recipe.vsaGate, refPrefix: recipe.refPrefix, ...sampling } : undefined,
       lora: recipe.lora && !recipe.unet ? { file: recipe.lora, base: recipe.base, ...sampling } : undefined,
-      motion, refine, preview: true, faceFix: seg.faceFix,
+      motion, refine, preview: true, faceFix: seg.faceFix, sharpen: seg.sharpen,
     }));
     const promptId = await queue(client, up, graph);
     const idx = index + 1;

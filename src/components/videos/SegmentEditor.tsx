@@ -308,6 +308,9 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
             <label title="生成后对画面中的人脸做修复增强" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
               <input type="checkbox" checked={seg.faceFix} onChange={(e) => void patchRun({ faceFix: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />人脸修复
             </label>
+            <label title="生成后用 NVIDIA RTX 去模糊让画面更清晰（每段多约 3 秒）；大片虚化的背景可能出现轻微色块" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
+              <input type="checkbox" checked={seg.sharpen} onChange={(e) => void patchRun({ sharpen: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />清晰增强
+            </label>
             <label title={index === 0 ? "第一个片段没有前序片段，无需衔接" : seg.mode === "frames" ? "引用前一片段的尾部帧与音频上下文；首尾帧模式下由它代替首帧，尾帧照常生效" : "引用前一片段的尾部帧与音频上下文"} style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: index === 0 ? "default" : "pointer", whiteSpace: "nowrap", opacity: index === 0 ? 0.45 : 1 }}>
               <input type="checkbox" checked={index > 0 && seg.motion} disabled={index === 0} onChange={(e) => void patchRun({ motion: e.target.checked })} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />Motion 衔接前一片段
             </label>

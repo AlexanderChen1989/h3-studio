@@ -155,6 +155,11 @@ describe("API — 人脸修复 flag", () => {
     expect(s.motion).toBe(true);
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { motion: false } })).body.segment.motion).toBe(false);
   });
+  it("清晰增强: segments start without it and PATCH can turn it on", async () => {
+    const { segment: s } = (await call(videos.POST, { body: {} })).body;
+    expect(s.sharpen).toBe(false);
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { sharpen: true } })).body.segment.sharpen).toBe(true);
+  });
   it("switching mode applies that mode's Motion default: 首尾帧 off (its first frame leads), the others on", async () => {
     const { segment: s } = (await call(videos.POST, { body: {} })).body;
     const patch = async (body: object) => (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body })).body.segment;

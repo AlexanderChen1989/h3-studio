@@ -559,6 +559,16 @@ describe("submitSegment — live preview / 人脸修复", () => {
     expect(fake.queued[1].workflow.faceFix.class_type).toBe("H3VFaceRefine");
     expect(j2.samplerNode).toBe("sample,faceFix");
   });
+  it("清晰增强 (RTX Deblur) only when the segment asks for it", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { prompt: "x", motion: false });
+    await submitSegment(s.id);
+    expect(fake.queued[0].workflow.sharpen).toBeUndefined();
+    repo.updateSegment(s.id, { status: "done", sharpen: true });
+    await submitSegment(s.id);
+    expect(fake.queued[1].workflow.sharpen.class_type).toBe("DenoRTXVFXEasyUpscale");
+  });
 });
 
 describe("submitPost — 后处理 · SeedVR2 (design v24)", () => {

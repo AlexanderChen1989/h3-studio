@@ -147,6 +147,8 @@ export const segments = sqliteTable("segments", {
   genDims: text("gen_dims"),
   /** 人脸修复: run the Director-style face refine after generation. */
   faceFix: integer("face_fix", { mode: "boolean" }).notNull().default(false),
+  /** 清晰增强: NVIDIA RTX Deblur on the delivered frames. */
+  sharpen: integer("sharpen", { mode: "boolean" }).notNull().default(false),
   /** Motion 衔接前一片段 (design v9): pin the previous segment's tail; ignored for the first segment. */
   motion: integer("motion", { mode: "boolean" }).notNull().default(true),
   /** segSig() of the Motion / Refine settings this take was generated with. */

@@ -17,6 +17,7 @@ const Patch = z.object({
   lastRes: z.string().nullable().optional(),
   refs: z.array(z.string()).max(MAX_REFS, `MiniMax H3 最多 ${MAX_REFS} 个引用`).optional(),
   faceFix: z.boolean().optional(),
+  sharpen: z.boolean().optional(),
   motion: z.boolean().optional(),
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
   rewriteText: z.string().max(24000).optional(),

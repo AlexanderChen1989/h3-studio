@@ -42,6 +42,8 @@ export type SegmentGraphArgs = {
   preview?: boolean;
   /** 人脸修复: Director-style face refine on the delivered frames (h3v_face_refine custom node on video-pc). */
   faceFix?: boolean;
+  /** 清晰增强: NVIDIA RTX Deblur on the delivered frames (Deno Custom Nodes + nvidia-vfx on the ComfyUI). */
+  sharpen?: boolean;
 };
 export type MotionArgs = { video: string; ctx: number; actx: number };
 export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
@@ -287,6 +289,18 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   if (out && (out.width !== canvas.width || out.height !== canvas.height)) {
     wf.outFit = { class_type: "ImageScale", inputs: { image: images, width: out.width, height: out.height, upscale_method: "bilinear", crop: "center" } };
     images = ["outFit", 0];
+  }
+  if (a.sharpen) {
+    // Same-size Deblur Ultra: ~3 s for a 5 s 720P clip on video-pc's RTX 5090 (2026-10-22); the size inputs only apply to
+    // its upscaling modes but are required.
+    wf.sharpen = {
+      class_type: "DenoRTXVFXEasyUpscale",
+      inputs: {
+        images, mode: "Deblur Ultra", resize_type: "Same Size", scale: 2, megapixels: 2, width: 1920, height: 1080,
+        divisible_by: "1", device: 0, ratio_preset: "16:9", resize_method: "Center Crop (Fill)",
+      },
+    };
+    images = ["sharpen", 0];
   }
   wf.video.inputs.images = images;
   const samplers = ["sample", ...(a.refine ? ["refineSample"] : []), ...(a.faceFix ? ["faceFix"] : [])];
