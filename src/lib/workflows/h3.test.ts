@@ -325,6 +325,7 @@ describe("buildSegmentGraph — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
 });
 
 describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model", () => {
+  const base_ = (mode: "text" | "frames"): SegmentGraphArgs => ({ ...base, mode, ...(mode === "frames" ? { first: "f.png" } : {}) });
   const kitchen = "comfy kitchen attention" as const;
   const lora = "minimaxh3/some_turbo_lora.safetensors";
   it("Turbo: UNET → the LoRA → comfy kitchen attention, sampled as given; the preview wraps the patched model", () => {
@@ -360,6 +361,14 @@ describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model",
     expect(String(wf.condition.inputs.prompt)).toMatch(/^使用 <Picture 1> 作为引用素材/);
     expect(wf.sigmas.inputs.steps).toBe(4);
     expect(wf.faceFix.inputs).toMatchObject({ steps: 4, model: ["attention", 0] });
+  });
+  it("a LoRA recipe may name another base model for the LoRA to patch (Singularity, a REF2VA fine-tune)", () => {
+    const base = "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors";
+    for (const mode of ["text", "frames"] as const) {
+      const { workflow: wf } = buildSegmentGraph({ ...base_(mode), model: "fast", lora: { file: lora, base, steps: 4, sampler: "euler", attention: kitchen } });
+      expect(wf.unet.inputs.unet_name).toBe(base);
+      expect(wf.lora.inputs).toMatchObject({ model: ["unet", 0], lora_name: lora });
+    }
   });
   it("the Refine pass samples the patched model too", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, lora: { file: lora, steps: 8, sampler: "euler", attention: kitchen }, refine: { width: 1920, height: 1088, steps: 3, denoise: 0.3 } });

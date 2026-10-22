@@ -151,7 +151,7 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
       ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
       outputSize: final, weights: recipe.weights,
       fastModel: recipe.unet ? { unet: recipe.unet, vsaGate: recipe.vsaGate, refPrefix: recipe.refPrefix, ...sampling } : undefined,
-      lora: recipe.lora && !recipe.unet ? { file: recipe.lora, ...sampling } : undefined,
+      lora: recipe.lora && !recipe.unet ? { file: recipe.lora, base: recipe.base, ...sampling } : undefined,
       motion, refine, preview: true, faceFix: seg.faceFix,
     }));
     const promptId = await queue(client, up, graph);

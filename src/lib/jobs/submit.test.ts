@@ -667,6 +667,21 @@ describe("submitSegment — Fast · ErosMax beta6 · Ref2VA-VSA", () => {
   });
 });
 
+describe("submitSegment — Fast · Singularity", () => {
+  it("runs the REF2V 4-step LoRA on Singularity v2 instead of the FL2VA base model", async () => {
+    setConfig({ workflows: { vid_fast: "fast-singularity" } });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · Singularity");
+    const wf = fake.queued[0].workflow;
+    expect(wf.unet.inputs.unet_name).toBe("minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors");
+    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors");
+    expect(wf.sigmas.inputs.steps).toBe(4);
+    expect(wf.attention.inputs.attention).toBe("comfy kitchen attention");
+  });
+});
+
 describe("submitSegment — Turbo LoRA recipes", () => {
   it("by default Turbo adds comfy kitchen attention after its v1.0 LoRA (INT8, 8 steps res_multistep)", async () => {
     setConfig({ workflows: { vid_turbo_ref: "turbo-kitchen" } });

@@ -15,6 +15,8 @@ export const H3 = {
   r2vTurbo4Lora: "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
   /** FastVideo FastH3-Omni: an 8-step REF2VA-based checkpoint with VSA gates that serves 文生 / 首尾帧 / 引用 alike. */
   omni: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
+  /** Minimax-h3_Singularity v2 (WarmBloodAban; WAS's pruned int8): a REF2VA-based HDR fine-tune, run under a REF2V speed LoRA. */
+  singularity: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors",
   fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
   /** REF2VA-based few-step LoRA merge (same layout as the fused model); MiniMax_Extender.json runs it at 4 steps. */
   erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",

@@ -11,6 +11,8 @@ export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
   weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number };
   refPrefix?: boolean; ttsModel?: string;
+  /** LoRA recipes: the model the LoRA patches instead of the mode's FL2VA / REF2VA (weights then do not apply). */
+  base?: string;
 };
 /** A config's recipe per capability and switch per workbench module (one set per user, design v29). */
 export type Workflows = Record<CapKey, string>;
@@ -94,6 +96,11 @@ const fastRecipesFor = (ref: boolean): Recipe[] => [
     id: "fast-lora4", label: `Fast · INT8 + ${ref ? "REF2V" : "FL2V"} 4 步 LoRA · comfy kitchen attention（极速）`, short: "4 步 LoRA",
     weights: "int8", lora: ref ? H3.r2vTurbo4Lora : H3.i2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen, ...fl2vShift(ref),
   },
+  // 文生 / 首尾帧 only: as fast as 极速 and more detailed (2026-10-22), but in 引用 it lost the reference's clothes every time.
+  ...(ref ? [] : [{
+    id: "fast-singularity", label: "Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention", short: "Singularity",
+    base: H3.singularity, lora: H3.r2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen,
+  }]),
   ...fastRecipes,
 ];
 const turboFl = turboRecipes(false), fastFl = fastRecipesFor(false);

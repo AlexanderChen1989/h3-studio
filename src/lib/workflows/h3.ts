@@ -16,8 +16,11 @@ type ModelPatches = { sparse?: SparseAttention; attention?: AttentionBackend; sh
  * refPrefix: 引用 prompts start with the reference tags, as for the REF2VA base model (FastH3-Omni was tested that way).
  */
 export type FastModel = ModelPatches & { unet: string; vsaGate?: VsaGate; steps?: number; sampler?: string; refPrefix?: boolean };
-/** A distillation LoRA on the FL2VA / REF2VA base model; without one Turbo uses its v1.0 LoRA at 8 steps res_multistep. */
-export type TurboLora = ModelPatches & { file: string; steps?: number; sampler?: string };
+/**
+ * A distillation LoRA on the FL2VA / REF2VA base model (or on `base`, e.g. a REF2VA fine-tune); without one Turbo uses
+ * its v1.0 LoRA at 8 steps res_multistep.
+ */
+export type TurboLora = ModelPatches & { file: string; base?: string; steps?: number; sampler?: string };
 
 export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
@@ -176,7 +179,7 @@ function buildBase(a: SegmentGraphArgs): Built {
   const ref = a.mode === "ref";
   const lora = turboLora(a);
   const wf: Workflow = {
-    unet: { class_type: "UNETLoader", inputs: { unet_name: a.weights === "w6a8" ? (ref ? H3.ref2vaW6a8 : H3.fl2vaW6a8) : ref ? H3.ref2va : H3.fl2va, weight_dtype: "default" } },
+    unet: { class_type: "UNETLoader", inputs: { unet_name: lora?.base ?? (a.weights === "w6a8" ? (ref ? H3.ref2vaW6a8 : H3.fl2vaW6a8) : ref ? H3.ref2va : H3.fl2va), weight_dtype: "default" } },
   };
   let model: Link = ["unet", 0];
   if (lora) {
