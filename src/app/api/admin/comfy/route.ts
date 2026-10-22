@@ -4,7 +4,7 @@ import { ensureTracker } from "@/lib/comfy/tracker";
 import { json, route } from "@/lib/http";
 import * as repo from "@/lib/repo";
 
-/** ComfyUI 服务: each ComfyUI the configs name (and H3V_COMFY_WATCH's), with its users, memory, queue and last free. */
+/** ComfyUI 服务: each ComfyUI the configs name, with its users, memory, queue and last free. */
 export const GET = route(async () => {
   ensureTracker();
   const configs = repo.comfyUsers();
@@ -17,7 +17,7 @@ export const GET = route(async () => {
     servers: urls.map((url) => {
       const { stats, lastFree } = memoryStatus(url);
       const users = (configs.get(url) ?? []).map((id) => ({ id, name: id === "template" ? "默认模板" : (names.get(id) ?? id) }));
-      return { url, watched: !configs.has(url), online: !!stats, users, stats, lastFree, active: active.filter((u) => u === url).length };
+      return { url, online: !!stats, users, stats, lastFree, active: active.filter((u) => u === url).length };
     }),
   });
 }, { admin: true });

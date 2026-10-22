@@ -6,7 +6,7 @@ import { Icon, Spinner } from "../ui/Icon";
 import { useAdmin } from "./AdminFrame";
 
 type Server = {
-  url: string; watched: boolean; online: boolean; users: { id: string; name: string }[]; active: number;
+  url: string; online: boolean; users: { id: string; name: string }[]; active: number;
   stats?: MemoryStats; lastFree?: { at: number; reason: string };
 };
 const card: React.CSSProperties = { background: "var(--color-surface)", borderRadius: 8, boxShadow: "var(--shadow-sm)" };
@@ -64,15 +64,12 @@ export function ComfyAdmin() {
               <Icon name="server" />
               <span style={{ fontFamily: "var(--font-mono, monospace)", fontSize: 14, fontWeight: 600 }}>{s.url}</span>
               <span className={s.online ? "tag tag-accent" : "tag tag-neutral"} style={{ fontSize: 11 }}>{s.online ? "在线" : "未响应"}</span>
-              {s.watched && <span className="tag tag-outline" style={{ fontSize: 11 }} title="H3V_COMFY_WATCH">同机监控</span>}
               <span style={{ flex: 1 }} />
               <button className="btn btn-secondary" disabled={!s.online || freeing === s.url} onClick={() => void free(s.url)} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
                 {freeing === s.url ? <Spinner size={14} /> : <Icon name="trash" size={15} />}释放内存
               </button>
             </div>
-            <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>
-              {s.users.length ? `使用者：${s.users.map((u) => u.name).join("、")}` : "没有配置使用它，只做内存监控"}
-            </span>
+            <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>使用者：{s.users.map((u) => u.name).join("、")}</span>
             {st ? (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 16 }}>
                 <Meter label="内存（整机）" used={st.ramTotal - st.ramFree} total={st.ramTotal} low={st.ramFree < LOW_RAM} />

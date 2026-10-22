@@ -40,10 +40,8 @@ export const memoryStatus = (url: string): { stats?: MemoryStats; lastFree?: { a
 };
 const gb = (bytes: number) => (bytes / 2 ** 30).toFixed(1);
 
-/** H3V_COMFY_WATCH: more ComfyUIs (comma-separated) kept in check, e.g. another one sharing the machine's RAM. */
-export const watchedComfyUrls = (): string[] => (process.env.H3V_COMFY_WATCH ?? "").split(",").map((u) => comfyKey(u.trim())).filter(Boolean);
-/** Every ComfyUI the configs name, then the watched ones. */
-export const knownComfyUrls = (): string[] => [...new Set([...repo.comfyUsers().keys(), ...watchedComfyUrls()])];
+/** The ComfyUIs the platform looks after: the ones its configs name, and no other. */
+export const knownComfyUrls = (): string[] => [...repo.comfyUsers().keys()];
 
 /** The weights a workflow loads (string inputs naming model files); LoRAs only patch a loaded model and are left out. */
 export function modelFiles(wf: Workflow): string[] {

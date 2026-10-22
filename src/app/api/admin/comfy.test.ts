@@ -17,27 +17,28 @@ beforeEach(() => {
   setComfyClientFactory((url) => (url === b.base ? b : a).asClient());
   resetTrackerForTests();
   vi.stubEnv("H3V_DISABLE_TRACKER", "1");
-  vi.stubEnv("H3V_COMFY_WATCH", "");
   repo.saveConfig("template", { ...repo.templateConfig(), comfyUrl: a.base });
 });
 
 describe("admin · ComfyUI 服务", () => {
-  it("lists each ComfyUI with whose configs use it, its RAM / VRAM / queue and our active jobs there", async () => {
-    vi.stubEnv("H3V_COMFY_WATCH", b.base);
+  it("lists each ComfyUI the configs use, with whose configs use it, its RAM / VRAM / queue and our active jobs there", async () => {
     const { user: su } = userCookie("su@x.cn");
+    const { user: lin } = userCookie("lin@x.cn");
     repo.userConfig(su.id);
+    repo.saveConfig(lin.id, { ...repo.userConfig(lin.id), comfyUrl: b.base });
     a.running = ["x"];
     a.stats.ramFree = 20 * GiB;
     b.online = false;
     const r = await call(comfy.GET, { method: "GET" });
     expect(r.status).toBe(200);
+    expect(r.body.servers.map((s: { url: string }) => s.url)).toEqual([a.base, b.base]);
     const [onA, onB] = r.body.servers;
     expect(onA).toMatchObject({
-      url: a.base, watched: false, online: true,
+      url: a.base, online: true,
       users: expect.arrayContaining([{ id: "template", name: "默认模板" }, { id: su.id, name: "su" }]),
       stats: { ramTotal: 85 * GiB, ramFree: 20 * GiB, vramTotal: 32 * GiB, vramFree: 30 * GiB, running: 1, pending: 0 },
     });
-    expect(onB).toMatchObject({ url: b.base, watched: true, online: false, users: [] });
+    expect(onB).toMatchObject({ url: b.base, online: false, users: [{ id: lin.id, name: "lin" }] });
     expect(onB.stats).toBeUndefined();
   });
 

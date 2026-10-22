@@ -112,16 +112,19 @@ describe("a ComfyUI that stops answering", () => {
 });
 
 describe("memory housekeeping", () => {
-  it("checks the memory of every config's ComfyUI and of H3V_COMFY_WATCH's while the tracker runs", async () => {
-    vi.stubEnv("H3V_COMFY_WATCH", "http://10.0.0.7:8288, http://10.0.0.8:8188");
+  it("checks the memory of the ComfyUIs the configs use while the tracker runs, and of no other", async () => {
+    vi.stubEnv("H3V_COMFY_WATCH", "http://10.0.0.8:8188"); // gone: the platform keeps to its own servers
+    const su = repo.createUser({ name: "su", email: "su@x.cn", role: "user", status: "active" });
+    repo.saveConfig(su.id, { ...repo.userConfig(su.id), comfyUrl: "http://10.0.0.7:8288" });
     const asked = new Set<string>();
     setComfyClientFactory((u) => ({
       base: u, wsUrl: (id: string) => `ws://127.0.0.1:${port}/ws?clientId=${id}`, queue: async () => ({ running: ["x"], pending: [] }),
       systemStats: async () => { asked.add(u); return { ramTotal: 1, ramFree: 1, vramTotal: 1, vramFree: 1 }; },
     }) as unknown as ComfyClient);
     ensureTracker(url);
-    const expected = [repo.templateConfig().comfyUrl.replace(/\/+$/, ""), "http://10.0.0.7:8288", "http://10.0.0.8:8188", url];
+    const expected = [repo.templateConfig().comfyUrl.replace(/\/+$/, ""), "http://10.0.0.7:8288", url]; // url: the socket's server
     await until(() => expected.every((u) => asked.has(u)));
+    expect([...asked].sort()).toEqual(expected.sort());
   });
 });
 
