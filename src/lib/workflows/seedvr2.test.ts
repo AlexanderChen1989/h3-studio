@@ -6,7 +6,9 @@ const sv: SeedVR2Args = {
   unet: "seedvr2/seedvr2_3b_int8_convrot.safetensors", vae: "seedvr2/seedvr2_ema_vae_fp16.safetensors",
 };
 const args = { video: "h3v_jb_1_src.mp4", sv, width: 2560, height: 1440, outputPrefix: "h3v/jb_1" };
-const tiles = { tile_size: 512, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
+// Video VAE tiling: 1024 px tiles with 64 px overlap, 128 frames with 8 overlap. On video-pc (5 s 720P → 1080P, 3B,
+// 2026-10-22) that took 170 s against 301 s with the workflow's 512 / 128 / 64 / 8, at the same sharpness.
+const tiles = { tile_size: 1024, overlap: 64, temporal_size: 128, temporal_overlap: 8 };
 
 describe("buildPostGraph — 后处理 · SeedVR2 (design v24, utility_seedvr2_3b_int8_upscale_video)", () => {
   it("loads the take, upscales its frames like the workflow's subgraph, and saves them with the take's own sound and frame rate", () => {

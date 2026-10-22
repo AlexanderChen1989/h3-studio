@@ -5,9 +5,14 @@ export type SeedVR2Args = {
   split: boolean; overlap: number; unet: string; vae: string;
 };
 
-/** Tiling of the workflows' SeedVR2 VAE encode / decode (the image workflow encodes its single frame whole in time). */
-const SV_TILES = { tile_size: 512, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
-const SV_IMAGE_TILES = { ...SV_TILES, temporal_size: 4096 };
+/**
+ * Tiling of SeedVR2's VAE encode / decode, where most of its time goes (the one sampling step is ~10 s). Video: 1024 px
+ * tiles with 64 px overlap, 128 frames with 8 overlap; on video-pc (5 s 720P → 1080P, 3B, 2026-10-22) 170 s against
+ * 301 s with the workflows' 512 / 128 / 64 / 8, at the same sharpness. Images keep the workflow's tiling (not measured),
+ * whole in time.
+ */
+const SV_TILES = { tile_size: 1024, overlap: 64, temporal_size: 128, temporal_overlap: 8 };
+const SV_IMAGE_TILES = { tile_size: 512, overlap: 128, temporal_size: 4096, temporal_overlap: 8 };
 
 /**
  * The subgraph of video-pc's utility_seedvr2_3b_int8_upscale_video, flattened (its video slice and Split Latent
