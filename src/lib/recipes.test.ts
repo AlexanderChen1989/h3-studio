@@ -4,7 +4,7 @@ import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, normalizeF
 describe("recipes", () => {
   it("every capability defaults to a real recipe", () => {
     for (const c of CAPS) expect(RECIPES[c.k].map((r) => r.id)).toContain(DEFAULT_WORKFLOWS[c.k]);
-    expect(FEATS.map((f) => f.k)).toEqual(["tools", "queue", "rewrite", "krea", "wfHint", "comfyStatus"]);
+    expect(FEATS.map((f) => f.k)).toEqual(["tools", "queue", "rewrite", "krea", "moss", "wfHint", "comfyStatus"]);
     expect(CAPS.map((c) => c.k)).not.toContain("img_t2i_krea_free");
     expect(RECIPES.img_t2i_krea.map((r) => r.label)).toEqual(["Krea2 Turbo · Realism LoRA", "Krea2 Turbo · TextFusion LoRA", "Krea 2 Turbo Free"]);
   });
@@ -20,7 +20,7 @@ describe("recipes", () => {
     expect(featureOn(c, "queue")).toBe(true);
     expect(featureOn(c, "krea")).toBe(false);
     expect(featureOn({ features: { ...DEFAULT_FEATURES, krea: true } }, "krea")).toBe(true);
-    expect(DEFAULT_FEATURES).toEqual({ tools: false, queue: true, rewrite: true, krea: false, wfHint: false, comfyStatus: false });
+    expect(DEFAULT_FEATURES).toEqual({ tools: false, queue: true, rewrite: true, krea: false, moss: true, wfHint: false, comfyStatus: false });
   });
   it("normalises stored workflows and features: unknown recipes and missing keys fall back to the defaults", () => {
     const wf = normalizeWorkflows({ img_t2i_qwen: "qwen-12", tts: "gone", nope: "x" });
@@ -30,6 +30,15 @@ describe("recipes", () => {
     const ft = normalizeFeatures({ krea: true, queue: "yes" });
     expect(ft).toEqual({ ...DEFAULT_FEATURES, krea: true });
     expect(normalizeWorkflows(undefined)).toEqual(DEFAULT_WORKFLOWS);
+  });
+  it("文生图 · MOSS Image SFT: the official 50 steps by default, DMD2 8 steps and the heretic encoder as options", () => {
+    expect(CAPS.filter((c) => c.g === "图片").map((c) => c.k)).toEqual(["img_t2i_qwen", "img_t2i_krea", "img_t2i_moss", "img_edit"]);
+    expect(CAPS.find((c) => c.k === "img_t2i_moss")!.l).toBe("文生图 · MOSS Image SFT");
+    expect(RECIPES.img_t2i_moss.map((r) => [r.id, r.short])).toEqual([["moss-sft-50", "SFT 50 步"], ["moss-sft-dmd2", "DMD2 8 步"], ["moss-sft-50-heretic", "SFT 50 步 · heretic"]]);
+    expect(DEFAULT_WORKFLOWS.img_t2i_moss).toBe("moss-sft-50");
+    expect(RECIPES.img_t2i_moss[0]).toMatchObject({ steps: 50, cfg: 3 });
+    expect(RECIPES.img_t2i_moss[1]).toMatchObject({ steps: 8, cfg: 1, lora: "moss/8-steps-dmd2-lora.safetensors" });
+    expect(RECIPES.img_t2i_moss[2]).toMatchObject({ steps: 50, cfg: 3, clip: "moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors" });
   });
   it("功能 · FaceSwap is a capability with HeadSwap recipes; the 功能分页 is off by default", () => {
     expect(CAPS.at(-1)).toEqual({ k: "faceswap", g: "功能", l: "FaceSwap" });

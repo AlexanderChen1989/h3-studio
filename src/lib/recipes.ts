@@ -1,16 +1,18 @@
 import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from "./labels";
 import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3";
-import { H3, HEADSWAP, KREA2, KREA2_FREE, QWEN, S2_MODEL } from "./workflows/models";
+import { H3, HEADSWAP, KREA2, KREA2_FREE, MOSS, QWEN, S2_MODEL } from "./workflows/models";
 
 export type CapKey =
-  | "img_t2i_qwen" | "img_t2i_krea" | "img_edit" | "tts"
+  | "img_t2i_qwen" | "img_t2i_krea" | "img_t2i_moss" | "img_edit" | "tts"
   | "vid_text" | "vid_frames" | "vid_ref" | "vid_turbo_text" | "vid_turbo_frames" | "vid_turbo_ref" | "vid_fast" | "vid_fast_frames" | "vid_fast_ref"
   | "faceswap";
-export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "wfHint" | "comfyStatus";
+export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "moss" | "wfHint" | "comfyStatus";
 export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
   weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number };
   refPrefix?: boolean; ttsModel?: string;
+  /** Image recipes: the sampler's CFG and the text encoder, where they are not the workflow's own. */
+  cfg?: number; clip?: string;
   /** LoRA recipes: the model the LoRA patches instead of the mode's FL2VA / REF2VA (weights then do not apply). */
   base?: string;
 };
@@ -21,6 +23,7 @@ export type Features = Record<FeatKey, boolean>;
 export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "img_t2i_qwen", g: "图片", l: "文生图 · Qwen Image 2.1" },
   { k: "img_t2i_krea", g: "图片", l: "文生图 · Krea 2 Turbo" },
+  { k: "img_t2i_moss", g: "图片", l: "文生图 · MOSS Image SFT" },
   { k: "img_edit", g: "图片", l: "引用编辑 · Qwen Image 2.1" },
   { k: "tts", g: "TTS", l: "语音合成（独白 / 对话）" },
   // One row per video mode and tier, so each workflow can be tuned on its own.
@@ -117,6 +120,12 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
     // moodyKrea2Mix v8 base model with its single LoRA, 10 steps euler; same heretic encoder.
     { id: "krea-free", label: "Krea 2 Turbo Free", short: "Free", unet: KREA2_FREE.unet, lora: KREA2_FREE.lora, loraStrength: KREA2_FREE.loraStrength, steps: KREA2_FREE.steps, sampler: KREA2_FREE.sampler },
   ],
+  // OpenMOSS's settings first (about 29 s at 2 MP on video-pc); DMD2 is the community 8-step LoRA at CFG 1 (about 3 s).
+  img_t2i_moss: [
+    { id: "moss-sft-50", label: "MOSS Image SFT · 50 步 · CFG 3（官方参数）", short: "SFT 50 步", steps: 50, cfg: 3 },
+    { id: "moss-sft-dmd2", label: "MOSS Image SFT · DMD2 8 步 LoRA · CFG 1（快速）", short: "DMD2 8 步", steps: 8, cfg: 1, lora: MOSS.dmd2Lora },
+    { id: "moss-sft-50-heretic", label: "MOSS Image SFT · 50 步 · heretic 文本编码器", short: "SFT 50 步 · heretic", steps: 50, cfg: 3, clip: MOSS.clipHeretic },
+  ],
   img_edit: [
     { id: "qwen-edit-25", label: "Qwen 2.1 编辑 · 25 步", short: "25 步", steps: 25 },
     { id: "qwen-edit-12", label: "Qwen 2.1 编辑 · 12 步（快速）", short: "12 步", steps: 12 },
@@ -142,6 +151,7 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
   { k: "queue", l: "任务队列", d: "顶栏队列入口与终止任务" },
   { k: "rewrite", l: "提示词 AI 改写", d: "片段编辑器中的改写入口" },
   { k: "krea", l: "Krea 2 Turbo 生图", d: "文生图模型可选项" },
+  { k: "moss", l: "MOSS Image 生图", d: "文生图模型可选项" },
   { k: "wfHint", l: "工作流名称提示", d: "生成按钮旁显示所用工作流" },
   { k: "comfyStatus", l: "ComfyUI 连接状态", d: "顶栏服务状态与模型标签" },
 ];
@@ -150,6 +160,7 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
 export const DEFAULT_WORKFLOWS: Workflows = {
   img_t2i_qwen: "qwen-25",
   img_t2i_krea: "krea-realism",
+  img_t2i_moss: "moss-sft-50",
   img_edit: "qwen-edit-25",
   tts: "s2-pro-fp8",
   vid_text: "h3-int8",
@@ -164,7 +175,7 @@ export const DEFAULT_WORKFLOWS: Workflows = {
   faceswap: "headswap-bf16",
 };
 /** Factory switches: stable modules on, experimental ones off. */
-export const DEFAULT_FEATURES: Features = { tools: false, queue: true, rewrite: true, krea: false, wfHint: false, comfyStatus: false };
+export const DEFAULT_FEATURES: Features = { tools: false, queue: true, rewrite: true, krea: false, moss: true, wfHint: false, comfyStatus: false };
 
 export function recipeFor(c: { workflows: Workflows }, cap: CapKey): Recipe {
   return RECIPES[cap].find((r) => r.id === c.workflows[cap]) ?? RECIPES[cap][0];

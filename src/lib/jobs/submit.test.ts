@@ -215,6 +215,21 @@ describe("submitImages — model choice", () => {
     expect(e[0].meta.workflow).toBe("Qwen Image 2.1 · 引用编辑 · 12 步");
     expect(fake.queued[1].workflow.encode.class_type).toBe("TextEncodeQwenImage21");
   });
+  it("text-to-image can use MOSS Image SFT (its config row), unless its switch is off; reference edit stays Qwen", async () => {
+    const p = repo.createPack();
+    const m = await submitImages({ packId: p.id, workflow: "t2i", model: "moss", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "2:3", mp: 2 } });
+    expect(m[0].meta.workflow).toBe("MOSS Image · 文生图 · SFT 50 步");
+    const wf = fake.queued[0].workflow;
+    expect(wf.unet.inputs.unet_name).toBe("moss/moss_image_sft_int8_convrot.safetensors");
+    expect(wf.sample.inputs).toMatchObject({ steps: 50, cfg: 3 });
+    expect(wf.latent).toMatchObject({ class_type: "EmptyFlux2LatentImage", inputs: { width: 1152, height: 1728 } });
+    setConfig({ workflows: { img_t2i_moss: "moss-sft-dmd2" } });
+    await submitImages({ packId: p.id, workflow: "t2i", model: "moss", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(fake.queued[1].workflow.sample.inputs).toMatchObject({ steps: 8, cfg: 1 });
+    setConfig({ features: { moss: false } });
+    const q = await submitImages({ packId: p.id, workflow: "t2i", model: "moss", refIds: [], prompt: "雨夜", count: 1, size: { mode: "preset", ratio: "1:1", mp: 1 } });
+    expect(q[0].meta.workflow).toMatch(/^Qwen Image 2\.1 · 文生图/);
+  });
   it("Krea 2 Turbo Free: moodyKrea2Mix v8 + better_p_poses LoRA 0.6, 10-step euler", async () => {
     setConfig({ workflows: { img_t2i_krea: "krea-free" } });
     const p = repo.createPack();

@@ -46,6 +46,19 @@ export const KREA2_FREE = {
   sampler: "euler",
 } as const;
 export const S2_MODEL = "s2-pro-fp8 (auto download)";
+/**
+ * MOSS-Image (OpenMOSS, 5B DiT) SFT, Comfy-Org's INT8 repack, with the Qwen3.5 9B text encoder and the Flux2 VAE with
+ * the small decoder (video-pc's names). The heretic encoder is the one video-pc's own moss-image workflows use; the DMD2
+ * LoRA is the community 8-step distillation of SFT.
+ */
+export const MOSS = {
+  unet: "moss/moss_image_sft_int8_convrot.safetensors",
+  clip: "moss/qwen3.5_9b_int8_convrot.safetensors",
+  clipHeretic: "moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors",
+  vae: "moss/full_encoder_small_decoder.safetensors",
+  dmd2Lora: "moss/8-steps-dmd2-lora.safetensors",
+  negative: "ugly, worst quality, bad anatomy, watermark, jpeg artifact, blur",
+} as const;
 export const KREA2 = {
   unet: "krea2/krea2_turbo_int8_convrot.safetensors",
   clip: "krea2/qwen3-vl-4b-heretic_mxfp8.safetensors",

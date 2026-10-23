@@ -16,7 +16,7 @@ python3 scripts/check-comfy.py http://100.64.0.16:8188 --all   # 再加上其他
 |---|---|---|
 | GPU | RTX 5090 32 GB，驱动 610.43.02 | comfy kitchen 的 INT8 注意力和 sol-attn 内核、NVIDIA RTX VFX（清晰增强、RTX 快速放大）都要 RTX 40 系及以上 |
 | 内存 | 85 GB，两台 ComfyUI 共用 | 文生和引用的两个 21 GB 底模同时留在内存里会到 73 GB；平台会自动释放，见 README「ComfyUI 内存」 |
-| 磁盘 | `/data` 1.1 TB | 出厂配方要的模型约 114 GB，其他配方再加约 176 GB |
+| 磁盘 | `/data` 1.1 TB | 出厂配方要的模型约 130 GB，其他配方再加约 187 GB |
 | Python / PyTorch | 3.12.3 / 2.13.0+cu130（CUDA 13.0） | |
 | ComfyUI | v0.42.1（`63be2f9b8`，2026-10-18） | H3、SeedVR2、Qwen Image 2.1、Model Sparse Attention 都是内置节点，版本不能太旧；dev-pod 的 0.42.0 也能跑 |
 | comfy-kitchen | 0.2.39 | `comfy kitchen attention`（INT8 注意力）和 sol-attn |
@@ -81,11 +81,11 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 ComfyUI 内置、不用另装的节点：
 
 `BasicGuider` `BasicScheduler` `BlockSparseAttention` `CLIPLoader` `CLIPTextEncode` `ConditioningZeroOut` `CreateVideo`
-`EmptyLatentImage` `GetVideoComponents` `ImageFromBatch` `ImageScale` `JoinImageWithAlpha` `KSampler` `KSamplerSelect`
+`EmptyFlux2LatentImage` `EmptyLatentImage` `GetVideoComponents` `ImageFromBatch` `ImageScale` `JoinImageWithAlpha` `KSampler` `KSamplerSelect`
 `LoadAudio` `LoadImage` `LoadVideo` `LoraLoaderModelOnly` `ManualSigmas` `MiniMaxH3ImageToVideo`
 `MiniMaxH3ReferenceToVideo` `MiniMaxH3SigmaShift` `ModelAttentionBackend` `QwenImage21Cache` `RandomNoise`
 `ResizeImageMaskNode` `SamplerCustomAdvanced` `SaveAudio` `SaveImage` `SaveVideo` `SeedVR2Conditioning`
-`SeedVR2PostProcessing` `SeedVR2Preprocess` `SeedVR2TemporalChunk` `SeedVR2TemporalMerge` `TextEncodeQwenImage21`
+`SeedVR2PostProcessing` `SeedVR2Preprocess` `SeedVR2TemporalChunk` `SeedVR2TemporalMerge` `SkipLayerGuidanceDiTSimple` `TextEncodeQwenImage21`
 `TrimAudioDuration` `UNETLoader` `VAEDecode` `VAEDecodeAudio` `VAEDecodeTiled` `VAEEncodeTiled` `VAELoader`
 
 video-pc 上还装了别的节点包（MiniMax-H3-Studio、H3 Extender、VDN-H3、RES4LYF、rgthree、moss-image、Krea2 Advanced 等），那是别人的工作流在用，平台不需要，新机器可以不装。
@@ -129,6 +129,18 @@ RTX 快速放大和清晰增强不用模型文件，靠 nvidia-vfx 和 RTX GPU�
 | `qwenimg21/qwen_image_2.1_int8_convrot.safetensors` | diffusion_models | 6.8 GB |
 | `qwenimg21/qwen3vl_8b_int8_convrot.safetensors` | text_encoders | 8.8 GB |
 | `qwenimg21/qwen_image_2.1_vae_bf16.safetensors` | vae | 645 MB |
+
+### 图片（MOSS Image，「MOSS」开关默认开）
+
+| 文件 | 目录 | 大小 | |
+|---|---|---|---|
+| `moss/moss_image_sft_int8_convrot.safetensors` | diffusion_models | 5.4 GB | 出厂 |
+| `moss/qwen3.5_9b_int8_convrot.safetensors` | text_encoders | 9.8 GB | 出厂 |
+| `moss/full_encoder_small_decoder.safetensors` | vae | 250 MB | 出厂（Flux2 VAE 的小解码器版） |
+| `moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors` | text_encoders | 9.8 GB | 可选（heretic 编码器配方） |
+| `moss/8-steps-dmd2-lora.safetensors` | loras | 1.2 GB | 可选（DMD2 8 步配方） |
+
+模型来自 Comfy-Org 的 MOSS-Image 重打包；ComfyUI 内置支持（v0.42.1 已带）。
 
 ### TTS
 

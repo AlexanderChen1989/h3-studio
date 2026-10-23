@@ -11,12 +11,12 @@ import urllib.request
 NODES = {
     "core (ComfyUI ≥ 0.42)": [
         "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CLIPLoader", "CLIPTextEncode", "ConditioningZeroOut",
-        "CreateVideo", "EmptyLatentImage", "GetVideoComponents", "ImageFromBatch", "ImageScale", "JoinImageWithAlpha",
+        "CreateVideo", "EmptyFlux2LatentImage", "EmptyLatentImage", "GetVideoComponents", "ImageFromBatch", "ImageScale", "JoinImageWithAlpha",
         "KSampler", "KSamplerSelect", "LoadAudio", "LoadImage", "LoadVideo", "LoraLoaderModelOnly", "ManualSigmas",
         "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "MiniMaxH3SigmaShift", "ModelAttentionBackend",
         "QwenImage21Cache", "RandomNoise", "ResizeImageMaskNode", "SamplerCustomAdvanced", "SaveAudio", "SaveImage",
         "SaveVideo", "SeedVR2Conditioning", "SeedVR2PostProcessing", "SeedVR2Preprocess", "SeedVR2TemporalChunk",
-        "SeedVR2TemporalMerge", "TextEncodeQwenImage21", "TrimAudioDuration", "UNETLoader", "VAEDecode", "VAEDecodeAudio",
+        "SeedVR2TemporalMerge", "SkipLayerGuidanceDiTSimple", "TextEncodeQwenImage21", "TrimAudioDuration", "UNETLoader", "VAEDecode", "VAEDecodeAudio",
         "VAEDecodeTiled", "VAEEncodeTiled", "VAELoader",
     ],
     "comfyui-kjnodes": ["ModelPreviewOverrideKJ", "ImageResizeKJv2", "DiffusionModelLoaderKJ"],
@@ -35,12 +35,14 @@ REQUIRED = {
     ("UNETLoader", "unet_name"): [
         "minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors", "minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
         "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", "qwenimg21/qwen_image_2.1_int8_convrot.safetensors",
-        "seedvr2/seedvr2_3b_int8_convrot.safetensors",
+        "seedvr2/seedvr2_3b_int8_convrot.safetensors", "moss/moss_image_sft_int8_convrot.safetensors",
     ],
-    ("CLIPLoader", "clip_name"): ["minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwenimg21/qwen3vl_8b_int8_convrot.safetensors"],
+    ("CLIPLoader", "clip_name"): [
+        "minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwenimg21/qwen3vl_8b_int8_convrot.safetensors", "moss/qwen3.5_9b_int8_convrot.safetensors",
+    ],
     ("VAELoader", "vae_name"): [
         "minimaxh3/minimax_h3_video_vae_fp16.safetensors", "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
-        "qwenimg21/qwen_image_2.1_vae_bf16.safetensors", "seedvr2/seedvr2_ema_vae_fp16.safetensors",
+        "qwenimg21/qwen_image_2.1_vae_bf16.safetensors", "seedvr2/seedvr2_ema_vae_fp16.safetensors", "moss/full_encoder_small_decoder.safetensors",
     ],
     ("LoraLoaderModelOnly", "lora_name"): [
         "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
@@ -58,7 +60,7 @@ OPTIONAL = {
         "seedvr2/seedvr2_7b_sharp_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors",
     ],
     ("DiffusionModelLoaderKJ", "model_name"): ["minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors"],
-    ("CLIPLoader", "clip_name"): ["krea2/qwen3-vl-4b-heretic_mxfp8.safetensors"],
+    ("CLIPLoader", "clip_name"): ["krea2/qwen3-vl-4b-heretic_mxfp8.safetensors", "moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors"],
     ("VAELoader", "vae_name"): ["krea2/qwen_image_vae.safetensors"],
     ("LoraLoaderModelOnly", "lora_name"): [
         "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
@@ -66,6 +68,7 @@ OPTIONAL = {
         "minimaxh3/fasth3_vsa_gate.safetensors", "qwenimg21/p_qwen_image_2.1_8step_v0.1.safetensors",
         "qwenimg21/bfs_head_v1.1_qwen_2.1.safetensors", "krea2/realism_engine_krea2_v3.1.safetensors",
         "krea2/Krea2_TextFusion_Refusal_Reduction.safetensors", "krea2/krea2_better_p_poses_v4.2.1.safetensors",
+        "moss/8-steps-dmd2-lora.safetensors",
     ],
 }
 

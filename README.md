@@ -177,10 +177,14 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 - 视频画幅：21:9 / 16:9 / 3:2 / 4:3 / 1:1 / 3:4 / 2:3 / 9:16（3:2「照片横版」、2:3「照片竖版」是设计之外新增的）。
 - 上传对话框支持粘贴（⌘V / Ctrl+V）：剪贴板截图命名为 `粘贴_<年月日-时分秒>.png`（同时多张加 `_2`…），从访达复制的文件保留原名；和拖拽一样，粘贴后立即上传。
 - H3 节点会把画布向下取整到 32 的倍数，所以生成时向上取到 32 的倍数（1280×736），解码后用 `ImageScale` 居中裁剪回精确输出尺寸。
-- AI 图片：文生图可选 Qwen Image 2.1 或 Krea 2 Turbo；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
+- AI 图片：文生图可选 Qwen Image 2.1、Krea 2 Turbo 或 MOSS Image；引用编辑（1–3 张，`@n` → `<imagen>`）只用 Qwen；最高 2.4 MP。
   对话框记住上次的输入（流程、模型、提示词、参考图、数量、比例与分辨率、种子），只存在浏览器 localStorage（`h3studio-image-gen`），不上传服务器。
   Krea 2 Turbo 照 `new-workflows/image_krea2_turbo_t2i_simple.json`（不打 SageAttention 补丁）：realism LoRA → 12 步 `exp_heun_2_x0_sde`，
   模型用 video-pc 上的 `krea2/krea2_turbo_int8_convrot`；原工作流的 VAEUtils 两倍解码节点未安装，改为标准 VAE 按所选尺寸解码。
+  MOSS Image 用 OpenMOSS 的 MOSS-Image SFT（5B DiT，擅长渲染文字和版式），照官方推荐：`moss/moss_image_sft_int8_convrot` +
+  Qwen3.5 9B 文本编码器 + Flux2 小解码器 VAE，Euler 50 步、CFG 3、shift 5（模型默认），负向分支跳过第 22 层（`SkipLayerGuidanceDiTSimple`），
+  负向提示词沿用 video-pc 上 moss-image 工作流的。2026-10-24 在 8288 上实测 2 MP 一张约 29 秒，中文招牌字都写对了；
+  可换社区的 DMD2 8 步 LoRA（CFG 1，约 3 秒，画面对比更强）或 heretic 文本编码器。宽高须为 16 的倍数，0.25–4 MP。
 - 功能 · FaceSwap：照 video-pc 上的 `headswap.json`（Qwen 2.1 BF16 + `p_qwen_image_2.1_8step` + `bfs_head_v1.1` LoRA，8 步 `deis_2m`，CFG 1）。
   Body 作 `<image1>`（居中裁剪到输出尺寸），Face 作 `<image2>`（等比缩放进同一画布），结果以 `FaceSwap_<Body 名>.png` 默认存入 Body 所在资源包（可在「存入资源包」改选）；
   尺寸默认「跟随 Body」，也可选预设 / 自定义比例。
@@ -216,13 +220,14 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | | 出厂默认（模板） | 原 Dev 值 |
 |---|---|---|
 | Qwen 文生图 / 引用编辑 | 25 步 | 12 步（快速） |
+| MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器） | 同左 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
 | H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 · LoRA v1.0 · comfy kitchen attention（可换原方案 INT8 / W6A8、LoRA v1.1 768p + kitchen、LoRA v1.1 + VSA + kitchen） | W6A8 |
 | H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 4 步 LoRA（极速）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
 | TTS | FishS2 S2 Pro FP8 | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
-| 功能开关 | 任务队列、AI 改写开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
+| 功能开关 | 任务队列、AI 改写、MOSS 选项开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
 
 选项只列 video-pc 上实际存在的模型和参数。视频按「档位 × 生成方式」各一行，共 9 行（标准 / Turbo / Fast ×
 文生视频 / 首尾帧 / 引用），片段用自己档位和方式的那一行，方便分开优化各个工作流。标准的三行选项相同；Turbo 和 Fast 的 LoRA
@@ -272,7 +277,7 @@ video-pc 实测（RTX 5090，720P 5 秒引用片段，同种子）：采样约 6
 两个种子下都保留了参考图的服装细节（普通 beta6 两次都丢了）；衔接、首尾帧、精修放大、人脸修复都能跑通。
 文生视频和首尾帧的同种子对比（各两个种子）里它没有更好：慢 5–8%（文生 73 → 77 秒，首尾帧 79–80 → 84–87 秒，ComfyUI 执行时间）；
 文生视频画面更亮、偏离「雨夜」，首尾帧推近更猛、肤色偏暖。所以只建议在「H3 · Fast · 引用」换成它。
-关掉的模块等同停用：关掉 Krea 后选不到它（请求会落回 Qwen），关掉「AI 改写」后生成改用原始提示词，关掉「功能」分页后 FaceSwap 请求会被拒绝。
+关掉的模块等同停用：关掉 Krea 或 MOSS 后选不到它（请求会落回 Qwen），关掉「AI 改写」后生成改用原始提示词，关掉「功能」分页后 FaceSwap 请求会被拒绝。
 
 ## 任务队列
 

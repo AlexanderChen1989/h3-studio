@@ -26,7 +26,7 @@ export function parseDraft(raw: unknown): ImageGenDraft {
   const o = obj(raw), size = obj(o.size), d = DEFAULT_DRAFT;
   return {
     wf: field(z.enum(["t2i", "edit"]), o.wf, d.wf),
-    model: field(z.enum(["qwen", "krea"]), o.model, d.model),
+    model: field(z.enum(["qwen", "krea", "moss"]), o.model, d.model),
     prompt: field(z.string().max(5000), o.prompt, d.prompt),
     refs: field(z.array(z.string()).max(3), o.refs, d.refs),
     count: field(z.union([z.literal(1), z.literal(2), z.literal(4)]), o.count, d.count),
