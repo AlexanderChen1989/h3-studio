@@ -512,16 +512,16 @@ describe("submitSegment — Motion / Refine", () => {
     makeVideo(dataPath(rel), { size: "1280x720" });
     return repo.updateSegment(s.id, { status: "done", outputFile: rel, prompt: name })!;
   }
-  it("Motion (default on): the next segment pins the previous take; the first one has nothing to continue", async () => {
+  it("Motion turned on: the next segment pins the previous take; the first one has nothing to continue", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const a = doneTake(v.id, "开场");
-    repo.updateSegment(a.id, { status: "draft" });
+    repo.updateSegment(a.id, { status: "draft", motion: true });
     const ja = await submitSegment(a.id);
     expect(fake.queued[0].workflow.motion).toBeUndefined();
     expect(ja.meta).toMatchObject({ genSig: "m0|r0" });
     const b0 = doneTake(v.id, "x");
     repo.updateSegment(a.id, { status: "done", jobId: null });
-    repo.updateSegment(b0.id, { status: "draft", outputFile: null });
+    repo.updateSegment(b0.id, { status: "draft", outputFile: null, motion: true });
     const jb = await submitSegment(b0.id);
     expect(jb.remoteInputs).toEqual([`h3v_${jb.id}_prev.mp4`]);
     expect(jb.meta).toMatchObject({ genSig: "m22/22|r0", motionFrom: a.id });

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { videoDims, type Dims, type Ratio, type Res } from "./dims";
-import type { SegmentMode } from "./types";
 
 /** context_length values H3 encodes as one clip (17k+5 frames); any other length falls back to per-frame still guides. */
 export const MOTION_CTX = [5, 22, 39, 56] as const;
@@ -86,8 +85,11 @@ export function vRefine(v: WithSettings): RefineCfg {
   return { on, scale, steps, denoise };
 }
 
-/** A segment's Motion when created or switched to `mode`: 首尾帧 opens on its own first frame, so it starts off. */
-export const defaultMotion = (mode: SegmentMode): boolean => mode !== "frames";
+/**
+ * A segment's Motion when created or switched to another mode: off in every mode, turned on per segment. A connected
+ * segment can only be queued once the previous one has finished, so connecting is a choice, not the default.
+ */
+export const MOTION_DEFAULT = false;
 
 /** Whether a segment pins the previous one: not the first, and not turned off in the segment editor. */
 export const connects = (seg: { motion: boolean }, index: number): boolean => index > 0 && seg.motion;

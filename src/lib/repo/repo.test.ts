@@ -58,7 +58,7 @@ describe("repositories", () => {
 });
 
 describe("videos — Motion / Refine", () => {
-  it("defaults to Motion on and Refine off, stores updates, and segments keep the settings they were generated with", () => {
+  it("defaults to Motion off and Refine off, stores updates, and segments keep the settings they were generated with", () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     expect(v).toMatchObject({ motion: { ctx: 22, actx: 22 }, refine: { on: false, scale: 1.5, steps: 4, denoise: 0.3 } });
     const u = repo.updateVideo(v.id, { motion: { ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } })!;
@@ -66,13 +66,12 @@ describe("videos — Motion / Refine", () => {
     expect(u.refine.on).toBe(true);
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     expect(s.genSig).toBeNull();
-    expect(s.motion).toBe(true);
+    expect(s.motion).toBe(false);
     expect(repo.updateSegment(s.id, { genSig: "m0|r2/6/0.4" })!.genSig).toBe("m0|r2/6/0.4");
   });
-  it("a new 首尾帧 segment starts with Motion off (its first frame leads); the other modes connect by default", () => {
+  it("a new segment starts with Motion off in every mode (it is turned on per segment)", () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    expect(repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 }).motion).toBe(false);
-    expect(repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 }).motion).toBe(true);
+    for (const mode of ["text", "frames", "ref"] as const) expect(repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 }).motion).toBe(false);
   });
 });
 

@@ -152,21 +152,22 @@ describe("API — 人脸修复 flag", () => {
     expect(s.faceFix).toBe(false);
     const r = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { faceFix: true } });
     expect(r.body.segment.faceFix).toBe(true);
-    expect(s.motion).toBe(true);
-    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { motion: false } })).body.segment.motion).toBe(false);
+    expect(s.motion).toBe(false);
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { motion: true } })).body.segment.motion).toBe(true);
   });
   it("清晰增强: segments start without it and PATCH can turn it on", async () => {
     const { segment: s } = (await call(videos.POST, { body: {} })).body;
     expect(s.sharpen).toBe(false);
     expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { sharpen: true } })).body.segment.sharpen).toBe(true);
   });
-  it("switching mode applies that mode's Motion default: 首尾帧 off (its first frame leads), the others on", async () => {
+  it("switching mode turns Motion back off (the default); the same mode or an explicit value keeps it", async () => {
     const { segment: s } = (await call(videos.POST, { body: {} })).body;
     const patch = async (body: object) => (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body })).body.segment;
+    expect(await patch({ motion: true })).toMatchObject({ motion: true });
     expect(await patch({ mode: "frames" })).toMatchObject({ mode: "frames", motion: false });
     expect(await patch({ motion: true })).toMatchObject({ mode: "frames", motion: true }); // turned on: connection leads
     expect(await patch({ mode: "frames" })).toMatchObject({ motion: true }); // same mode: nothing changes
-    expect(await patch({ mode: "ref" })).toMatchObject({ mode: "ref", motion: true });
+    expect(await patch({ mode: "ref" })).toMatchObject({ mode: "ref", motion: false });
     expect(await patch({ mode: "frames", motion: true })).toMatchObject({ mode: "frames", motion: true }); // an explicit value wins
   });
 });
