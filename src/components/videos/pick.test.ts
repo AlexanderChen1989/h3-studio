@@ -38,7 +38,7 @@ describe("pickPatch", () => {
     expect(cantGenerate(seg({ mode: "text", prompt: "x" }))).toBe(false);
     expect(cantGenerate(seg({ mode: "frames" }))).toBe(true);
     expect(cantGenerate(seg({ mode: "frames", firstRes: "a" }))).toBe(false);
-    expect(cantGenerate(seg({ mode: "ref", refs: ["a"], status: "running" }))).toBe(true);
+    expect(cantGenerate(seg({ mode: "ref", refs: ["a"], status: "running" }))).toBe(false); // queues another, as in ComfyUI
     expect(cantGenerate(seg({ mode: "ref" }))).toBe(true);
     expect(cantGenerate(seg({ mode: "ref" }), true, 1)).toBe(false); // subjects alone are enough
     expect(cantGenerate(seg({ mode: "frames" }), true, 0, true)).toBe(false); // the previous take replaces the first frame

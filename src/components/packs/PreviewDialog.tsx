@@ -179,7 +179,7 @@ function loadUp(): UpCfg {
 
 /** 超分 · SeedVR2 (design v25): upscale this image into a new one listed right after it; the original stays. */
 function UpscaleCard({ r }: { r: Resource }) {
-  const { state, run } = useWb();
+  const { run } = useWb();
   const [cfg, setCfgState] = useState<UpCfg>(loadUp);
   const [submitting, setSubmitting] = useState(false);
   const setCfg = (x: Partial<UpCfg>) => {
@@ -189,7 +189,8 @@ function UpscaleCard({ r }: { r: Resource }) {
   };
   const src = r.width && r.height ? { width: r.width, height: r.height } : null;
   const fits = (k: number) => !!src && upscaleFits(src, k);
-  const busy = submitting || state.resources.some((x) => x.meta.upscaleOf === r.id && x.status === "generating");
+  // Each 超分 queues another job (as in ComfyUI), also while earlier ones of this image run: only the submit itself blocks.
+  const busy = submitting;
   const submit = async () => {
     if (busy || !fits(cfg.scale)) return;
     setSubmitting(true);
@@ -222,7 +223,7 @@ function UpscaleCard({ r }: { r: Resource }) {
         <Seg small value={cfg.scale} onChange={(scale) => setCfg({ scale })} optStyle={{ padding: "3px 10px" }}
           options={UP_SCALES.map((k) => ({ value: k, label: `×${k}`, disabled: !fits(k), title: fits(k) ? undefined : `放大后最长边超过 ${UP_MAX_SIDE} 像素` }))} />
         <button className="btn btn-secondary" onClick={() => void submit()} disabled={busy || !fits(cfg.scale)} style={{ marginLeft: "auto", flex: "none", whiteSpace: "nowrap", fontSize: 12, minHeight: 30, padding: "4px 10px", gap: 6 }}>
-          {busy ? <><Spinner size={14} />超分中…</> : <><Icon name="sparkle" size={14} />超分</>}
+          {busy ? <><Spinner size={14} />提交中…</> : <><Icon name="sparkle" size={14} />超分</>}
         </button>
       </div>
       <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>结果另存为新图片，放在原图旁，原图保留。每次随机种子。</span>

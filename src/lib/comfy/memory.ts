@@ -1,14 +1,15 @@
 import { h3Length, parseDims } from "../dims";
+import { newId } from "../ids";
 import { dlog } from "../log";
 import * as repo from "../repo";
 import type { Workflow } from "../workflows/types";
-import { comfyClient, comfyKey, type ComfyClient } from "./client";
+import { comfyClient, comfyKey, FREE_NODE, type ComfyClient } from "./client";
 
 /**
  * ComfyUI memory housekeeping. On video-pc two ComfyUIs share 85 GB of RAM, and systemd-oomd kills one under sustained
  * memory pressure (2026-10-22: 73 GB, 文生 FL2VA then 引用 REF2VA, each 21 GB, both still cached). ComfyUI keeps loaded
- * models in RAM until told otherwise, so it is asked to free them (/free) before a job that loads other models, once a
- * server has been idle for a while, and on idle servers when the machine runs low.
+ * models in RAM until told otherwise, so it is asked to free them ahead of a job that loads other models (a free queued
+ * in front of it), once a server has been idle for a while, and on idle servers when the machine runs low (/free).
  */
 export type MemoryStats = { ramTotal: number; ramFree: number; vramTotal: number; vramFree: number; running: number; pending: number; at: number };
 type Mem = {
@@ -22,8 +23,14 @@ type Mem = {
   busyAt?: number;
   idleFreed?: boolean;
   lastFree?: { at: number; reason: string };
+  /** Whether it has FREE_NODE, and when that was asked. */
+  freeNode?: { ok: boolean; at: number };
+  /** The memory frees we queued there that may still be in its queue or history. */
+  freeIds?: Set<string>;
 };
 const POLL_MS = 15_000;
+/** A server without FREE_NODE is asked again after this long (the node may have been installed meanwhile). */
+const NODE_CHECK_MS = 10 * 60_000;
 const POLL_BUSY_MS = 5_000;
 const IDLE_FREE_MS = 10 * 60_000;
 const LOW_RAM = 16 * 2 ** 30;
@@ -71,13 +78,41 @@ export async function freeMemory(client: ComfyClient, reason: string): Promise<b
   return true;
 }
 
+async function hasFreeNode(client: ComfyClient, m: Mem): Promise<boolean> {
+  if (m.freeNode && (m.freeNode.ok || Date.now() - m.freeNode.at < NODE_CHECK_MS)) return m.freeNode.ok;
+  m.freeNode = { ok: await client.hasNode(FREE_NODE), at: Date.now() };
+  return m.freeNode.ok;
+}
+
+/**
+ * Frees `client`'s memory at the current end of its queue: a FREE_NODE prompt, which runs ComfyUI's own /free between
+ * the jobs ahead of it and the ones queued next. A plain /free acts only when the running prompt ends, however many
+ * jobs wait behind it. Without the node (or when queueing it fails) it falls back to /free.
+ */
+async function queueFree(client: ComfyClient, reason: string): Promise<void> {
+  const m = mem(client.base);
+  try {
+    if (await hasFreeNode(client, m)) {
+      const id = await client.queuePrompt({ free: { class_type: FREE_NODE, inputs: { nonce: newId("fr") } } }, repo.getClientId());
+      (m.freeIds ??= new Set()).add(id);
+      m.lastFree = { at: Date.now(), reason };
+      m.models = undefined;
+      dlog("comfy", `free queued on ${client.base} (${id}): ${reason}`);
+      return;
+    }
+  } catch (e) {
+    dlog("comfy", `queued free (${reason}) failed, using /free: ${(e as Error).message}`);
+  }
+  await freeMemory(client, reason);
+}
+
 /** Before queueing `wf`: if it loads models the jobs we queued there since its last free did not, free first. */
 export async function beforeQueue(client: ComfyClient, wf: Workflow): Promise<void> {
   const m = mem(client.base);
   const files = modelFiles(wf);
   m.busyAt = Date.now();
   m.idleFreed = false;
-  if (m.models && files.some((f) => !m.models!.has(f))) await freeMemory(client, "换模型");
+  if (m.models && files.some((f) => !m.models!.has(f))) await queueFree(client, "换模型");
   m.models = new Set([...(m.models ?? []), ...files]);
 }
 
@@ -90,8 +125,10 @@ export async function checkMemory(urls: string[]): Promise<void> {
     if (m.checkedAt !== undefined && now - m.checkedAt < (m.busy ? POLL_BUSY_MS : POLL_MS)) continue;
     m.checkedAt = now;
     const client = comfyClient(url);
-    let stats: Awaited<ReturnType<ComfyClient["systemStats"]>>, q: { running: string[]; pending: string[] };
+    let stats: Awaited<ReturnType<ComfyClient["systemStats"]>>, q: Awaited<ReturnType<ComfyClient["queue"]>>;
     try { [stats, q] = await Promise.all([client.systemStats(), client.queue()]); } catch { m.stats = undefined; continue; }
+    // A queued free that has run leaves an entry in ComfyUI's history, as our jobs do until they are settled.
+    for (const id of m.freeIds ?? []) if (!q.free.includes(id)) { m.freeIds!.delete(id); void client.deleteHistory(id); }
     m.stats = { ...stats, running: q.running.length, pending: q.pending.length, at: now };
     m.busy = q.running.length + q.pending.length > 0;
     if (q.running.length) recordLowPoint(q.running[0], stats);

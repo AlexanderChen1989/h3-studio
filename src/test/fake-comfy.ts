@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ComfyClient, ComfyFileRef, HistoryEntry } from "@/lib/comfy/client";
-import { ComfyError } from "@/lib/comfy/client";
+import { ComfyError, FREE_NODE } from "@/lib/comfy/client";
 import type { Workflow } from "@/lib/workflows/types";
 
 export class FakeComfy {
@@ -13,7 +13,9 @@ export class FakeComfy {
   histories = new Map<string, HistoryEntry>();
   fixtures = new Map<string, string>(); // remote filename -> local fixture path
   calls: { method: string; args: unknown[] }[] = [];
+  /** The jobs queued, without the memory frees; `prompts` has everything in queue order. */
   queued: { workflow: Workflow; clientId: string }[] = [];
+  prompts: { workflow: Workflow; clientId: string }[] = [];
   private n = 0;
 
   private log(method: string, ...args: unknown[]) {
@@ -22,10 +24,27 @@ export class FakeComfy {
   }
   async ping() { return this.online ? { ok: true as const, latencyMs: 1 } : { ok: false as const, error: "offline" }; }
   async upload(localPath: string, remoteName: string) { this.log("upload", localPath, remoteName); return remoteName; }
-  async queuePrompt(workflow: Workflow, clientId: string) { this.log("queuePrompt"); this.queued.push({ workflow, clientId }); const id = `p${++this.n}`; this.pending.push(id); return id; }
+  /** Installed nodes that hasNode() reports (the queued memory free is, unless a test takes it out). */
+  nodes = new Set([FREE_NODE]);
+  /** Queued memory frees: in `pending` like any prompt, but listed apart by queue(). */
+  frees = new Set<string>();
+  async queuePrompt(workflow: Workflow, clientId: string) {
+    this.log("queuePrompt");
+    const id = `p${++this.n}`;
+    this.prompts.push({ workflow, clientId });
+    if (Object.values(workflow).some((n) => n.class_type === FREE_NODE)) this.frees.add(id);
+    else this.queued.push({ workflow, clientId });
+    this.pending.push(id);
+    return id;
+  }
   async interrupt(id: string) { this.log("interrupt", id); }
   async deletePending(ids: string[]) { this.log("deletePending", ids); this.pending = this.pending.filter((p) => !ids.includes(p)); }
-  async queue() { this.log("queue"); return { running: [...this.running], pending: [...this.pending] }; }
+  async queue() {
+    this.log("queue");
+    const jobs = (ids: string[]) => ids.filter((p) => !this.frees.has(p));
+    return { running: jobs(this.running), pending: jobs(this.pending), free: [...this.running, ...this.pending].filter((p) => this.frees.has(p)) };
+  }
+  async hasNode(classType: string) { this.log("hasNode", classType); return this.nodes.has(classType); }
   stats = { ramTotal: 85 * 2 ** 30, ramFree: 60 * 2 ** 30, vramTotal: 32 * 2 ** 30, vramFree: 30 * 2 ** 30 };
   async systemStats() { this.log("systemStats"); return { ...this.stats }; }
   async free() { this.log("free"); }

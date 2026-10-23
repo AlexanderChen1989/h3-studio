@@ -5,7 +5,7 @@ import * as repo from "../repo";
 import type { JobMeta } from "../types";
 import { buildSegmentGraph, type SegmentGraphArgs } from "../workflows/h3";
 import { H3 } from "../workflows/models";
-import { setComfyClientFactory } from "./client";
+import { FREE_NODE, setComfyClientFactory } from "./client";
 import { beforeQueue, checkMemory, memoryRisk, memoryStatus, modelFiles, resetMemoryForTests } from "./memory";
 
 useTempDataDir();
@@ -29,15 +29,42 @@ describe("model files", () => {
 });
 
 describe("free before a model switch", () => {
-  it("asks ComfyUI to free memory before a job that loads models the last one there did not", async () => {
+  const queuedFrees = (f: FakeComfy) => f.prompts.filter((q) => Object.values(q.workflow).some((n) => n.class_type === FREE_NODE));
+
+  it("queues a memory free ahead of a job that loads models the jobs queued since the last free did not", async () => {
     await beforeQueue(fake.asClient(), text);
     await beforeQueue(fake.asClient(), text);
-    expect(frees(fake)).toBe(0); // the first job (nothing known yet) and the same models again
+    expect(queuedFrees(fake)).toHaveLength(0); // the first job (nothing known yet) and the same models again
     await beforeQueue(fake.asClient(), ref);
-    expect(frees(fake)).toBe(1); // 文生 (FL2VA) → 引用 (REF2VA): both 21 GB models would stay in RAM
+    // 文生 (FL2VA) → 引用 (REF2VA): both 21 GB models would stay in RAM. A /free would only act once the prompt running
+    // now ends, however many jobs are queued behind it; a queued free acts right where the switch is.
+    expect(queuedFrees(fake)).toHaveLength(1);
+    expect(frees(fake)).toBe(0);
     expect(memoryStatus("http://c:8188").lastFree).toMatchObject({ at: Date.now(), reason: "换模型" });
     await beforeQueue(fake.asClient(), text);
-    expect(frees(fake)).toBe(2);
+    expect(queuedFrees(fake)).toHaveLength(2);
+    expect(fake.calls.filter((c) => c.method === "hasNode")).toHaveLength(1); // asked once per server
+    expect(new Set(queuedFrees(fake).map((q) => JSON.stringify(q.workflow))).size).toBe(2); // never cached by ComfyUI
+  });
+
+  it("falls back to /free on a ComfyUI without the node", async () => {
+    fake.nodes.clear();
+    await beforeQueue(fake.asClient(), text);
+    await beforeQueue(fake.asClient(), ref);
+    expect(queuedFrees(fake)).toHaveLength(0);
+    expect(frees(fake)).toBe(1);
+  });
+
+  it("clears a queued free's history once it has run", async () => {
+    await beforeQueue(fake.asClient(), text);
+    await beforeQueue(fake.asClient(), ref);
+    const [id] = fake.frees;
+    await checkMemory(["http://c:8188"]);
+    expect(fake.calls.some((c) => c.method === "deleteHistory")).toBe(false); // still queued
+    fake.pending = fake.pending.filter((p) => p !== id);
+    vi.setSystemTime(Date.now() + 15_000);
+    await checkMemory(["http://c:8188"]);
+    expect(fake.calls.filter((c) => c.method === "deleteHistory").map((c) => c.args[0])).toEqual([id]);
   });
 
   it("is best effort: a ComfyUI that does not answer still gets the job (which then reports the error)", async () => {

@@ -54,36 +54,38 @@ function build<T>(fn: () => T): T {
   }
 }
 
+const queueing = ((globalThis as unknown as { __h3vQueueing?: Map<string, Promise<unknown>> }).__h3vQueueing ??= new Map());
+
+/** Runs `fn` after the previous one for the same ComfyUI has finished. */
+function oneAtATime<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const run = (queueing.get(key) ?? Promise.resolve()).catch(() => undefined).then(fn);
+  queueing.set(key, run);
+  return run;
+}
+
+/** Queues the graph, with a memory free in front of it on a model switch; one server's free and job go in as a pair. */
 async function queue(client: ComfyClient, up: Uploader, graph: Graph): Promise<string> {
   try {
-    await beforeQueue(client, graph.workflow);
-    return await client.queuePrompt(graph.workflow, repo.getClientId());
+    return await oneAtATime(client.base, async () => {
+      await beforeQueue(client, graph.workflow);
+      return client.queuePrompt(graph.workflow, repo.getClientId());
+    });
   } catch (e) {
     await up.discard();
     throw e;
   }
 }
 
-const inflight = ((globalThis as unknown as { __h3vSubmitting?: Set<string> }).__h3vSubmitting ??= new Set<string>());
-
-/** One submission per segment at a time: uploads can take minutes, and a second click must not queue a duplicate job. */
 /** `prompt: "orig"` generates once with the original prompt (用原始提示词生成) instead of the chosen rewrite. */
 export type SubmitOpts = { prompt?: "orig" };
 
+/**
+ * Queues one generation of the segment with what it says now, as ComfyUI queues a prompt: also while earlier ones are
+ * still queued or running (each that finishes becomes a take).
+ */
 export async function submitSegment(segmentId: string, client: ComfyClient = comfyClient(), opts: SubmitOpts = {}): Promise<Job> {
-  if (inflight.has(segmentId)) throw new UserError("片段正在提交到 ComfyUI，请稍候", 409);
-  inflight.add(segmentId);
-  try {
-    return await submitSegmentNow(segmentId, client, opts);
-  } finally {
-    inflight.delete(segmentId);
-  }
-}
-
-async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: SubmitOpts): Promise<Job> {
   const seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
-  if (seg.status === "running") throw new UserError("片段正在生成中", 409);
   const video = repo.getVideo(seg.videoId)!;
   // A hidden AI 改写 module is a disabled one: generation falls back to the original prompt.
   const useRewrite = opts.prompt !== "orig" && seg.rewrite?.use === "rw" && !!seg.rewrite.text.trim() && featureOn(repo.currentConfig(), "rewrite");
@@ -106,8 +108,10 @@ async function submitSegmentNow(segmentId: string, client: ComfyClient, opts: Su
     const up = new Uploader(client, jobId);
     const siblings = repo.listSegmentsForVideo(video.id);
     const index = siblings.findIndex((s) => s.id === seg.id);
-    // Motion continues the previous segment's finished take; without one there is nothing to pin.
+    // Motion continues the previous segment's finished take; without one there is nothing to pin. One still generating
+    // has its take to come, which cannot be queued for yet.
     const prev = connects(seg, index) ? siblings[index - 1] : undefined;
+    if (prev?.status === "running") throw new UserError("前一片段还在生成，完成后才能 Motion 衔接；或关闭「Motion 衔接前一片段」", 409);
     const motionSrc = prev?.status === "done" && prev.outputFile ? prev : undefined;
     // 首尾帧: a connected segment opens on the previous take's tail, which takes the first frame's place.
     if (seg.mode === "frames" && !motionSrc && !seg.firstRes) throw new UserError("首尾帧模式需要首帧图片");
@@ -304,7 +308,6 @@ export async function submitUpscale(raw: UpscaleInput, client: ComfyClient = com
   const src = ready(resId, "图片");
   if (src.type !== "image") throw new UserError("只能超分图片");
   if (!src.width || !src.height) throw new UserError("读取不到这张图片的尺寸");
-  if (repo.listPackResources(src.packId).some((r) => r.meta.upscaleOf === src.id && r.status === "generating")) throw new UserError("这张图片正在超分，完成后再试");
   if (!upscaleFits({ width: src.width, height: src.height }, input.scale)) throw new UserError(`放大后最长边超过 ${UP_MAX_SIDE} 像素，请选更小的倍数`);
   const pack = repo.getPack(src.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
@@ -387,7 +390,8 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
 /**
  * 后处理 (design v24): one job per chosen segment, upscaling the take it uses for export with SeedVR2 or, with
  * `method: "rtx"`, NVIDIA RTX VFX (seconds, no generated detail); the result becomes a new take of that segment
- * (finalize). The segment itself stays done and exportable while the job runs.
+ * (finalize). The segment itself stays done and exportable while the job runs. Like any job it can be queued again,
+ * and also for a segment generating anew (from the take it uses now).
  */
 export async function submitPost(videoId: string, segmentIds: string[], cfg: SeedVR2Cfg | ({ method: "rtx" } & RtxPostCfg), client: ComfyClient = comfyClient()): Promise<Job[]> {
   const rtx = "method" in cfg ? cfg : null;
@@ -395,16 +399,13 @@ export async function submitPost(videoId: string, segmentIds: string[], cfg: See
   if (!video) throw new UserError("视频不存在", 404);
   if (!segmentIds.length) throw new UserError("请选择要放大的片段");
   const order = repo.listSegmentsForVideo(videoId);
-  const upscaling = new Set(repo.listActiveJobs().filter((j) => j.kind === "post").map((j) => j.targetId));
   const plans = segmentIds.map((id) => {
     const seg = order.find((s) => s.id === id);
     if (!seg) throw new UserError("片段不属于该视频", 400);
-    if (seg.status === "running") throw new UserError(`片段「${seg.name}」正在生成，完成后再放大`);
-    const take = seg.status === "done" && seg.takeId ? repo.getTake(seg.takeId) : undefined;
+    const take = seg.takeId ? repo.getTake(seg.takeId) : undefined;
     const src = parseDims(take?.genDims);
     if (!take || !src) throw new UserError(`片段「${seg.name}」尚未完成`);
     if (!fs.existsSync(dataPath(take.file))) throw new UserError(`片段「${seg.name}」的成片文件不存在`);
-    if (upscaling.has(seg.id)) throw new UserError(`片段「${seg.name}」正在后处理`);
     return { seg, take, index: order.indexOf(seg), out: scaleDims(src, cfg.scale) };
   });
   const release = reserveQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");

@@ -28,9 +28,11 @@ export const effectivePrompt = (seg: Segment, rewriteOn = true): string => (rewr
 export const continuesTake = (seg: Segment, index: number, prev: Segment | undefined): boolean =>
   index > 0 && seg.motion && prev?.status === "done" && !!prev.outputFile;
 
-/** `opensOnPrev`: continuesTake — in 首尾帧 the previous take's tail replaces the first frame. */
+/**
+ * Whether the segment lacks what generation needs; one already generating can queue another (as in ComfyUI).
+ * `opensOnPrev`: continuesTake — in 首尾帧 the previous take's tail replaces the first frame.
+ */
 export function cantGenerate(seg: Segment, rewriteOn = true, subjCount = 0, opensOnPrev = false): boolean {
-  if (seg.status === "running") return true;
   if (seg.mode === "frames") return !seg.firstRes && !opensOnPrev;
   if (seg.mode === "ref") return !seg.refs.length && !subjCount;
   return !effectivePrompt(seg, rewriteOn).trim();

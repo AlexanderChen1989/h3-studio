@@ -17,6 +17,8 @@ export type HistoryOutcome = { kind: "success" } | { kind: "error"; message: str
 type PromptErrorBody = { error?: { message?: string }; node_errors?: Record<string, { class_type?: string; errors?: { message?: string; details?: string }[] }> };
 
 export class ComfyError extends Error {}
+/** comfy-nodes/h3v_free_memory: a prompt of this node alone frees ComfyUI's memory at its place in the queue. */
+export const FREE_NODE = "H3VFreeMemory";
 
 const JSON_HEADERS = { "content-type": "application/json" };
 /** Polled every few seconds (tracker, status bar): only failures reach the debug log. */
@@ -105,10 +107,20 @@ export class ComfyClient {
     await this.req("/queue", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ delete: ids }) });
   }
 
-  async queue(): Promise<{ running: string[]; pending: string[] }> {
+  /** Prompt ids in run order; the memory frees we queue between jobs (FREE_NODE prompts) are listed apart in `free`. */
+  async queue(): Promise<{ running: string[]; pending: string[]; free: string[] }> {
     const q = await this.json<{ queue_running?: unknown[][]; queue_pending?: unknown[][] }>("/queue", { timeoutMs: 5000 });
-    const ids = (items: unknown[][] = []) => [...items].sort((a, b) => Number(a[0]) - Number(b[0])).map((i) => String(i[1]));
-    return { running: ids(q.queue_running), pending: ids(q.queue_pending) };
+    const sorted = (items: unknown[][] = []) => [...items].sort((a, b) => Number(a[0]) - Number(b[0]));
+    const isFree = (item: unknown[]) => Object.values((item[2] ?? {}) as Workflow).some((n) => n?.class_type === FREE_NODE);
+    const ids = (items: unknown[][]) => items.filter((i) => !isFree(i)).map((i) => String(i[1]));
+    const all = [...sorted(q.queue_running), ...sorted(q.queue_pending)];
+    return { running: ids(sorted(q.queue_running)), pending: ids(sorted(q.queue_pending)), free: all.filter(isFree).map((i) => String(i[1])) };
+  }
+
+  /** Whether the server has the node `classType` installed. */
+  async hasNode(classType: string): Promise<boolean> {
+    const info = await this.json<Record<string, unknown>>(`/object_info/${encodeURIComponent(classType)}`, { timeoutMs: 5000 });
+    return classType in info;
   }
 
   async history(promptId: string): Promise<HistoryEntry | null> {

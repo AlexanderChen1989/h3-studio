@@ -55,9 +55,10 @@ export function PostDialog({ videoId }: { videoId: string }) {
       const row = h.rows.find((r) => r.picked);
       return { seg, idx: segIndex(i), take: row?.take, ver: h.pickLabel, busy: upscaling.has(seg.id) };
     })
-    .filter((r): r is typeof r & { take: NonNullable<typeof r.take> } => r.seg.status === "done" && !!r.take);
-  const chosen = rows.filter((r) => sel[r.seg.id] && !r.busy);
-  const pickable = rows.filter((r) => !r.busy);
+    // Any segment with a take it uses, also one generating anew; one already being post-processed can queue another.
+    .filter((r): r is typeof r & { take: NonNullable<typeof r.take> } => !!r.take);
+  const chosen = rows.filter((r) => sel[r.seg.id]);
+  const pickable = rows;
   const all = pickable.length > 0 && chosen.length === pickable.length;
   const focus = rows.find((r) => r.seg.id === focusId) ?? rows[0];
   const toggle = (id: string) => setSel((s) => ({ ...s, [id]: !s[id] }));
@@ -89,10 +90,10 @@ export function PostDialog({ videoId }: { videoId: string }) {
             </div>
             <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
               {rows.map((r) => {
-                const on = !!sel[r.seg.id] && !r.busy;
+                const on = !!sel[r.seg.id];
                 return (
                   <div key={r.seg.id} onClick={() => setFocusId(r.seg.id)} style={{ display: "flex", alignItems: "center", gap: 10, padding: 6, borderRadius: 8, cursor: "pointer", border: `1px solid ${focus.seg.id === r.seg.id ? "var(--color-accent)" : "var(--color-divider)"}`, background: on ? "var(--color-accent-100)" : "var(--color-surface)" }}>
-                    <input type="checkbox" checked={on} disabled={r.busy} onChange={() => toggle(r.seg.id)} onClick={(e) => e.stopPropagation()} style={{ ...check, flex: "none", marginLeft: 4 }} />
+                    <input type="checkbox" checked={on} onChange={() => toggle(r.seg.id)} onClick={(e) => e.stopPropagation()} style={{ ...check, flex: "none", marginLeft: 4 }} />
                     <div style={{ ...stage, position: "relative", flex: "none", width: 96, aspectRatio: "16/9", borderRadius: 5, overflow: "hidden" }}>
                       {r.take.thumb && <img src={fileUrl(r.take.thumb)!} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
                       <span style={{ position: "relative", display: "flex" }}><Icon name="play" size={14} /></span>
@@ -113,9 +114,10 @@ export function PostDialog({ videoId }: { videoId: string }) {
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span style={{ fontWeight: 700, fontSize: 14, flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{focus.idx} {focus.seg.name} · {focus.ver}</span>
               {focus.take.post && <span className="tag tag-outline" style={{ fontSize: 10, padding: "0 6px" }}>{focus.take.post}</span>}
-              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: focus.busy ? "default" : "pointer", whiteSpace: "nowrap" }}>
-                <input type="checkbox" checked={!!sel[focus.seg.id] && !focus.busy} disabled={focus.busy} onChange={() => toggle(focus.seg.id)} style={check} />
-                {focus.busy ? "后处理中" : sel[focus.seg.id] ? "已选择" : "选择此片段"}
+              {focus.busy && <span className="tag tag-neutral" style={{ fontSize: 10, padding: "0 6px" }}>后处理中</span>}
+              <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
+                <input type="checkbox" checked={!!sel[focus.seg.id]} onChange={() => toggle(focus.seg.id)} style={check} />
+                {sel[focus.seg.id] ? "已选择" : "选择此片段"}
               </label>
             </div>
             <div style={{ ...stage, flex: "none", aspectRatio: "16/9", maxHeight: 300, background: "#000" }}>

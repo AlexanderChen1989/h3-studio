@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import { dataPath } from "../files";
-import { ComfyClient, ComfyError, historyOutcome, outputFiles } from "./client";
+import { ComfyClient, ComfyError, FREE_NODE, historyOutcome, outputFiles } from "./client";
 
 function fakeFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   return vi.fn(async (input: string | URL | Request, init?: RequestInit) => handler(String(input), init)) as unknown as typeof fetch;
@@ -22,7 +22,20 @@ describe("ComfyClient", () => {
 
   it("orders the queue by number", async () => {
     const c = new ComfyClient("http://c", fakeFetch(() => Response.json({ queue_running: [[5, "run"]], queue_pending: [[9, "b"], [7, "a"]] })));
-    expect(await c.queue()).toEqual({ running: ["run"], pending: ["a", "b"] });
+    expect(await c.queue()).toEqual({ running: ["run"], pending: ["a", "b"], free: [] });
+  });
+
+  it("lists the queued memory frees apart from the jobs", async () => {
+    const free = { f: { class_type: FREE_NODE, inputs: { nonce: "n" } } };
+    const job = { s: { class_type: "SaveVideo", inputs: {} } };
+    const c = new ComfyClient("http://c", fakeFetch(() => Response.json({ queue_running: [[5, "fr1", free]], queue_pending: [[8, "b", job], [6, "a", job], [7, "fr2", free]] })));
+    expect(await c.queue()).toEqual({ running: [], pending: ["a", "b"], free: ["fr1", "fr2"] });
+  });
+
+  it("tells whether the server has a node", async () => {
+    const c = new ComfyClient("http://c", fakeFetch((url) => Response.json(url.endsWith(`/object_info/${FREE_NODE}`) ? { [FREE_NODE]: { input: {} } } : {})));
+    expect(await c.hasNode(FREE_NODE)).toBe(true);
+    expect(await c.hasNode("Missing")).toBe(false);
   });
 
   it("reads RAM / VRAM from /system_stats and asks /free to unload models and clear the cache", async () => {

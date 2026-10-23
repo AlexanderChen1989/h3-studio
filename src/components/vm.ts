@@ -70,6 +70,14 @@ export function queueTasks(jobs: ActiveJob[]): QueueTask[] {
     });
 }
 
+/** A segment's own queued / running generations (each 生成 queues one): the one executing first, then in queue order. */
+export function segmentJobs(jobs: ActiveJob[], segId: string): ActiveJob[] {
+  const head = (j: ActiveJob) => (j.status === "running" || j.queuePos === 0 ? 0 : 1);
+  return jobs
+    .filter((j) => j.kind === "segment" && j.targetId === segId)
+    .sort((a, b) => head(a) - head(b) || (a.queuePos ?? 1e9) - (b.queuePos ?? 1e9) || a.createdAt - b.createdAt);
+}
+
 export function segRefs(s: Segment): string[] {
   return s.mode === "frames" ? [s.firstRes, s.lastRes].filter((x): x is string => !!x) : s.mode === "ref" ? s.refs : [];
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
-import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segStatus, syncDraft, videoSummary } from "./vm";
+import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
 const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -31,6 +31,15 @@ describe("view models", () => {
     const t = queueTasks([job({ id: "b", queuePos: 2 }), job({ id: "a", status: "running", queuePos: 0, progress: 47.5 }), job({ id: "c", queuePos: null })]);
     expect(t.map((x) => [x.jobId, x.stateLabel, x.isHead])).toEqual([["a", "执行中", true], ["b", "排队中 · 第 2 位", false], ["c", "排队中", false]]);
     expect(t[0]).toMatchObject({ progress: 48, pid: "#abcdef", kind: "片段" });
+  });
+  it("lists a segment's own generations, the one executing first, then in queue order", () => {
+    const jobs = [
+      job({ id: "q2", queuePos: 3, createdAt: 3 }), job({ id: "other", targetId: "t", status: "running", queuePos: 0 }),
+      job({ id: "post", kind: "post", queuePos: 1 }), job({ id: "q1", queuePos: 2, createdAt: 2 }), job({ id: "run", status: "running", queuePos: 0, createdAt: 1 }),
+    ];
+    expect(segmentJobs(jobs, "s").map((j) => j.id)).toEqual(["run", "q1", "q2"]);
+    expect(segmentJobs([job({ id: "b", createdAt: 2 }), job({ id: "a", createdAt: 1 })], "s").map((j) => j.id)).toEqual(["a", "b"]); // positions not known yet
+    expect(segmentJobs([], "s")).toEqual([]);
   });
   it("lists where a resource is used", () => {
     const segs = [seg({ id: "s1", mode: "ref", refs: ["r1"] }), seg({ id: "s2", mode: "frames", firstRes: "r1" }), seg({ id: "s3", mode: "text", refs: ["r1"] })];

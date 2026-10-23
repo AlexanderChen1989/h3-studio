@@ -45,9 +45,14 @@ export async function cleanupRemote(job: Job, outputs: ComfyFileRef[], client: C
   await client.deleteHistory(job.promptId);
 }
 
+/**
+ * A segment may have several generations queued (each 生成 queues one, as in ComfyUI): it stays "running" until the
+ * last of them ends, and each one that finishes becomes a take.
+ */
+const othersRunning = (job: Job): boolean => repo.listActiveJobs().some((j) => j.kind === "segment" && j.targetId === job.targetId && j.id !== job.id);
+
 async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
-  const seg = repo.getSegment(job.targetId);
-  if (!seg || seg.jobId !== job.id) return null; // stale or deleted: keep the current take
+  if (!repo.getSegment(job.targetId)) return null; // deleted meanwhile
   const ref = pick(outs, VIDEO_RE, "视频");
   const rel = `files/segments/${job.targetId}_${job.id}.mp4`;
   const thumbRel = `thumbs/${job.targetId}_${job.id}.jpg`;
@@ -61,7 +66,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
       usage: { kind: "video", amount: job.meta.durationSec ?? Math.round(info.durationSec ?? 0) },
       commit: () => {
         const now = repo.getSegment(job.targetId);
-        if (!now || now.jobId !== job.id) return discard([rel, thumbRel]);
+        if (!now) return discard([rel, thumbRel]);
         // 历史片段: every success is kept as a take (older takes stay on disk) and becomes the one used for export.
         const m = job.meta;
         const take = repo.createTake({
@@ -72,7 +77,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
           seed: m.seed ?? now.seed, createdAt: Date.now(),
         });
         repo.pickTake(now.id, take.id);
-        repo.updateSegment(now.id, { status: "done", stopped: false });
+        repo.updateSegment(now.id, { status: othersRunning(job) ? "running" : "done", stopped: false, error: null });
         return true;
       },
     };
@@ -197,7 +202,7 @@ export async function failJob(job: Job, message: string, client: ComfyClient): P
   if (job.kind === "segment") {
     const seg = repo.getSegment(job.targetId);
     // A failed re-roll keeps the previous take playable and exportable; the error is shown alongside it.
-    if (seg?.jobId === job.id) repo.updateSegment(seg.id, seg.outputFile ? { status: "done", error: message } : { status: "failed", error: message });
+    if (seg) repo.updateSegment(seg.id, othersRunning(job) ? { error: message } : seg.outputFile ? { status: "done", error: message } : { status: "failed", error: message });
   } else if (job.kind !== "post") { // a failed 后处理 leaves the segment and its takes as they were
     const res = repo.getResource(job.targetId);
     if (res?.jobId === job.id) repo.updateResource(res.id, { status: "failed", meta: { ...res.meta, error: message } });
@@ -209,7 +214,7 @@ export async function cancelTargets(job: Job, client: ComfyClient): Promise<void
   if (!repo.transitionJob(job.id, { status: "cancelled", finishedAt: Date.now() })) return;
   if (job.kind === "segment") {
     const seg = repo.getSegment(job.targetId);
-    if (seg?.jobId === job.id) repo.updateSegment(seg.id, seg.outputFile ? { status: "done" } : { status: "draft", stopped: true });
+    if (seg && !othersRunning(job)) repo.updateSegment(seg.id, seg.outputFile ? { status: "done" } : { status: "draft", stopped: true });
   } else if (job.kind !== "post") {
     const res = repo.getResource(job.targetId);
     if (res?.jobId === job.id) {

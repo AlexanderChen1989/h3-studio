@@ -4,7 +4,7 @@ import { setConfig, useDevConfig } from "@/test/config";
 import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
-import { setComfyClientFactory } from "../comfy/client";
+import { FREE_NODE, setComfyClientFactory } from "../comfy/client";
 import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
 import { patchSegment } from "../ops";
@@ -40,7 +40,6 @@ describe("submitSegment", () => {
     expect(j1.meta).toMatchObject({ prompt: "@1 撑伞", sentPrompt: wf.condition.inputs.prompt });
     expect(wf.condition.inputs).toMatchObject({ width: 1280, height: 736 });
     expect(wf.outFit.inputs).toMatchObject({ width: 1280, height: 720, crop: "center" });
-    await expect(submitSegment(s.id)).rejects.toThrow("正在生成");
 
     const s2 = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });
     repo.updateSegment(s2.id, { firstRes: a.id, prompt: "推进" });
@@ -110,17 +109,32 @@ describe("submitImages / submitTts", () => {
   });
 });
 
-describe("submitSegment — review fixes", () => {
-  it("I3: concurrent submits of one segment queue a single job", async () => {
+describe("submitSegment — a queue like ComfyUI's", () => {
+  it("each 生成 queues another generation, also while the segment is generating, with what it says at that moment", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { firstRes: a.id, prompt: "推进" });
+    const j1 = await submitSegment(s.id);
+    repo.updateSegment(s.id, { prompt: "拉远" });
+    const j2 = await submitSegment(s.id);
+    expect(fake.queued.map((q) => q.workflow.condition.inputs.prompt)).toEqual(["推进", "拉远"]);
+    expect([j1.meta.prompt, j2.meta.prompt]).toEqual(["推进", "拉远"]);
+    expect(j1.remoteInputs).not.toEqual(j2.remoteInputs);
+    expect(repo.listActiveJobs().map((j) => j.id)).toEqual([j1.id, j2.id]);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "running", jobId: j2.id });
+  });
+
+  it("submits made at the same moment each queue their own job", async () => {
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
-    const results = await Promise.allSettled([submitSegment(s.id), submitSegment(s.id)]);
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(fake.queued).toHaveLength(1);
-    expect(repo.listActiveJobs()).toHaveLength(1);
+    await Promise.all([submitSegment(s.id), submitSegment(s.id)]);
+    expect(fake.queued).toHaveLength(2);
+    expect(repo.listActiveJobs()).toHaveLength(2);
   });
 });
 
@@ -224,10 +238,30 @@ describe("submit — ComfyUI memory", () => {
     repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
     await submitSegment(t.id);
     await submitSegment(r.id);
-    const order = fake.calls.map((c) => c.method).filter((m) => m === "free" || m === "queuePrompt");
-    expect(order).toEqual(["queuePrompt", "free", "queuePrompt"]);
+    expect(queueOrder()).toEqual(["fl2va", "free", "ref2va"]);
+  });
+
+  it("keeps each free right in front of its job when submissions overlap", async () => {
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const seg = (mode: "text" | "ref") => {
+      const s = repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 });
+      return repo.updateSegment(s.id, mode === "ref" ? { refs: [a.id], prompt: "@1 挥手", motion: false } : { prompt: "雨夜街口", motion: false })!;
+    };
+    const slow = fake.queuePrompt.bind(fake);
+    fake.queuePrompt = async (wf, id) => { await new Promise((r) => setTimeout(r, 5)); return slow(wf, id); };
+    await submitSegment(seg("text").id);
+    // A 文生 arrives while the free in front of a 引用 is still being queued: it must not slip in between the two.
+    const r = submitSegment(seg("ref").id);
+    await new Promise((res) => setTimeout(res, 2));
+    await Promise.all([r, submitSegment(seg("text").id)]);
+    expect(queueOrder()).toEqual(["fl2va", "free", "ref2va", "free", "fl2va"]);
   });
 });
+
+/** The queued prompts in order: "free" for a memory free, otherwise the H3 base model a job loads (fl2va / ref2va). */
+const queueOrder = () => fake.prompts.map((q) => (Object.values(q.workflow).some((n) => n.class_type === FREE_NODE) ? "free" : /ref2va/.test(String(q.workflow.unet.inputs.unet_name)) ? "ref2va" : "fl2va"));
 
 describe("submit — config recipes", () => {
   it("Qwen steps and H3 weights follow the config; job names carry the recipe", async () => {
@@ -455,17 +489,17 @@ describe("submitSegment — H3 Fast base model", () => {
     expect(fake.queued[0].workflow.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta4.safetensors");
     expect(fake.queued[0].workflow.attention.inputs.attention).toBe("pytorch attention");
     const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 撑伞" });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 撑伞", motion: false });
     await submitSegment(r.id);
     expect(fake.queued[1].workflow.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta4.safetensors");
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
-    repo.updateSegment(s.id, { prompt: "x" });
+    repo.updateSegment(s.id, { prompt: "x", motion: false });
     const js = await submitSegment(s.id);
     expect(js.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
     expect(fake.queued[2].workflow.attention).toBeUndefined();
     setConfig({ workflows: { vid_fast: "fast-fused" } });
     const f = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
-    repo.updateSegment(f.id, { prompt: "x" });
+    repo.updateSegment(f.id, { prompt: "x", motion: false });
     expect((await submitSegment(f.id)).workflowName).toBe("H3 · 文生视频 · Fast · 融合");
     expect(fake.queued[3].workflow.model.inputs.model_name).toMatch(/fused_refdelta/);
   });
@@ -509,6 +543,17 @@ describe("submitSegment — Motion / Refine", () => {
     const jc = await submitSegment(c.id);
     expect(fake.queued[1].workflow.motion).toBeUndefined();
     expect(jc.meta.genSig).toBe("m0|r0");
+  });
+  it("refuses to continue a previous segment that is still generating (its take is not there yet); Motion off goes ahead", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = doneTake(v.id, "开场");
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(b.id, { prompt: "x", motion: true });
+    await submitSegment(a.id); // 重新生成 the first: running again, its old take still there
+    await expect(submitSegment(b.id)).rejects.toThrow("前一片段还在生成");
+    expect(fake.queued).toHaveLength(1);
+    repo.updateSegment(b.id, { motion: false });
+    await expect(submitSegment(b.id)).resolves.toMatchObject({ kind: "segment" });
   });
   it("首尾帧 with Motion on: the previous take leads instead of the first frame, which is neither uploaded nor required", async () => {
     const p = repo.createPack();
@@ -615,12 +660,17 @@ describe("submitPost — 后处理 · SeedVR2 (design v24)", () => {
     await submitPost(v.id, [b.s.id], { method: "rtx", scale: 2, deblur: false });
     expect(fake.queued[1].workflow.rtx.inputs).toMatchObject({ first_pass: "Off", width: 2560, height: 1440 });
   });
-  it("draws a fresh seed when 每次随机, and refuses unfinished segments and ones already being upscaled", async () => {
+  it("draws a fresh seed when 每次随机, queues more of them for one segment, and refuses segments without a take", async () => {
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
     const a = doneSeg(v.id, "城市");
     await submitPost(v.id, [a.s.id], { ...DEF_SV, randSeed: true, seed: 42 });
     expect(fake.queued[0].workflow.svSample.inputs.seed).not.toBe(42);
-    await expect(submitPost(v.id, [a.s.id], DEF_SV)).rejects.toThrow("正在后处理");
+    await submitPost(v.id, [a.s.id], { method: "rtx", scale: 1.5, deblur: true });
+    expect(repo.listActiveJobs().filter((j) => j.kind === "post" && j.targetId === a.s.id)).toHaveLength(2);
+    // Generating again: its picked take can still be upscaled meanwhile.
+    repo.updateSegment(a.s.id, { status: "running" });
+    await expect(submitPost(v.id, [a.s.id], DEF_SV)).resolves.toHaveLength(1);
+    expect(fake.queued.at(-1)!.workflow.src.inputs.file).toContain("_src");
     const d = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     await expect(submitPost(v.id, [d.id], DEF_SV)).rejects.toThrow("尚未完成");
     await expect(submitPost(v.id, [], DEF_SV)).rejects.toThrow("请选择");
@@ -663,7 +713,7 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
     expect(fake.queued[0].workflow.svPost.inputs.color_correction_method).toBe("lab");
     expect(fake.queued[0].workflow.fit.inputs).toMatchObject({ width: 960, height: 544 });
   });
-  it("refuses what it cannot upscale: another kind, one already upscaling, beyond 8192 px, unknown model or scale", async () => {
+  it("refuses what it cannot upscale: another kind, beyond 8192 px, unknown model or scale; the same image can queue again", async () => {
     const p = repo.createPack();
     const a = image(p.id, "a.png");
     const big = repo.createResource({ packId: p.id, type: "image", source: "upload", name: "big.png", status: "ready", file: a.file, width: 4096, height: 2304 });
@@ -675,8 +725,9 @@ describe("submitUpscale — 图片超分 (design v25)", () => {
     await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2, color: "vivid" as never })).rejects.toThrow();
     expect(fake.queued).toHaveLength(0);
     await submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2 });
-    await expect(submitUpscale({ resId: a.id, model: SV_UNET0, scale: 4 })).rejects.toThrow("正在超分");
-    expect(fake.queued).toHaveLength(1);
+    await submitUpscale({ resId: a.id, model: SV_UNET0, scale: 2 });
+    expect(fake.queued).toHaveLength(2);
+    expect(repo.listPackResources(p.id).map((r) => r.name)).toEqual(expect.arrayContaining(["a_sv2x.png", "a_sv2x_2.png"]));
   });
 });
 

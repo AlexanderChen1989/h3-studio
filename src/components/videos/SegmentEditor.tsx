@@ -15,7 +15,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { picOrder, segIndex, segStatus, segSubjects, takeHistory } from "../vm";
+import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, takeHistory } from "../vm";
 import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
@@ -47,7 +47,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const refTotal = on.length + seg.refs.length;
   const insertPrompt = useRef<((text: string) => void) | null>(null);
   const openSubjects = () => open({ kind: "subj", videoId: seg.videoId });
-  const job = state.jobs.find((j) => j.id === seg.jobId);
+  // Each 生成 queues one more generation (as in ComfyUI): the one executing, then those waiting behind it.
+  const [job, ...queuedJobs] = segmentJobs(state.jobs, seg.id);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const order = picOrder(seg, state.subjects);
   const prevSeg = state.segments.filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position)[index - 1];
@@ -107,6 +108,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     if (await rewrite()) await checkedSubmit();
   };
   const cancel = () => job && run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求");
+  const cancelQueued = () => run(Promise.all(queuedJobs.map((j) => api.post("/api/queue/cancel", { jobId: j.id }))), `已取消排队中的 ${queuedJobs.length} 个生成`);
   const rewrite = async () => {
     if (!rwModel) {
       toast("还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加");
@@ -317,13 +319,13 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length, opensOnPrev)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length, opensOnPrev)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "running" ? "加入队列" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
             {featureOn(state.config, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>
         </div>
 
-        <SegmentPreview seg={seg} video={video} index={index} job={job} submitting={submitting} onCancel={() => void cancel()} onRetry={() => void generate()} />
+        <SegmentPreview seg={seg} video={video} index={index} job={job} queued={queuedJobs.length} submitting={submitting} onCancel={() => void cancel()} onCancelQueued={() => void cancelQueued()} onRetry={() => void generate()} />
       </div>
     </>
   );

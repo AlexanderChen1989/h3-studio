@@ -8,7 +8,8 @@ import { Icon, Spinner } from "../ui/Icon";
 import { LIVE } from "../ui/live";
 import { liveLabels, outputLabel, previewResumeAt, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
-export function SegmentPreview({ seg, video, index, job, submitting, onCancel, onRetry }: { seg: Segment; video: Video; index: number; job?: ActiveJob; submitting?: boolean; onCancel: () => void; onRetry: () => void }) {
+/** `job`: the segment's generation executing (or first in line); `queued`: how many more of its generations wait behind it. */
+export function SegmentPreview({ seg, video, index, job, queued = 0, submitting, onCancel, onCancelQueued, onRetry }: { seg: Segment; video: Video; index: number; job?: ActiveJob; queued?: number; submitting?: boolean; onCancel: () => void; onCancelQueued?: () => void; onRetry: () => void }) {
   const vis = TONE_VISUAL[segStatus(seg).tone];
   const target = outputLabel(video);
   const stale = staleReason(seg, video, index);
@@ -24,7 +25,7 @@ export function SegmentPreview({ seg, video, index, job, submitting, onCancel, o
         )}
         {seg.status === "running" && (
           <>
-            <button className="btn btn-secondary" onClick={onCancel} style={{ position: "absolute", left: 10, top: 10, zIndex: 2, fontSize: 12, padding: "4px 10px", minHeight: 28 }}><Icon name="stop" size={12} />终止生成</button>
+            <button className="btn btn-secondary" onClick={onCancel} style={{ position: "absolute", left: 10, top: 10, zIndex: 2, fontSize: 12, padding: "4px 10px", minHeight: 28 }}><Icon name="stop" size={12} />{queued ? "终止当前" : "终止生成"}</button>
             {progress === 0 ? (
               <>
                 <Spinner size={28} />
@@ -49,6 +50,12 @@ export function SegmentPreview({ seg, video, index, job, submitting, onCancel, o
         <span>{seg.status === "done" && seg.genDims ? seg.genDims : target} · {seg.durationSec}s</span>
         <span>{MODEL_LABEL[seg.model]}</span>
       </div>
+      {seg.status === "running" && queued > 0 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderRadius: 7, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)", fontSize: 12, lineHeight: 1.45 }}>
+          <span style={{ flex: 1 }}>还有 {queued} 个生成在排队，完成的每一个都会存入历史片段，最后完成的用于拼接。</span>
+          {onCancelQueued && <button className="btn btn-secondary" onClick={onCancelQueued} style={{ flex: "none", fontSize: 12, padding: "2px 8px", minHeight: 26 }}>取消排队</button>}
+        </div>
+      )}
       {seg.status === "done" && seg.error && (
         <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)", fontSize: 12, lineHeight: 1.45, wordBreak: "break-word" }}>
           上次重新生成失败：{seg.error}。当前仍是上一版结果，可继续预览和导出。

@@ -211,19 +211,57 @@ describe("tracker", () => {
     expect(fs.existsSync(dataPath(takes[1].file))).toBe(true);
   });
 
-  it("cancel keeps a previous take, stale finalize does not overwrite", async () => {
+  it("cancel keeps a previous take", async () => {
     const { s, job } = segmentJob();
     repo.updateSegment(s.id, { outputFile: "files/segments/old.mp4", genDims: "1280×720" });
     await cancelJob(job.id);
     expect(fake.calls.map((c) => c.method)).toEqual(expect.arrayContaining(["deletePending"]));
     expect(repo.getJob(job.id)!.status).toBe("cancelled");
     expect(repo.getSegment(s.id)).toMatchObject({ status: "done", outputFile: "files/segments/old.mp4" });
-    const second = repo.createJob({ ...job, id: undefined, promptId: "p2", status: "running" });
-    repo.updateSegment(s.id, { status: "running", jobId: second.id });
-    const stale = repo.createJob({ ...job, id: undefined, promptId: "p3", status: "running" });
-    fake.finish("p3", "stale.mp4", makeVideo(path.join(dir(), "st.mp4")));
-    await settle(stale.id);
-    expect(repo.getSegment(s.id)).toMatchObject({ status: "running", jobId: second.id, outputFile: "files/segments/old.mp4" });
+  });
+
+  it("a segment with several queued generations: each one that finishes becomes a take, the last to finish is picked", async () => {
+    const { s, job } = segmentJob();
+    const second = repo.createJob({ ...job, id: undefined, promptId: "p2" });
+    repo.updateSegment(s.id, { jobId: second.id });
+    fake.finish("p2", "b.mp4", makeVideo(path.join(dir(), "b.mp4"), { size: "1280x720" }));
+    await settle(second.id);
+    const [tb] = repo.listTakesForSegment(s.id);
+    // The first is still queued: the segment keeps generating, already showing the finished take.
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "running", takeId: tb.id, outputFile: tb.file });
+    fake.finish("p1", "a.mp4", makeVideo(path.join(dir(), "a.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    const takes = repo.listTakesForSegment(s.id);
+    expect(takes.map((t) => t.jobId)).toEqual([second.id, job.id]);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", takeId: takes[1].id });
+  });
+
+  it("a failed or cancelled generation leaves the segment generating while another is queued; the last one to end decides", async () => {
+    const { s, job } = segmentJob();
+    const second = repo.createJob({ ...job, id: undefined, promptId: "p2" });
+    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "running", error: "VAEDecode CUDA out of memory" });
+    await cancelJob(second.id);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "draft", stopped: true });
+
+    const { s: t, job: j1 } = segmentJob("q1");
+    const j2 = repo.createJob({ ...j1, id: undefined, promptId: "q2" });
+    await cancelJob(j1.id);
+    expect(repo.getSegment(t.id)!.status).toBe("running");
+    handleMessage({ type: "execution_error", data: { prompt_id: "q2", node_type: "VAEDecode", exception_message: "boom" } });
+    await vi.waitFor(() => expect(repo.getSegment(t.id)).toMatchObject({ status: "failed", error: "VAEDecode boom" }));
+    expect(repo.getJob(j2.id)!.status).toBe("error");
+  });
+
+  it("a generation that finishes after another one failed clears the error", async () => {
+    const { s, job } = segmentJob();
+    const second = repo.createJob({ ...job, id: undefined, promptId: "p2" });
+    handleMessage({ type: "execution_error", data: { prompt_id: "p1", node_type: "VAEDecode", exception_message: "boom" } });
+    await vi.waitFor(() => expect(repo.getJob(job.id)!.status).toBe("error"));
+    fake.finish("p2", "b.mp4", makeVideo(path.join(dir(), "b.mp4"), { size: "1280x720" }));
+    await settle(second.id);
+    expect(repo.getSegment(s.id)).toMatchObject({ status: "done", error: null });
   });
 
   it("cancelling a generating image resource removes it", async () => {
@@ -259,7 +297,7 @@ describe("tracker", () => {
 });
 
 describe("tracker — usage (design v29 额度)", () => {
-  it("records successful work for the job's owner: segment seconds, a 后处理's take length, one per image; not TTS, failures or discarded results", async () => {
+  it("records successful work for the job's owner: segment seconds, a 后处理's take length, one per image; not TTS or failures", async () => {
     const { withAuth } = await import("../auth/context");
     const { monthUsage } = await import("../quota");
     const u = repo.createUser({ name: "su", email: "su@x.cn", role: "user", status: "active" });
@@ -289,15 +327,15 @@ describe("tracker — usage (design v29 额度)", () => {
     await settle(jt.id);
     expect(monthUsage(u.id)).toEqual({ videoSec: 16, images: 1 });
 
-    // A run that is superseded by a newer one leaves nothing behind, and a failed one costs nothing.
-    const stale = as(() => repo.createJob({ ...job, id: undefined, promptId: "ps", status: "running" }));
-    const current = as(() => repo.createJob({ ...job, id: undefined, promptId: "pc", status: "running" }));
-    repo.updateSegment(s.id, { status: "running", jobId: current.id });
+    // Two generations queued for one segment: the one that finishes is kept and counts, the one that fails costs nothing.
+    const kept = as(() => repo.createJob({ ...job, id: undefined, promptId: "ps", status: "running", meta: { ...job.meta, durationSec: 5 } }));
+    const failed = as(() => repo.createJob({ ...job, id: undefined, promptId: "pc", status: "running", meta: { ...job.meta, durationSec: 5 } }));
+    repo.updateSegment(s.id, { status: "running", jobId: failed.id });
     fake.finish("ps", "c.mp4", makeVideo(path.join(dir(), "c.mp4"), { size: "1280x720" }));
-    await settle(stale.id);
+    await settle(kept.id);
     handleMessage({ type: "execution_error", data: { prompt_id: "pc", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
-    await vi.waitFor(() => expect(repo.getJob(current.id)!.status).toBe("error"));
-    expect(monthUsage(u.id)).toEqual({ videoSec: 16, images: 1 });
+    await vi.waitFor(() => expect(repo.getJob(failed.id)!.status).toBe("error"));
+    expect(monthUsage(u.id)).toEqual({ videoSec: 21, images: 1 });
   });
 });
 

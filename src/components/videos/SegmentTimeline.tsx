@@ -4,7 +4,7 @@ import { MODE_LABEL } from "@/lib/labels";
 import type { ActiveJob, Segment } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { Icon, Spinner } from "../ui/Icon";
-import { editorLayout, segIndex, segStatus, TONE_VISUAL } from "../vm";
+import { editorLayout, segIndex, segmentJobs, segStatus, TONE_VISUAL } from "../vm";
 
 type L = ReturnType<typeof editorLayout>;
 type Props = { L: L; segs: Segment[]; curId?: string; jobs: ActiveJob[]; collapsed: boolean; toggle: () => void; onSelect: (id: string) => void; onAdd: () => void };
@@ -37,7 +37,7 @@ export function SegmentTimeline({ L, segs, curId, jobs, collapsed, toggle, onSel
             const st = segStatus(s);
             const vis = TONE_VISUAL[st.tone];
             const sel = s.id === curId;
-            const job = jobs.find((j) => j.id === s.jobId);
+            const [job, ...queued] = segmentJobs(jobs, s.id);
             const progress = Math.round(job?.progress ?? 0);
             return (
               <button key={s.id} className="hov-tint" onClick={() => onSelect(s.id)} style={{ flex: "none", width: L.cardW, display: "flex", flexDirection: L.cardDir, gap: 8, padding: 8, borderRadius: 8, textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer", background: sel ? "color-mix(in srgb,var(--color-accent) 8%,transparent)" : "transparent", border: `1px solid ${sel ? "var(--color-accent)" : "var(--color-divider)"}`, boxShadow: sel ? "inset 0 0 0 1px var(--color-accent)" : "none" }}>
@@ -45,7 +45,7 @@ export function SegmentTimeline({ L, segs, curId, jobs, collapsed, toggle, onSel
                   {s.thumb && s.status !== "running" && <img className="thumb-img" src={fileUrl(s.thumb)!} alt="" style={{ opacity: s.status === "done" ? 0.85 : 0.5 }} />}
                   <span style={{ position: "relative", display: "flex", alignItems: "center", gap: 4 }}>
                     {s.status === "done" ? <Icon name="play" /> : s.status === "running" ? <Spinner size={14} /> : s.status === "failed" ? <Icon name="x" /> : <Icon name={s.mode} />}
-                    {s.status === "running" && <span>{progress}%</span>}
+                    {s.status === "running" && <span>{progress}%{queued.length ? ` +${queued.length}` : ""}</span>}
                   </span>
                   {s.status === "running" && <span style={{ position: "absolute", left: 0, bottom: 0, height: 2, width: `${progress}%`, background: "var(--color-accent)" }} />}
                 </div>
