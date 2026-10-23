@@ -758,6 +758,21 @@ describe("submitSegment — Fast · Singularity", () => {
     expect(wf.sigmas.inputs.steps).toBe(4);
     expect(wf.attention.inputs.attention).toBe("comfy kitchen attention");
   });
+
+  it("引用 (实验) runs on Singularity with the reference conditioning and its tags", async () => {
+    setConfig({ workflows: { vid_fast_ref: "fast-singularity" } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 撑伞", motion: false });
+    expect((await submitSegment(r.id)).workflowName).toBe("H3 · 参考生视频 · Fast · Singularity");
+    const wf = fake.queued[0].workflow;
+    expect(wf.unet.inputs.unet_name).toBe("minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors");
+    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors");
+    expect(wf.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
+    expect(String(wf.condition.inputs.prompt)).toContain("<Picture 1> 撑伞");
+  });
 });
 
 describe("submitSegment — Turbo LoRA recipes", () => {

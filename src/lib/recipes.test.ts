@@ -60,12 +60,14 @@ describe("recipes", () => {
     expect(segmentWorkflowName(s, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · 融合");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
   });
-  it("H3 Fast: FastH3-Omni (default), the 4-step LoRA on the base model, Singularity (文生 / 首尾帧), then the merged models", () => {
+  it("H3 Fast: FastH3-Omni (default), the 4-step LoRA on the base model, Singularity, then the merged models", () => {
     const omni = { unet: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", sparse: { keepPercent: 10, start: 0.2, end: 1 }, attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true, short: "Omni" };
     const merged = ["fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"];
-    for (const k of ["vid_fast", "vid_fast_frames"] as const) expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-omni", "fast-lora4", "fast-singularity", ...merged]);
-    // Singularity lost the reference's clothes in every 引用 test (2026-10-22), so 引用 does not offer it.
-    expect(RECIPES.vid_fast_ref.map((r) => r.id)).toEqual(["fast-omni", "fast-lora4", ...merged]);
+    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-omni", "fast-lora4", "fast-singularity", ...merged]);
+    // Singularity lost the reference's clothes in every 引用 test (2026-10-22): 引用 offers it as an experiment that says so.
+    expect(RECIPES.vid_fast_ref[2].label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention（实验：可能丢参考图服装）");
+    expect(RECIPES.vid_fast[2].label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention");
+    expect(RECIPES.vid_fast_ref[2]).toMatchObject({ base: RECIPES.vid_fast[2].base, lora: RECIPES.vid_fast[2].lora, steps: 4, short: "Singularity" });
     for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k][0]).toMatchObject(omni);
     // 极速: INT8 base + the 4-step distillation LoRA of the mode, comfy kitchen attention; FL2V trained at shift 6/3.
     const lora4 = { weights: "int8", steps: 4, sampler: "euler", attention: "comfy kitchen attention", short: "4 步 LoRA" };
@@ -78,7 +80,7 @@ describe("recipes", () => {
       steps: 4, sampler: "euler", attention: "comfy kitchen attention", short: "Singularity",
     });
     expect(RECIPES.vid_fast[2].unet).toBeUndefined();
-    const fast = RECIPES.vid_fast_ref.slice(2);
+    const fast = RECIPES.vid_fast_ref.slice(3);
     expect(fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
     expect(fast[2]).toMatchObject({
       unet: "minimaxh3/h3ErosMax_beta6.safetensors", attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 },

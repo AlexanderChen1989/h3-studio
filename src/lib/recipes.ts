@@ -96,11 +96,12 @@ const fastRecipesFor = (ref: boolean): Recipe[] => [
     id: "fast-lora4", label: `Fast · INT8 + ${ref ? "REF2V" : "FL2V"} 4 步 LoRA · comfy kitchen attention（极速）`, short: "4 步 LoRA",
     weights: "int8", lora: ref ? H3.r2vTurbo4Lora : H3.i2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen, ...fl2vShift(ref),
   },
-  // 文生 / 首尾帧 only: as fast as 极速 and more detailed (2026-10-22), but in 引用 it lost the reference's clothes every time.
-  ...(ref ? [] : [{
-    id: "fast-singularity", label: "Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention", short: "Singularity",
+  // As fast as 极速 and more detailed in 文生 / 首尾帧 (2026-10-22); in 引用 it lost the reference's clothes every time, so
+  // there it is an experiment that says so.
+  {
+    id: "fast-singularity", label: `Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention${ref ? "（实验：可能丢参考图服装）" : ""}`, short: "Singularity",
     base: H3.singularity, lora: H3.r2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen,
-  }]),
+  },
   ...fastRecipes,
 ];
 const turboFl = turboRecipes(false), fastFl = fastRecipesFor(false);
