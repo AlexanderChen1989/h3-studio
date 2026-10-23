@@ -57,6 +57,8 @@ export const MOSS = {
   clipHeretic: "moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors",
   vae: "moss/full_encoder_small_decoder.safetensors",
   dmd2Lora: "moss/8-steps-dmd2-lora.safetensors",
+  /** nynxz/MOSS-Image: subtracts the 64 SFT-vs-Base directions that paint SFT's vertical colour stripes (1.9 MB). */
+  destripeLora: "moss/moss_sft_destripe_top64_bf16.safetensors",
   negative: "ugly, worst quality, bad anatomy, watermark, jpeg artifact, blur",
 } as const;
 export const KREA2 = {

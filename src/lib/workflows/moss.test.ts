@@ -8,7 +8,9 @@ describe("buildMossImage", () => {
     expect(samplerNode).toBe("sample");
     expect(wf.unet.inputs).toEqual({ unet_name: MOSS.unet, weight_dtype: "default" });
     expect(wf.lora).toBeUndefined();
-    expect(wf.slg).toEqual({ class_type: "SkipLayerGuidanceDiTSimple", inputs: { model: ["unet", 0], double_layers: "", single_layers: "22", start_percent: 0, end_percent: 1 } });
+    // nynxz's destripe LoRA takes out SFT's vertical colour stripes (strength 1.5 from 1024 px wide on).
+    expect(wf.destripe).toEqual({ class_type: "LoraLoaderModelOnly", inputs: { model: ["unet", 0], lora_name: MOSS.destripeLora, strength_model: 1.5 } });
+    expect(wf.slg).toEqual({ class_type: "SkipLayerGuidanceDiTSimple", inputs: { model: ["destripe", 0], double_layers: "", single_layers: "22", start_percent: 0, end_percent: 1 } });
     expect(wf.clip.inputs).toEqual({ clip_name: MOSS.clip, type: "moss_image", device: "default" });
     expect(wf.positive.inputs).toEqual({ text: "雨夜街头的霓虹招牌", clip: ["clip", 0] });
     expect(wf.negative).toEqual({ class_type: "CLIPTextEncode", inputs: { text: MOSS.negative, clip: ["clip", 0] } });
@@ -22,8 +24,14 @@ describe("buildMossImage", () => {
   it("DMD2: the 8-step LoRA patched on before the skip, CFG 1", () => {
     const { workflow: wf } = buildMossImage({ prompt: "x", width: 1024, height: 1024, seed: 1, outputPrefix: "p", lora: MOSS.dmd2Lora, steps: 8, cfg: 1 });
     expect(wf.lora.inputs).toEqual({ model: ["unet", 0], lora_name: MOSS.dmd2Lora, strength_model: 1 });
-    expect(wf.slg.inputs.model).toEqual(["lora", 0]);
+    expect(wf.destripe.inputs.model).toEqual(["lora", 0]);
+    expect(wf.slg.inputs.model).toEqual(["destripe", 0]);
     expect(wf.sample.inputs).toMatchObject({ steps: 8, cfg: 1 });
+  });
+
+  it("destripes at 1.0 up to 768 px wide, as its author tuned it", () => {
+    expect(buildMossImage({ prompt: "x", width: 768, height: 1344, seed: 1, outputPrefix: "p" }).workflow.destripe.inputs.strength_model).toBe(1);
+    expect(buildMossImage({ prompt: "x", width: 1024, height: 1024, seed: 1, outputPrefix: "p" }).workflow.destripe.inputs.strength_model).toBe(1.5);
   });
 
   it("can use another text encoder", () => {

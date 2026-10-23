@@ -25,6 +25,11 @@ export function buildMossImage(a: MossImageArgs): Graph {
     wf.lora = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: a.lora, strength_model: 1 } };
     model = ["lora", 0];
   }
+  // SFT paints faint vertical colour stripes into smooth areas (sky, backdrops), DMD2 even more so. The destripe LoRA
+  // took them from 22× to 4× the background at 1024 px (50 steps; DMD2 30× → 9×) with the picture unchanged (SSIM
+  // 0.96–0.99), 8288 2026-10-24. Its author tuned 1.0 at 768 px wide and 1.5 at 1024; at 2 MP 2.0 was no better than 1.5.
+  wf.destripe = { class_type: "LoraLoaderModelOnly", inputs: { model, lora_name: MOSS.destripeLora, strength_model: a.width <= 768 ? 1 : 1.5 } };
+  model = ["destripe", 0];
   Object.assign(wf, {
     slg: { class_type: "SkipLayerGuidanceDiTSimple", inputs: { model, double_layers: "", single_layers: "22", start_percent: 0, end_percent: 1 } },
     clip: { class_type: "CLIPLoader", inputs: { clip_name: a.clip ?? MOSS.clip, type: "moss_image", device: "default" } },

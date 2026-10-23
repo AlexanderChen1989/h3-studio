@@ -184,7 +184,10 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   MOSS Image 用 OpenMOSS 的 MOSS-Image SFT（5B DiT，擅长渲染文字和版式），照官方推荐：`moss/moss_image_sft_int8_convrot` +
   Qwen3.5 9B 文本编码器 + Flux2 小解码器 VAE，Euler 50 步、CFG 3、shift 5（模型默认），负向分支跳过第 22 层（`SkipLayerGuidanceDiTSimple`），
   负向提示词沿用 video-pc 上 moss-image 工作流的。2026-10-24 在 8288 上实测 2 MP 一张约 29 秒，中文招牌字都写对了；
-  可换社区的 DMD2 8 步 LoRA（CFG 1，约 3 秒，画面对比更强）、heretic 文本编码器，或两者一起。宽高须为 16 的倍数，0.25–4 MP。
+  可换社区的 DMD2 8 步 LoRA（CFG 1，约 3 秒，画面对比更强）、heretic 文本编码器，或两者一起。
+  SFT 会在天空、纯色背景这类平滑区域画出淡淡的等距竖向色条（DMD2 更明显），所以每个配方都接了 nynxz 的去条纹 LoRA
+  `moss/moss_sft_destripe_top64_bf16`（1.9 MB，宽 ≤ 768 px 用 1.0，更宽用 1.5）。8288 实测：1024 px 天空的条纹强度从背景的 22 倍降到 4 倍
+  （DMD2 从 30 倍降到 9 倍，还剩一点），画面几乎不变（SSIM 0.96–0.99），不增加耗时。宽高须为 16 的倍数，0.25–4 MP。
 - 功能 · FaceSwap：照 video-pc 上的 `headswap.json`（Qwen 2.1 BF16 + `p_qwen_image_2.1_8step` + `bfs_head_v1.1` LoRA，8 步 `deis_2m`，CFG 1）。
   Body 作 `<image1>`（居中裁剪到输出尺寸），Face 作 `<image2>`（等比缩放进同一画布），结果以 `FaceSwap_<Body 名>.png` 默认存入 Body 所在资源包（可在「存入资源包」改选）；
   尺寸默认「跟随 Body」，也可选预设 / 自定义比例。

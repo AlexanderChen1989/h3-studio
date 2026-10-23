@@ -46,6 +46,7 @@ REQUIRED = {
     ],
     ("LoraLoaderModelOnly", "lora_name"): [
         "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+        "moss/moss_sft_destripe_top64_bf16.safetensors",
     ],
     ("MMH3LatentUpscaleWithModelParams", "model_name"): ["minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors"],
     ("ModelPreviewOverrideKJ", "tiny_vae"): ["taeh3.safetensors"],

@@ -137,6 +137,7 @@ RTX 快速放大和清晰增强不用模型文件，靠 nvidia-vfx 和 RTX GPU�
 | `moss/moss_image_sft_int8_convrot.safetensors` | diffusion_models | 5.4 GB | 出厂 |
 | `moss/qwen3.5_9b_int8_convrot.safetensors` | text_encoders | 9.8 GB | 出厂 |
 | `moss/full_encoder_small_decoder.safetensors` | vae | 250 MB | 出厂（Flux2 VAE 的小解码器版） |
+| `moss/moss_sft_destripe_top64_bf16.safetensors` | loras | 1.9 MB | 出厂：去掉 SFT 的竖向色条（[nynxz/MOSS-Image](https://huggingface.co/nynxz/MOSS-Image) 的 `loras/`） |
 | `moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors` | text_encoders | 9.8 GB | 可选（heretic 编码器配方） |
 | `moss/8-steps-dmd2-lora.safetensors` | loras | 1.2 GB | 可选（DMD2 8 步配方） |
 
