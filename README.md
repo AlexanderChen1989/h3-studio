@@ -22,6 +22,8 @@ mise exec -- pnpm build && mise exec -- pnpm start
 
 运行时访问 ComfyUI 和 LLM 都是直连，不走代理。工作流、改写模型、ComfyUI 地址和各项默认值每人一份，由管理员在后台「配置管理」里修改。
 
+跑平台的 ComfyUI 要装哪些节点、放哪些模型、怎么启动，见 [docs/comfyui-setup.md](docs/comfyui-setup.md)；`python3 scripts/check-comfy.py <ComfyUI 地址>` 检查一台 ComfyUI 还缺什么。
+
 ### 账号
 
 - **首次启动：** 没有任何账号时，打开任意页面都会进入 `/setup`，创建第一个管理员。升级前已有的资源包、音色、视频和任务都会归到这个管理员名下，数据不会丢。
