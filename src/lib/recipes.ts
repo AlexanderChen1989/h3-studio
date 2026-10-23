@@ -101,10 +101,11 @@ const fastRecipesFor = (ref: boolean): Recipe[] => [
   },
   // As fast as 极速 and more detailed in 文生 / 首尾帧 (2026-10-22); in 引用 it lost the reference's clothes every time, so
   // there it is an experiment that says so.
-  {
-    id: "fast-singularity", label: `Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention${ref ? "（实验：可能丢参考图服装）" : ""}`, short: "Singularity",
-    base: H3.singularity, lora: H3.r2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen,
-  },
+  // Its W6A8 file runs as fast and takes about 5 GB less GPU memory and RAM.
+  ...([["fast-singularity", "", "", H3.singularity], ["fast-singularity-w6a8", " W6A8", "（省显存）", H3.singularityW6a8]] as const).map(([id, w, note, base]): Recipe => ({
+    id, label: `Fast · Singularity v2${w} + REF2V 4 步 LoRA · comfy kitchen attention${note}${ref ? "（实验：可能丢参考图服装）" : ""}`, short: `Singularity${w}`,
+    base, lora: H3.r2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen,
+  })),
   ...fastRecipes,
 ];
 const turboFl = turboRecipes(false), fastFl = fastRecipesFor(false);

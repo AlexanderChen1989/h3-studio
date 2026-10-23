@@ -75,7 +75,12 @@ describe("recipes", () => {
   it("H3 Fast: FastH3-Omni (default), the 4-step LoRA on the base model, Singularity, then the merged models", () => {
     const omni = { unet: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", sparse: { keepPercent: 10, start: 0.2, end: 1 }, attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true, short: "Omni" };
     const merged = ["fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"];
-    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-omni", "fast-lora4", "fast-singularity", ...merged]);
+    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-omni", "fast-lora4", "fast-singularity", "fast-singularity-w6a8", ...merged]);
+    // The W6A8 file: same speed, 16 instead of 21 GB in GPU and RAM.
+    const { label: _int8Label, ...int8 } = RECIPES.vid_fast[2];
+    expect(RECIPES.vid_fast[3]).toEqual({ ...int8, id: "fast-singularity-w6a8", base: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors", short: "Singularity W6A8", label: RECIPES.vid_fast[3].label });
+    expect(RECIPES.vid_fast[3].label).toBe("Fast · Singularity v2 W6A8 + REF2V 4 步 LoRA · comfy kitchen attention（省显存）");
+    expect(RECIPES.vid_fast_ref[3].label).toBe("Fast · Singularity v2 W6A8 + REF2V 4 步 LoRA · comfy kitchen attention（省显存）（实验：可能丢参考图服装）");
     // Singularity lost the reference's clothes in every 引用 test (2026-10-22): 引用 offers it as an experiment that says so.
     expect(RECIPES.vid_fast_ref[2].label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention（实验：可能丢参考图服装）");
     expect(RECIPES.vid_fast[2].label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention");
@@ -92,7 +97,7 @@ describe("recipes", () => {
       steps: 4, sampler: "euler", attention: "comfy kitchen attention", short: "Singularity",
     });
     expect(RECIPES.vid_fast[2].unet).toBeUndefined();
-    const fast = RECIPES.vid_fast_ref.slice(3);
+    const fast = RECIPES.vid_fast_ref.slice(4);
     expect(fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
     expect(fast[2]).toMatchObject({
       unet: "minimaxh3/h3ErosMax_beta6.safetensors", attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 },

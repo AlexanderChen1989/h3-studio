@@ -258,6 +258,7 @@ REF2VA 架构、自带 VSA 门控，一个模型三种方式都能用：文生 /
 kitchen attention) → MiniMaxH3SigmaShift(12 / 3)`，`BasicScheduler` simple 8 步 + euler。「Singularity」用 WarmBloodAban 的 Minimax-h3_Singularity v2（WAS 的裁剪 INT8，
 `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot`，REF2VA 架构的 HDR 微调）加 REF2V 4 步 LoRA v1.0 768p 和 kitchen，euler 4 步：
 2026-10-22 实测采样约 30 秒（和极速一样），画面偏电影感、街景细节多；引用模式下每种 LoRA 都丢了参考图的衣服，所以引用那一行标成「实验：可能丢参考图服装」，默认仍是 Omni。
+「Singularity W6A8」用同一模型的 W6A8 文件（`…Singularity_ref2va_v2_pruned_w6a8`，16 GB，INT8 是 21 GB）：速度一样，显存和内存少占约 5 GB。
 「4 步 LoRA（极速）」用对应方式的 INT8 基础模型
 加 4 步 LoRA 和 kitchen。一次性数据迁移 `migration:turbo-kitchen-fast-omni` 把各份配置（含模板）里还停在旧默认的行切过来：
 Turbo「INT8」→「INT8 · kitchen」，Fast「ErosMax β6」→「Omni」；选了别的（W6A8、Ref2VA-VSA 等）的行不动，之后都可在配置管理里改回。

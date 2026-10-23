@@ -54,7 +54,8 @@ REQUIRED = {
 OPTIONAL = {
     ("UNETLoader", "unet_name"): [
         "minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors", "minimaxh3/minimax_h3_ref2va_pruned_w6a8.safetensors",
-        "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors", "minimaxh3/h3ErosMax_beta4.safetensors",
+        "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors", "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors",
+        "minimaxh3/h3ErosMax_beta4.safetensors",
         "minimaxh3/h3ErosMax_beta6.safetensors", "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors",
         "qwenimg21/qwen_image_2.1_bf16.safetensors", "krea2/krea2_turbo_int8_convrot.safetensors",
         "krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors",

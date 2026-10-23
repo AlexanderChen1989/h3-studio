@@ -155,6 +155,7 @@ RTX 快速放大和清晰增强不用模型文件，靠 nvidia-vfx 和 RTX GPU�
 | `minimaxh3/minimax_h3_{fl2v,ref2v}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` | loras | 各 1.9 GB | Turbo · LoRA v1.1（lightx2v） |
 | `minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_…`、`…ref2v_turbo_4step_v1.0_768p_…` | loras | 各 1.9 GB | Fast · 4 步 LoRA、Fast · Singularity（lightx2v） |
 | `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | Fast · Singularity（WarmBloodAban 的 v2，WAS 剪枝成 INT8） |
+| `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors` | diffusion_models | 16 GB | Fast · Singularity W6A8（同一模型，省显存） |
 | `minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors` | diffusion_models | 20 GB | Fast · 融合（`DiffusionModelLoaderKJ` 加载） |
 | `minimaxh3/h3ErosMax_beta4.safetensors` | diffusion_models | 20 GB | Fast · ErosMax beta4 |
 | `minimaxh3/h3ErosMax_beta6.safetensors` | diffusion_models | 21 GB | Fast · ErosMax beta6 |
