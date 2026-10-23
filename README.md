@@ -184,7 +184,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   MOSS Image 用 OpenMOSS 的 MOSS-Image SFT（5B DiT，擅长渲染文字和版式），照官方推荐：`moss/moss_image_sft_int8_convrot` +
   Qwen3.5 9B 文本编码器 + Flux2 小解码器 VAE，Euler 50 步、CFG 3、shift 5（模型默认），负向分支跳过第 22 层（`SkipLayerGuidanceDiTSimple`），
   负向提示词沿用 video-pc 上 moss-image 工作流的。2026-10-24 在 8288 上实测 2 MP 一张约 29 秒，中文招牌字都写对了；
-  可换社区的 DMD2 8 步 LoRA（CFG 1，约 3 秒，画面对比更强）或 heretic 文本编码器。宽高须为 16 的倍数，0.25–4 MP。
+  可换社区的 DMD2 8 步 LoRA（CFG 1，约 3 秒，画面对比更强）、heretic 文本编码器，或两者一起。宽高须为 16 的倍数，0.25–4 MP。
 - 功能 · FaceSwap：照 video-pc 上的 `headswap.json`（Qwen 2.1 BF16 + `p_qwen_image_2.1_8step` + `bfs_head_v1.1` LoRA，8 步 `deis_2m`，CFG 1）。
   Body 作 `<image1>`（居中裁剪到输出尺寸），Face 作 `<image2>`（等比缩放进同一画布），结果以 `FaceSwap_<Body 名>.png` 默认存入 Body 所在资源包（可在「存入资源包」改选）；
   尺寸默认「跟随 Body」，也可选预设 / 自定义比例。
@@ -220,7 +220,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | | 出厂默认（模板） | 原 Dev 值 |
 |---|---|---|
 | Qwen 文生图 / 引用编辑 | 25 步 | 12 步（快速） |
-| MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器） | 同左 |
+| MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器，或 DMD2 + heretic） | 同左 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
 | H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 · LoRA v1.0 · comfy kitchen attention（可换原方案 INT8 / W6A8、LoRA v1.1 768p + kitchen、LoRA v1.1 + VSA + kitchen） | W6A8 |

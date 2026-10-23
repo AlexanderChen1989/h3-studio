@@ -31,14 +31,17 @@ describe("recipes", () => {
     expect(ft).toEqual({ ...DEFAULT_FEATURES, krea: true });
     expect(normalizeWorkflows(undefined)).toEqual(DEFAULT_WORKFLOWS);
   });
-  it("文生图 · MOSS Image SFT: the official 50 steps by default, DMD2 8 steps and the heretic encoder as options", () => {
+  it("文生图 · MOSS Image SFT: the official 50 steps by default; DMD2 8 steps and the heretic encoder, alone or together, as options", () => {
     expect(CAPS.filter((c) => c.g === "图片").map((c) => c.k)).toEqual(["img_t2i_qwen", "img_t2i_krea", "img_t2i_moss", "img_edit"]);
     expect(CAPS.find((c) => c.k === "img_t2i_moss")!.l).toBe("文生图 · MOSS Image SFT");
-    expect(RECIPES.img_t2i_moss.map((r) => [r.id, r.short])).toEqual([["moss-sft-50", "SFT 50 步"], ["moss-sft-dmd2", "DMD2 8 步"], ["moss-sft-50-heretic", "SFT 50 步 · heretic"]]);
+    expect(RECIPES.img_t2i_moss.map((r) => [r.id, r.short])).toEqual([
+      ["moss-sft-50", "SFT 50 步"], ["moss-sft-dmd2", "DMD2 8 步"], ["moss-sft-50-heretic", "SFT 50 步 · heretic"], ["moss-sft-dmd2-heretic", "DMD2 8 步 · heretic"],
+    ]);
     expect(DEFAULT_WORKFLOWS.img_t2i_moss).toBe("moss-sft-50");
     expect(RECIPES.img_t2i_moss[0]).toMatchObject({ steps: 50, cfg: 3 });
     expect(RECIPES.img_t2i_moss[1]).toMatchObject({ steps: 8, cfg: 1, lora: "moss/8-steps-dmd2-lora.safetensors" });
     expect(RECIPES.img_t2i_moss[2]).toMatchObject({ steps: 50, cfg: 3, clip: "moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors" });
+    expect(RECIPES.img_t2i_moss[3]).toMatchObject({ steps: 8, cfg: 1, lora: "moss/8-steps-dmd2-lora.safetensors", clip: "moss/qwen3.5_9b_ultra_uncensored_heretic_int8_convrot.safetensors" });
   });
   it("功能 · FaceSwap is a capability with HeadSwap recipes; the 功能分页 is off by default", () => {
     expect(CAPS.at(-1)).toEqual({ k: "faceswap", g: "功能", l: "FaceSwap" });

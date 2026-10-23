@@ -125,6 +125,7 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
     { id: "moss-sft-50", label: "MOSS Image SFT · 50 步 · CFG 3（官方参数）", short: "SFT 50 步", steps: 50, cfg: 3 },
     { id: "moss-sft-dmd2", label: "MOSS Image SFT · DMD2 8 步 LoRA · CFG 1（快速）", short: "DMD2 8 步", steps: 8, cfg: 1, lora: MOSS.dmd2Lora },
     { id: "moss-sft-50-heretic", label: "MOSS Image SFT · 50 步 · heretic 文本编码器", short: "SFT 50 步 · heretic", steps: 50, cfg: 3, clip: MOSS.clipHeretic },
+    { id: "moss-sft-dmd2-heretic", label: "MOSS Image SFT · DMD2 8 步 LoRA · heretic 文本编码器（快速）", short: "DMD2 8 步 · heretic", steps: 8, cfg: 1, lora: MOSS.dmd2Lora, clip: MOSS.clipHeretic },
   ],
   img_edit: [
     { id: "qwen-edit-25", label: "Qwen 2.1 编辑 · 25 步", short: "25 步", steps: 25 },
