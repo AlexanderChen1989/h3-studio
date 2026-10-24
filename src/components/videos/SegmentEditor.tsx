@@ -18,6 +18,7 @@ import { Thumb } from "../ui/Thumb";
 import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, takeHistory } from "../vm";
 import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
+import { useAutoExtract } from "./DialoguePanel";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
 
@@ -33,6 +34,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const [rwModel, setRwModel] = useState(state.config.rwModel || models[0] || "");
   const [busy, setBusy] = useState(false);
   const [rwOpen, setRwOpen] = useState(false);
+  const [autoDlg, setAutoDlg] = useAutoExtract();
   const [tab, setTab] = useState<"orig" | "rw">("orig");
   const [submitting, setSubmitting] = useState(false);
   const [staleAsk, setStaleAsk] = useState(false);
@@ -116,7 +118,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     }
     setBusy(true);
     await promptSave.current;
-    const out = await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel }), "改写完成");
+    const out = await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel, extractDialogue: autoDlg }), "改写完成");
     setBusy(false);
     return !!out;
   };
@@ -277,13 +279,14 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </div>
             )}
           </div>
+          {seg.dlg.length > 0 && <DialogueStrip seg={seg} video={video} onEdit={rewriteOn ? () => setRwOpen(true) : undefined} />}
           {memAsk && <MemoryRiskDialog risk={memAsk.risk} onGo={() => { setMemAsk(null); void submit(memAsk.orig); }} onClose={() => setMemAsk(null)} />}
           {staleAsk && (
             <StaleRewriteDialog changed={stale} onRewrite={() => void staleChoice("rewrite")} onOrig={() => void staleChoice("orig")}
               onKeep={() => void staleChoice("keep")} onClose={() => setStaleAsk(false)} />
           )}
           {rwOpen && (
-            <RewriteDialog seg={seg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} subjN={seg.mode === "ref" ? on.length : 0} stale={stale}
+            <RewriteDialog seg={seg} video={video} autoDlg={autoDlg} setAutoDlg={setAutoDlg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} subjN={seg.mode === "ref" ? on.length : 0} stale={stale}
               models={models} model={rwModel} setModel={setRwModel} busy={busy} onRun={rewrite} commitPrompt={commitPrompt} promptSaved={() => promptSave.current}
               patch={patch} onAdopted={() => { setRwOpen(false); setTab("rw"); }} onClose={() => setRwOpen(false)} />
           )}
@@ -328,5 +331,28 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
         <SegmentPreview seg={seg} video={video} index={index} job={job} queued={queuedJobs.length} submitting={submitting} onCancel={() => void cancel()} onCancelQueued={() => void cancelQueued()} onRetry={() => void generate()} />
       </div>
     </>
+  );
+}
+
+/** 对白 under the prompt (design 2026-10-24): how many lines, each role's 音色, the synthesized audio; 编辑对白 opens AI 改写. */
+function DialogueStrip({ seg, video, onEdit }: { seg: Segment; video: Video; onEdit?: () => void }) {
+  const { state } = useWb();
+  const roles = [...new Set(seg.dlg.map((l) => l.who.trim()).filter(Boolean))];
+  const dub = seg.dlgRes ? state.resources.find((r) => r.id === seg.dlgRes) : undefined;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "-6px 0 var(--space-3)", padding: "6px 10px", borderRadius: 7, background: "var(--color-neutral-100)", fontSize: 12 }}>
+      <span style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 600, color: "var(--color-neutral-800)" }}><Icon name="mic" size={14} />对白 {seg.dlg.length} 句</span>
+      {roles.map((r) => {
+        const v = state.resources.find((x) => x.id === video.voiceBind[r] && x.type === "voice");
+        return (
+          <span key={r} style={{ display: "flex", alignItems: "center", gap: 4, padding: "1px 7px", borderRadius: 5, background: "var(--color-surface)", color: v ? "var(--color-neutral-800)" : "var(--color-danger,#b4443c)" }}>
+            <b>{r}</b>{v ? ` · ${v.name.split(" · ")[1] ?? v.name}` : " · 未绑定音色"}
+          </span>
+        );
+      })}
+      <span style={{ flex: 1 }} />
+      {dub && <span style={{ color: "var(--color-accent-700)" }}>{dub.status === "generating" ? "合成中 · " : "已合成 · "}{dub.name}</span>}
+      {onEdit && <button className="btn btn-ghost" onClick={onEdit} style={{ fontSize: 12, padding: "2px 8px", minHeight: 24 }}>编辑对白</button>}
+    </div>
   );
 }

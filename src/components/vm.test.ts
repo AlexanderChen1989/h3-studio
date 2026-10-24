@@ -78,10 +78,11 @@ describe("preview helpers", () => {
   it("lists a 音色's reference text, language and AI 设计 description", () => {
     const r = { id: "vo", packId: "p", type: "voice", source: "design", name: "房东 · 慵懒中年女声", file: "f", thumb: null, width: null, height: null, durationSec: 7, status: "ready", jobId: null, createdAt: 0,
       meta: { text: "这么晚了还往外跑。", lang: "中文普通话", voiceDesc: "四十多岁的女性，慵懒沙哑" } } as Resource;
-    expect(previewFacts(r, "旁白与配角音色")).toEqual([
+    expect(previewFacts(r, "旁白与配角音色", ["雨夜追踪 · 房东"])).toEqual([
       { k: "来源", v: "AI 设计" }, { k: "参考文本", v: "这么晚了还往外跑。", scroll: true }, { k: "语言", v: "中文普通话" },
-      { k: "音色描述", v: "四十多岁的女性，慵懒沙哑", scroll: true }, { k: "时长", v: "0:07" }, { k: "所属资源包", v: "旁白与配角音色" },
+      { k: "音色描述", v: "四十多岁的女性，慵懒沙哑", scroll: true }, { k: "绑定角色", v: "雨夜追踪 · 房东" }, { k: "时长", v: "0:07" }, { k: "所属资源包", v: "旁白与配角音色" },
     ]);
+    expect(previewFacts(r, "旁白与配角音色", []).find((f) => f.k === "绑定角色")!.v).toBe("未绑定");
   });
   it("live view while a resource generates (design v10): waits for ComfyUI until sampling, then the real step", () => {
     expect(resourceLive(2, null)).toMatchObject({ wait: true });

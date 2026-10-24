@@ -29,7 +29,8 @@ export function toggleTag(desc: string, tag: string): string {
 type Status = { status: string; progress: number; error: string | null; candidates: VoiceCandidate[] };
 
 /** AI 设计音色: Drama 3 makes three candidates from a description; the chosen one is saved as a 音色 of a pack. */
-export function VoiceDesignDialog({ packId, text }: { packId?: string; text?: string }) {
+/** `role` / `videoId`: designed from a role's 设计 button; saving binds the 音色 to that role of the video. */
+export function VoiceDesignDialog({ packId, text, role, videoId }: { packId?: string; text?: string; role?: string; videoId?: string }) {
   const { state, close, run, toast } = useWb();
   const audio = useAudio();
   const [desc, setDesc] = useState("");
@@ -38,7 +39,7 @@ export function VoiceDesignDialog({ packId, text }: { packId?: string; text?: st
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<Status | null>(null);
   const [pick, setPick] = useState<VoiceCandidate["k"] | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(role ? `${role} · ` : "");
   const [pack, setPack] = useState(packId ?? state.packs[0]?.id ?? "");
   const [saving, setSaving] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,7 +75,8 @@ export function VoiceDesignDialog({ packId, text }: { packId?: string; text?: st
     if (!jobId || !pick) return;
     setSaving(true);
     const packName = state.packs.find((p) => p.id === pack)?.name ?? "";
-    const out = await run(api.post(`/api/voice-design/${jobId}/save`, { pick, name, packId: pack }), `音色「${name.trim()}」已存入资源包「${packName}」`);
+    const bind = role && videoId ? { videoId, role } : undefined;
+    const out = await run(api.post(`/api/voice-design/${jobId}/save`, { pick, name: name.trim().replace(/\s*·\s*$/, ""), packId: pack, bind }), `音色「${name.trim()}」已存入资源包「${packName}」${bind ? `，并绑定到「${role}」` : ""}`);
     setSaving(false);
     if (out) { audio.stop(); close(); }
   };
@@ -85,6 +87,7 @@ export function VoiceDesignDialog({ packId, text }: { packId?: string; text?: st
         <span className="dialog-title" style={{ flex: 1 }}>AI 设计音色</span>
         <button className="btn btn-ghost btn-icon" onClick={() => { audio.stop(); close(); }}><Icon name="x" /></button>
       </div>
+      {role && videoId && <div style={{ fontSize: 13, color: "var(--color-neutral-700)", marginTop: -6 }}>为「{role}」设计音色，保存后自动绑定到当前视频的这个角色</div>}
       <div className="field"><label>音色描述</label>
         <textarea className="input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="例如：二十出头的女性，声音清冷偏低，带一点气声，说话克制、语速偏慢" style={{ minHeight: 72 }} />
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8 }}>
@@ -148,7 +151,7 @@ export function VoiceDesignDialog({ packId, text }: { packId?: string; text?: st
       )}
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={() => { audio.stop(); close(); }}>取消</button>
-        <button className="btn btn-primary" onClick={() => void save()} disabled={invalid}>{saving ? "保存中…" : "保存到音色库"}</button>
+        <button className="btn btn-primary" onClick={() => void save()} disabled={invalid}>{saving ? "保存中…" : role && videoId ? `保存并绑定「${role}」` : "保存到音色库"}</button>
       </div>
     </Dialog>
   );

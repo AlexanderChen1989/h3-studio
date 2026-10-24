@@ -63,7 +63,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
           </div>
           {/* Design v26: the facts sit under the preview in a grid; long text (prompt, script, error) takes a whole row. */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: "var(--space-3) var(--space-4)", marginTop: "var(--space-4)" }}>
-            {previewFacts(r, pack?.name ?? "—").map((k) => (
+            {previewFacts(r, pack?.name ?? "—", r.type === "voice" ? state.videos.flatMap((v) => Object.entries(v.voiceBind).filter(([, id]) => id === r.id).map(([role]) => `${v.name.split(" · ")[0]} · ${role}`)) : undefined).map((k) => (
               <div key={k.k} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, ...(k.scroll ? { gridColumn: "1 / -1" } : null) }}>
                 <span style={KV_LABEL}>{k.k}</span>
                 <div style={{ position: "relative" }}>

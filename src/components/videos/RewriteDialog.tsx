@@ -1,5 +1,6 @@
 "use client";
-import type { Segment } from "@/lib/types";
+import type { Segment, Video } from "@/lib/types";
+import { DialoguePanel } from "./DialoguePanel";
 import { useState } from "react";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -12,6 +13,10 @@ export type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw"; re
 
 type Props = {
   seg: Segment;
+  video: Video;
+  /** 改写时自动抽离对白 (design 2026-10-24). */
+  autoDlg: boolean;
+  setAutoDlg: (on: boolean) => void;
   promptLabel: string;
   promptPh: string;
   subjN: number;
@@ -31,7 +36,7 @@ type Props = {
 };
 
 /** AI 改写 (design v21): original and rewrite side by side; rewrite with a model, or copy the instruction to any LLM and paste back. */
-export function RewriteDialog({ seg, promptLabel, promptPh, subjN, stale, models, model, setModel, busy, onRun, commitPrompt, promptSaved, patch, onAdopted, onClose }: Props) {
+export function RewriteDialog({ seg, video, autoDlg, setAutoDlg, promptLabel, promptPh, subjN, stale, models, model, setModel, busy, onRun, commitPrompt, promptSaved, patch, onAdopted, onClose }: Props) {
   const { run, toast } = useWb();
   const rw = seg.rewrite;
   // What is typed in the result box; 采用 sends it with use:"rw", so it does not matter which of the two saves lands first.
@@ -75,6 +80,7 @@ export function RewriteDialog({ seg, promptLabel, promptPh, subjN, stale, models
           </div>
         </div>
       </div>
+      <DialoguePanel seg={seg} video={video} auto={autoDlg} setAuto={setAutoDlg} />
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <select className="input" value={model} onChange={(e) => setModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 34, padding: "4px 10px", fontSize: 13 }}>
           {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}

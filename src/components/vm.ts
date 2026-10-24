@@ -130,7 +130,8 @@ export function pseudoBars(seed: string, n: number): number[] {
  * and `copy` adds a copy button (the prompt).
  */
 export type PreviewFact = { k: string; v: string; scroll?: true; copy?: true };
-export function previewFacts(r: Resource, packName: string): PreviewFact[] {
+/** `roles`: for a 音色, the 「视频 · 角色」 it is bound to (design 2026-10-24). */
+export function previewFacts(r: Resource, packName: string, roles?: string[]): PreviewFact[] {
   const facts: PreviewFact[] = [{ k: "来源", v: SOURCE_LABEL[r.source] }];
   if (r.meta.workflow) facts.push({ k: "ComfyUI 工作流", v: r.meta.workflow });
   if (r.meta.prompt) facts.push({ k: "提示词", v: r.meta.prompt, scroll: true, copy: true });
@@ -138,6 +139,7 @@ export function previewFacts(r: Resource, packName: string): PreviewFact[] {
   if (r.meta.text) facts.push({ k: r.type === "voice" ? "参考文本" : "合成文本", v: r.meta.text, scroll: true });
   if (r.type === "voice" && r.meta.lang) facts.push({ k: "语言", v: r.meta.lang });
   if (r.type === "voice" && r.meta.voiceDesc) facts.push({ k: "音色描述", v: r.meta.voiceDesc, scroll: true });
+  if (r.type === "voice" && roles) facts.push({ k: "绑定角色", v: roles.join("、") || "未绑定" });
   if (r.meta.size || (r.width && r.height)) facts.push({ k: "尺寸", v: r.meta.size ?? `${r.width}×${r.height}` });
   else if (r.durationSec) facts.push({ k: "时长", v: clock(r.durationSec) });
   if (r.meta.seed) facts.push({ k: "种子", v: String(r.meta.seed) });

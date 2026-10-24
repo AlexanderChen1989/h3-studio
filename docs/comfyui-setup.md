@@ -82,9 +82,9 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 
 ComfyUI 内置、不用另装的节点：
 
-`BasicGuider` `BasicScheduler` `BlockSparseAttention` `CLIPLoader` `CLIPTextEncode` `ConditioningZeroOut` `CreateVideo`
-`EmptyFlux2LatentImage` `EmptyLatentImage` `GetVideoComponents` `ImageFromBatch` `ImageScale` `JoinImageWithAlpha` `KSampler` `KSamplerSelect`
-`LoadAudio` `LoadImage` `LoadVideo` `LoraLoaderModelOnly` `ManualSigmas` `MiniMaxH3ImageToVideo`
+`AudioConcat` `BasicGuider` `BasicScheduler` `BlockSparseAttention` `CLIPLoader` `CLIPTextEncode` `ConditioningZeroOut` `CreateVideo`
+`EmptyAudio` `EmptyFlux2LatentImage` `EmptyLatentImage` `GetVideoComponents` `ImageFromBatch` `ImageScale` `JoinImageWithAlpha` `KSampler` `KSamplerSelect`
+`LoadAudio` `LoadImage` `LoadVideo` `LoraLoaderModelOnly` `ManualSigmas` `MiniMaxH3AddGuide` `MiniMaxH3ImageToVideo`
 `MiniMaxH3ReferenceToVideo` `MiniMaxH3SigmaShift` `ModelAttentionBackend` `QwenImage21Cache` `RandomNoise`
 `ResizeImageMaskNode` `SamplerCustomAdvanced` `SaveAudio` `SaveImage` `SaveVideo` `SeedVR2Conditioning`
 `SeedVR2PostProcessing` `SeedVR2Preprocess` `SeedVR2TemporalChunk` `SeedVR2TemporalMerge` `SkipLayerGuidanceDiTSimple` `TextEncodeQwenImage21`

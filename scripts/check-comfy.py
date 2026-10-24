@@ -10,10 +10,10 @@ import urllib.request
 
 NODES = {
     "core (ComfyUI ≥ 0.42)": [
-        "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CLIPLoader", "CLIPTextEncode", "ConditioningZeroOut",
-        "CreateVideo", "EmptyFlux2LatentImage", "EmptyLatentImage", "GetVideoComponents", "ImageFromBatch", "ImageScale", "JoinImageWithAlpha",
+        "AudioConcat", "BasicGuider", "BasicScheduler", "BlockSparseAttention", "CLIPLoader", "CLIPTextEncode", "ConditioningZeroOut",
+        "CreateVideo", "EmptyAudio", "EmptyFlux2LatentImage", "EmptyLatentImage", "GetVideoComponents", "ImageFromBatch", "ImageScale", "JoinImageWithAlpha",
         "KSampler", "KSamplerSelect", "LoadAudio", "LoadImage", "LoadVideo", "LoraLoaderModelOnly", "ManualSigmas",
-        "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "MiniMaxH3SigmaShift", "ModelAttentionBackend",
+        "MiniMaxH3AddGuide", "MiniMaxH3ImageToVideo", "MiniMaxH3ReferenceToVideo", "MiniMaxH3SigmaShift", "ModelAttentionBackend",
         "QwenImage21Cache", "RandomNoise", "ResizeImageMaskNode", "SamplerCustomAdvanced", "SaveAudio", "SaveImage",
         "SaveVideo", "SeedVR2Conditioning", "SeedVR2PostProcessing", "SeedVR2Preprocess", "SeedVR2TemporalChunk",
         "SeedVR2TemporalMerge", "SkipLayerGuidanceDiTSimple", "TextEncodeQwenImage21", "TrimAudioDuration", "UNETLoader", "VAEDecode", "VAEDecodeAudio",
