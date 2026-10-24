@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { clock, dimsLabel, parseDims } from "@/lib/dims";
 import { fileUrl } from "@/lib/urls";
-import { DEF_RTX, DEF_SV, fit1080Scale, POST_1080P, POST_2K, postSizeLevel, RtxPostSchema, scaleDims, SeedVR2Schema, type RtxPostCfg, type SeedVR2Cfg } from "@/lib/video-settings";
+import { DEF_RTX, DEF_SV, defaultPostScale, fit1080Scale, postSizeLevel, RtxPostSchema, scaleDims, SeedVR2Schema, type RtxPostCfg, type SeedVR2Cfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
@@ -41,7 +41,7 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [focusId, setFocusId] = useState<string | null>(null);
   const [sv, setSvState] = useState<SeedVR2Cfg>(() => load("h3studio-post-sv", SeedVR2Schema, DEF_SV));
-  // SeedVR2's multiplier starts at what takes the shown take to 1080p each time the dialog opens, until it is changed.
+  // SeedVR2's multiplier starts at the smaller of ×2 and 1080p for the shown take each time the dialog opens, until it is changed.
   const [svScaleSet, setSvScaleSet] = useState(false);
   const [rtx, setRtxState] = useState<RtxPostCfg>(() => load("h3studio-post-rtx", RtxPostSchema, DEF_RTX));
   const [method, setMethodState] = useState<Method>(() => load("h3studio-post-method", METHOD_SCHEMA, "interp"));
@@ -70,7 +70,7 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const all = pickable.length > 0 && chosen.length === pickable.length;
   const focus = rows.find((r) => r.seg.id === focusId) ?? rows[0];
   const focusDims = parseDims(focus?.take.genDims ?? null);
-  const svEff: SeedVR2Cfg = svScaleSet || !focusDims ? sv : { ...sv, scale: fit1080Scale(focusDims) };
+  const svEff: SeedVR2Cfg = svScaleSet || !focusDims ? sv : { ...sv, scale: defaultPostScale(focusDims) };
   const scale = method === "rtx" ? rtx.scale : method === "seedvr2" ? svEff.scale : 1;
   const interp = method === "interp" || interpAfter;
   const what = [method === "rtx" ? `快速放大 ×${scale}` : method === "seedvr2" ? `精修放大 ×${scale}` : "", interp ? "插帧 48fps" : ""].filter(Boolean).join(" + ");
@@ -174,7 +174,8 @@ export function PostDialog({ videoId }: { videoId: string }) {
                     <input type="checkbox" checked={rtx.deblur} onChange={(e) => setRtx({ ...rtx, deblur: e.target.checked })} style={check} />先去模糊
                   </label>
                 </div>
-              ) : <SeedVR2Fields sv={svEff} set={(x) => { if (x.scale !== undefined) setSvScaleSet(true); setSv({ ...svEff, ...x }); }} reset={() => { setSvScaleSet(false); setSv(DEF_SV); }} />}
+              ) : <SeedVR2Fields sv={svEff} set={(x) => { if (x.scale !== undefined) setSvScaleSet(true); setSv({ ...svEff, ...x }); }} reset={() => { setSvScaleSet(false); setSv(DEF_SV); }}
+                fit1080={focusDims ? () => { setSvScaleSet(true); setSv({ ...svEff, scale: fit1080Scale(focusDims) }); } : undefined} />}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "12px 14px", borderRadius: 8, background: "var(--color-neutral-100)" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>当前</span><span style={{ fontSize: 18, fontWeight: 700 }}>{focus.take.genDims} · {focus.take.fps}fps</span></div>
@@ -183,10 +184,10 @@ export function PostDialog({ videoId }: { videoId: string }) {
             </div>
             {over.length > 0 ? (
               <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>
-                放大后超过 2K（短边 {POST_2K}）上限：{sizes(over)}。请调小倍数。</div>
+                放大后超过 2K（2560×1440 的像素数）上限：{sizes(over)}。请调小倍数。</div>
             ) : big.length > 0 && (
               <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)", fontSize: 12, lineHeight: 1.45 }}>
-                放大后超过 1080p（短边 {POST_1080P}）：{sizes(big)}。处理会更慢、更占显存。</div>
+                放大后超过 1080p（1920×1080 的像素数）：{sizes(big)}。处理会更慢、更占显存。</div>
             )}
           </div>
         </div>

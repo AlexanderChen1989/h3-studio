@@ -29,14 +29,17 @@ function SelField<T extends string>({ label, value, opts, onChange, wide }: { la
 export const switchTrack = (on: boolean, w: number, h: number): React.CSSProperties => ({ position: "relative", width: w, height: h, borderRadius: h / 2, background: on ? "var(--color-accent)" : "var(--color-neutral-300)", transition: "background .15s", flex: "none" });
 export const switchKnob = (on: boolean, w: number, h: number): React.CSSProperties => ({ position: "absolute", top: 2, left: on ? w - h + 2 : 2, width: h - 4, height: h - 4, borderRadius: "50%", background: "#fff", boxShadow: "var(--shadow-sm)", transition: "left .15s" });
 
-/** SeedVR2 parameters (后处理, design v24): scale_multiplier / denoise, the rest under 高级设置. */
-export function SeedVR2Fields({ sv, set, reset }: { sv: SeedVR2Cfg; set: (x: Partial<SeedVR2Cfg>) => void; reset: () => void }) {
+/** SeedVR2 parameters (后处理, design v24): scale_multiplier / denoise, the rest under 高级设置; `fit1080` sets 1080p. */
+export function SeedVR2Fields({ sv, set, reset, fit1080 }: { sv: SeedVR2Cfg; set: (x: Partial<SeedVR2Cfg>) => void; reset: () => void; fit1080?: () => void }) {
   const [adv, setAdv] = useState(false);
   const half = { display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 } as const;
   return (
     <>
       <div style={half}>
-        <NumField label="scale_multiplier" value={sv.scale} min={1} max={4} step={0.25} dec onChange={(scale) => set({ scale })} />
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 6, minWidth: 0 }}>
+          <div style={{ flex: 1, minWidth: 0 }}><NumField label="scale_multiplier" value={sv.scale} min={1} max={4} step={0.25} dec onChange={(scale) => set({ scale })} /></div>
+          {fit1080 && <button className="btn btn-secondary" onClick={fit1080} title="放大到 1080p（1920×1080 的像素数）" style={{ flex: "none", fontSize: 12, padding: "4px 10px", minHeight: 34 }}>1080p</button>}
+        </div>
         <NumField label="denoise" value={sv.denoise} min={0} max={1} step={0.05} dec onChange={(denoise) => set({ denoise })} />
       </div>
       <button className="btn btn-ghost" onClick={() => setAdv(!adv)} style={{ alignSelf: "flex-start", fontSize: 12, padding: "2px 6px", minHeight: 24 }}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { genDims } from "./dims";
-import { DEF_MOTION, DEF_REFINE, DEF_SV, finalDims, fit1080Scale, postSizeLevel, MOTION_CTX, MotionSchema, refineCanvas, RefineSchema, SeedVR2Schema, segSig, SV_OPTS, UP_SCALES, upscaleFits, vMotion, vRefine } from "./video-settings";
+import { DEF_MOTION, DEF_REFINE, DEF_SV, defaultPostScale, finalDims, fit1080Scale, postSizeLevel, MOTION_CTX, MotionSchema, refineCanvas, RefineSchema, SeedVR2Schema, segSig, SV_OPTS, UP_SCALES, upscaleFits, vMotion, vRefine } from "./video-settings";
 
 describe("video Motion / Refine settings", () => {
   it("defaults to Motion context 22 / 22 and Refine off (1.5× · 4 steps · 0.3), as in the design", () => {
@@ -85,18 +85,24 @@ describe("Refine is latent only; SeedVR2 is a 后处理 step (design v24)", () =
   });
 });
 
-describe("后处理 size lines: 1080p and 2K on the short side", () => {
-  it("defaults to the multiplier that takes a take to 1080p on the 8-pixel grid, never below ×1", () => {
+describe("后处理 size lines by pixel count: 1080p (1920×1080) and 2K (2560×1440)", () => {
+  it("1080p: the largest multiplier keeping the take within 1920×1080 pixels on the 8-pixel grid, never below ×1", () => {
     expect(fit1080Scale({ width: 1280, height: 720 })).toBe(1.5);
     expect(fit1080Scale({ width: 720, height: 1280 })).toBe(1.5);
-    expect(fit1080Scale({ width: 1112, height: 832 })).toBe(1.29); // → 1440×1072
+    expect(fit1080Scale({ width: 1112, height: 832 })).toBe(1.49); // → 1656×1240, 2.05 MP
     expect(fit1080Scale({ width: 640, height: 360 })).toBe(3);
     expect(fit1080Scale({ width: 1920, height: 1080 })).toBe(1);
     expect(fit1080Scale({ width: 2560, height: 1440 })).toBe(1);
   });
-  it("is fine up to 1080p, warns up to 2K (short side 1440), and is over beyond that", () => {
+  it("defaults to the smaller of ×2 and 1080p", () => {
+    expect(defaultPostScale({ width: 1280, height: 720 })).toBe(1.5);
+    expect(defaultPostScale({ width: 1112, height: 832 })).toBe(1.49);
+    expect(defaultPostScale({ width: 640, height: 360 })).toBe(2);
+    expect(defaultPostScale({ width: 2560, height: 1440 })).toBe(1);
+  });
+  it("is fine up to 1080p's pixels, warns up to 2K's, and is over beyond", () => {
     expect(postSizeLevel({ width: 1920, height: 1080 })).toBe("ok");
-    expect(postSizeLevel({ width: 1440, height: 1072 })).toBe("ok");
+    expect(postSizeLevel({ width: 1656, height: 1240 })).toBe("ok");
     expect(postSizeLevel({ width: 2224, height: 1664 })).toBe("over");
     expect(postSizeLevel({ width: 2560, height: 1440 })).toBe("warn");
     expect(postSizeLevel({ width: 1440, height: 2560 })).toBe("warn");

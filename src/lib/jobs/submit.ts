@@ -15,7 +15,7 @@ import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
 import type { Job, Resource, Segment } from "../types";
-import { connects, DEF_SV, finalDims, POST_2K, postSizeLevel, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
+import { connects, DEF_SV, finalDims, postSizeLevel, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildRtxPostGraph } from "../workflows/rtx";
 import { buildHeadSwap } from "../workflows/headswap";
@@ -429,7 +429,7 @@ export async function submitPost(videoId: string, segmentIds: string[], cfg: Pos
     if (!fs.existsSync(dataPath(take.file))) throw new UserError(`片段「${seg.name}」的成片文件不存在`);
     if (interp && take.fps !== 24) throw new UserError(`片段「${seg.name}」的版本已是 ${take.fps} fps，不能再插帧`);
     const out = cfg ? scaleDims(src, cfg.scale) : src;
-    if (cfg && postSizeLevel(out) === "over") throw new UserError(`片段「${seg.name}」放大后 ${dimsLabel(out)} 超过 2K（短边 ${POST_2K}）上限，请调小倍数`);
+    if (cfg && postSizeLevel(out) === "over") throw new UserError(`片段「${seg.name}」放大后 ${dimsLabel(out)} 超过 2K（2560×1440 的像素数）上限，请调小倍数`);
     return { seg, take, index: order.indexOf(seg), out };
   });
   const release = reserveQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");

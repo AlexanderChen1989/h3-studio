@@ -114,17 +114,22 @@ export function scaleDims(d: Dims, k: number): Dims {
   return { width: Math.round((d.width * k) / 8) * 8, height: Math.round((d.height * k) / 8) * 8 };
 }
 
-/** 后处理 size lines on the short side: 1080p, the default and above which it warns; 2K (2560×1440), above which it is refused. */
-export const POST_1080P = 1080;
-export const POST_2K = 1440;
-const shortSide = (d: Dims) => Math.min(d.width, d.height);
-/** The largest multiplier (0.01 steps, at least ×1) that keeps a take within 1080p on the 8-pixel grid. */
+/**
+ * 后处理 size lines by pixel count, whatever the aspect: 1080p (1920×1080), up to which upscales go by default and
+ * above which it warns, and 2K (2560×1440), above which it is refused.
+ */
+export const POST_1080P_PX = 1920 * 1080;
+export const POST_2K_PX = 2560 * 1440;
+const pixels = (d: Dims) => d.width * d.height;
+/** The largest multiplier (0.01 steps, at least ×1) that keeps a take within 1080p's pixels on the 8-pixel grid. */
 export function fit1080Scale(d: Dims): number {
-  let k = Math.floor((POST_1080P / shortSide(d)) * 100) / 100;
-  while (k > 1 && shortSide(scaleDims(d, k)) > POST_1080P) k = Math.round((k - 0.01) * 100) / 100;
+  let k = Math.floor(Math.sqrt(POST_1080P_PX / pixels(d)) * 100) / 100;
+  while (k > 1 && pixels(scaleDims(d, k)) > POST_1080P_PX) k = Math.round((k - 0.01) * 100) / 100;
   return Math.max(1, k);
 }
-export const postSizeLevel = (out: Dims): "ok" | "warn" | "over" => (shortSide(out) > POST_2K ? "over" : shortSide(out) > POST_1080P ? "warn" : "ok");
+/** An upscale's default: the smaller of ×2 and 1080p. */
+export const defaultPostScale = (d: Dims): number => Math.min(2, fit1080Scale(d));
+export const postSizeLevel = (out: Dims): "ok" | "warn" | "over" => (pixels(out) > POST_2K_PX ? "over" : pixels(out) > POST_1080P_PX ? "warn" : "ok");
 
 /** "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors" → "seedvr2_7b_sharp_nvfp4", as the design labels models. */
 export const svModelLabel = (unet: string) => unet.replace(/^seedvr2\//, "").replace(/\.safetensors$/, "");
