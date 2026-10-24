@@ -133,7 +133,6 @@ export function PostDialog({ videoId }: { videoId: string }) {
             <div style={{ ...stage, flex: "none", aspectRatio: "16/9", maxHeight: 300, background: "#000" }}>
               <video key={focus.take.id} src={fileUrl(focus.take.file)!} poster={focus.take.thumb ? fileUrl(focus.take.thumb)! : undefined} controls preload="metadata" playsInline style={{ width: "100%", height: "100%", objectFit: "contain" }} />
             </div>
-            <span title={focus.take.prompt} style={{ fontSize: 12, color: "var(--color-neutral-700)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{focus.take.prompt}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
               <Seg<Method> small value={method} onChange={setMethod}
                 options={[
