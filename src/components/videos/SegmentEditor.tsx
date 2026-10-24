@@ -151,7 +151,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
       const full = rv.audioCount >= MAX_AUDIO_REFS ? `音频位已满 ${rv.audioCount}/${MAX_AUDIO_REFS}` : refTotal >= MAX_REFS ? `引用已满 ${refTotal}/${MAX_REFS}` : null;
       return full
         ? <span title="先移除一段音频或一个素材，才能给这张图片选择音色" style={{ ...chip, border: "1px dashed var(--color-divider)", color: "var(--color-neutral-500)" }}><Icon name="mic" size={12} />{full}</span>
-        : <button onClick={() => setVpick(id)} title="选择这张图片里人物的音色" style={{ ...chip, border: "1px dashed var(--color-neutral-400)", background: "none", font: "inherit", color: "var(--color-neutral-700)", cursor: "pointer" }}><Icon name="mic" size={12} />选择音色</button>;
+        : <button onClick={() => setVpick(id)} title="选择这张图片里人物的音色" style={{ ...chip, border: "1px dashed var(--color-neutral-400)", background: "none", fontFamily: "inherit", color: "var(--color-neutral-700)", cursor: "pointer" }}><Icon name="mic" size={12} />选择音色</button>;
     }
     if (s.state === "deleted" || !s.voice) {
       return (

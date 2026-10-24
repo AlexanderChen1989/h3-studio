@@ -130,7 +130,9 @@ export function PackView({ id, type }: { id: string; type?: "voice" }) {
                   <>
                     {/* 音色描述 (design 2026-10-25): written into H3 prompts; edited in the preview. */}
                     {r.description.trim()
-                      ? <div title="音色描述 · 会写进 H3 提示词" style={{ width: "100%", fontSize: 11, lineHeight: 1.45, color: "var(--color-neutral-700)", padding: "4px 6px", borderRadius: 5, background: "var(--color-neutral-100)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", wordBreak: "break-word" }}>{r.description}</div>
+                      ? <div title="音色描述 · 会写进 H3 提示词" style={{ width: "100%", fontSize: 11, lineHeight: 1.45, color: "var(--color-neutral-700)", padding: "4px 6px", borderRadius: 5, background: "var(--color-neutral-100)" }}>
+                          <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", wordBreak: "break-word" }}>{r.description}</span>
+                        </div>
                       : <span style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 4, fontSize: 11, padding: "3px 8px", borderRadius: 5, border: "1px dashed var(--color-danger,#b4443c)", color: "var(--color-danger,#b4443c)" }}><Icon name="warn" size={12} />缺音色描述 · 点击补写</span>}
                     <span style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{voiceUseLine(voiceUses(r.id, state.videos, state.segments, state.resources))}</span>
                   </>
