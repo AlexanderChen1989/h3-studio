@@ -28,6 +28,8 @@ NODES = {
     "deno-custom-nodes": ["DenoRTXVFXEasyUpscale", "DenoRTXVFXVideoFinisher"],
     "ComfyUI_Nvidia_VFX_Nodes ≥ 0.2.1 (nvidia-vfx ≥ 0.2)": ["RTXVideoFrameGeneration"],
     "ComfyUI-FishAudioS2": ["FishS2MultiSpeakerTTS"],
+    "ComfyUI-Drama3 (67a733a)": ["Drama3Loader", "Drama3CodecLoader", "Drama3Generate", "Drama3Decode"],
+    "ComfyUI-MingTTS (55cfe4f, as custom_nodes/ComfyUI-Ming)": ["MingReferenceVoice", "MingTTS"],
     "ComfyUI-Ref2VA-VSA (optional recipe)": ["Ref2VAVSAGatePatch"],
 }
 
@@ -37,6 +39,7 @@ REQUIRED = {
         "minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors", "minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
         "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", "qwenimg21/qwen_image_2.1_int8_convrot.safetensors",
         "seedvr2/seedvr2_3b_int8_convrot.safetensors", "moss/moss_image_sft_int8_convrot.safetensors",
+        "ming/ming-3.0-tts-0.5b_bf16.safetensors",
     ],
     ("CLIPLoader", "clip_name"): [
         "minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "qwenimg21/qwen3vl_8b_int8_convrot.safetensors", "moss/qwen3.5_9b_int8_convrot.safetensors",
@@ -44,7 +47,10 @@ REQUIRED = {
     ("VAELoader", "vae_name"): [
         "minimaxh3/minimax_h3_video_vae_fp16.safetensors", "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
         "qwenimg21/qwen_image_2.1_vae_bf16.safetensors", "seedvr2/seedvr2_ema_vae_fp16.safetensors", "moss/full_encoder_small_decoder.safetensors",
+        "ming/ming-3.0_audio_vae.safetensors",
     ],
+    ("Drama3Loader", "model_name"): ["drama3/drama3_fp8experts_bf16.safetensors"],
+    ("Drama3CodecLoader", "codec_name"): ["drama3_codec.safetensors"],
     ("LoraLoaderModelOnly", "lora_name"): [
         "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
         "moss/moss_sft_destripe_top64_bf16.safetensors",

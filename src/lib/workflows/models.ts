@@ -49,6 +49,16 @@ export const KREA2_FREE = {
 } as const;
 export const S2_MODEL = "s2-pro-fp8 (auto download)";
 /**
+ * Ming-3.0-tts 0.5B (inclusionAI, MIT) as converted by Nynxz/ComfyUI-MingTTS: dialogue by cloning a voice's reference
+ * clip. ~3 GB loaded, so it stays beside the video models; the VAE also holds the CAM++ speaker encoder cloning needs.
+ */
+export const MING = { tts: "ming/ming-3.0-tts-0.5b_bf16.safetensors", vae: "ming/ming-3.0_audio_vae.safetensors" } as const;
+/**
+ * Fish Audio Drama 3 (PedroMarinhoDev/ComfyUI-Drama3), FP8 experts: AI 设计音色 from a description. Its experts sit in
+ * ~39 GB of pinned RAM while loaded, so it never shares memory with a video model.
+ */
+export const DRAMA3 = { model: "drama3/drama3_fp8experts_bf16.safetensors", codec: "drama3_codec.safetensors" } as const;
+/**
  * MOSS-Image (OpenMOSS, 5B DiT) SFT, Comfy-Org's INT8 repack, with the Qwen3.5 9B text encoder and the Flux2 VAE with
  * the small decoder (video-pc's names). The heretic encoder is the one video-pc's own moss-image workflows use; the DMD2
  * LoRA is the community 8-step distillation of SFT.

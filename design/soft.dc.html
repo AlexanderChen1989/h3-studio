@@ -141,7 +141,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             <div style="flex:1;min-width:240px">
               <h6 style="color:var(--color-accent-700)">Resource Packs</h6>
               <h2 style="margin:0">资源包</h2>
-              <p class="text-muted" style="margin:4px 0 0;font-size:14px">按主题归类图片、视频、音频素材；一个资源包可被多个视频关联。</p>
+              <p class="text-muted" style="margin:4px 0 0;font-size:14px">按主题归类图片、视频、音频与音色素材；一个资源包可被多个视频关联。</p>
             </div>
             <button class="btn btn-primary blueprint" onClick="{{ newPack }}">{{ icons.plus }}新建资源包<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
           </div>
@@ -181,7 +181,8 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
             <div style="display:flex;gap:var(--space-2);flex-wrap:wrap">
               <button class="btn btn-secondary" onClick="{{ openUpload }}">{{ icons.upload }}上传</button>
               <button class="btn btn-secondary" onClick="{{ openTts }}">{{ icons.mic }}TTS 合成</button>
-              <button class="btn btn-primary blueprint" onClick="{{ openComfy }}">{{ icons.workflow }}ComfyUI 生成<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
+              <button class="btn btn-secondary" onClick="{{ openDesign }}">{{ icons.sparkleSm }}AI 设计音色</button>
+              <button class="btn btn-primary blueprint" onClick="{{ openComfy }}">{{ icons.workflow }}AI 生成图片<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--color-neutral-700);margin-bottom:var(--space-6)">
@@ -197,11 +198,9 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                 <label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}<span style="opacity:.65;font-size:11px">{{ o.count }}</span></label>
               </sc-for>
             </div>
-            <div class="seg">
-              <sc-for list="{{ srcOpts }}" as="o" hint-placeholder-count="4">
-                <label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label>
-              </sc-for>
-            </div>
+            <select class="input" value="{{ srcVal }}" onChange="{{ onSrc }}" title="按来源过滤" style="width:auto;min-height:34px;padding:4px 28px 4px 10px;font-size:13px">
+              <sc-for list="{{ srcOpts }}" as="o" hint-placeholder-count="5"><option value="{{ o.k }}">{{ o.label }}</option></sc-for>
+            </select>
             <div style="margin-left:auto;display:flex;align-items:center;gap:8px;flex:none">
               <sc-if value="{{ selBar.off }}">
                 <span style="font-size:12px;color:var(--color-neutral-600)">点击缩略图预览</span>
@@ -269,45 +268,6 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                 <span style="display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--color-neutral-600)"><span class="tag tag-neutral" style="font-size:11px">{{ t.io }}</span><span style="font-family:var(--font-mono,monospace);align-self:center">{{ t.wfFile }}</span></span>
               </button>
             </sc-for>
-          </div>
-        </div>
-      </div>
-    </sc-if>
-
-    <sc-if value="{{ isVoices }}">
-      <div style="flex:1;overflow:auto;padding:var(--space-8)">
-        <div style="max-width:1280px;margin:0 auto">
-          <div style="display:flex;align-items:flex-end;gap:var(--space-4);margin-bottom:var(--space-6);flex-wrap:wrap">
-            <div style="flex:1;min-width:240px">
-              <h6 style="color:var(--color-accent-700)">Voice Library · 全局</h6>
-              <h2 style="margin:0">音色管理</h2>
-              <p class="text-muted" style="margin:4px 0 0;font-size:14px">上传一段对话语音与对应文字作为参考音色，任意资源包都可用它合成 TTS 音频。</p>
-            </div>
-            <button class="btn btn-primary blueprint" onClick="{{ openVoiceUpload }}">{{ icons.upload }}上传音色<i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></button>
-          </div>
-          <div style="overflow-x:auto">
-            <table class="table" style="min-width:820px">
-              <thead><tr><th style="width:20%">音色</th><th style="width:250px">参考音频</th><th>参考文本</th><th style="width:80px">已合成</th><th style="width:150px"></th></tr></thead>
-              <tbody>
-                <sc-for list="{{ voiceRows }}" as="v" hint-placeholder-count="4">
-                  <tr>
-                    <td><div style="font-weight:500">{{ v.name }}</div><div style="font-size:11px;color:var(--color-neutral-600)">{{ v.lang }}</div></td>
-                    <td>
-                      <div style="display:flex;align-items:center;gap:8px">
-                        <button class="btn btn-secondary btn-icon" onClick="{{ v.play }}" style="width:30px;height:30px">{{ v.playIcon }}</button>
-                        <div style="display:flex;align-items:center;gap:2px;height:22px">
-                          <sc-for list="{{ v.bars }}" as="b" hint-placeholder-count="24"><span style="width:2px;height:{{ b.h }}%;background:{{ b.c }}"></span></sc-for>
-                        </div>
-                        <span style="font-size:12px;color:var(--color-neutral-600)">{{ v.dur }}</span>
-                      </div>
-                    </td>
-                    <td style="font-size:13px;color:var(--color-neutral-800)">“{{ v.text }}”</td>
-                    <td style="font-size:13px">{{ v.uses }} 条</td>
-                    <td><div style="display:flex;gap:4px;justify-content:flex-end"><button class="btn btn-ghost" onClick="{{ v.useTts }}">用于合成</button><button class="btn btn-ghost btn-icon" onClick="{{ v.remove }}" style="width:30px;height:30px">{{ icons.trash }}</button></div></td>
-                  </tr>
-                </sc-for>
-              </tbody>
-            </table>
           </div>
         </div>
       </div>
@@ -577,6 +537,15 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
                       <div class="seg" style="padding:2px">
                         <sc-for list="{{ rw.useOpts }}" as="o" hint-placeholder-count="2"><label class="seg-opt" style="padding:2px 9px;font-size:12px"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for>
                       </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{ dlg.has }}">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:6px 10px;border-radius:7px;background:var(--color-neutral-100);font-size:12px">
+                      <span style="display:flex;align-items:center;gap:5px;font-weight:600;color:var(--color-neutral-800)">{{ icons.mic }}对白 {{ dlg.n }} 句</span>
+                      <sc-for list="{{ dlg.roles }}" as="r" hint-placeholder-count="2"><span style="display:flex;align-items:center;gap:4px;padding:1px 7px;border-radius:5px;background:var(--color-surface);color:{{ r.fg }}"><b>{{ r.name }}</b>{{ r.voiceShort }}</span></sc-for>
+                      <span style="flex:1"></span>
+                      <sc-if value="{{ dlg.hasRes }}"><span style="color:var(--color-accent-700)">已合成 · {{ dlg.resName }}</span></sc-if>
+                      <button class="btn btn-ghost" onClick="{{ rw.open }}" style="font-size:12px;padding:2px 8px;min-height:24px">编辑对白</button>
                     </div>
                   </sc-if>
 
@@ -1074,6 +1043,7 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">上传到「{{ pack.name }}」</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
         <div style="border:1.5px dashed var(--color-neutral-400);border-radius:8px;background:var(--color-neutral-100);padding:var(--space-8) var(--space-4);display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--color-neutral-700);font-size:13px;text-align:center">{{ icons.upload }}<span>拖拽文件到此处，或 <a href="#" onClick="{{ submitUpload }}">选择文件</a></span><span style="font-size:11px;color:var(--color-neutral-600)">图片 PNG/JPG · 视频 MP4/MOV · 音频 WAV/MP3，单个不超过 500MB</span></div>
+        <div style="font-size:13px;color:var(--color-neutral-700)">要添加角色参考音色？<a href="#" onClick="{{ openVoiceUploadLink }}">上传音色</a>（参考语音 + 逐字文本）</div>
         <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitUpload }}">上传</button></div>
       </div>
     </div>
@@ -1083,13 +1053,63 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
     <div class="dialog-backdrop" onClick="{{ closeModal }}" style="z-index:50">
       <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(560px,100%);background:var(--color-bg)">
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
-        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">上传音色</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">上传音色到「{{ pack.name }}」</span><button class="btn btn-ghost btn-icon" onClick="{{ closeModal }}">{{ icons.x }}</button></div>
         <div class="field"><label>音色名称</label><input class="input" value="{{ vu.name }}" onChange="{{ onVuName }}" placeholder="例如：阿离 · 清冷女声"></div>
         <div class="field"><label>参考语音（清晰对话）</label>
           <button onClick="{{ vuPickFile }}" style="width:100%;border:1.5px dashed var(--color-neutral-400);border-radius:8px;background:var(--color-neutral-100);padding:var(--space-4);display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:13px;color:var(--color-neutral-700);cursor:pointer">{{ icons.mic }}{{ vuFileLabel }}</button>
         </div>
         <div class="field"><label>语音对应文字（需与音频逐字一致）</label><textarea class="input" value="{{ vu.text }}" onChange="{{ onVuText }}" placeholder="逐字填写参考语音中说的内容"></textarea></div>
         <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ closeModal }}">取消</button><button class="btn btn-primary" onClick="{{ submitVoice }}" disabled="{{ vuInvalid }}">保存音色</button></div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{ mVdz }}">
+    <div class="dialog-backdrop" onClick="{{ vdzClose }}" style="z-index:50">
+      <div class="dialog blueprint" onClick="{{ stop }}" style="width:min(640px,100%);background:var(--color-bg)">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div style="display:flex;align-items:center"><span class="dialog-title" style="flex:1">AI 设计音色</span><button class="btn btn-ghost btn-icon" onClick="{{ vdzClose }}">{{ icons.x }}</button></div>
+        <sc-if value="{{ vdzHasBind }}"><div style="font-size:13px;color:var(--color-neutral-700);margin-top:-6px">{{ vdzBindNote }}</div></sc-if>
+        <div class="field"><label>音色描述</label>
+          <textarea class="input" value="{{ vdz.desc }}" onChange="{{ onVdzDesc }}" placeholder="例如：二十出头的女性，声音清冷偏低，带一点气声，说话克制、语速偏慢" style="min-height:72px"></textarea>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+            <sc-for list="{{ vdzTags }}" as="tg" hint-placeholder-count="4">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span style="width:30px;flex:none;font-size:11px;color:var(--color-neutral-600)">{{ tg.g }}</span>
+                <sc-for list="{{ tg.items }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.on }}" style="padding:2px 10px;border-radius:12px;border:1px solid {{ t.bd }};background:{{ t.bg }};color:{{ t.fg }};font:inherit;font-size:12px;cursor:pointer">{{ t.t }}</button></sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:flex-end">
+          <div class="field" style="flex:1 1 260px;margin:0"><label>试听文本</label><input class="input" value="{{ vdz.text }}" onChange="{{ onVdzText }}"></div>
+          <div class="field" style="flex:none;margin:0"><label>语言</label><div class="seg"><sc-for list="{{ vdzLangOpts }}" as="o" hint-placeholder-count="3"><label class="seg-opt"><input type="radio" checked="{{ o.checked }}" onChange="{{ o.on }}">{{ o.label }}</label></sc-for></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="btn btn-secondary" onClick="{{ vdzGen }}" disabled="{{ vdzBusy }}">{{ icons.sparkleSm }}{{ vdzGenLabel }}</button>
+          <sc-if value="{{ vdzBusy }}"><span style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--color-accent-700)">{{ vdzSpin }}按描述生成候选音色…</span></sc-if>
+        </div>
+        <sc-if value="{{ vdzHasCands }}">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <sc-for list="{{ vdzCands }}" as="c" hint-placeholder-count="3">
+              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;border:1px solid {{ c.bd }};background:{{ c.bg }}">
+                <button onClick="{{ c.pickIt }}" style="display:flex;align-items:center;gap:10px;flex:none;width:150px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer">
+                  <span style="width:16px;height:16px;flex:none;border-radius:50%;border:1.5px solid var(--color-accent);display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:50%;background:{{ c.dot }}"></span></span>
+                  <span style="display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600">候选 {{ c.k }}</span><span style="font-size:11px;color:var(--color-neutral-600)">{{ c.note }}</span></span>
+                </button>
+                <button class="btn btn-secondary btn-icon" onClick="{{ c.play }}" style="width:30px;height:30px;flex:none">{{ c.playIc }}</button>
+                <div style="display:flex;align-items:center;gap:2px;height:22px;flex:1;min-width:0;overflow:hidden">
+                  <sc-for list="{{ c.bars }}" as="b" hint-placeholder-count="28"><span style="width:2px;flex:none;height:{{ b.h }}%;background:{{ b.c }}"></span></sc-for>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:flex;gap:var(--space-3);flex-wrap:wrap">
+            <div class="field" style="flex:1 1 220px;margin:0"><label>音色名称</label><input class="input" value="{{ vdz.name }}" onChange="{{ onVdzName }}" placeholder="例如：追兵 · 低沉男声"></div>
+            <div class="field" style="flex:1 1 180px;margin:0"><label>保存到资源包</label><select class="input" value="{{ vdzPack }}" onChange="{{ onVdzPack }}"><sc-for list="{{ vdzPackOpts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select></div>
+          </div>
+        </sc-if>
+        <div class="dialog-actions"><button class="btn btn-secondary" onClick="{{ vdzClose }}">取消</button><button class="btn btn-primary" onClick="{{ vdzSave }}" disabled="{{ vdzInvalid }}">{{ vdzSaveLabel }}</button></div>
       </div>
     </div>
   </sc-if>
@@ -1137,6 +1157,49 @@ h6{text-transform:none;letter-spacing:.02em;font-size:13px;color:var(--color-neu
               <sc-if value="{{ rw.busy }}"><div style="position:absolute;inset:0;border-radius:6px;display:flex;align-items:center;justify-content:center;gap:8px;background:color-mix(in srgb,var(--color-surface) 80%,transparent);font-size:13px;color:var(--color-accent-700)">{{ rw.spinner }}{{ rw.model }} 改写中…</div></sc-if>
             </div>
           </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:8px;background:var(--color-neutral-100)">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px">{{ icons.mic }}对白 · TTS</span>
+            <span style="font-size:12px;color:var(--color-neutral-600)">{{ dlg.countLabel }}</span>
+            <span style="flex:1"></span>
+            <button onClick="{{ dlg.toggleAuto }}" style="display:flex;align-items:center;gap:6px;padding:0;border:0;background:none;font:inherit;font-size:12px;color:var(--color-neutral-800);cursor:pointer"><span style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--color-accent);background:{{ dlg.autoBox }};color:#fff;display:flex;align-items:center;justify-content:center">{{ dlg.autoCheck }}</span>改写时自动抽离对白</button>
+            <button class="btn btn-ghost" onClick="{{ dlg.reExtract }}" style="font-size:12px;padding:3px 8px;min-height:26px">{{ icons.sparkleSm }}仅抽离对白</button>
+          </div>
+          <sc-if value="{{ dlg.none }}"><div style="font-size:12px;line-height:1.6;color:var(--color-neutral-700)">原始描述中带引号的台词会被抽离为 TTS 对白（例如 阿离低声说：“别回头。”），视频提示词里只保留口型同步描述。</div></sc-if>
+          <sc-if value="{{ dlg.has }}">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--space-4)">
+              <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+                <span style="font-size:11px;color:var(--color-neutral-600)">台词 · 按顺序合成为一条音频</span>
+                <sc-for list="{{ dlg.lines }}" as="l" hint-placeholder-count="2">
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <span style="width:16px;flex:none;font-size:11px;color:var(--color-neutral-600);text-align:right">{{ l.idx }}</span>
+                    <input class="input" value="{{ l.who }}" onChange="{{ l.onWho }}" title="角色" style="width:76px;flex:none;min-height:32px;padding:4px 8px;font-size:12px;font-weight:600">
+                    <input class="input" value="{{ l.text }}" onChange="{{ l.onText }}" placeholder="台词" style="flex:1;min-width:0;min-height:32px;padding:4px 8px;font-size:13px">
+                    <span style="width:24px;flex:none;font-size:11px;color:var(--color-neutral-600)">{{ l.dur }}</span>
+                    <button class="btn btn-ghost btn-icon" onClick="{{ l.remove }}" title="删除这句" style="width:28px;height:28px">{{ icons.x }}</button>
+                  </div>
+                </sc-for>
+                <button class="btn btn-ghost" onClick="{{ dlg.add }}" style="align-self:flex-start;font-size:12px;padding:3px 8px;min-height:26px">{{ icons.plus }}添加一句</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+                <span style="font-size:11px;color:var(--color-neutral-600)">角色音色 · 在「{{ video.name }}」所有片段共享</span>
+                <sc-for list="{{ dlg.roles }}" as="r" hint-placeholder-count="2">
+                  <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:var(--color-surface);border:1px solid {{ r.bd }}">
+                    <span style="width:24px;height:24px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--color-accent-100);color:var(--color-accent-800);font-size:11px;font-weight:700">{{ r.initial }}</span>
+                    <span style="width:52px;flex:none;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.name }}</span>
+                    <select class="input" value="{{ r.voiceId }}" onChange="{{ r.onPick }}" style="flex:1;min-width:0;min-height:30px;padding:2px 8px;font-size:12px"><sc-for list="{{ r.opts }}" as="o" hint-placeholder-count="4"><option value="{{ o.v }}">{{ o.l }}</option></sc-for></select>
+                    <sc-if value="{{ r.bound }}"><button class="btn btn-ghost btn-icon" onClick="{{ r.play }}" title="试听音色" style="width:28px;height:28px">{{ r.playIc }}</button></sc-if>
+                    <sc-if value="{{ r.unbound }}"><button class="btn btn-ghost" onClick="{{ r.design }}" title="按这个角色 AI 设计新音色" style="font-size:12px;padding:2px 6px;min-height:28px;white-space:nowrap">{{ icons.sparkleSm }}设计</button></sc-if>
+                  </div>
+                </sc-for>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap">
+                  <span style="flex:1;min-width:140px;font-size:11px;line-height:1.5;color:{{ dlg.noteColor }}">{{ dlg.synthNote }}</span>
+                  <button class="btn btn-secondary" onClick="{{ dlg.synth }}" disabled="{{ dlg.cantSynth }}" style="font-size:12px">{{ icons.mic }}{{ dlg.synthLabel }}</button>
+                </div>
+              </div>
+            </div>
+          </sc-if>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <select class="input" value="{{ rw.model }}" onChange="{{ rw.onModel }}" title="改写模型" style="width:auto;min-height:34px;padding:4px 10px;font-size:13px"><sc-for list="{{ rw.models }}" as="m" hint-placeholder-count="4"><option value="{{ m }}">{{ m }}</option></sc-for></select>
@@ -1333,10 +1396,11 @@ eye:['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z','c:12,12,3'],
 text:['M4 7V4h16v3','M9 20h6','M12 4v16'],frames:['r:2,6,8,12','r:14,6,8,12','M10 12h4'],ref:['r:3,3,7,7','r:14,3,7,7','r:3,14,7,7','r:14,14,7,7'],
 loader:['M21 12a9 9 0 1 1-6.2-8.6'],info:['c:12,12,10','M12 16v-4','M12 8h.01'],up:['m18 15-6-6-6 6'],down:['m6 9 6 6 6-6'],arrow:['M5 12h14','m12 5 7 7-7 7'],
 dice:['r:3,3,18,18','c:8,8,1','c:16,16,1','c:16,8,1','c:8,16,1'],copy:['r:8,8,14,14','M4 16V4a2 2 0 0 1 2-2h10'],user:['c:12,8,5','M20 21a8 8 0 0 0-16 0'],warn:['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3','M12 9v4','M12 17h.01'],sparkle:['M12 3l1.9 5.8 5.8 1.9-5.8 1.9L12 18.4l-1.9-5.8-5.8-1.9 5.8-1.9z']};
+IC.voice=IC.mic;
 function ic(n,s){s=s||16;return React.createElement('svg',{width:s,height:s,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.5,strokeLinecap:'round',strokeLinejoin:'round',style:{display:'block',flex:'none'}},(IC[n]||[]).map((d,i)=>{if(d.startsWith('r:')){const a=d.slice(2).split(',');return React.createElement('rect',{key:i,x:a[0],y:a[1],width:a[2],height:a[3],rx:1});}if(d.startsWith('c:')){const a=d.slice(2).split(',');return React.createElement('circle',{key:i,cx:a[0],cy:a[1],r:a[2]});}return React.createElement('path',{key:i,d});}));}
 function spin(s){return React.createElement('span',{style:{display:'inline-flex',animation:'spin 1s linear infinite'}},ic('loader',s||18));}
-const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'}};
-const SRC={upload:'上传',comfy:'ComfyUI',tts:'TTS'};
+const TYPES={image:{bg:'repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)',fg:'var(--color-accent-700)',label:'图片'},video:{bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',label:'视频'},audio:{bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',label:'音频'},voice:{bg:'var(--color-accent-100)',fg:'var(--color-accent-800)',label:'音色'}};
+const SRC={upload:'上传',comfy:'ComfyUI',tts:'TTS',design:'AI 设计'};
 const MODES={text:{label:'文字',wf:'H3 · 文生视频'},frames:{label:'首尾帧',wf:'H3 · 首尾帧生视频'},ref:{label:'引用',wf:'H3 · 参考生视频'}};
 const WFS=[{id:'t2i',name:'文生图',ic:'text',out:'image',desc:'提示词 → 图片',full:'Qwen Image 2.1 · 文生图'},{id:'edit',name:'引用编辑',ic:'image',out:'image',desc:'参考图 + 指令 → 编辑 / 融合',full:'Qwen Image 2.1 · 引用编辑'}];
 const WFS_LEGACY=[{id:'wf1',name:'SDXL 文生图',out:'image',desc:'提示词 → 图片'},{id:'wf2',name:'Flux 角色一致性',out:'image',desc:'参考图 + 提示词 → 同角色新姿态'},{id:'wf3',name:'H3 · 图生视频',out:'video',desc:'图片 + 运动描述 → 视频素材'},{id:'wf4',name:'ACE-Step 文生音乐',out:'audio',desc:'风格描述 → 配乐'}];
@@ -1346,24 +1410,26 @@ B:{label:'B',title:'左侧分镜列表 · 右侧资源',areas:"'tl edit res'",co
 C:{label:'C',title:'顶部分镜板 · 右侧资源',areas:"'tl tl' 'edit res'",cols:'minmax(0,1fr) 300px',rows:'auto minmax(0,1fr)',tlDir:'row',tlWrap:'wrap',tlOX:'hidden',tlOY:'auto',tlMaxH:'236px',tlBw:'0 0 1px 0',resBw:'0 0 0 1px',cardW:'184px',cardDir:'column',thumbW:'100%'}};
 const R=(id,type,name,src,x)=>Object.assign({id,type,name,src,status:'ready'},x||{});
 const DATA={
-voices:[{id:'vo1',name:'旁白 · 沉稳男声',lang:'中文普通话',dur:'0:12',text:'夜色压低了整座城市，雨声把所有脚步都藏了起来。',uses:14},{id:'vo2',name:'阿离 · 清冷女声',lang:'中文普通话',dur:'0:09',text:'别回头，他们已经跟上来了。',uses:9},{id:'vo3',name:'老陈 · 沙哑中年',lang:'中文 · 川渝口音',dur:'0:15',text:'这条巷子我走了三十年，闭着眼都晓得哪块砖松了。',uses:3},{id:'vo4',name:'Narrator · EN',lang:'English',dur:'0:11',text:'Every city keeps a secret after midnight.',uses:2}],
+voices:[{id:'vo1',name:'旁白 · 沉稳男声',lang:'中文普通话',dur:'0:12',text:'夜色压低了整座城市，雨声把所有脚步都藏了起来。',uses:14},{id:'vo2',name:'阿离 · 清冷女声',lang:'中文普通话',dur:'0:09',text:'别回头，他们已经跟上来了。',uses:9},{id:'vo3',name:'老陈 · 沙哑中年',lang:'中文 · 川渝口音',dur:'0:15',text:'这条巷子我走了三十年，闭着眼都晓得哪块砖松了。',uses:3},{id:'vo4',name:'Narrator · EN',lang:'English',dur:'0:11',text:'Every city keeps a secret after midnight.',uses:2},{id:'vo5',name:'房东 · 慵懒中年女声',lang:'中文普通话',dur:'0:07',text:'这么晚了还往外跑，伞也不带一把。',uses:1,src:'design',desc:'四十多岁的女性，声音温暖略带沙哑，语气慵懒，语速偏慢'}],
 packs:[
 {id:'p1',name:'城市夜景',desc:'雨夜街道、霓虹与车流的环境素材',res:[R('r1','image','霓虹街口_01.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'rainy neon street corner, wet asphalt reflections, cinematic 35mm',size:'1920×1080'}),R('r2','image','霓虹街口_02.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'neon signs in heavy rain, wide shot',size:'1920×1080'}),R('r3','video','车流延时.mp4','upload',{dur:'0:08',size:'1920×1080'}),R('r4','image','天台远景.jpg','upload',{size:'4096×2304'}),R('r5','video','雨滴特写.mp4','comfy',{wf:'H3 · 图生视频',prompt:'macro raindrops hitting puddle',dur:'0:05',size:'1280×720'}),R('r6','audio','城市环境音.wav','upload',{dur:'1:20'}),R('r7','image','巷口_夜.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'narrow alley at night, steam, single lamp',size:'1920×1080'})]},
 {id:'p2',name:'角色 · 阿离',desc:'主角形象设定、动作与台词配音',res:[R('r8','image','阿离_正面立绘.png','comfy',{wf:'Qwen Image 2.1 · 引用编辑',prompt:'young woman, black trench coat, short hair, front view',size:'1024×1536'}),R('r9','image','阿离_侧脸.png','comfy',{wf:'Qwen Image 2.1 · 引用编辑',prompt:'same character, side profile, rain',size:'1024×1024'}),R('r10','image','阿离_奔跑.png','comfy',{wf:'Qwen Image 2.1 · 引用编辑',prompt:'same character running, motion blur',size:'1920×1080'}),R('r11','video','阿离_回头.mp4','comfy',{wf:'H3 · 图生视频',prompt:'she turns her head slowly, hair moving',dur:'0:05',size:'1280×720'}),R('r12','audio','台词_别回头.mp3','tts',{voice:'阿离 · 清冷女声',text:'别回头，他们已经跟上来了。',dur:'0:03'})]},
 {id:'p3',name:'配乐与音效',desc:'主题配乐、环境与拟音',res:[R('r13','audio','主题配乐_紧张.mp3','comfy',{wf:'ACE-Step 文生音乐',prompt:'dark synth, tense pulse, 90bpm',dur:'0:45'}),R('r14','audio','脚步声_水洼.wav','upload',{dur:'0:06'}),R('r15','audio','心跳.wav','upload',{dur:'0:10'}),R('r16','audio','旁白_开场.mp3','tts',{voice:'旁白 · 沉稳男声',text:'夜色压低了整座城市。',dur:'0:04'})]},
 {id:'p4',name:'道具与载具',desc:'可复用的道具、车辆与零散音效',res:[R('r17','image','旧式摩托.png','upload',{size:'2048×1365'}),R('r18','image','黑伞.png','comfy',{wf:'Qwen Image 2.1 · 文生图',prompt:'black umbrella, studio, isolated',size:'1024×1024'}),R('r19','audio','远处警笛.wav','upload',{dur:'0:12'})]}],
 videos:[
-{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'720P',packs:['p1','p2','p3'],subjects:[{id:'sj1',name:'阿离',resId:'r8'},{id:'sj2',name:'黑伞',resId:'r18'}],segs:[
+{id:'v1',name:'雨夜追踪 · 预告片',ratio:'16:9',res:'720P',packs:['p1','p2','p3'],subjects:[{id:'sj1',name:'阿离',resId:'r8'},{id:'sj2',name:'黑伞',resId:'r18'}],voiceBind:{'旁白':'vo1','阿离':'vo2'},segs:[
 {id:'s1',name:'城市俯瞰',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'雨夜城市航拍，镜头缓慢下压穿过霓虹招牌，湿润路面反射灯光，电影感',refs:[]},
 {id:'s2',name:'街口推进',mode:'frames',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',last:'r1',prompt:'镜头从天台远景推进到街口，雨势渐大',refs:[]},
 {id:'s3',name:'阿离登场',mode:'ref',status:'done',dur:5,ratio:'9:16',model:'MiniMax H3',refs:['r3'],subj:['sj1','sj2'],prompt:'@1 撑着 @2 站在 @3 的车流旁，侧身回望，衣角被风吹起'},
-{id:'s4',name:'巷口追逐',mode:'frames',status:'running',progress:38,dur:5,ratio:'16:9',model:'MiniMax H3',first:'r10',last:'r7',prompt:'阿离奔入巷口，镜头跟随，水花四溅',refs:[]},
+{id:'s4',name:'巷口追逐',mode:'frames',status:'running',progress:38,dur:5,ratio:'16:9',model:'MiniMax H3',first:'r10',last:'r7',prompt:'阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”',refs:[]},
 {id:'s5',name:'回头特写',mode:'ref',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r11','r12'],subj:['sj1'],prompt:'@1 回头，口型与 @3 台词同步，背景霓虹虚化'},
 {id:'s6',name:'片尾标题',mode:'text',status:'failed',dur:5,ratio:'16:9',model:'MiniMax H3 Fast',prompt:'黑底，雨滴落下汇成片名「雨夜追踪」，金属质感',refs:[]}]},
 {id:'v2',name:'城市漫游 · 短片',ratio:'16:9',res:'720P',packs:['p1','p3'],segs:[
 {id:'t1',name:'清晨街道',mode:'text',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'清晨空旷街道，薄雾，第一缕阳光',refs:[]},
 {id:'t2',name:'车流',mode:'ref',status:'done',dur:5,ratio:'16:9',model:'MiniMax H3',refs:['r3'],prompt:'参考 @1 的节奏，白天车流延时',refs2:[]},
 {id:'t3',name:'黄昏天台',mode:'frames',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',first:'r4',prompt:'',refs:[]}]}]};
+DATA.packs.push({id:'p5',name:'旁白与配角音色',desc:'旁白、配角的参考音色与 AI 设计音色',res:[]});
+{const VP={vo1:'p5',vo2:'p2',vo3:'p5',vo4:'p5',vo5:'p5'};DATA.voices.forEach(v=>{const {id,name,src,...x}=v;DATA.packs.find(q=>q.id===VP[id]).res.push(R(id,'voice',name,src||'upload',x));});}
 DATA.packs.forEach(p=>p.res.forEach(r=>{if(r.id==='r8')r.desc='年轻女性，黑色齐肩短发，深色长风衣；脸型、发型与服装配色保持一致';if(r.id==='r18')r.desc='长柄黑色直伞，哑光伞面，木质弯柄';}));
 DATA.videos.forEach(v=>(v.subjects||[]).forEach(sj=>{DATA.packs.forEach(p=>p.res.forEach(r=>{if(r.id===sj.resId&&sj.desc==null)sj.desc=r.desc||'';}));}));
 const bars=(seed,n,on)=>Array.from({length:n},(_,i)=>({h:Math.round(22+70*Math.abs(Math.sin(seed*1.7+i*0.83)*Math.cos(i*0.37+seed))),c:on&&i<on?'var(--color-accent)':'var(--color-neutral-500)'}));
@@ -1405,7 +1471,7 @@ const pickOf=(g,i)=>{const h=histOf(g,i);return h.find(x=>x.id===g.pick)||h[h.le
 const nowHM=()=>{const d=new Date();return '今天 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
 
 class Component extends DCLogic {
-  state={view:null,packId:'p2',videoId:'v1',segId:'s4',typeF:'all',srcF:'all',panelTab:'p1',panelType:'all',modal:null,previewId:null,packs:DATA.packs,videos:DATA.videos,voices:DATA.voices,layout:null,playing:null,toast:null,
+  state={view:null,packId:'p2',videoId:'v1',segId:'s4',typeF:'all',srcF:'all',panelTab:'p1',panelType:'all',modal:null,previewId:null,packs:DATA.packs,videos:DATA.videos,layout:null,playing:null,toast:null,
     comfy:{wf:'t2i',prompt:'',count:1,refs:[],size:null},tts:{voices:['vo1','vo2'],text:'[旁白] 夜色压低了整座城市，雨声把所有脚步都藏了起来。\n[阿离] 别回头，他们已经跟上来了。',speed:'1.0x'},vu:{name:'',text:'',file:false},exp:{order:[],sel:{},res:'1080p',trans:'无',phase:'idle',progress:0}};
   componentDidMount(){this.t=setInterval(()=>this.tick(),350);let t=null;try{t=localStorage.getItem('h3studio-theme');}catch(e){}if(t)this.setState({theme:t});this.loadShared();this.onStorage=()=>{this.loadShared();let th=null;try{th=localStorage.getItem('h3studio-theme');}catch(e){}if(th)this.setState({theme:th});};window.addEventListener('storage',this.onStorage);window.addEventListener('focus',this.onStorage);this.applyTheme();}
   loadShared(){const g=(k)=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};const cf=g('h3studio-configs'),us=g('h3studio-users'),me=g('h3studio-me')||'u1';const st=cf?((cf.users||{})[me]||cf.template):g('h3studio-settings');this.setState({...(st?{settings:st}:{}),users:us||DEF_USERS,me});}
@@ -1430,7 +1496,7 @@ class Component extends DCLogic {
   delResIds(ids){ids=new Set(ids);
     this.setState(st=>({sel:[],selMode:false,delSel:false,packs:st.packs.map(p=>({...p,res:p.res.filter(r=>!ids.has(r.id))})),
       videos:st.videos.map(v=>{const subj=(v.subjects||[]).filter(x=>!ids.has(x.resId));const sids=new Set(subj.map(x=>x.id));
-        return {...v,subjects:subj,segs:v.segs.map(g=>({...g,first:ids.has(g.first)?null:g.first,last:ids.has(g.last)?null:g.last,refs:(g.refs||[]).filter(x=>!ids.has(x)),subj:g.subj?g.subj.filter(x=>sids.has(x)):g.subj}))};})}));
+        return {...v,voiceBind:Object.fromEntries(Object.entries(v.voiceBind||{}).filter(([,x])=>!ids.has(x))),subjects:subj,segs:v.segs.map(g=>({...g,first:ids.has(g.first)?null:g.first,last:ids.has(g.last)?null:g.last,refs:(g.refs||[]).filter(x=>!ids.has(x)),subj:g.subj?g.subj.filter(x=>sids.has(x)):g.subj}))};})}));
     this.toast('已删除 '+ids.size+' 个资源');}
   cancelTask(key,silent){
     if(key.startsWith('r:')){const id=key.slice(2);this.setState(st=>({packs:st.packs.map(p=>({...p,res:p.res.filter(r=>r.id!==id)}))}));}
@@ -1440,6 +1506,8 @@ class Component extends DCLogic {
   toast(m){clearTimeout(this.tt);this.setState({toast:m});this.tt=setTimeout(()=>this.setState({toast:null}),2200);}
   allRes(){return this.state.packs.flatMap(p=>p.res.map(r=>({...r,packId:p.id,packName:p.name})));}
   res(id){return this.allRes().find(r=>r.id===id);}
+  voices(){return this.allRes().filter(r=>r.type==='voice');}
+  voiceBinds(id){const o=[];this.state.videos.forEach(v=>Object.entries(v.voiceBind||{}).forEach(([r,x])=>{if(x===id)o.push(v.name.split(' · ')[0]+' · '+r);}));return o.join('、');}
   video(){return this.state.videos.find(v=>v.id===this.state.videoId)||this.state.videos[0];}
   curSeg(){const v=this.video();return v&&(v.segs.find(g=>g.id===this.state.segId)||v.segs[0]);}
   patchSeg(fn){const v=this.video(),g=this.curSeg();if(!g)return;this.setState(s=>({videos:s.videos.map(x=>x.id!==v.id?x:{...x,segs:x.segs.map(y=>y.id===g.id?{...y,...fn(y)}:y)})}));}
@@ -1502,6 +1570,70 @@ class Component extends DCLogic {
       aiDesc:()=>{if(r.descBusy)return;this.patchRes(id,{descBusy:true});
         setTimeout(()=>{const txt=this.mockDesc(r.desc,r);this.patchRes(id,{descBusy:false,desc:txt});this.toast('描述已保存到资源「'+r.name+'」');},1300);}};
   }
+  dlgExtract(src,vd){const al=v=>v.name.split(' · ')[0].trim();
+    const known=[...new Set([...((vd&&vd.subjects)||[]).map(x=>x.name),...Object.keys((vd&&vd.voiceBind)||{}),...this.voices().map(al)])].filter(Boolean).sort((a,b)=>b.length-a.length);
+    const out=[];const re=/[“「"]([^”」"]+)[”」"]/g;let m;
+    while((m=re.exec(src))){let b=src.slice(Math.max(0,m.index-16),m.index).replace(/[：:\s]+$/,'');b=(b.split(/[，。,；;！!？?”」]/).pop()||'').replace(/^.*(?:传来|响起|听见|听到)/,'').replace(/的?(?:喊声|声音|低声说|喘着气说|轻声说|喊道|大喊|说道|问道|说|道|问|喊)$/,'');
+      const who=known.find(n=>b.includes(n))||(b?b.slice(-4):'旁白');out.push({id:'dl'+(++uid),who,text:m[1].trim()});}
+    return out;}
+  dlgStrip(src){return src.replace(/[：:]?\s*[“「"][^”」"]+[”」"]/g,'，').replace(/，+/g,'，').replace(/，([。！？!?])/g,'$1').replace(/[，\s]+$/,'');}
+  autoBind(dl){const al=v=>v.name.split(' · ')[0].trim();this.patchVideo(v=>{const vb={...(v.voiceBind||{})};dl.forEach(l=>{const w=l.who.trim();if(w&&!vb[w]){const m=this.voices().find(x=>al(x)===w);if(m)vb[w]=m.id;}});return {voiceBind:vb};});}
+  openDesign(role,text){this.setState(st=>({modal:'vdesign',vdz:{desc:'',text:text||'夜色压低了整座城市，雨声把所有脚步都藏了起来。',lang:'中文普通话',busy:false,cands:null,pick:null,name:role?role+' · ':'',bindRole:role||null,back:st.modal==='rw'?'rw':null}}));}
+  dlgVals(vd,g){const s=this.state;const L=(g&&g.dlg)||[];const vb=(vd&&vd.voiceBind)||{};
+    const vOf=w=>this.voices().find(v=>v.id===vb[w])||null;
+    const roles=[...new Set(L.map(l=>l.who.trim()).filter(Boolean))];const unbound=roles.filter(r=>!vOf(r));
+    const setL=fn=>this.patchSeg(x=>({dlg:fn(x.dlg||[])}));
+    const bind=(w,id)=>this.patchVideo(v=>{const n={...(v.voiceBind||{})};if(id)n[w]=id;else delete n[w];return {voiceBind:n};});
+    const pk=s.packs.find(p=>vd&&p.id===vd.packs[0])||s.packs[0];
+    const secs=t=>Math.max(1,Math.ceil((t||'').length/4.5));const total=L.reduce((a,l)=>a+secs(l.text),0);
+    const autoOn=s.rwDlg!==false;const empty=L.some(l=>!l.text.trim());const dr=g&&g.dlgRes&&this.res(g.dlgRes);
+    return {dlg:{has:L.length>0,none:!L.length,n:L.length,countLabel:L.length?L.length+' 句 · '+roles.length+' 个角色 · 约 '+total+'s':'',
+      autoBox:autoOn?'var(--color-accent)':'transparent',autoCheck:autoOn?ic('check',12):null,toggleAuto:()=>this.setState({rwDlg:!autoOn}),
+      reExtract:()=>{if(!g)return;const dl=this.dlgExtract((g.prompt||'').trim(),vd);if(!dl.length)return this.toast('原始描述中没有找到带引号的台词');setL(()=>dl);this.autoBind(dl);this.toast('已抽离 '+dl.length+' 句对白');},
+      lines:L.map((l,i)=>({...l,idx:i+1,dur:secs(l.text)+'s',
+        onWho:e=>{const val=e.target.value;setL(a=>a.map(x=>x.id===l.id?{...x,who:val}:x));},
+        onText:e=>{const val=e.target.value;setL(a=>a.map(x=>x.id===l.id?{...x,text:val}:x));},
+        remove:()=>setL(a=>a.filter(x=>x.id!==l.id))})),
+      add:()=>setL(a=>[...a,{id:'dl'+(++uid),who:roles[0]||'旁白',text:''}]),
+      roles:roles.map(r=>{const v=vOf(r);const pl=!!v&&s.playing===v.id;const line=L.find(l=>l.who.trim()===r);
+        return {name:r,initial:r.slice(0,1),bound:!!v,unbound:!v,voiceId:v?v.id:'',bd:v?'var(--color-divider)':'var(--color-danger,#b4443c)',
+          fg:v?'var(--color-neutral-800)':'var(--color-danger,#b4443c)',voiceShort:v?' · '+(v.name.split(' · ')[1]||v.name):' · 未绑定音色',
+          opts:[{v:'',l:'未绑定 · 选择音色'},...this.voices().map(x=>({v:x.id,l:x.name+'（'+x.packName+'）'}))],onPick:e=>bind(r,e.target.value),
+          playIc:ic(pl?'pause':'play',14),play:()=>v&&this.setState({playing:pl?null:v.id}),design:()=>this.openDesign(r,line&&line.text)};}),
+      cantSynth:!L.length||unbound.length>0||empty,synthLabel:'合成对白 · 约 '+total+'s',
+      noteColor:unbound.length||empty?'var(--color-danger,#b4443c)':'var(--color-neutral-700)',
+      synthNote:unbound.length?'「'+unbound.join('」「')+'」还没有绑定音色，可从音色库选择或 AI 设计':empty?'有空白台词':(g&&g.mode==='ref'?'存入「'+pk.name+'」并加入本片段引用素材，用于口型同步':'存入资源包「'+pk.name+'」'),
+      hasRes:!!dr,resName:dr?dr.name:'',
+      synth:()=>{if(!g||!L.length||unbound.length||empty)return;const id='r'+(++uid);
+        this.addRes(pk.id,R(id,'audio','对白_'+(g.name||'片段')+'.mp3','tts',{voice:roles.map(r=>vOf(r).name).join(' / '),text:L.map(l=>'['+l.who+'] '+l.text).join('\n'),wf:'TTS · '+this.wf('tts'),dur:clock(total),status:'generating',progress:0}));
+        const isRef=g.mode==='ref';this.patchSeg(x=>({dlgRes:id,...(isRef?{refs:[...(x.refs||[]),id]}:{})}));
+        this.toast('对白合成中 · '+L.length+' 句 → 「'+pk.name+'」'+(isRef?'，已加入片段引用':''));}}};
+  }
+  vlibVals(view){const s=this.state;const z=s.vdz||{};const vdv=this.video();const dfPack=(view==='pack'&&s.packId)||(vdv&&vdv.packs[0])||s.packs[0].id;const setZ=o=>this.setState(st=>({vdz:{...st.vdz,...o}}));
+    const TAGS=[['人物',['少女','青年女性','青年男性','中年男性','中年女性','老人']],['质感',['清冷','温暖','沙哑','低沉','明亮','气声']],['语气',['克制','紧张','慵懒','坚定','俏皮']],['语速',['语速偏慢','语速适中','语速偏快']]];
+    const tabOn=k=>k==='packs'?(view==='packs'||view==='pack'):view==='voices';
+    return {resTabs:[{k:'packs',label:'资源包',count:s.packs.length},{k:'voices',label:'音色库',count:this.voices().length}].map(t=>{const on=tabOn(t.k);return {...t,line:on?'var(--color-accent)':'transparent',color:on?'var(--color-accent-800)':'var(--color-neutral-700)',go:()=>this.setState({view:t.k,modal:null})};}),
+      openDesign:()=>this.openDesign(null,''),vdzPack:z.pack||dfPack,onVdzPack:e=>setZ({pack:e.target.value}),vdzPackOpts:s.packs.map(p=>({v:p.id,l:p.name})),mVdz:s.modal==='vdesign',vdz:z,vdzHasBind:!!z.bindRole,
+      vdzBindNote:z.bindRole?'为「'+z.bindRole+'」设计音色，保存后自动绑定到当前视频的这个角色':'',
+      vdzTags:TAGS.map(([gname,ts])=>({g:gname,items:ts.map(t=>{const d=z.desc||'';const on=d.includes(t);
+        return {t,bd:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',fg:on?'var(--color-accent-800)':'var(--color-neutral-800)',
+          on:()=>setZ({desc:on?d.replace(t,'').replace(/，{2,}/g,'，').replace(/^，|，$/g,''):(d.trim()?d.trim().replace(/[，,]$/,'')+'，':'')+t})};})})),
+      onVdzDesc:e=>setZ({desc:e.target.value}),onVdzText:e=>setZ({text:e.target.value}),onVdzName:e=>setZ({name:e.target.value}),
+      vdzLangOpts:this.opts(['中文普通话','粤语','English'],z.lang,v=>setZ({lang:v})),
+      vdzGen:()=>{if(!(z.desc||'').trim())return this.toast('先描述想要的音色');if(!(z.text||'').trim())return this.toast('请填写试听文本');setZ({busy:true,cands:null,pick:null});
+        setTimeout(()=>setZ({busy:false,pick:'A',cands:['A','B','C'].map((k,i)=>({k,note:['贴近描述','更明亮','更低沉'][i],seed:31+i*7}))}),1600);},
+      vdzGenLabel:z.busy?'生成中…':z.cands?'重新生成':'生成 3 个候选',vdzBusy:!!z.busy,vdzSpin:spin(14),vdzHasCands:!!(z.cands&&!z.busy),
+      vdzCands:(z.cands||[]).map(c=>{const on=z.pick===c.k,pid='vdz'+c.k,pl=s.playing===pid;
+        return {...c,dot:on?'var(--color-accent)':'transparent',bd:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',
+          bars:bars(c.seed,40,pl?14:0),playIc:ic(pl?'pause':'play',14),play:()=>this.setState({playing:pl?null:pid}),pickIt:()=>setZ({pick:c.k})};}),
+      vdzInvalid:!z.pick||!(z.name||'').trim()||!!z.busy,vdzSaveLabel:z.bindRole?'保存并绑定「'+z.bindRole+'」':'保存到音色库',
+      vdzClose:()=>this.setState({modal:z.back||null,playing:null}),
+      vdzSave:()=>{const id='vo'+(++uid);const nm=z.name.trim().replace(/\s*·\s*$/,'');
+        const pid=z.pack&&s.packs.some(p=>p.id===z.pack)?z.pack:dfPack;const pn=(s.packs.find(p=>p.id===pid)||{}).name;
+        this.addRes(pid,R(id,'voice',nm,'design',{lang:z.lang,dur:'0:0'+Math.max(3,Math.min(9,Math.ceil((z.text||'').length/4.5))),text:z.text,uses:0,desc:z.desc,cand:z.pick}));this.setState({modal:z.back||null,playing:null});
+        if(z.bindRole)this.patchVideo(v=>({voiceBind:{...(v.voiceBind||{}),[z.bindRole]:id}}));
+        this.toast('音色「'+nm+'」已存入资源包「'+pn+'」'+(z.bindRole?'，并绑定到「'+z.bindRole+'」':''));}};
+  }
   rwNotes(g){const n=[];const on=g.mode==='ref'?this.subjOn(g):[];const v=this.video();
     on.forEach(id=>{const sj=(v.subjects||[]).find(x=>x.id===id);if(sj&&!this.subjDesc(sj))n.push('主体 '+((this.res(sj.resId)||{}).name||'')+' 没有描述，已只传图片，由视觉模型从图中读取身份；补充描述可提高跨片段一致性。');});
     n.push('没有提供场景与背景信息，正文未描述环境细节，以免虚构场景；如需指定场景请补充。');
@@ -1546,7 +1678,7 @@ class Component extends DCLogic {
     else if(g.mode==='ref'){const refs=g.refs||[];if(refs.includes(id)){this.setRefs(g,null,refs.filter(x=>x!==id));return;}if(refs.length+this.subjOn(g).length>=9)return this.toast('MiniMax H3 最多 9 个引用（全局主体 + 片段素材）');this.setRefs(g,null,[...refs,id]);}
     else this.setState({modal:'preview',previewId:id});
   }
-  dec(r,used){const T=TYPES[r.type];return {...r,bg:T.bg,fg:T.fg,icon:ic(r.type,26),iconSm:ic(r.type,16),iconLg:ic(r.type,56),badge:r.dur||T.label,typeLabel:T.label,srcShort:{comfy:'AI',tts:'TTS'}[r.src]||'',showSrc:r.src!=='upload',generating:r.status==='generating',progress:Math.round(r.progress||0),spinner:spin(16),metaLine:SRC[r.src]+(r.wf?' · '+r.wf:r.size?' · '+r.size:''),usedOutline:used?'2px solid var(--color-accent)':'none',
+  dec(r,used){const T=TYPES[r.type];return {...r,bg:T.bg,fg:T.fg,icon:ic(r.type,26),iconSm:ic(r.type,16),iconLg:ic(r.type,56),badge:r.dur||T.label,typeLabel:T.label,srcShort:{comfy:'AI',tts:'TTS',design:'AI'}[r.src]||'',showSrc:r.src!=='upload',generating:r.status==='generating',progress:Math.round(r.progress||0),spinner:spin(16),metaLine:SRC[r.src]+(r.type==='voice'?' · '+(r.lang||''):r.wf?' · '+r.wf:r.size?' · '+r.size:''),usedOutline:used?'2px solid var(--color-accent)':'none',
     stopIcon:ic('stop',11),cancel:e=>{e&&e.stopPropagation&&e.stopPropagation();this.cancelTask('r:'+r.id);},open:e=>{e&&e.stopPropagation&&e.stopPropagation();this.setState({modal:'preview',previewId:r.id});},pick:()=>this.pick(r.id)};}
   segDec(g,i,selId){
     const st={done:{l:'已完成',c:'tag tag-accent',bg:'var(--color-accent-800)',fg:'var(--color-accent-200)',bs:'solid'},running:{l:'生成中',c:'tag tag-outline',bg:'var(--color-accent-100)',fg:'var(--color-accent-700)',bs:'solid'},draft:{l:g.stopped?'已终止':'草稿',c:'tag tag-neutral',bg:'transparent',fg:'var(--color-neutral-600)',bs:'dashed'},failed:{l:'失败',c:'tag tag-neutral',bg:'var(--color-neutral-200)',fg:'var(--color-neutral-700)',bs:'solid'}}[g.status];
@@ -1757,10 +1889,10 @@ class Component extends DCLogic {
     const resLeft=lk==='A';
     const all=this.allRes();
     const queueCount=all.filter(r=>r.status==='generating').length+s.videos.reduce((a,v)=>a+v.segs.filter(g=>g.status==='running').length,0);
-    const navItems=[{k:'packs',label:'资源包',icon:'pkg',count:s.packs.length,m:['packs','pack']},{k:'videos',label:'视频',icon:'film',count:s.videos.length,m:['videos','video']},{k:'voices',label:'音色管理',icon:'mic',count:s.voices.length,m:['voices']},...(this.feat('tools')?[{k:'tools',label:'功能',icon:'ref',count:TOOLS.length,m:['tools']}]:[])];
+    const navItems=[{k:'packs',label:'资源包',icon:'pkg',count:s.packs.length,m:['packs','pack']},{k:'videos',label:'视频',icon:'film',count:s.videos.length,m:['videos','video']},...(this.feat('tools')?[{k:'tools',label:'功能',icon:'ref',count:TOOLS.length,m:['tools']}]:[])];
     const nav=navItems.map(n=>{const a=n.m.includes(view);return {label:n.label,count:n.count,icon:ic(n.icon,16),go:go(n.k),line:a?'var(--color-accent)':'transparent',color:a?'var(--color-accent-800)':'var(--color-neutral-700)'};});
     const vidsForPack=pid=>s.videos.filter(v=>v.packs.includes(pid));
-    const counts=res=>['image','video','audio'].map(t=>TYPES[t].label+' '+res.filter(r=>r.type===t).length).join(' · ');
+    const counts=res=>['image','video','audio','voice'].map(t=>TYPES[t].label+' '+res.filter(r=>r.type===t).length).join(' · ');
     const packCards=s.packs.map(pk=>({name:pk.name,desc:pk.desc||'—',counts:counts(pk.res),videoCount:vidsForPack(pk.id).length,mosaic:[0,1,2,3].map(i=>pk.res[i]?this.dec(pk.res[i]):{bg:'transparent',fg:'transparent',iconSm:null}),open:()=>{if(s.delPack!==pk.id)this.setState({view:'pack',packId:pk.id,typeF:'all',srcF:'all',delPack:null});},
       idle:s.delPack!==pk.id,confirming:s.delPack===pk.id,stop:e=>e.stopPropagation(),
       delMsg:'删除「'+pk.name+'」及其 '+pk.res.length+' 个资源'+(vidsForPack(pk.id).length?'，'+vidsForPack(pk.id).length+' 个视频将解除关联':'')+'？',
@@ -1772,8 +1904,8 @@ class Component extends DCLogic {
     const patchPack=x=>this.setState(st=>({packs:st.packs.map(q=>q.id===pk.id?{...q,...x}:q)}));
     const pack={name:pk.name,desc:pk.desc||'—',descRaw:pk.desc||'',isNew:pk.name==='未命名资源包',
       onPackName:e=>patchPack({name:e.target.value}),onPackNameBlur:e=>{if(!e.target.value.trim())patchPack({name:'未命名资源包'});},onPackDesc:e=>patchPack({desc:e.target.value}),noVideos:!pvids.length,videos:pvids.map(v=>({name:v.name,open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}))};
-    const typeOpts=[['all','全部'],['image','图片'],['video','视频'],['audio','音频']].map(([k,l])=>({label:l,count:k==='all'?pk.res.length:pk.res.filter(r=>r.type===k).length,checked:s.typeF===k,on:()=>this.setState({typeF:k})}));
-    const srcOpts=[['all','全部来源'],['upload','上传'],['comfy','ComfyUI'],['tts','TTS']].map(([k,l])=>({label:l,checked:s.srcF===k,on:()=>this.setState({srcF:k})}));
+    const typeOpts=[['all','全部'],['image','图片'],['video','视频'],['audio','音频'],['voice','音色']].map(([k,l])=>({label:l,count:k==='all'?pk.res.length:pk.res.filter(r=>r.type===k).length,checked:s.typeF===k,on:()=>this.setState({typeF:k})}));
+    const srcOpts=[['all','全部来源'],['upload','上传'],['tts','TTS 合成'],['design','AI 设计音色'],['comfy','AI 生成图片']].map(([k,l])=>({k,label:l,checked:s.srcF===k,on:()=>this.setState({srcF:k})}));
     const packRes=pk.res.filter(r=>(s.typeF==='all'||r.type===s.typeF)&&(s.srcF==='all'||r.src===s.srcF)).map(r=>{const d=this.dec(r);const dv=this.resDescVals(r);const sel=s.selMode&&(s.sel||[]).includes(r.id);return {...d,selMode:!!s.selMode,sel,selRing:sel?'2px solid var(--color-accent)':'none',
       selBox:sel?'var(--color-accent)':'var(--color-bg)',selBorder:sel?'var(--color-accent)':'var(--color-neutral-500)',checkIc:ic('check',12),
       open:s.selMode?()=>this.setState(st=>{const a=st.sel||[];return {sel:a.includes(r.id)?a.filter(x=>x!==r.id):[...a,r.id]};}):d.open,dImg:r.type==='image'&&r.status==='ready',dHas:!!r.desc&&!r.descBusy,dNone:!r.desc&&!r.descBusy,dBusy:!!r.descBusy,dText:r.desc||'',dSpin:spin(12),dAi:e=>{e.stopPropagation();dv.aiDesc();}};});
@@ -1784,7 +1916,6 @@ class Component extends DCLogic {
       toggleAll:()=>this.setState({sel:allSel?[]:visIds}),ask:()=>{if(selN)this.setState({delSel:true});},cancel:()=>this.setState({delSel:false}),
       confirm:s.delSel,usedNote:usedN?'其中有资源被 '+usedN+' 个片段引用，删除后这些片段会移除对应引用。':'这些资源未被任何片段引用。',
       doDel:()=>this.delResIds((s.sel||[]).filter(x=>visIds.includes(x)))};
-    const voiceRows=s.voices.map((v,i)=>({...v,bars:bars(i+1,24,s.playing===v.id?14:0),playIcon:ic(s.playing===v.id?'pause':'play',14),play:()=>this.setState({playing:s.playing===v.id?null:v.id}),useTts:()=>this.setState({modal:'tts',tts:{...s.tts,voices:(s.tts.voices||[]).includes(v.id)?s.tts.voices:[...(s.tts.voices||[]),v.id]}}),remove:()=>{this.setState({voices:s.voices.filter(x=>x.id!==v.id)});this.toast('已删除音色 '+v.name);}}));
     const vsum=v=>{const done=v.segs.filter(g=>g.status==='done').length;return v.segs.length+' 个片段 · 已完成 '+done+' · '+clock(v.segs.reduce((a,g)=>a+g.dur,0));};
     const videoCards=s.videos.map(v=>({name:v.name,summary:vsum(v),packs:v.packs.map(id=>({name:(s.packs.find(x=>x.id===id)||{}).name})),strip:v.segs.map((g,i)=>{const d=this.segDec(g,i);return {bg:d.bg,bs:d.bs};}),open:()=>this.setState({view:'video',videoId:v.id,segId:v.segs[0]&&v.segs[0].id})}));
     const vd=this.video();const g=this.curSeg();
@@ -1797,7 +1928,7 @@ class Component extends DCLogic {
     const tabId=s.panelTab==='other'||vd.packs.includes(s.panelTab)?s.panelTab:(linked[0]?linked[0].id:'other');
     const tabs=[...linked.map(x=>({id:x.id,name:x.name,bs:'solid'})),{id:'other',name:'其他资源包',bs:'dashed'}];
     const panelTabs=tabs.map(t=>{const a=t.id===tabId;return {name:t.name,bs:t.bs,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent)':'transparent',color:a?'var(--color-bg)':'var(--color-text)',on:()=>this.setState({panelTab:t.id})};});
-    const pool=tabId==='other'?all.filter(r=>!vd.packs.includes(r.packId)):all.filter(r=>r.packId===tabId);
+    const pool=(tabId==='other'?all.filter(r=>!vd.packs.includes(r.packId)):all.filter(r=>r.packId===tabId)).filter(r=>r.type!=='voice');
     const panelTypes=[['all','全部'],['image','图片'],['video','视频'],['audio','音频']].map(([k,l])=>{const a=s.panelType===k;return {label:l,line:a?'var(--color-accent)':'transparent',color:a?'var(--color-accent-800)':'var(--color-neutral-700)',on:()=>this.setState({panelType:k})};});
     const panelRes=pool.filter(r=>s.panelType==='all'||r.type===s.panelType).map(r=>this.dec(r,used.includes(r.id)));
     const mode=g?g.mode:'text';
@@ -1809,9 +1940,9 @@ class Component extends DCLogic {
     const cantGen=!g||g.status==='running'||(mode==='frames'&&!g.first)||(mode==='ref'&&!(g.refs||[]).length)||(mode==='text'&&!(g.prompt||'').trim());
     const pr=s.previewId&&this.res(s.previewId);
     let pv={};
-    if(pr){const d=this.dec(pr);const kv=[{k:'来源',v:SRC[pr.src]},pr.wf&&{k:'ComfyUI 工作流',v:pr.wf},pr.prompt&&{k:'提示词',v:pr.prompt},pr.voice&&{k:'音色',v:pr.voice},pr.text&&{k:'合成文本',v:pr.text},(pr.size||pr.dur)&&{k:pr.size?'尺寸':'时长',v:pr.size||pr.dur},{k:'所属资源包',v:pr.packName}].filter(Boolean);
-      const u=this.usage(pr.id);const canAdd=view==='video'&&g&&(g.mode==='ref'||(g.mode==='frames'&&pr.type==='image'))&&!used.includes(pr.id);
-      pv={...d,kv,dsc:this.resDescVals(pr),...(()=>{const p=Math.round(pr.progress||0),st=pr.type==='image'?20:8;return {pvBlur:'blur('+Math.max(0,Math.round((100-p)/6))+'px)',pvOp:(0.35+0.65*p/100).toFixed(2),pvStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,pvWait:!p,pvLive:p>0};})(),usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
+    if(pr){const d=this.dec(pr);const kv=[{k:'来源',v:SRC[pr.src]},pr.wf&&{k:'ComfyUI 工作流',v:pr.wf},pr.prompt&&{k:'提示词',v:pr.prompt},pr.voice&&{k:'音色',v:pr.voice},pr.text&&{k:pr.type==='voice'?'参考文本':'合成文本',v:pr.text},pr.type==='voice'&&pr.lang&&{k:'语言',v:pr.lang},pr.type==='voice'&&pr.desc&&{k:'音色描述',v:pr.desc},pr.type==='voice'&&{k:'绑定角色',v:this.voiceBinds(pr.id)||'未绑定'},(pr.size||pr.dur)&&{k:pr.size?'尺寸':'时长',v:pr.size||pr.dur},{k:'所属资源包',v:pr.packName}].filter(Boolean);
+      const u=this.usage(pr.id);const canAdd=view==='video'&&g&&pr.type!=='voice'&&(g.mode==='ref'||(g.mode==='frames'&&pr.type==='image'))&&!used.includes(pr.id);
+      pv={...d,kv,dsc:this.resDescVals(pr),...(()=>{const p=Math.round(pr.progress||0),st=pr.type==='image'?20:8;return {pvBlur:'blur('+Math.max(0,Math.round((100-p)/6))+'px)',pvOp:(0.35+0.65*p/100).toFixed(2),pvStep:'Step '+Math.max(1,Math.ceil(p/100*st))+'/'+st,pvWait:!p,pvLive:p>0};})(),usedIn:u,unused:!u.length,isImage:pr.type==='image',isVideo:pr.type==='video',isAudio:pr.type==='audio'||pr.type==='voice',dur:pr.dur||'',bars:bars(pr.id.length+pr.name.length,48,s.playing===pr.id?20:0),playIcon:ic(s.playing===pr.id?'pause':'play',16),play:()=>this.setState({playing:s.playing===pr.id?null:pr.id}),canAdd,
         up:(()=>{const U={model:SV_OPTS.unet[0],scale:2,...(s.pvUp||{})},setU=x=>this.setState(st=>({pvUp:{...U,...(st.pvUp||{}),...x}}));const busy=U.busy===pr.id;
           const m=String(pr.size||'').match(/(\d+)\D+(\d+)/),out=m?Math.round(m[1]*U.scale/8)*8+'×'+Math.round(m[2]*U.scale/8)*8:'—';
           return {show:pr.type==='image'&&!d.generating&&pr.status!=='running',busy,idle:!busy,spinner:ic('loader',14),out,src:pr.size||'—',
@@ -1835,19 +1966,19 @@ class Component extends DCLogic {
       comfyInvalid:!(cf.prompt||'').trim()||(isEdit&&!cRefs.length)};
     const imgSz=s.modal==='tool:faceswap'?this.imgSizeVals(true,'fs'):this.imgSizeVals(isEdit);
     const wfOpts=WFS.map(w=>{const a=w.id===s.comfy.wf;return {...w,icon:ic(w.ic||w.out,18),outLabel:'输出'+TYPES[w.out].label,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent-100)':'transparent',on:()=>this.setState({comfy:{...s.comfy,wf:w.id}})};});
-    const tv=(s.tts.voices||[]).filter(id=>s.voices.some(v=>v.id===id));
+    const tv=(s.tts.voices||[]).filter(id=>this.voices().some(v=>v.id===id));
     const aliasOf=v=>v.name.split(' · ')[0].trim();
-    const selV=tv.map(id=>s.voices.find(v=>v.id===id));
+    const selV=tv.map(id=>this.voices().find(v=>v.id===id));
     const lines=(s.tts.text||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^\[([^\]]+)\]\s*(.*)$/);const tag=m?m[1].trim():null;const text=m?m[2]:x;const v=tag?selV.find(q=>aliasOf(q)===tag||q.name===tag):selV[0];const bad=!v||!text;return {who:tag||(v?aliasOf(v):'—'),text:text||'（空）',dur:text?(Math.max(1,Math.ceil(text.length/4.5)))+'s':'',bad,v,tagBg:bad?'var(--color-neutral-300)':'var(--color-accent-100)',tagFg:bad?'var(--color-neutral-800)':'var(--color-accent-800)'};});
     const badLines=lines.filter(l=>l.bad);
     const speakers=[...new Set(lines.filter(l=>!l.bad).map(l=>aliasOf(l.v)))];
     const ttsExtra={ttsSelCount:tv.length,ttsLines:lines,ttsHasLines:lines.length>0,
       ttsSummary:badLines.length?badLines.length+' 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）':lines.length+' 句 · '+(speakers.length>1?'对话 · '+speakers.join(' / '):'独白 · '+(speakers[0]||''))+' · 约 '+lines.reduce((a,l)=>a+(parseInt(l.dur)||0),0)+'s',
       ttsInvalid:!tv.length||!lines.length||badLines.length>0};
-    const ttsVoices=s.voices.map(v=>{const on=tv.includes(v.id);return {...v,checked:on,alias:aliasOf(v),box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',
+    const ttsVoices=this.voices().map(v=>{const on=tv.includes(v.id);return {...v,checked:on,alias:aliasOf(v),box:on?'var(--color-accent)':'transparent',check:on?ic('check',12):null,border:on?'var(--color-accent)':'var(--color-divider)',bg:on?'var(--color-accent-100)':'var(--color-surface)',
       toggle:()=>this.setState({tts:{...s.tts,voices:on?tv.filter(x=>x!==v.id):[...tv,v.id]}}),
       insert:()=>{const t=s.tts.text||'';this.setState({tts:{...s.tts,text:t+(t&&!t.endsWith('\n')?'\n':'')+'['+aliasOf(v)+'] '}});}};});
-    const _oldTtsVoices=s.voices.map(v=>{const a=v.id===s.tts.voice;return {...v,checked:a,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent-100)':'transparent',on:()=>this.setState({tts:{...s.tts,voice:v.id}})};});
+    const _oldTtsVoices=this.voices().map(v=>{const a=v.id===s.tts.voice;return {...v,checked:a,border:a?'var(--color-accent)':'var(--color-divider)',bg:a?'var(--color-accent-100)':'transparent',on:()=>this.setState({tts:{...s.tts,voice:v.id}})};});
     const ex=s.exp;const segById=id=>vd.segs.find(x=>x.id===id);
     const order=ex.order.filter(segById);
     const move=(id,d)=>{const o=[...order];const i=o.indexOf(id),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];this.setState({exp:{...ex,order:o}});};
@@ -1870,11 +2001,11 @@ class Component extends DCLogic {
           queueTasks:T.map((t,i)=>({...t,isHead:i===0,stateLabel:i===0?'执行中':'排队中 · 第 '+i+' 位',stateClass:i===0?'tag tag-accent':'tag tag-neutral',pid:'#'+(4800+Math.abs([...t.key].reduce((a,c)=>a*31+c.charCodeAt(0)|0,7))%900),barW:i===0?t.progress:0,cancel:()=>this.cancelTask(t.key)})),
           cancelAll:()=>{T.forEach(t=>this.cancelTask(t.key,true));this.toast('已终止全部 '+T.length+' 个任务并清空 ComfyUI 队列');},
           curQueued:qi>0,curQueuePos:qi,cancelCur:()=>curKey&&this.cancelTask(curKey)};})(),thumbSize:p.thumbSize??132,
-      isPacks:view==='packs',isPack:view==='pack',isVoices:view==='voices',isVideos:view==='videos',isVideo:view==='video',isTools:view==='tools',...this.toolsVals(),
-      goPacks:go('packs'),goVideos:go('videos'),goVoices:go('voices'),
+      isPacks:view==='packs',isPack:view==='pack',isVideos:view==='videos',isVideo:view==='video',isTools:view==='tools',...this.toolsVals(),...this.dlgVals(vd,g),...this.vlibVals(view),
+      goPacks:go('packs'),goVideos:go('videos'),goVoices:()=>this.setState({view:'pack',typeF:'voice',modal:null}),
       newPack:()=>{const id='p'+(++uid);this.setState(st=>({packs:[...st.packs,{id,name:'未命名资源包',desc:'',res:[]}],view:'pack',packId:id}));},
       newVideo:()=>{const id='v'+(++uid),sid='s'+(++uid);this.setState(st=>({videos:[...st.videos,{id,name:'未命名视频',ratio:'16:9',res:'720P',packs:[],segs:[{id:sid,name:'片段 1',mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}],view:'video',videoId:id,segId:sid}));},
-      packCards,pack,typeOpts,srcOpts,packRes,selBar,voiceRows,videoCards,video,L,
+      packCards,pack,typeOpts,srcOpts,srcVal:s.srcF||'all',onSrc:e=>this.setState({srcF:e.target.value}),packRes,selBar,videoCards,video,L,
       layoutOpts:Object.keys(LAYOUTS).map(k=>({label:LAYOUTS[k].label,title:LAYOUTS[k].title,checked:lk===k,on:()=>this.setState({layout:k})})),
       segCards,segCount:vd.segs.length,totalDur:clock(vd.segs.reduce((a,x)=>a+x.dur,0)),
       addSeg:()=>{const sid='s'+(++uid);this.patchVideo(v=>({segs:[...v.segs,{id:sid,name:'片段 '+(v.segs.length+1),mode:'text',status:'draft',dur:5,ratio:'16:9',model:'MiniMax H3',prompt:'',refs:[]}]}));this.setState({segId:sid});},
@@ -1886,7 +2017,7 @@ class Component extends DCLogic {
       rw:(()=>{const SS=this.S();const RW=SS.models.map(m=>m.name);const model=(s.rwModel&&RW.includes(s.rwModel))?s.rwModel:SS.rwModel;const has=!!(g&&g.rw);const busy=!!(g&&g.rwBusy);const useRw=has&&g.useRw!==false;
         const STYLE={text:'镜头：缓慢推轨，35mm 电影镜头，浅景深；光线：冷色霓虹与湿润路面反光，体积雾；氛围：紧张、克制；主体动作连贯自然，画面稳定，24fps 电影质感。',frames:'运动：从首帧平滑过渡到尾帧，镜头匀速前推并轻微下摇；保持主体与场景一致，避免形变与闪烁；节奏由慢到快，结尾定格在尾帧构图。',ref:'保持 @1 的人物外观与服装一致，场景与运动节奏参考 @2；镜头：中景跟拍，轻微手持感；光线与色调统一，人物动作自然，口型与音频同步。'};
         const run=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const sid=g.id;this.patchSeg(()=>({rwBusy:true}));
-          setTimeout(()=>{const txt=this.rwText(g,src,STYLE);this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,rw:txt,rwNotes:this.rwNotes(g),rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
+          setTimeout(()=>{const dl=s.rwDlg!==false?this.dlgExtract(src,vd):null;const hasD=!!(dl&&dl.length);const txt=this.rwText(g,hasD?this.dlgStrip(src):src,STYLE)+(hasD?'人物对白由 TTS 配音提供，口型与配音同步，画面不出现字幕。':'');if(hasD)this.autoBind(dl);this.setState(st=>({videos:st.videos.map(v=>({...v,segs:v.segs.map(x=>x.id===sid?{...x,...(hasD?{dlg:dl}:{}),rw:txt,rwNotes:this.rwNotes(g),rwBy:model,rwBusy:false,useRw:SS.autoUseRw?true:(x.useRw===true)}:x)}))}));this.toast('已用 '+model+' 改写，替换旧的改写结果');},1400);};
         const copyMeta=()=>{if(!g)return;const src=(g.prompt||'').trim();if(!src)return this.toast('请先填写原始提示词');const t=this.rwMeta(g,src,STYLE);
           (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(()=>this.toast('改写指令已复制，可粘贴到任意大模型'),()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');this.toast('改写指令已复制');}catch(e){this.toast('复制失败');}ta.remove();});};
         const tab=has||busy?(s.promptTab||'orig'):'orig';
@@ -1916,17 +2047,17 @@ class Component extends DCLogic {
       generate:()=>{const useRw=!!(g&&g.rw&&g.useRw!==false);const gi0=g?vd.segs.findIndex(x=>x.id===g.id):0;this.patchSeg(x=>({hist:histOf(x,gi0),status:'running',progress:0,stopped:false,qAt:Date.now(),genPrompt:useRw?x.rw:x.prompt}));this.toast('已提交至 ComfyUI · '+MODES[mode].wf+' · 使用'+(useRw?'改写':'原始')+'提示词');},cantGen,genLabel:g&&g.status==='done'?'重新生成':'生成片段',workflowName:MODES[mode].wf,
       stop:e=>e.stopPropagation(),closeModal:close,
       mPreview:s.modal==='preview'&&!!pr,mComfy:s.modal==='comfy',mTts:s.modal==='tts',mUpload:s.modal==='upload',mVoice:s.modal==='voice',mLink:s.modal==='link',mExport:s.modal==='export',pv,
-      openUpload:()=>this.setState({modal:'upload'}),openTts:()=>this.setState({modal:'tts'}),openComfy:()=>this.setState({modal:'comfy'}),openVoiceUpload:()=>this.setState({modal:'voice',vu:{name:'',text:'',file:false}}),openLink:()=>this.setState({modal:'link'}),
+      openUpload:()=>this.setState({modal:'upload'}),openTts:()=>this.setState({modal:'tts'}),openComfy:()=>this.setState({modal:'comfy'}),openVoiceUploadLink:e=>{e&&e.preventDefault&&e.preventDefault();this.setState({modal:'voice',vu:{name:'',text:'',file:false}});},openVoiceUpload:()=>this.setState({modal:'voice',vu:{name:'',text:'',file:false}}),openLink:()=>this.setState({modal:'link'}),
       openExport:()=>this.setState({modal:'export',exp:{...ex,order:vd.segs.map(x=>x.id),sel:Object.fromEntries(vd.segs.filter(x=>x.status==='done').map(x=>[x.id,true])),phase:'idle',progress:0}}),
       comfy:s.comfy,wfOpts,...comfyExtra,...imgSz,onComfyPrompt:e=>this.setState({comfy:{...s.comfy,prompt:e.target.value}}),countOpts:this.opts([{label:'1',value:1},{label:'2',value:2},{label:'4',value:4}],s.comfy.count,v=>this.setState({comfy:{...s.comfy,count:v}})),
       submitComfy:()=>{const refNames=cRefs.map(id=>(this.res(id)||{}).name).filter(Boolean);for(let i=0;i<cf.count;i++)this.addRes(pk.id,R('r'+(++uid),'image',(isEdit?'编辑_':'生成_')+uid+'.png','comfy',{wf:comfyExtra._wfFull,prompt:(cf.prompt||'')+(refNames.length?'（参考：'+refNames.join('、')+'）':''),status:'generating',progress:0,size:imgSz._sizeLabel||'跟随原图'}));this.setState({modal:null,view:'pack',comfy:{...cf,prompt:'',refs:[]}});this.toast('已加入 ComfyUI 队列 · '+comfyExtra._wfFull);},
       _legacySubmit:()=>{const ext={image:'png',video:'mp4',audio:'mp3'}[wf.out];for(let i=0;i<s.comfy.count;i++)this.addRes(pk.id,R('r'+(++uid),wf.out,wf.name.split(' ')[0]+'_'+uid+'.'+ext,'comfy',{wf:wf.name,prompt:s.comfy.prompt||'（未填写）',status:'generating',progress:0,dur:wf.out==='video'?'0:05':wf.out==='audio'?'0:30':undefined,size:wf.out==='audio'?undefined:'1920×1080'}));this.setState({modal:null,view:'pack'});this.toast('已加入 ComfyUI 队列 · '+wf.name);},
       tts:s.tts,ttsVoices,...ttsExtra,ttsEmpty:ttsExtra.ttsInvalid,onTtsText:e=>this.setState({tts:{...s.tts,text:e.target.value}}),speedOpts:this.opts(['0.8x','1.0x','1.2x'],s.tts.speed,v=>this.setState({tts:{...s.tts,speed:v}})),
       submitTts:()=>{const total=lines.reduce((a,l)=>a+(parseInt(l.dur)||0),0);const multi=speakers.length>1;this.addRes(pk.id,R('r'+(++uid),'audio',(multi?'对话_':'独白_')+lines[0].text.slice(0,6)+'.mp3','tts',{voice:selV.filter(v=>speakers.includes(aliasOf(v))).map(v=>v.name).join(' / '),text:lines.map(l=>'['+l.who+'] '+l.text).join('\n'),wf:'TTS · '+this.wf('tts'),dur:clock(total),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast((multi?'对话':'独白')+'合成中 · '+lines.length+' 句');},
-      _oldSubmitTts:()=>{const v=s.voices.find(x=>x.id===s.tts.voice);const t=s.tts.text.trim();this.addRes(pk.id,R('r'+(++uid),'audio','TTS_'+t.slice(0,6)+'.mp3','tts',{voice:v&&v.name,text:t,dur:clock(Math.max(1,Math.ceil(t.length/4))),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast('TTS 合成中 · '+(v&&v.name));},
+      _oldSubmitTts:()=>{const v=this.voices().find(x=>x.id===s.tts.voice);const t=s.tts.text.trim();this.addRes(pk.id,R('r'+(++uid),'audio','TTS_'+t.slice(0,6)+'.mp3','tts',{voice:v&&v.name,text:t,dur:clock(Math.max(1,Math.ceil(t.length/4))),status:'generating',progress:0}));this.setState({modal:null,view:'pack',tts:{...s.tts,text:''}});this.toast('TTS 合成中 · '+(v&&v.name));},
       submitUpload:e=>{e&&e.preventDefault&&e.preventDefault();this.addRes(pk.id,R('r'+(++uid),'image','上传素材_'+uid+'.png','upload',{size:'1920×1080'}));this.setState({modal:null});this.toast('上传完成');},
       vu:s.vu,onVuName:e=>this.setState({vu:{...s.vu,name:e.target.value}}),onVuText:e=>this.setState({vu:{...s.vu,text:e.target.value}}),vuPickFile:()=>this.setState({vu:{...s.vu,file:true}}),vuFileLabel:s.vu.file?'reference_voice.wav · 0:10 · 点击更换':'选择或拖入 WAV / MP3',vuInvalid:!s.vu.name.trim()||!s.vu.text.trim()||!s.vu.file,
-      submitVoice:()=>{this.setState({voices:[...s.voices,{id:'vo'+(++uid),name:s.vu.name,lang:'中文普通话',dur:'0:10',text:s.vu.text,uses:0}],modal:null});this.toast('音色已保存');},
+      submitVoice:()=>{this.addRes(pk.id,R('vo'+(++uid),'voice',s.vu.name,'upload',{lang:'中文普通话',dur:'0:10',text:s.vu.text,uses:0}));this.setState({modal:null,typeF:'voice'});this.toast('音色已保存到「'+pk.name+'」');},
       linkRows,expRows,expTotal:clock(chosen.reduce((a,x)=>a+x.dur,0)),expCount:chosen.length,expBar:chosen.map(x=>({flex:x.dur})),expBlocked:!chosen.length||expMismatch,expMismatch,expResLabel:vd.ratio+' · '+mainRes,videoDims:mainRes,
       ...this.outputVals(vd),transOpts:this.opts(['无','淡入淡出','闪白'],ex.trans,v=>this.setState({exp:{...ex,trans:v}})),
       expIdle:ex.phase==='idle',expRunning:ex.phase==='running',expDone:ex.phase==='done',expProgress:Math.round(ex.progress),expFile:vd.name.replace(/\s/g,'')+'_'+(mainRes||'')+'.mp4 · '+clock(chosen.reduce((a,x)=>a+x.dur,0)),

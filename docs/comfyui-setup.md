@@ -1,6 +1,6 @@
 # ComfyUI 部署清单
 
-给平台新增一台 ComfyUI，或给现有的 ComfyUI 补节点、模型时照这份做。内容以 video-pc 上生产用的 8188 为准（2026-10-23）。
+给平台新增一台 ComfyUI，或给现有的 ComfyUI 补节点、模型时照这份做。内容以 video-pc 上生产用的 8188 为准（2026-10-24）。
 节点和模型清单要跟代码一起改，见第 6 节。
 
 快速检查一台 ComfyUI 缺什么（只读 `GET /object_info`，不用登录那台机器）：
@@ -15,7 +15,7 @@ python3 scripts/check-comfy.py http://100.64.0.16:8188 --all   # 再加上其他
 | 项 | video-pc 现状 | 说明 |
 |---|---|---|
 | GPU | RTX 5090 32 GB，驱动 610.43.02 | comfy kitchen 的 INT8 注意力和 sol-attn 内核、NVIDIA RTX VFX（清晰增强、RTX 快速放大）都要 RTX 40 系及以上 |
-| 内存 | 85 GB，两台 ComfyUI 共用 | 文生和引用的两个 21 GB 底模同时留在内存里会到 73 GB；平台会自动释放，见 README「ComfyUI 内存」 |
+| 内存 | 85 GB；平时只跑 8188 一台，8288 只在测试时开 | 文生和引用的两个 21 GB 底模同时留在内存里会到 73 GB；H3 720P 任务整机峰值 67–70 GB（Turbo）/ 约 50 GB（Fast）；Drama 3 加载时多占约 39 GB 锁页内存，和视频任务放不下。平台换模型时会自动释放，见 README「ComfyUI 内存」 |
 | 磁盘 | `/data` 1.1 TB | 出厂配方要的模型约 130 GB，其他配方再加约 187 GB |
 | Python / PyTorch | 3.12.3 / 2.13.0+cu130（CUDA 13.0） | |
 | ComfyUI | v0.42.1（`63be2f9b8`，2026-10-18） | H3、SeedVR2、Qwen Image 2.1、Model Sparse Attention 都是内置节点，版本不能太旧；dev-pod 的 0.42.0 也能跑 |
@@ -72,10 +72,12 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 | video_pipeline_context | **只在 video-pc 上**：`/data/ComfyUI/custom_nodes/video_pipeline_context/`（25 行，不在任何仓库） | `VideoPipelineShiftH3Guides` | 首尾帧 + Motion 衔接 | — |
 | Comfyui-MMH3-UltimateUpscale | [bbaudio-2025/…](https://github.com/bbaudio-2025/Comfyui-MMH3-UltimateUpscale)（`d91be5a`） | `MMH3LatentUpscaleWithModelParams`、`MMH3UltimateUpscale` | 精修放大（Refine） | — |
 | h3v_face_refine | 本仓库 `comfy-nodes/h3v_face_refine/` | `H3VFaceRefine` | 人脸修复 | 要同时装 [AIMixer/ComfyUI_MiniMaxH3_Director](https://github.com/AIMixer/ComfyUI_MiniMaxH3_Director)（`8151b29`），它带来 opencv-python-headless、imageio-ffmpeg、scenedetect、ultralytics；检测模型 `face_yolov8m.pt` |
-| h3v_free_memory | 本仓库 `comfy-nodes/h3v_free_memory/` | `H3VFreeMemory` | 换模型时插在队列里的释放任务；没装时平台退回直接调用 `/free` | — |
+| h3v_free_memory | 本仓库 `comfy-nodes/h3v_free_memory/` | `H3VFreeMemory` | 换模型时插在队列里的释放任务；没装时平台退回直接调用 `/free`。装上后每次释放还会把锁页内存还给系统：没有它，卸载后的 Drama 3 会一直占着约 29 GB，直到 ComfyUI 重启 | — |
 | ComfyUI_Nvidia_VFX_Nodes 0.2.1 | [Comfy-Org/ComfyUI_Nvidia_VFX_Nodes](https://github.com/Comfy-Org/ComfyUI_Nvidia_VFX_Nodes)（取代 0.1.3 的 Nvidia_RTX_Nodes_ComfyUI） | `RTXVideoFrameGeneration` | 后处理 · 插帧 | nvidia-vfx ≥ 0.2（RTX 40 系及以上） |
 | deno-custom-nodes 0.7.121 | Manager / [Deno2026/comfyui-deno-custom-nodes](https://github.com/Deno2026/comfyui-deno-custom-nodes) | `DenoRTXVFXEasyUpscale`、`DenoRTXVFXVideoFinisher` | 清晰增强；后处理 · RTX 快速放大 | nvidia-vfx（需要 RTX GPU）、openai-whisper、nvidia-ml-py、psutil |
 | ComfyUI-FishAudioS2 | [Saganaki22/ComfyUI-FishAudioS2](https://github.com/Saganaki22/ComfyUI-FishAudioS2)（`521f33f`） | `FishS2MultiSpeakerTTS` | TTS | requirements.txt 较多（transformers、librosa、bitsandbytes 等） |
+| ComfyUI-Drama3 | [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3)（`67a733a`，原样不改） | `Drama3Loader`、`Drama3CodecLoader`、`Drama3Generate`、`Drama3Decode` | AI 设计音色 | 无（只用 ComfyUI 自带的包）；锁页内存要靠 h3v_free_memory 释放 |
+| ComfyUI-MingTTS | [Nynxz/ComfyUI-MingTTS](https://github.com/Nynxz/ComfyUI-MingTTS)（`55cfe4f`），装到 `custom_nodes/ComfyUI-Ming` | `MingReferenceVoice`、`MingTTS` | 对白、TTS（克隆音色） | 无（纯 ComfyUI 实现） |
 | ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 只有可选配方「Fast · ErosMax beta6 · Ref2VA-VSA」用 | torch、safetensors |
 | vp_stateless_api | **只在 video-pc 上**：`/data/ComfyUI/custom_nodes/vp_stateless_api/`（41 行，不在任何仓库） | 没有节点，提供 `POST /vp/stateless/cleanup` | 任务结束后删除上传的输入和生成的输出。没装不会报错，但 input / output 目录会越积越多 | — |
 
@@ -147,6 +149,17 @@ RTX 快速放大和清晰增强不用模型文件，靠 nvidia-vfx 和 RTX GPU�
 ### TTS
 
 `fishaudioS2/s2-pro-fp8/`（7.5 GB）。第一次跑 TTS 时节点自动从 HF `drbaph/s2-pro-fp8` 下载，所以 8188 要用 `proxy` 启动。
+
+### 音色设计和对白（Drama 3 + Ming）
+
+| 文件 | 目录 | 大小 | 用途 |
+|---|---|---|---|
+| `drama3/drama3_fp8experts_bf16.safetensors` | diffusion_models | 39 GB | AI 设计音色（HF `PedroMarinhoDev/Drama-3-ComfyUI`）；加载时约 39 GB 留在锁页内存 |
+| `drama3_codec.safetensors` | vae | 1.6 GB | 同上 |
+| `ming/ming-3.0-tts-0.5b_bf16.safetensors` | diffusion_models | 1.4 GB | 对白、TTS（HF `nynxz/Ming-3.0` 的 `diffusion_models/`）；运行时约 3 GB，平台不会为它卸载视频模型 |
+| `ming/ming-3.0_audio_vae.safetensors` | vae | 1.6 GB | 同上（`vae/`，带克隆用的说话人编码器） |
+
+video-pc 上从 hf-mirror 直连下载最快，不要走代理（代理流量有限）：`aria2c --no-conf -x8 -s8 -k4M -d <目录> -o <文件名> https://hf-mirror.com/<仓库>/resolve/main/<路径>`，实测 82 MiB/s；下完对照 huggingface.co API 里的 `lfs.oid` 校验 sha256。
 
 ### 可选配方
 
