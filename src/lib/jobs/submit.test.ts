@@ -199,6 +199,18 @@ describe("对白 · TTS (design 2026-10-24)", () => {
     expect(wf.dlgGuide.inputs.audio).toEqual(["dlg", 0]);
     expect(String(wf.dlg.inputs.audio)).toMatch(/_dlg\.flac$/);
   });
+  it("视频原生语音: generation leaves the dubbing out and 合成对白 is not needed", async () => {
+    const { p, s } = scene();
+    const rel = "files/gen/dlg.flac";
+    makeAudio(dataPath(rel), 3);
+    const audio = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "对白_片段 1.flac", status: "ready", file: rel, durationSec: 3 });
+    repo.updateSegment(s.id, { dlgRes: audio.id, voiceSrc: "native" });
+    await submitSegment(s.id);
+    const wf = fake.queued[0].workflow;
+    expect(wf.dlgGuide).toBeUndefined();
+    expect(wf.dlg).toBeUndefined();
+    await expect(submitDialogue(s.id)).rejects.toThrow("视频原生语音");
+  });
 });
 
 describe("submitSegment — a queue like ComfyUI's", () => {

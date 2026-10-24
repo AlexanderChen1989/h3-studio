@@ -64,7 +64,10 @@ export type Segment = {
   genFps: number | null;
   /** 对白 · TTS: the lines, and the dialogue audio last synthesized from them (fused into generation). */
   dlg: DialogueLine[]; dlgRes: string | null;
+  /** 对白来源: TTS 配音 (the dubbing above), or 视频原生语音 (H3 voices the lines as it generates; the dubbing is unused). */
+  voiceSrc: VoiceSrc;
 };
+export type VoiceSrc = "tts" | "native";
 /** 全局主体 (design v15): a video-wide character / prop reference. */
 export type Subject = { id: string; videoId: string; resId: string; position: number; name: string; description: string; createdAt: number };
 /** One successful generation of a segment (历史片段, design v11). */

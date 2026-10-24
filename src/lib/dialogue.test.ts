@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoBind, extractDialogue, lipSyncPrompt, stripDialogue } from "./dialogue";
+import { autoBind, extractDialogue, lipSyncPrompt, nativeVoicePrompt, stripDialogue } from "./dialogue";
 
 const S4 = "阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”";
 
@@ -40,6 +40,15 @@ describe("lipSyncPrompt", () => {
     const lines = [{ who: "阿离", text: "别回头。" }, { who: "追兵", text: "站住！" }, { who: "阿离", text: "快走。" }];
     expect(lipSyncPrompt("阿离奔入巷口。", lines, (who) => (who === "追兵" ? "粤语" : "中文普通话"))).toBe(
       "阿离奔入巷口。人物对白由 TTS 配音提供，口型与配音同步，画面不出现字幕。台词：(S1)<d>[Chinese] 别回头。</d> (S2)<d>[Cantonese] 站住！</d> (S1)<d>[Chinese] 快走。</d>",
+    );
+  });
+});
+
+describe("nativeVoicePrompt (视频原生语音)", () => {
+  it("tells H3 to voice the lines itself (no subtitles) and keeps the words as <d> per speaker", () => {
+    const lines = [{ who: "阿离", text: "别回头。" }, { who: "追兵", text: "站住！" }];
+    expect(nativeVoicePrompt("阿离奔入巷口。", lines, () => undefined)).toBe(
+      "阿离奔入巷口。人物对白由视频模型直接生成语音，口型同步，画面不出现字幕。台词：(S1)<d>[Chinese] 别回头。</d> (S2)<d>[Chinese] 站住！</d>",
     );
   });
 });

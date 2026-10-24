@@ -305,6 +305,8 @@ describe("tracker", () => {
     const done = repo.getResource(tts.id)!;
     expect(done).toMatchObject({ status: "ready", name: "对白_01.flac" });
     expect(done.durationSec!).toBeCloseTo(2 + 0.25 + 1.6, 1);
+    expect(done.meta.peaks).toHaveLength(48); // its waveform, for the players (预览 TTS 语音)
+    expect(done.meta.speed).toBe(1);
     expect(fs.readdirSync(path.join(dir(), "files/gen")).filter((f) => f.startsWith(tts.id))).toEqual([`${tts.id}.flac`]);
   });
 });

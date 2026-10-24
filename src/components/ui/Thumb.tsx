@@ -30,9 +30,11 @@ type Props = {
   bare?: boolean;
   style?: React.CSSProperties;
   children?: React.ReactNode;
+  /** In place of the picture or the type icon (预览 TTS 语音: an audio reference's player). */
+  content?: React.ReactNode;
 };
 
-export function Thumb({ res, size, progress, onCancel, used, aspect, bare, style, children }: Props) {
+export function Thumb({ res, size, progress, onCancel, used, aspect, bare, style, children, content }: Props) {
   const v = TYPE_VISUAL[res.type];
   const iconSize = size === "grid" ? 26 : size === "preview" ? 56 : 16;
   const img = res.thumb ?? (res.type === "image" && res.status === "ready" ? res.file : null);
@@ -47,7 +49,7 @@ export function Thumb({ res, size, progress, onCancel, used, aspect, bare, style
         outline: used ? "2px solid var(--color-accent)" : "none", outlineOffset: 1, ...style,
       }}
     >
-      {img ? <img className="thumb-img" src={fileUrl(img)!} alt="" loading="lazy" /> : <Icon name={typeIcon(res.type)} size={iconSize} />}
+      {content ?? (img ? <img className="thumb-img" src={fileUrl(img)!} alt="" loading="lazy" /> : <Icon name={typeIcon(res.type)} size={iconSize} />)}
       {!bare && size === "grid" && res.source !== "upload" && (
         <span style={{ position: "absolute", left: 4, top: 4, fontSize: 9, letterSpacing: ".06em", padding: "1px 5px", background: "var(--color-bg)", color: "var(--color-accent-800)" }}>{SRC_SHORT[res.source]}</span>
       )}

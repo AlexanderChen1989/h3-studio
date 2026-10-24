@@ -178,12 +178,14 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
       }
     }
     const info = await probe(dataPath(rel));
+    // 预览 TTS 语音: the players draw its waveform.
+    const peaks = await audioPeaks(dataPath(rel), 48);
     return {
       files: [rel],
       commit: () => {
         const now = repo.getResource(res.id);
         if (!now) return discard([rel]);
-        repo.updateResource(res.id, { status: "ready", file: rel, durationSec: info.durationSec, name: now.name.endsWith(ext) ? now.name : `${now.name}${ext}` });
+        repo.updateResource(res.id, { status: "ready", file: rel, durationSec: info.durationSec, name: now.name.endsWith(ext) ? now.name : `${now.name}${ext}`, meta: { ...now.meta, peaks } });
         return true;
       },
     };

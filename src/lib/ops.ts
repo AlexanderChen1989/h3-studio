@@ -190,6 +190,14 @@ export function patchSegment(id: string, patch: Partial<Omit<Segment, "id" | "vi
   }
   // Switching mode turns Motion back to its default (off); turning it on afterwards makes the connection lead.
   if (patch.mode && patch.mode !== seg.mode && patch.motion === undefined) patch = { ...patch, motion: MOTION_DEFAULT };
+  // 对白来源 (design 2026-10-24): 视频原生语音 takes the dubbing out of an 引用 segment's references, TTS 配音 puts it
+  // back (when there is room).
+  if (patch.voiceSrc && patch.voiceSrc !== seg.voiceSrc && !patch.refs && seg.dlgRes) {
+    const refs = seg.refs.filter((r) => r !== seg.dlgRes);
+    const room = repo.listSubjectsForVideo(seg.videoId).length + refs.length < MAX_REFS;
+    if (patch.voiceSrc === "native") patch = { ...patch, refs };
+    else if ((patch.mode ?? seg.mode) === "ref" && room && !seg.refs.includes(seg.dlgRes)) patch = { ...patch, refs: [...refs, seg.dlgRes] };
+  }
   if (patch.refs) {
     const own = (patch.mode ?? seg.mode) === "ref" ? repo.listSubjectsForVideo(seg.videoId) : [];
     if (own.length + patch.refs.length > MAX_REFS) throw new UserError(`MiniMax H3 最多 ${MAX_REFS} 个引用（全局主体 + 片段素材）`);

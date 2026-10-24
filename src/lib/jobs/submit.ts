@@ -119,7 +119,8 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
     build(() => checkRefs({ images: [...subjRes.map((r) => r.id), ...ids("image")], videos: ids("video"), audios: ids("audio") }));
   }
   // 对白 · TTS: 文生 / 首尾帧 anchor the segment's dubbing (引用 has it among its references).
-  const dub = seg.mode !== "ref" && seg.dlgRes ? repo.getResource(seg.dlgRes) : undefined;
+  // 视频原生语音: H3 voices the lines itself, so the dubbing stays out.
+  const dub = seg.mode !== "ref" && seg.dlgRes && seg.voiceSrc !== "native" ? repo.getResource(seg.dlgRes) : undefined;
   if (dub && dub.status !== "ready") throw new UserError(dub.status === "generating" ? "对白还在合成中，完成后再生成" : "对白合成失败，请重新合成或删除该音频", 409);
   const release = reserveQuota("video", seg.durationSec, "本片段");
   try {
@@ -432,6 +433,7 @@ export async function submitDialogue(segmentId: string, client: ComfyClient = co
   const seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
   const video = repo.getVideo(seg.videoId)!;
+  if (seg.voiceSrc === "native") throw new UserError("这个片段的对白用视频原生语音，由视频模型生成，不需要合成");
   if (!seg.dlg.length) throw new UserError("这个片段还没有对白");
   if (seg.dlg.some((l) => !l.text.trim() || !l.who.trim())) throw new UserError("有空白台词或角色，请补全或删除");
   const roles = [...new Set(seg.dlg.map((l) => l.who.trim()))];

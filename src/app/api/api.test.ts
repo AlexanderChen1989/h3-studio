@@ -198,6 +198,18 @@ describe("API — 对白 · TTS (design 2026-10-24)", () => {
     expect(repo.getVideo(v.id)!.voiceBind).toEqual({ 阿离: ali.id, 追兵: chaser.id });
   });
 
+  it("对白来源: 视频原生语音 takes the dialogue audio out of an 引用 segment's references, TTS 配音 puts it back", async () => {
+    const { p, s } = await setupScene();
+    const img = (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [await uploadFixture(makeImage(path.join(dir(), "i.png"), "64x64"), "i.png")] } })).body.resources[0];
+    const dub = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "对白_片段 1.flac", status: "ready" });
+    repo.updateSegment(s.id, { mode: "ref", refs: [dub.id, img.id], dlgRes: dub.id, prompt: "@2 中的人说话" });
+    const native = (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { voiceSrc: "native" } })).body.segment;
+    expect(native).toMatchObject({ voiceSrc: "native", refs: [img.id], dlgRes: dub.id, prompt: "@1 中的人说话" });
+    const tts = (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { voiceSrc: "tts" } })).body.segment;
+    expect(tts).toMatchObject({ voiceSrc: "tts", refs: [img.id, dub.id], prompt: "@1 中的人说话" });
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { voiceSrc: "dub" } })).status).toBe(400);
+  });
+
   it("角色音色: binds only 音色; unbinding with null", async () => {
     const { ali, v } = await setupScene();
     const img = (await call(packRes.POST, { params: { id: (await call(packs.POST, { body: {} })).body.pack.id }, body: { uploads: [await uploadFixture(makeImage(path.join(dir(), "i.png"), "64x64"), "i.png")] } })).body.resources[0];

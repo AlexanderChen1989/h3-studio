@@ -125,6 +125,16 @@ export function pseudoBars(seed: string, n: number): number[] {
   return Array.from({ length: n }, (_, i) => Math.round((0.2 + 0.72 * Math.abs(Math.sin(s * 1.7 + i * 0.83) * Math.cos(i * 0.37 + s))) * 100) / 100);
 }
 
+/** `n` bars from a waveform of any length: the loudest of each stretch (stretches repeat when there are fewer). */
+export function resampleBars(peaks: number[], n: number): number[] {
+  if (!peaks.length) return Array(n).fill(0);
+  return Array.from({ length: n }, (_, i) => {
+    const a = Math.floor((i * peaks.length) / n);
+    const b = Math.max(a + 1, Math.floor(((i + 1) * peaks.length) / n));
+    return Math.max(...peaks.slice(a, b));
+  });
+}
+
 /**
  * Preview metadata; `scroll` marks free text, shown in a fixed-height scrolling box so it cannot stretch the dialog,
  * and `copy` adds a copy button (the prompt).

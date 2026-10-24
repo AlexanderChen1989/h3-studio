@@ -25,6 +25,8 @@ const Patch = z.object({
     id: z.string().max(40), who: z.string().max(40), text: z.string().max(500),
     emo: z.enum(EMOTIONS).optional(), pace: z.enum(PACES).optional(), by: z.enum(["ai", "user"]).optional(),
   })).max(60, "对白最多 60 句").optional(),
+  /** 对白来源: TTS 配音, or 视频原生语音 (H3 voices the lines itself). */
+  voiceSrc: z.enum(["tts", "native"]).optional(),
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
   rewriteText: z.string().max(24000).optional(),
   rewriteUse: z.enum(["orig", "rw"]).optional(),

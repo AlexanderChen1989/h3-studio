@@ -85,12 +85,22 @@ export function autoBind(bind: Record<string, string>, lines: Line[], voices: { 
 
 const LANG_TAG: Record<string, string> = { 粤语: "Cantonese", English: "English" };
 
+/** The lines as H3 dialogue tags, one stable (Sn) per role, so the rewrite keeps them verbatim. */
+function dialogueTags(lines: Line[], langOf: (who: string) => string | undefined): string {
+  const roles = [...new Set(lines.map((l) => l.who.trim()))];
+  return lines.map((l) => `(S${roles.indexOf(l.who.trim()) + 1})<d>[${LANG_TAG[langOf(l.who.trim()) ?? ""] ?? "Chinese"}] ${l.text.trim()}</d>`).join(" ");
+}
+const sentence = (s: string) => `${s}${/[。！？!?.]$/.test(s) || !s ? "" : "。"}`;
+
 /**
  * What AI 改写 gets once the lines are taken out: the picture, the note that TTS dubbing carries the speech (lip-synced,
- * no subtitles), and the words as H3 dialogue tags, one stable (Sn) per role, so the rewrite keeps them verbatim.
+ * no subtitles), and the words as H3 dialogue tags.
  */
 export function lipSyncPrompt(stripped: string, lines: Line[], langOf: (who: string) => string | undefined): string {
-  const roles = [...new Set(lines.map((l) => l.who.trim()))];
-  const said = lines.map((l) => `(S${roles.indexOf(l.who.trim()) + 1})<d>[${LANG_TAG[langOf(l.who.trim()) ?? ""] ?? "Chinese"}] ${l.text.trim()}</d>`).join(" ");
-  return `${stripped}${/[。！？!?.]$/.test(stripped) || !stripped ? "" : "。"}人物对白由 TTS 配音提供，口型与配音同步，画面不出现字幕。台词：${said}`;
+  return `${sentence(stripped)}人物对白由 TTS 配音提供，口型与配音同步，画面不出现字幕。台词：${dialogueTags(lines, langOf)}`;
+}
+
+/** 视频原生语音 (design 2026-10-24): the same, but H3 voices the lines itself as it generates the picture. */
+export function nativeVoicePrompt(stripped: string, lines: Line[], langOf: (who: string) => string | undefined): string {
+  return `${sentence(stripped)}人物对白由视频模型直接生成语音，口型同步，画面不出现字幕。台词：${dialogueTags(lines, langOf)}`;
 }

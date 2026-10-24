@@ -3,7 +3,7 @@ import { videoDims } from "./dims";
 import { UserError } from "./http";
 import { fillResourceDescription } from "./describe-subject";
 import { chatJson, type ChatMessage } from "./llm";
-import { applyTones, autoBind, carryOver, EMOTIONS, extractDialogue, lipSyncPrompt, PACES, stripDialogue, voiceAlias } from "./dialogue";
+import { applyTones, autoBind, carryOver, EMOTIONS, extractDialogue, lipSyncPrompt, nativeVoicePrompt, PACES, stripDialogue, voiceAlias } from "./dialogue";
 import { newId } from "./ids";
 import { h3RefPrompt, type RefKind } from "./prompt-tags";
 import * as repo from "./repo";
@@ -294,7 +294,8 @@ export function extractSegmentDialogue(seg: Segment): Segment {
   const known = [...repo.listSubjectsForVideo(video.id).map((s) => s.name), ...Object.keys(video.voiceBind), ...voices.map((v) => voiceAlias(v.name))];
   const lines = extractDialogue(seg.prompt, known);
   if (!lines.length) return seg;
-  repo.updateVideo(video.id, { voiceBind: autoBind(video.voiceBind, lines, voices) });
+  // 视频原生语音 needs no 音色: H3 voices the lines.
+  if (seg.voiceSrc !== "native") repo.updateVideo(video.id, { voiceBind: autoBind(video.voiceBind, lines, voices) });
   return repo.updateSegment(seg.id, { dlg: carryOver(seg.dlg, lines, () => newId("dl")) })!;
 }
 
@@ -314,14 +315,15 @@ export async function rewriteSegment(segmentId: string, modelName?: string, opts
   if (!model.key) throw new UserError(`模型 ${model.name} 未配置 API Key`);
   // 改写时自动抽离对白: the model gets the picture, the lip-sync note and the lines as <d>; the prompt stays as written.
   let prompt = seg.prompt;
+  const native = seg.voiceSrc === "native";
   if (opts.extractDialogue) {
     seg = extractSegmentDialogue(seg);
     // Lines typed in the 对白 panel count too: generation fuses their dubbing whatever the prompt says.
-    if (seg.dlg.length) prompt = lipSyncPrompt(stripDialogue(seg.prompt), seg.dlg, roleLang(seg));
+    if (seg.dlg.length) prompt = (native ? nativeVoicePrompt : lipSyncPrompt)(stripDialogue(seg.prompt), seg.dlg, roleLang(seg));
   }
   const { input, notes } = await prepareRewrite(seg, model, prompt);
   // …and the model gives each line its 情绪 and 语速 for the TTS, but for those set in the 对白 panel.
-  if (opts.extractDialogue) input.dialogueLines = seg.dlg.map((l) => ({ id: l.id, who: l.who, text: l.text, ...(l.by === "user" ? { emotion: l.emo ?? "中性", pace: l.pace ?? "正常", fixed: true as const } : {}) }));
+  if (opts.extractDialogue && !native) input.dialogueLines = seg.dlg.map((l) => ({ id: l.id, who: l.who, text: l.text, ...(l.by === "user" ? { emotion: l.emo ?? "中性", pace: l.pace ?? "正常", fixed: true as const } : {}) }));
   let result: Awaited<ReturnType<typeof rewriteVideoPrompt>>;
   try {
     result = await rewriteVideoPrompt(input, model);

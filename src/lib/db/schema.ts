@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { DialogueLine, JobMeta, ResourceMeta, SegmentRewrite } from "../types";
+import type { DialogueLine, JobMeta, ResourceMeta, SegmentRewrite, VoiceSrc } from "../types";
 import type { MotionCfg, RefineCfg } from "../video-settings";
 
 export const settings = sqliteTable("settings", {
@@ -171,6 +171,8 @@ export const segments = sqliteTable("segments", {
   /** 对白 · TTS (design 2026-10-24): the segment's lines, and the dialogue audio last synthesized from them. */
   dlg: text("dlg", { mode: "json" }).$type<DialogueLine[]>().notNull().default([]),
   dlgRes: text("dlg_res"),
+  /** 对白来源 (design 2026-10-24): "tts" (the dubbing) or "native" (H3 voices the lines itself). */
+  voiceSrc: text("voice_src").$type<VoiceSrc>().notNull().default("tts"),
 });
 /** 全局主体: a character / prop image reused across a video's segments, with identity notes for AI 改写. */
 export const subjects = sqliteTable("subjects", {

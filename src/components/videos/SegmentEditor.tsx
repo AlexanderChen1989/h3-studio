@@ -14,11 +14,12 @@ import { EditableText } from "../ui/EditableText";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
+import { AudioChip } from "../ui/AudioChip";
 import { Thumb } from "../ui/Thumb";
 import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, takeHistory } from "../vm";
 import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
-import { useAutoExtract } from "./DialoguePanel";
+import { useAutoExtract, VoiceSrcSeg } from "./DialoguePanel";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
 
@@ -204,12 +205,15 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                 {seg.refs.map((id, i) => {
                   const r = res(id);
                   if (!r) return null;
+                  // 预览 TTS 语音: an audio reference (a 对白 dubbing, say) plays in its tile.
+                  const audio = r.type === "audio" || r.type === "voice";
                   return (
                     <div key={id} style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
-                      <Thumb res={r} size="pick" aspect="4/3" bare style={{ border: "1px solid var(--color-divider)" }}>
+                      <Thumb res={r} size="pick" aspect="4/3" bare style={{ border: "1px solid var(--color-divider)" }} content={audio ? <AudioChip res={r} bars={16} height={14} stacked /> : undefined}>
                         <span style={{ position: "absolute", left: 4, top: 4, fontFamily: "var(--font-heading)", fontWeight: 600, fontSize: 12, padding: "0 5px", background: "var(--color-accent)", color: "var(--color-bg)" }}>@{on.length + i + 1}</span>
                         <button onClick={() => void patchRun({ refs: seg.refs.filter((x) => x !== id) })} style={{ position: "absolute", right: 4, top: 4, width: 20, height: 20, padding: 0, border: 0, background: "var(--color-bg)", color: "var(--color-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={12} /></button>
                       </Thumb>
+                      {audio && <span title={r.name} style={{ fontSize: 11, color: "var(--color-neutral-700)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>}
                     </div>
                   );
                 })}
@@ -338,20 +342,22 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
 function DialogueStrip({ seg, video, onEdit }: { seg: Segment; video: Video; onEdit?: () => void }) {
   const { state } = useWb();
   const roles = [...new Set(seg.dlg.map((l) => l.who.trim()).filter(Boolean))];
-  const dub = seg.dlgRes ? state.resources.find((r) => r.id === seg.dlgRes) : undefined;
+  const native = seg.voiceSrc === "native";
+  const dub = seg.dlgRes && !native ? state.resources.find((r) => r.id === seg.dlgRes) : undefined;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "-6px 0 var(--space-3)", padding: "6px 10px", borderRadius: 7, background: "var(--color-neutral-100)", fontSize: 12 }}>
       <span style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 600, color: "var(--color-neutral-800)" }}><Icon name="mic" size={14} />对白 {seg.dlg.length} 句</span>
+      <VoiceSrcSeg seg={seg} />
       {roles.map((r) => {
         const v = state.resources.find((x) => x.id === video.voiceBind[r] && x.type === "voice");
         return (
-          <span key={r} style={{ display: "flex", alignItems: "center", gap: 4, padding: "1px 7px", borderRadius: 5, background: "var(--color-surface)", color: v ? "var(--color-neutral-800)" : "var(--color-danger,#b4443c)" }}>
-            <b>{r}</b>{v ? ` · ${v.name.split(" · ")[1] ?? v.name}` : " · 未绑定音色"}
+          <span key={r} style={{ display: "flex", alignItems: "center", gap: 4, padding: "1px 7px", borderRadius: 5, background: "var(--color-surface)", color: v || native ? "var(--color-neutral-800)" : "var(--color-danger,#b4443c)" }}>
+            <b>{r}</b>{native ? "" : v ? ` · ${v.name.split(" · ")[1] ?? v.name}` : " · 未绑定音色"}
           </span>
         );
       })}
       <span style={{ flex: 1 }} />
-      {dub && <span style={{ color: "var(--color-accent-700)" }}>{dub.status === "generating" ? "合成中 · " : "已合成 · "}{dub.name}</span>}
+      {dub && dub.status !== "failed" && <div style={{ flex: "1 1 220px", maxWidth: 320 }}><AudioChip res={dub} bars={32} /></div>}
       {onEdit && <button className="btn btn-ghost" onClick={onEdit} style={{ fontSize: 12, padding: "2px 8px", minHeight: 24 }}>编辑对白</button>}
     </div>
   );

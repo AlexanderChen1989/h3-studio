@@ -3,7 +3,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, dlg: [], dlgRes: null, ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, dlg: [], dlgRes: null, voiceSrc: "tts", ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE, voiceBind: {} };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", ownerId: null, comfyUrl: null, kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
@@ -57,7 +57,7 @@ describe("view models", () => {
   });
 });
 
-import { previewFacts, pseudoBars, resourceLive } from "./vm";
+import { previewFacts, pseudoBars, resampleBars, resourceLive } from "./vm";
 import type { Resource } from "@/lib/types";
 
 describe("preview helpers", () => {
@@ -282,5 +282,13 @@ describe("takeSentPrompt — 实际发送", () => {
   it("shows nothing for takes sent as written, or made before it was recorded", () => {
     expect(takeSentPrompt(take("推进", "推进"))).toBeNull();
     expect(takeSentPrompt(take("@1 撑伞", null))).toBeNull();
+  });
+});
+
+describe("resampleBars (预览 TTS 语音)", () => {
+  it("keeps the loudest of each stretch, and repeats bars when there are fewer than asked", () => {
+    expect(resampleBars([0.1, 0.9, 0.2, 0.4, 1, 0.3], 3)).toEqual([0.9, 0.4, 1]);
+    expect(resampleBars([0.2, 0.8], 4)).toEqual([0.2, 0.2, 0.8, 0.8]);
+    expect(resampleBars([], 2)).toEqual([0, 0]);
   });
 });

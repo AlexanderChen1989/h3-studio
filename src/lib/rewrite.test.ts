@@ -6,7 +6,7 @@ import { dataPath } from "./files";
 import * as repo from "./repo";
 import { closingShot, rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
 import { rewriteInputs } from "./rewrite-inputs";
-import { lipSyncPrompt, stripDialogue } from "./dialogue";
+import { lipSyncPrompt, nativeVoicePrompt, stripDialogue } from "./dialogue";
 
 useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
@@ -79,6 +79,22 @@ describe("rewriteSegment — 对白 · TTS (design 2026-10-24)", () => {
     expect(sent.prompt).toBe(lipSyncPrompt(stripDialogue(S4), out.dlg, () => "中文普通话"));
     expect(out.prompt).toBe(S4); // the original prompt stays as written
     expect(out.rewrite).toMatchObject({ use: "rw", inputs: rewriteInputs(out, []) });
+  });
+
+  it("视频原生语音: H3 voices the lines — no 音色 bound, no 情绪 asked, the words kept as <d>", async () => {
+    const fetchMock = llmReturns(answer);
+    const s = setup();
+    const p = repo.createPack();
+    repo.createResource({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", status: "ready", meta: { text: "x", lang: "中文普通话" } });
+    repo.updateSegment(s.id, { prompt: S4, voiceSrc: "native" });
+    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
+    expect(out.dlg.map((l) => l.text)).toEqual(["别回头，他们已经跟上来了。", "站住！"]);
+    expect(repo.getVideo(s.videoId)!.voiceBind).toEqual({});
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const sent = JSON.parse(body.messages.at(-1).content);
+    expect(sent.prompt).toBe(nativeVoicePrompt(stripDialogue(S4), out.dlg, () => undefined));
+    expect(sent.dialogueLines).toEqual([]);
+    expect(out.rewrite).toMatchObject({ inputs: rewriteInputs(out, []) });
   });
 
   it("rewrites the prompt as written with the switch off, or when it has no quoted lines", async () => {

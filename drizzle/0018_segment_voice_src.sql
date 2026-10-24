@@ -1,0 +1,1 @@
+ALTER TABLE `segments` ADD `voice_src` text DEFAULT 'tts' NOT NULL;
