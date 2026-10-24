@@ -130,6 +130,15 @@ describe("rewriteSegment — 音色引用 lines and voices (2026-10-25 A/B)", ()
     expect((await rewriteSegment(s.id)).rewrite!.text).toContain("(S1)<d>[Chinese] 来呀～快活呀</d>");
   });
 
+  it("puts back \"Do not deepen … to match the appearance\" when the model leaves it out of an on-screen 音色, once", async () => {
+    llmReturns({ sections: SUNG("(S1)<d>[Chinese] 来呀～快活呀</d>"), changes: [], warnings: [] });
+    const text = (await rewriteSegment(voicedSeg("@1 一边扭动一边唱着：<d>[Chinese] 来呀～快活呀</d>").id)).rewrite!.text;
+    expect(text).toContain("<Subject 1> sings with exactly this voice. Do not deepen, raise, age or otherwise adjust the voice to match the appearance.");
+    llmReturns({ sections: { ...SUNG("(S1)<d>[Chinese] 来呀～快活呀</d>"), subject_definitions: "<Subject 1> is the young man in <Picture 1>, with a buzz cut.\n<Audio 1> is the voice-timbre reference for <Subject 1>'s voice (speaker S1). It is the voice of a young woman. <Subject 1> sings with exactly this voice. Do not deepen, raise, age or otherwise adjust the voice to match the appearance." }, changes: [], warnings: [] });
+    const again = (await rewriteSegment(voicedSeg("@1 一边扭动一边唱着：<d>[Chinese] 来呀～快活呀</d>").id)).rewrite!.text;
+    expect(again.match(/Do not deepen/g)).toHaveLength(1);
+  });
+
   it("tells the model to write only the timbre the 音色描述 gives, the delivery from the scene, and singing as singing", async () => {
     const f = llmReturns({ sections: SUNG("(S1)<d>[Chinese] 来呀～快活呀</d>"), changes: [], warnings: [] });
     await rewriteSegment(voicedSeg("@1 一边扭动一边唱着：<d>[Chinese] 来呀～快活呀</d>").id);

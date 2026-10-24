@@ -173,6 +173,7 @@ function validateRewrite(value: unknown, model: string, input: VideoRewriteInput
  * MiniMax H3 full-reference format: definitions are "<Label N> is …" lines, retention lines carry a fixed marker and
  * every <Subject N> used is defined. A summary without its task-type prefix gets one; other slips go back to the model.
  */
+const KEEP_VOICE = "Do not deepen, raise, age or otherwise adjust the voice to match the appearance.";
 function checkReferenceFormat(sections: Record<string, string>, input: VideoRewriteInput): void {
   const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
   const defs = lines(sections.subject_definitions);
@@ -187,6 +188,10 @@ function checkReferenceFormat(sections: Record<string, string>, input: VideoRewr
     if (!defs.some((l) => l.startsWith(`${a.label} is`))) throw new Error(`subject_definitions 缺少音色引用 ${a.label} 的定义，须写成「${a.label} is the voice-timbre reference for …」`);
     if (!lines(sections.retention_analysis).some((l) => l.startsWith(`${a.label}: reference - `))) throw new Error(`retention_analysis 中音色引用 ${a.label} 须写成「${a.label}: reference - vocal timbre only, …」`);
   }
+  // An on-screen 音色 keeps "do not adjust it to the appearance" (rule 12), which models sometimes drop.
+  const onScreen = input.referenceAudios.filter((a) => a.timbreOf && a.timbreOf !== "off-screen").map((a) => `${a.label} is`);
+  sections.subject_definitions = sections.subject_definitions.split("\n").map((l) =>
+    onScreen.some((p) => l.trim().startsWith(p)) && !/Do not deepen/i.test(l) ? `${l.trimEnd()} ${KEEP_VOICE}` : l).join("\n");
   // A line names its speaker, which ties it to that speaker's 音色 (speaker Sx).
   if (input.referenceAudios.some((x) => x.timbreOf) && /(?<!\(S\d+\)\s*)<d>/.test(sections.detailed_description)) {
     throw new Error("有音色引用时，每句台词须写成「(S1)<d>[Chinese] 原文</d>」：(Sx) 写在 <d> 前面，与 subject_definitions 中的 speaker Sx 一致");
