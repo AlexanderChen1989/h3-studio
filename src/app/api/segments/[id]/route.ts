@@ -19,6 +19,8 @@ const Patch = z.object({
   faceFix: z.boolean().optional(),
   sharpen: z.boolean().optional(),
   motion: z.boolean().optional(),
+  /** 对白 · TTS (design 2026-10-24): the lines as edited in the 对白 panel. */
+  dlg: z.array(z.object({ id: z.string().max(40), who: z.string().max(40), text: z.string().max(500) })).max(60, "对白最多 60 句").optional(),
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
   rewriteText: z.string().max(24000).optional(),
   rewriteUse: z.enum(["orig", "rw"]).optional(),

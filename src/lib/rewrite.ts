@@ -3,6 +3,8 @@ import { videoDims } from "./dims";
 import { UserError } from "./http";
 import { fillResourceDescription } from "./describe-subject";
 import { chatJson, type ChatMessage } from "./llm";
+import { autoBind, extractDialogue, lipSyncPrompt, stripDialogue, voiceAlias } from "./dialogue";
+import { newId } from "./ids";
 import { h3RefPrompt, type RefKind } from "./prompt-tags";
 import * as repo from "./repo";
 import type { LlmModel, Resource, Segment, SegmentRewrite } from "./types";
@@ -209,7 +211,8 @@ function continuationOf(seg: Segment, ctx: number): VideoRewriteInput["continuat
  * (saved on the resource, copied into an empty subject copy) and `notes` say so; without it nothing is described and
  * `undescribed` lists those pictures (复制改写指令 asks the user to attach them).
  */
-async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ input: VideoRewriteInput; notes: string[]; undescribed: string[] }> {
+/** `prompt`: what to rewrite instead of the segment's own prompt (its 对白 taken out, see extractSegmentDialogue). */
+async function prepareRewrite(seg: Segment, describeWith?: LlmModel, prompt = seg.prompt): Promise<{ input: VideoRewriteInput; notes: string[]; undescribed: string[] }> {
   const video = repo.getVideo(seg.videoId)!;
   // 音色 are never material (a dialogue's synthesized audio is); generation refuses them, so they are left out here.
   const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r): r is Resource & { type: RefKind } => !!r && r.type !== "voice") : [];
@@ -250,7 +253,7 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ 
   let input: VideoRewriteInput;
   try {
     input = VideoRewriteSchema.parse({
-      prompt: seg.mode === "ref" ? h3RefPrompt(seg.prompt, refs.map((r) => r.type), subjects.length, "subject") : seg.prompt,
+      prompt: seg.mode === "ref" ? h3RefPrompt(prompt, refs.map((r) => r.type), subjects.length, "subject") : prompt,
       mode: ({ text: "t2v", frames: "keyframes", ref: "reference" } as const)[seg.mode],
       durationSec: seg.durationSec, width: gen.width, height: gen.height,
       quality: seg.model === "standard" ? "normal" : seg.model,
@@ -269,15 +272,46 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ 
   return { input, notes, undescribed };
 }
 
-export async function rewriteSegment(segmentId: string, modelName?: string): Promise<Segment> {
-  const seg = repo.getSegment(segmentId);
+/** The 音色 resources the signed-in user may use (those of the packs they can open). */
+const visibleVoices = () => repo.listResources().filter((r) => r.type === "voice" && r.status === "ready" && !!repo.getResource(r.id));
+
+/**
+ * 仅抽离对白 / 改写时自动抽离对白 (design 2026-10-24): the prompt's quoted lines become the segment's 对白 (replacing
+ * what it had), and each role named like a 音色 is bound to it for the video. Who says a line is found among the video's
+ * 全局主体, its bound roles and the 音色 names. Returns the segment, unchanged when the prompt has no quoted lines.
+ */
+export function extractSegmentDialogue(seg: Segment): Segment {
+  const video = repo.getVideo(seg.videoId)!;
+  const voices = visibleVoices();
+  const known = [...repo.listSubjectsForVideo(video.id).map((s) => s.name), ...Object.keys(video.voiceBind), ...voices.map((v) => voiceAlias(v.name))];
+  const lines = extractDialogue(seg.prompt, known);
+  if (!lines.length) return seg;
+  repo.updateVideo(video.id, { voiceBind: autoBind(video.voiceBind, lines, voices) });
+  return repo.updateSegment(seg.id, { dlg: lines.map((l) => ({ id: newId("dl"), ...l })) })!;
+}
+
+/** The language of the 音色 bound to each role of the segment's video (for the rewrite's <d> tags). */
+function roleLang(seg: Segment): (who: string) => string | undefined {
+  const bind = repo.getVideo(seg.videoId)?.voiceBind ?? {};
+  return (who) => (bind[who] ? repo.getResource(bind[who])?.meta.lang : undefined);
+}
+
+export async function rewriteSegment(segmentId: string, modelName?: string, opts: { extractDialogue?: boolean } = {}): Promise<Segment> {
+  let seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
   if (!seg.prompt.trim()) throw new UserError("请先填写原始提示词");
   const settings = repo.currentConfig();
   const model = settings.models.find((m) => m.name === (modelName || settings.rwModel)) ?? settings.models[0];
   if (!model) throw new UserError("还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加");
   if (!model.key) throw new UserError(`模型 ${model.name} 未配置 API Key`);
-  const { input, notes } = await prepareRewrite(seg, model);
+  // 改写时自动抽离对白: the model gets the picture, the lip-sync note and the lines as <d>; the prompt stays as written.
+  let prompt = seg.prompt;
+  if (opts.extractDialogue) {
+    seg = extractSegmentDialogue(seg);
+    // Lines typed in the 对白 panel count too: generation fuses their dubbing whatever the prompt says.
+    if (seg.dlg.length) prompt = lipSyncPrompt(stripDialogue(seg.prompt), seg.dlg, roleLang(seg));
+  }
+  const { input, notes } = await prepareRewrite(seg, model, prompt);
   let result: Awaited<ReturnType<typeof rewriteVideoPrompt>>;
   try {
     result = await rewriteVideoPrompt(input, model);

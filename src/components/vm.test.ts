@@ -3,8 +3,8 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, ...p });
-const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, dlg: [], dlgRes: null, ...p });
+const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE, voiceBind: {} };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", ownerId: null, comfyUrl: null, kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
 describe("view models", () => {

@@ -32,7 +32,10 @@ export type Resource = {
   /** 图片描述 (design v16): identity notes, copied into a 全局主体 when one is added. */
   description: string;
 };
-export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
+/** `voiceBind`: 角色音色 (design 2026-10-24), each dialogue role's 音色 resource id, shared by the video's segments. */
+export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg; voiceBind: Record<string, string> };
+/** A line of a segment's 对白 · TTS: who says it (a role, bound to a 音色 per video) and the words. */
+export type DialogueLine = { id: string; who: string; text: string };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
 export type SegmentRewrite = {
   text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw";
@@ -53,6 +56,8 @@ export type Segment = {
   genPost: string | null; genBaseDims: string | null;
   /** 插帧: the picked take's frame rate; null on segments from before it (24). */
   genFps: number | null;
+  /** 对白 · TTS: the lines, and the dialogue audio last synthesized from them (fused into generation). */
+  dlg: DialogueLine[]; dlgRes: string | null;
 };
 /** 全局主体 (design v15): a video-wide character / prop reference. */
 export type Subject = { id: string; videoId: string; resId: string; position: number; name: string; description: string; createdAt: number };

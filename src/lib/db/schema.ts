@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { JobMeta, ResourceMeta, SegmentRewrite } from "../types";
+import type { DialogueLine, JobMeta, ResourceMeta, SegmentRewrite } from "../types";
 import type { MotionCfg, RefineCfg } from "../video-settings";
 
 export const settings = sqliteTable("settings", {
@@ -117,6 +117,8 @@ export const videos = sqliteTable("videos", {
   motion: text("motion", { mode: "json" }).$type<MotionCfg | null>(),
   refine: text("refine", { mode: "json" }).$type<RefineCfg | null>(),
   ownerId: text("owner_id"),
+  /** 角色音色 (design 2026-10-24): each dialogue role's 音色 resource, shared by all segments of the video. */
+  voiceBind: text("voice_bind", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
 });
 export const videoPacks = sqliteTable(
   "video_packs",
@@ -166,6 +168,9 @@ export const segments = sqliteTable("segments", {
   genBaseDims: text("gen_base_dims"),
   /** The picked take's frame rate (null: from before 插帧, 24). */
   genFps: integer("gen_fps"),
+  /** 对白 · TTS (design 2026-10-24): the segment's lines, and the dialogue audio last synthesized from them. */
+  dlg: text("dlg", { mode: "json" }).$type<DialogueLine[]>().notNull().default([]),
+  dlgRes: text("dlg_res"),
 });
 /** 全局主体: a character / prop image reused across a video's segments, with identity notes for AI 改写. */
 export const subjects = sqliteTable("subjects", {

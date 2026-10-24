@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Segment, SegmentRewrite } from "./types";
 import { rewriteChanges, rewriteInputs } from "./rewrite-inputs";
 
-type S = Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "rewrite">;
-const seg = (o: Partial<S> = {}): S => ({ mode: "ref", refs: ["r1", "r2"], firstRes: null, lastRes: null, rewrite: null, ...o });
+type S = Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "rewrite" | "dlg">;
+const seg = (o: Partial<S> = {}): S => ({ mode: "ref", refs: ["r1", "r2"], firstRes: null, lastRes: null, rewrite: null, dlg: [], ...o });
 const rw = (inputs?: string): SegmentRewrite => ({ text: "t", model: "m", meta: "m", warnings: [], use: "rw", ...(inputs ? { inputs } : {}) });
 
 describe("rewriteInputs — what an AI 改写 was written for", () => {
@@ -40,6 +40,15 @@ describe("rewriteChanges — 改写稿已过期", () => {
     expect(rewriteChanges(seg({ rewrite: rw(linked) }), ["a"], false)).toEqual(["衔接"]);
     expect(rewriteChanges(seg({ rewrite: rw(linked) }), ["a"], true)).toEqual([]);
   });
+  it("对白: the lines a rewrite writes as <d> are part of it; a segment without lines keys as before", () => {
+    const lines = [{ id: "dl1", who: "阿离", text: "别回头。" }];
+    expect(rewriteInputs(seg({ mode: "text" }), [])).toBe(JSON.stringify({ mode: "text" }));
+    const at = rewriteInputs(seg({ mode: "text", dlg: lines }), []);
+    expect(rewriteChanges(seg({ mode: "text", dlg: lines, rewrite: rw(at) }), [])).toEqual([]);
+    expect(rewriteChanges(seg({ mode: "text", dlg: [{ ...lines[0], text: "快走。" }], rewrite: rw(at) }), [])).toEqual(["对白"]);
+    expect(rewriteChanges(seg({ mode: "text", dlg: [{ ...lines[0], id: "dl9" }], rewrite: rw(at) }), [])).toEqual([]); // ids are not words
+  });
+
   it("finds nothing without a rewrite, or for one made before its inputs were recorded", () => {
     expect(rewriteChanges(seg(), ["a"])).toEqual([]);
     expect(rewriteChanges(seg({ rewrite: rw() }), ["a"])).toEqual([]);

@@ -37,6 +37,8 @@ import * as voiceDesign from "./voice-design/route";
 import * as voiceDesignId from "./voice-design/[id]/route";
 import * as voiceDesignSave from "./voice-design/[id]/save/route";
 import { settle } from "@/lib/comfy/tracker";
+import * as segDialogueExtract from "./segments/[id]/dialogue/extract/route";
+import * as segDialogueSynth from "./segments/[id]/dialogue/synth/route";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -161,6 +163,53 @@ describe("API — AI 设计音色 (Drama 3)", () => {
     await settle(job.id);
     expect((await call(voiceDesignSave.POST, { params: { id: job.id }, body: { pick: "A", name: "x", packId: "pk_missing" } })).status).toBe(404);
     expect((await status("jb_missing")).error).toMatch("不存在");
+  });
+});
+
+describe("API — 对白 · TTS (design 2026-10-24)", () => {
+  const S4 = "阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”";
+  async function setupScene() {
+    const p = (await call(packs.POST, { body: { name: "旁白与配角音色" } })).body.pack;
+    const up = await uploadFixture(makeAudio(path.join(dir(), "v.wav"), 3), "v.wav");
+    const ali = (await call(packVoices.POST, { params: { id: p.id }, body: { ...up, name: "阿离 · 清冷女声", text: "别回头" } })).body.resource;
+    const up2 = await uploadFixture(makeAudio(path.join(dir(), "w.wav"), 3), "w.wav");
+    const chaser = (await call(packVoices.POST, { params: { id: p.id }, body: { ...up2, name: "追兵 · 低沉男声", text: "站住" } })).body.resource;
+    const { video: v, segment: s } = (await call(videos.POST, { body: {} })).body;
+    await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { packIds: [p.id] } });
+    await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { prompt: S4 } });
+    return { p, ali, chaser, v, s };
+  }
+
+  it("仅抽离对白 → bind the rest → 合成对白 (into the video's pack, kept by the segment)", async () => {
+    const { ali, chaser, v, s } = await setupScene();
+    const ex = await call(segDialogueExtract.POST, { params: { id: s.id } });
+    expect(ex.status).toBe(200);
+    expect(ex.body.segment.dlg.map((l: { who: string }) => l.who)).toEqual(["阿离", "追兵"]);
+    expect(ex.body.video.voiceBind).toEqual({ 阿离: ali.id, 追兵: chaser.id }); // both named like a 音色
+    const edited = [...ex.body.segment.dlg, { id: "dl_new", who: "阿离", text: "快走。" }];
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { dlg: edited } })).body.segment.dlg).toHaveLength(3);
+    const syn = await call(segDialogueSynth.POST, { params: { id: s.id } });
+    expect(syn.status).toBe(200);
+    expect(syn.body.segment.dlgRes).toBe(syn.body.resource.id);
+    expect(syn.body.resource).toMatchObject({ type: "audio", source: "tts", status: "generating" });
+    expect(repo.getVideo(v.id)!.voiceBind).toEqual({ 阿离: ali.id, 追兵: chaser.id });
+  });
+
+  it("角色音色: binds only 音色; unbinding with null", async () => {
+    const { ali, v } = await setupScene();
+    const img = (await call(packRes.POST, { params: { id: (await call(packs.POST, { body: {} })).body.pack.id }, body: { uploads: [await uploadFixture(makeImage(path.join(dir(), "i.png"), "64x64"), "i.png")] } })).body.resources[0];
+    expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { voiceBind: { 阿离: img.id } } })).status).toBe(400);
+    expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { voiceBind: { 阿离: ali.id } } })).body.video.voiceBind).toEqual({ 阿离: ali.id });
+    expect((await call(videoId.PATCH, { method: "PATCH", params: { id: v.id }, body: { voiceBind: { 阿离: null } } })).body.video.voiceBind).toEqual({});
+  });
+
+  it("保存并绑定「角色」: a designed 音色 is bound to the role of the video it was designed for", async () => {
+    const { p, v } = await setupScene();
+    const job = (await call(voiceDesign.POST, { body: { desc: "低沉紧张的中年男性", text: "站住！", lang: "中文普通话" } })).body.job;
+    fake.finishMany(job.promptId, ["A", "B", "C"].map((k) => ({ node: `s${k}`, filename: `${job.id}_${k}_00001_.flac`, fixture: makeAudio(path.join(dir(), `${k}.flac`), 2) })));
+    await settle(job.id);
+    const saved = (await call(voiceDesignSave.POST, { params: { id: job.id }, body: { pick: "C", name: "追兵 · 低沉男声", packId: p.id, bind: { videoId: v.id, role: "追兵" } } })).body.resource;
+    expect(repo.getVideo(v.id)!.voiceBind.追兵).toBe(saved.id);
   });
 });
 

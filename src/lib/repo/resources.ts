@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { getDb } from "../db";
-import { resources, segments, subjects } from "../db/schema";
+import { resources, segments, subjects, videos } from "../db/schema";
 import { newId } from "../ids";
 import { refKeys, renumberRefs } from "../prompt-tags";
 import type { Resource } from "../types";
@@ -64,7 +64,7 @@ export function deleteResource(id: string): void {
     const goneIds = new Set(gone.map((x) => x.id));
     for (const s of tx.select().from(segments).all()) {
       const loses = s.mode === "ref" && gone.some((x) => x.videoId === s.videoId);
-      if (s.firstRes !== id && s.lastRes !== id && !s.refs.includes(id) && !loses) continue;
+      if (s.firstRes !== id && s.lastRes !== id && !s.refs.includes(id) && s.dlgRes !== id && !loses) continue;
       const refs = s.refs.filter((r) => r !== id);
       // 引用 prompts number subjects then references as @N (design v19): drop the deleted item's tag, shift the rest.
       let prompt = s.prompt;
@@ -75,8 +75,14 @@ export function deleteResource(id: string): void {
       tx.update(segments).set({
         firstRes: s.firstRes === id ? null : s.firstRes,
         lastRes: s.lastRes === id ? null : s.lastRes,
+        dlgRes: s.dlgRes === id ? null : s.dlgRes,
         refs, prompt,
       }).where(eq(segments.id, s.id)).run();
+    }
+    // 角色音色: a deleted 音色 leaves every role bound to it unbound.
+    for (const v of tx.select({ id: videos.id, voiceBind: videos.voiceBind }).from(videos).all()) {
+      if (!Object.values(v.voiceBind).includes(id)) continue;
+      tx.update(videos).set({ voiceBind: Object.fromEntries(Object.entries(v.voiceBind).filter(([, x]) => x !== id)) }).where(eq(videos.id, v.id)).run();
     }
     tx.delete(resources).where(eq(resources.id, id)).run();
   });

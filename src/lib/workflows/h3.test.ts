@@ -82,6 +82,25 @@ describe("buildSegmentGraph", () => {
   });
 });
 
+describe("buildSegmentGraph — 对白 dubbing (design 2026-10-24)", () => {
+  it("文生 / 首尾帧: anchors the dialogue audio at frame 0 (MiniMaxH3AddGuide), so H3 animates to the dubbing", () => {
+    for (const mode of ["text", "frames"] as const) {
+      const wf = buildSegmentGraph({ ...base, mode, first: mode === "frames" ? "f.png" : undefined, dialogue: "h3v_jb_dlg.flac" }).workflow;
+      expect(wf.dlg).toMatchObject({ class_type: "LoadAudio", inputs: { audio: "h3v_jb_dlg.flac" } });
+      expect(wf.dlgGuide).toMatchObject({ class_type: "MiniMaxH3AddGuide", inputs: { positive: ["condition", 0], latent: ["condition", 1], audio_vae: ["audioVae", 0], audio: ["dlg", 0], frame_idx: 0 } });
+      expect(wf.guider.inputs.conditioning).toEqual(["dlgGuide", 0]);
+    }
+  });
+  it("after a pinned Motion head the dubbing starts where the segment's own frames do", () => {
+    const wf = buildSegmentGraph({ ...base, motion: { video: "prev.mp4", ctx: 25, actx: 25 }, dialogue: "d.flac" }).workflow;
+    expect(wf.dlgGuide.inputs).toMatchObject({ positive: ["motion", 0], frame_idx: 25 });
+  });
+  it("引用 takes the dialogue as a reference audio instead: no guide", () => {
+    const wf = buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["a.png"], videos: [], audios: ["d.flac"] }, dialogue: "d.flac" }).workflow;
+    expect(wf.dlgGuide).toBeUndefined();
+  });
+});
+
 describe("buildSegmentGraph — weights variant", () => {
   it("uses the W6A8 FL2VA/REF2VA weights when asked; Fast keeps its fused model", () => {
     expect(buildSegmentGraph({ ...base, weights: "w6a8" }).workflow.unet.inputs.unet_name).toBe(H3.fl2vaW6a8);

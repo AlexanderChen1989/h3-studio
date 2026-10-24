@@ -14,7 +14,7 @@ import { reserveQuota } from "../quota";
 import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
-import type { Job, Resource, Segment } from "../types";
+import type { Job, Pack, Resource, Segment } from "../types";
 import { connects, DEF_SV, finalDims, postSizeLevel, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildRtxPostGraph } from "../workflows/rtx";
@@ -24,7 +24,7 @@ import { buildMossImage } from "../workflows/moss";
 import { buildFrameGenGraph } from "../workflows/vfi";
 import { buildQwenImage } from "../workflows/qwen-image";
 import { buildImageUpscaleGraph, buildPostGraph } from "../workflows/seedvr2";
-import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
+import { checkRefs, MAX_REFS, type RefInputs } from "../workflows/reference-inputs";
 import { buildDialogueMing, type TtsRole } from "../workflows/tts";
 import { buildVoiceDesign } from "../workflows/voice-design";
 import type { Graph } from "../workflows/types";
@@ -117,6 +117,9 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
     const ids = (t: string) => refRes.filter((r) => r.type === t).map((r) => r.id);
     build(() => checkRefs({ images: [...subjRes.map((r) => r.id), ...ids("image")], videos: ids("video"), audios: ids("audio") }));
   }
+  // 对白 · TTS: 文生 / 首尾帧 anchor the segment's dubbing (引用 has it among its references).
+  const dub = seg.mode !== "ref" && seg.dlgRes ? repo.getResource(seg.dlgRes) : undefined;
+  if (dub && dub.status !== "ready") throw new UserError(dub.status === "generating" ? "对白还在合成中，完成后再生成" : "对白合成失败，请重新合成或删除该音频", 409);
   const release = reserveQuota("video", seg.durationSec, "本片段");
   try {
     const jobId = newId("jb");
@@ -134,8 +137,10 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
     let first: string | undefined;
     let last: string | undefined;
     let refs: RefInputs | undefined;
+    let dialogue: string | undefined;
     const kinds: RefKind[] = [];
     try {
+      if (dub?.file) dialogue = await up.put(dub.file, "dlg");
       if (motionSrc) motion = { video: await up.put(motionFile(motionSrc), "prev"), ctx: video.motion.ctx, actx: video.motion.actx };
       if (seg.mode === "frames") {
         if (!motionSrc) {
@@ -172,7 +177,7 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
       outputSize: final, weights: recipe.weights,
       fastModel: recipe.unet ? { unet: recipe.unet, vsaGate: recipe.vsaGate, refPrefix: recipe.refPrefix, ...sampling } : undefined,
       lora: recipe.lora && !recipe.unet ? { file: recipe.lora, base: recipe.base, ...sampling } : undefined,
-      motion, refine, preview: true, faceFix: seg.faceFix, sharpen: seg.sharpen,
+      motion, refine, preview: true, faceFix: seg.faceFix, sharpen: seg.sharpen, dialogue,
     }));
     const promptId = await queue(client, up, graph);
     const idx = index + 1;
@@ -383,27 +388,64 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   if (!lines.length) throw new UserError("台词脚本为空");
   const roleIds = [...new Set(lines.map((l) => l.voiceId))];
   const roleVoices = roleIds.map((id) => voices.find((v) => v.id === id)!);
+  const name = `${roleIds.length > 1 ? "对话" : "独白"}_${lines[0].text.slice(0, 6)}`;
+  return queueSpeech(pack, roleVoices, lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), who: l.who, text: l.text })), name, input.speed, client);
+}
+
+/**
+ * One TTS job: the lines spoken by Ming in their roles' 音色 (cloned from each reference clip and transcript) into an
+ * audio resource of the pack, generating until the job finishes.
+ */
+async function queueSpeech(pack: Pack, roleVoices: Resource[], lines: { role: number; who: string; text: string }[], name: string, speed: number, client: ComfyClient): Promise<Resource> {
   const jobId = newId("jb");
   const recipe = recipeFor(repo.currentConfig(), "tts");
   const ttsLabel = `${TTS_LABEL} · ${recipe.short}`;
-  const name = `${roleIds.length > 1 ? "对话" : "独白"}_${lines[0].text.slice(0, 6)}`;
+  const voiceIds = roleVoices.map((v) => v.id);
   const res = repo.createResource({
     packId: pack.id, type: "audio", source: "tts", name, status: "generating", jobId,
-    meta: { workflow: ttsLabel, voiceIds: roleIds, voiceNames: roleVoices.map((v) => v.name).join(" / "), text: lines.map((l) => `[${l.who}] ${l.text}`).join("\n"), speed: input.speed },
+    meta: { workflow: ttsLabel, voiceIds, voiceNames: roleVoices.map((v) => v.name).join(" / "), text: lines.map((l) => `[${l.who}] ${l.text}`).join("\n"), speed },
   });
   const up = new Uploader(client, jobId);
   try {
     const roles: TtsRole[] = [];
     for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.file!, `v${i}`), refText: v.meta.text!, lang: v.meta.lang });
-    const graph = build(() => buildDialogueMing({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), seed: 42, outputPrefix: `h3v/${jobId}` }));
+    const graph = build(() => buildDialogueMing({ roles, lines, seed: 42, outputPrefix: `h3v/${jobId}` }));
     const promptId = await queue(client, up, graph);
-    repo.createJob({ id: jobId, comfyUrl: client.base, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
+    repo.createJob({ id: jobId, comfyUrl: client.base, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds, speed } });
   } catch (e) {
     repo.deleteResource(res.id);
     throw e;
   }
   ensureTracker(client.base);
   return res;
+}
+
+/**
+ * 合成对白 (design 2026-10-24): the segment's lines, each in the 音色 bound to its role for the video, as one audio in the
+ * video's first pack. The segment keeps it (dlgRes): 文生 / 首尾帧 generation anchors it as the soundtrack to animate to,
+ * and an 引用 segment gets it among its references (in place of the dialogue synthesized before).
+ */
+export async function submitDialogue(segmentId: string, client: ComfyClient = comfyClient()): Promise<{ resource: Resource; segment: Segment }> {
+  const seg = repo.getSegment(segmentId);
+  if (!seg) throw new UserError("片段不存在", 404);
+  const video = repo.getVideo(seg.videoId)!;
+  if (!seg.dlg.length) throw new UserError("这个片段还没有对白");
+  if (seg.dlg.some((l) => !l.text.trim() || !l.who.trim())) throw new UserError("有空白台词或角色，请补全或删除");
+  const roles = [...new Set(seg.dlg.map((l) => l.who.trim()))];
+  const voiceOf = (who: string) => {
+    const v = video.voiceBind[who] ? repo.getResource(video.voiceBind[who]) : undefined;
+    return v?.type === "voice" && v.status === "ready" && v.file && v.meta.text?.trim() ? v : undefined;
+  };
+  const unbound = roles.filter((r) => !voiceOf(r));
+  if (unbound.length) throw new UserError(`「${unbound.join("」「")}」还没有绑定音色，可从音色库选择或 AI 设计`);
+  const pack = video.packIds.map((id) => repo.getPack(id)).find((p) => !!p);
+  if (!pack) throw new UserError("请先给视频关联资源包，对白音频会存进去");
+  const subjects = repo.segmentSubjects(seg).length;
+  const reuse = seg.mode === "ref" && !!seg.dlgRes && seg.refs.includes(seg.dlgRes);
+  if (seg.mode === "ref" && !reuse && subjects + seg.refs.length >= MAX_REFS) throw new UserError(`引用素材已满 ${MAX_REFS} 个，放不下对白音频`);
+  const resource = await queueSpeech(pack, roles.map((r) => voiceOf(r)!), seg.dlg.map((l) => ({ role: roles.indexOf(l.who.trim()), who: l.who.trim(), text: l.text.trim() })), `对白_${seg.name}`, 1, client);
+  const refs = seg.mode !== "ref" ? seg.refs : reuse ? seg.refs.map((id) => (id === seg.dlgRes ? resource.id : id)) : [...seg.refs, resource.id];
+  return { resource, segment: repo.updateSegment(seg.id, { dlgRes: resource.id, refs })! };
 }
 
 export const VoiceDesignSchema = z.object({

@@ -6,6 +6,7 @@ import { dataPath } from "./files";
 import * as repo from "./repo";
 import { closingShot, rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
 import { rewriteInputs } from "./rewrite-inputs";
+import { lipSyncPrompt, stripDialogue } from "./dialogue";
 
 useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
@@ -58,6 +59,34 @@ describe("rewriteSegment", () => {
     const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     await expect(rewriteSegment(s.id)).rejects.toThrow("模型管理");
+  });
+});
+
+describe("rewriteSegment — 对白 · TTS (design 2026-10-24)", () => {
+  const S4 = "阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”";
+  const answer = { sections: { integrated_multimodal_description: "Rainy alley, Ali runs. (S1)<d>[Chinese] 别回头，他们已经跟上来了。</d> (S2)<d>[Chinese] 站住！</d> Lips follow the dubbing.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" }, changes: [], warnings: [] };
+
+  it("takes the quoted lines into the segment's 对白, binds roles named like a 音色, and rewrites the picture with the lines as <d>", async () => {
+    const fetchMock = llmReturns(answer);
+    const s = setup();
+    const p = repo.createPack();
+    const voice = repo.createResource({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", status: "ready", meta: { text: "x", lang: "中文普通话" } });
+    repo.updateSegment(s.id, { prompt: S4 });
+    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
+    expect(out.dlg.map((l) => [l.who, l.text])).toEqual([["阿离", "别回头，他们已经跟上来了。"], ["追兵", "站住！"]]);
+    expect(repo.getVideo(s.videoId)!.voiceBind).toEqual({ 阿离: voice.id });
+    const sent = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages.at(-1).content);
+    expect(sent.prompt).toBe(lipSyncPrompt(stripDialogue(S4), out.dlg, () => "中文普通话"));
+    expect(out.prompt).toBe(S4); // the original prompt stays as written
+    expect(out.rewrite).toMatchObject({ use: "rw", inputs: rewriteInputs(out, []) });
+  });
+
+  it("rewrites the prompt as written with the switch off, or when it has no quoted lines", async () => {
+    const fetchMock = llmReturns({ ...answer, sections: { ...answer.sections, integrated_multimodal_description: "Aerial night city." } });
+    const s = setup();
+    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
+    expect(out.dlg).toEqual([]);
+    expect(JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages.at(-1).content).prompt).toBe("雨夜城市航拍，镜头缓慢下压");
   });
 });
 

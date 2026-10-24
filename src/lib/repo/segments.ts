@@ -23,7 +23,7 @@ export function createSegment(input: { videoId: string; mode: SegmentMode; model
   const row: Segment = {
     id: newId("sg"), ...input, position, name: `片段 ${existing.length + 1}`, prompt: "", rewrite: null,
     firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null,
-    faceFix: false, sharpen: false, motion: MOTION_DEFAULT, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null,
+    faceFix: false, sharpen: false, motion: MOTION_DEFAULT, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, dlg: [], dlgRes: null,
   };
   getDb().insert(segments).values(row).run();
   return row;

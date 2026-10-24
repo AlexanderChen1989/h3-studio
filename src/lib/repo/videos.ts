@@ -22,9 +22,9 @@ export function getVideo(id: string): Video | undefined {
 export function createVideo(input: { name: string; ratio: Ratio; res: Res }): Video {
   const row = { id: newId("vd"), ownerId: maybeUser()?.id ?? null, createdAt: Date.now(), ...input };
   getDb().insert(videos).values(row).run();
-  return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}) };
+  return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}), voiceBind: {} };
 }
-export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg }>): Video | undefined {
+export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg; voiceBind: Record<string, string> }>): Video | undefined {
   if (!getVideo(id)) return undefined;
   const { packIds, refine, ...rest } = patch;
   if (refine) Object.assign(rest, { refine: vRefine({ refine }) });
