@@ -11,8 +11,8 @@ import { Seg } from "../ui/Seg";
 import { segIndex, takeHistory } from "../vm";
 import { SeedVR2Fields } from "./SeedVR2Fields";
 
-/** The upscale; "none" leaves the size as it is (插帧 alone). */
-type Method = "seedvr2" | "rtx" | "none";
+/** The tab: 插帧 alone, or an upscale (RTX 快速放大 / SeedVR2 精修放大) that may add 插帧 after it. */
+type Method = "interp" | "rtx" | "seedvr2";
 /** 后处理 parameters stay in this browser (localStorage), like the image dialog's. */
 function load<T>(key: string, schema: { safeParse: (v: unknown) => { success: boolean; data?: T } }, def: T): T {
   try {
@@ -25,7 +25,9 @@ function load<T>(key: string, schema: { safeParse: (v: unknown) => { success: bo
 const save = (key: string, v: unknown) => {
   try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* storage unavailable */ }
 };
-const METHOD_SCHEMA = { safeParse: (v: unknown) => (v === "seedvr2" || v === "rtx" || v === "none" ? { success: true, data: v as Method } : { success: false }) };
+const METHOD_SCHEMA = {
+  safeParse: (v: unknown) => (v === "interp" || v === "rtx" || v === "seedvr2" ? { success: true, data: v as Method } : v === "none" ? { success: true, data: "interp" as Method } : { success: false }),
+};
 const BOOL_SCHEMA = { safeParse: (v: unknown) => (typeof v === "boolean" ? { success: true, data: v } : { success: false }) };
 const RTX_SCALES = [1.5, 2];
 const upLabel = (dims: string | null, k: number) => {
@@ -40,16 +42,17 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const [sv, setSvState] = useState<SeedVR2Cfg>(() => load("h3studio-post-sv", SeedVR2Schema, DEF_SV));
   const [rtx, setRtxState] = useState<RtxPostCfg>(() => load("h3studio-post-rtx", RtxPostSchema, DEF_RTX));
-  const [method, setMethodState] = useState<Method>(() => load("h3studio-post-method", METHOD_SCHEMA, "seedvr2"));
-  const [interp, setInterpState] = useState<boolean>(() => load("h3studio-post-interp", BOOL_SCHEMA, false));
+  const [method, setMethodState] = useState<Method>(() => load("h3studio-post-method", METHOD_SCHEMA, "interp"));
+  // 插帧 after an upscale (the 插帧 tab always interpolates).
+  const [interpAfter, setInterpState] = useState<boolean>(() => load("h3studio-post-interp", BOOL_SCHEMA, false));
   const [submitting, setSubmitting] = useState(false);
   const setSv = (next: SeedVR2Cfg) => { setSvState(next); save("h3studio-post-sv", next); };
   const setRtx = (next: RtxPostCfg) => { setRtxState(next); save("h3studio-post-rtx", next); };
   const setMethod = (next: Method) => { setMethodState(next); save("h3studio-post-method", next); };
   const setInterp = (next: boolean) => { setInterpState(next); save("h3studio-post-interp", next); };
   const scale = method === "rtx" ? rtx.scale : method === "seedvr2" ? sv.scale : 1;
-  const nothing = method === "none" && !interp;
-  const what = [method === "rtx" ? `RTX ×${scale}` : method === "seedvr2" ? `SeedVR2 ×${scale}` : "", interp ? "插帧 48fps" : ""].filter(Boolean).join(" + ");
+  const interp = method === "interp" || interpAfter;
+  const what = [method === "rtx" ? `快速放大 ×${scale}` : method === "seedvr2" ? `精修放大 ×${scale}` : "", interp ? "插帧 48fps" : ""].filter(Boolean).join(" + ");
   const video = state.videos.find((v) => v.id === videoId);
   if (!video) return null;
   const upscaling = new Set(state.jobs.filter((j) => j.kind === "post").map((j) => j.targetId));
@@ -69,7 +72,7 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const focus = rows.find((r) => r.seg.id === focusId) ?? rows[0];
   const toggle = (id: string) => setSel((s) => ({ ...s, [id]: !s[id] }));
   const submit = async () => {
-    if (!chosen.length || submitting || nothing) return;
+    if (!chosen.length || submitting) return;
     setSubmitting(true);
     const body = { segmentIds: chosen.map((r) => r.seg.id), ...(method === "rtx" ? { rtx } : method === "seedvr2" ? { sv } : {}), interp };
     const ok = await run(api.post(`/api/videos/${videoId}/post`, body), `已提交 ${what} · ${chosen.length} 个片段，完成后作为新版本并设为拼接使用`);
@@ -133,17 +136,25 @@ export function PostDialog({ videoId }: { videoId: string }) {
             <span title={focus.take.prompt} style={{ fontSize: 12, color: "var(--color-neutral-700)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{focus.take.prompt}</span>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderRadius: 8, border: "1px solid var(--color-divider)" }}>
               <Seg<Method> small value={method} onChange={setMethod}
-                options={[{ value: "seedvr2", label: "SeedVR2 精修放大", title: "生成式超分，会补出细节；较慢（几分钟）" }, { value: "rtx", label: "RTX 快速放大", title: "NVIDIA RTX 超分，几秒完成" }, { value: "none", label: "不放大", title: "保持原尺寸，只做插帧" }]} />
+                options={[
+                  { value: "interp", label: "插帧", title: "NVIDIA RTX 插帧，24 → 48 fps，几秒完成" },
+                  { value: "rtx", label: "快速放大", title: "NVIDIA RTX 超分，几秒完成" },
+                  { value: "seedvr2", label: "精修放大", title: "SeedVR2 生成式超分，会补出细节；较慢（几分钟）" },
+                ]} />
               <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.45 }}>
-                {method === "rtx"
-                  ? "NVIDIA RTX 去模糊 + 超分，几秒完成。只做锐化和放大，不会像 SeedVR2 那样生成新细节；大片虚化的背景可能出现轻微色块。"
-                  : method === "seedvr2" ? "对片段当前拼接版本做超分精修，会补出细节，较慢。" : "保持原尺寸。"}
+                {method === "interp"
+                  ? "NVIDIA RTX 插帧（HIGH）：每两帧之间生成一帧，24 → 48 fps，动作更顺滑，几秒完成；尺寸、时长和声音不变。帧率不同的片段不能一起导出。"
+                  : method === "rtx"
+                    ? "NVIDIA RTX 去模糊 + 超分，几秒完成。只做锐化和放大，不会像 SeedVR2 那样生成新细节；大片虚化的背景可能出现轻微色块。"
+                    : "SeedVR2 对片段当前拼接版本做超分精修，会补出细节，较慢。"}
                 结果作为该片段的新历史版本并自动设为拼接使用，原版本保留。
               </span>
-              <label title="NVIDIA RTX 插帧（HIGH）：每两帧之间生成一帧，24 → 48 fps，动作更顺滑，几秒完成。放大时在放大之后做。帧率不同的片段不能一起导出" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
-                <input type="checkbox" checked={interp} onChange={(e) => setInterp(e.target.checked)} style={check} />插帧 ×2（24 → 48 fps）
-              </label>
-              {method === "none" ? null : method === "rtx" ? (
+              {method !== "interp" && (
+                <label title="放大之后再做 NVIDIA RTX 插帧，24 → 48 fps；帧率不同的片段不能一起导出" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer" }}>
+                  <input type="checkbox" checked={interpAfter} onChange={(e) => setInterp(e.target.checked)} style={check} />放大后同时插帧（24 → 48 fps）
+                </label>
+              )}
+              {method === "interp" ? null : method === "rtx" ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", flexWrap: "wrap" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>放大倍数
                     <Seg<number> small value={rtx.scale} onChange={(v) => setRtx({ ...rtx, scale: v })} options={RTX_SCALES.map((k) => ({ value: k, label: `×${k}`, title: `放大 ${k} 倍` }))} />
@@ -164,8 +175,8 @@ export function PostDialog({ videoId }: { videoId: string }) {
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", padding: "12px 18px", borderTop: "1px solid var(--color-divider)" }}>
         <button className="btn btn-secondary" onClick={close}>取消</button>
-        <button className="btn btn-primary" onClick={() => void submit()} disabled={!chosen.length || submitting || nothing}>
-          {submitting ? "提交中…" : nothing ? "请选择放大或插帧" : chosen.length ? `处理 ${chosen.length} 个片段` : "请选择片段"}
+        <button className="btn btn-primary" onClick={() => void submit()} disabled={!chosen.length || submitting}>
+          {submitting ? "提交中…" : chosen.length ? `处理 ${chosen.length} 个片段` : "请选择片段"}
         </button>
       </div>
     </Dialog>
