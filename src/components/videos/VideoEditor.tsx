@@ -76,9 +76,6 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
           <Icon name="pkg" size={14} /><span style={{ flex: "none" }}>资源包 {video.packIds.length}</span>
           <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, color: "var(--color-neutral-600)" }}>{packNames}</span>
         </button>
-        <button className="btn btn-secondary" onClick={() => open({ kind: "subj", videoId: id })} title="全局主体：跨片段复用的角色 / 道具参考（点击管理）" style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
-          <Icon name="user" size={14} /><span>主体 {state.subjects.filter((j) => j.videoId === id).length}</span>
-        </button>
         <button className="btn btn-secondary" onClick={() => open({ kind: "output", videoId: id })} title={`视频输出 ${video.ratio} · ${video.res} · ${dims}（点击修改）`} style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
           <span>{video.ratio}</span><span style={{ color: "var(--color-neutral-400)" }}>·</span><span>{video.res}</span>
           {video.refine.on && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 5px" }}>REFINE</span>}
@@ -98,7 +95,7 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
         <ResourcePanel L={L} video={video} cur={cur} collapsed={resCollapsed} toggle={toggleRes} onPick={pick} />
         <section style={{ gridArea: "edit", minWidth: 0, minHeight: 0, overflow: "auto", padding: "var(--space-6)" }}>
           {cur ? (
-            <SegmentEditor key={cur.id} video={video} seg={cur} index={curIndex} slot={slot} setSlot={setSlot}
+            <SegmentEditor key={cur.id} video={video} seg={cur} index={curIndex} slot={slot} setSlot={setSlot} onSelect={select} vertical={layout === "B"}
               onDeleted={() => { const next = segs[curIndex + 1] ?? segs[curIndex - 1]; go(next ? { v: "video", id, seg: next.id } : { v: "video", id }); }} />
           ) : (
             <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "var(--space-3)", color: "var(--color-neutral-600)" }}>

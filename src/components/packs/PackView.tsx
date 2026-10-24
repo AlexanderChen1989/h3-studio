@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { SOURCE_LABEL } from "@/lib/labels";
 import { api } from "../api";
+import { AudioChip } from "../ui/AudioChip";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { EditableText } from "../ui/EditableText";
@@ -9,13 +10,13 @@ import { Icon, Spinner } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
-import { batchDeleteNote } from "../vm";
+import { batchDeleteNote, voiceUseLine, voiceUses } from "../vm";
 
 type TypeF = "all" | "image" | "video" | "audio" | "voice";
-type SrcF = "all" | "upload" | "comfy" | "tts" | "design";
+type SrcF = "all" | "upload" | "comfy" | "design";
 const TYPE_OPTS: [TypeF, string][] = [["all", "全部"], ["image", "图片"], ["video", "视频"], ["audio", "音频"], ["voice", "音色"]];
 /** 按来源过滤 (design 2026-10-24): what made the resource. */
-const SRC_OPTS: [SrcF, string][] = [["all", "全部来源"], ["upload", "上传"], ["tts", "TTS 合成"], ["design", "AI 设计音色"], ["comfy", "AI 生成图片"]];
+const SRC_OPTS: [SrcF, string][] = [["all", "全部来源"], ["upload", "上传"], ["design", "AI 设计音色"], ["comfy", "AI 生成图片"]];
 
 export function PackView({ id, type }: { id: string; type?: "voice" }) {
   const { state, go, open, run } = useWb();
@@ -65,7 +66,7 @@ export function PackView({ id, type }: { id: string; type?: "voice" }) {
           <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
             <button className="btn btn-ghost btn-icon" onClick={remove} title="删除资源包" style={{ width: 36, height: 36, color: "var(--color-neutral-700)" }}><Icon name="trash" /></button>
             <button className="btn btn-secondary" onClick={() => open({ kind: "upload", packId: id })}><Icon name="upload" />上传</button>
-            <button className="btn btn-secondary" onClick={() => open({ kind: "tts", packId: id })}><Icon name="mic" />TTS 合成</button>
+            <button className="btn btn-secondary" onClick={() => open({ kind: "voiceUpload", packId: id })}><Icon name="mic" />上传音色</button>
             <button className="btn btn-secondary" onClick={() => open({ kind: "voiceDesign", packId: id })}><Icon name="sparkle" />AI 设计音色</button>
             <PrimaryButton onClick={() => open({ kind: "imageGen", packId: id })}><Icon name="workflow" />AI 生成图片</PrimaryButton>
           </div>
@@ -108,9 +109,11 @@ export function PackView({ id, type }: { id: string; type?: "voice" }) {
             const job = jobOf(r.id);
             const on = selMode && sel.includes(r.id);
             return (
-              <button key={r.id} className="hov-accent" onClick={() => (selMode ? toggle(r.id) : open({ kind: "preview", resId: r.id }))} aria-pressed={selMode ? on : undefined}
+              // A div: a 音色 / 音频 tile holds its own play button.
+              <div key={r.id} role="button" tabIndex={0} className="hov-accent" onClick={() => (selMode ? toggle(r.id) : open({ kind: "preview", resId: r.id }))} aria-pressed={selMode ? on : undefined}
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                 style={{ display: "flex", flexDirection: "column", gap: 6, padding: 0, border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0 }}>
-                <Thumb res={r} size="grid" progress={job?.progress} onCancel={job ? () => run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求") : undefined}
+                <Thumb res={r} size="grid" progress={job?.progress} content={(r.type === "voice" || r.type === "audio") && r.status === "ready" ? <AudioChip res={r} bars={20} height={16} stacked /> : undefined} onCancel={job ? () => run(api.post("/api/queue/cancel", { jobId: job.id }), "已向 ComfyUI 发送终止请求") : undefined}
                   style={selMode ? { outline: on ? "2px solid var(--color-accent)" : "none", outlineOffset: 2 } : undefined}>
                   {selMode && (
                     <span style={{ position: "absolute", right: 5, top: 5, width: 20, height: 20, borderRadius: 4, border: `1.5px solid ${on ? "var(--color-accent)" : "var(--color-neutral-500)"}`, background: on ? "var(--color-accent)" : "var(--color-bg)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2 }}>
@@ -123,7 +126,16 @@ export function PackView({ id, type }: { id: string; type?: "voice" }) {
                   <div style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{SOURCE_LABEL[r.source]}{r.type === "voice" ? (r.meta.lang ? ` · ${r.meta.lang}` : "") : r.meta.workflow ? ` · ${r.meta.workflow}` : r.meta.size ? ` · ${r.meta.size}` : ""}</div>
                 </div>
                 {r.type === "image" && r.status === "ready" && <CardDescription id={r.id} text={r.description} />}
-              </button>
+                {r.type === "voice" && (
+                  <>
+                    {/* 音色描述 (design 2026-10-25): written into H3 prompts; edited in the preview. */}
+                    {r.description.trim()
+                      ? <div title="音色描述 · 会写进 H3 提示词" style={{ width: "100%", fontSize: 11, lineHeight: 1.45, color: "var(--color-neutral-700)", padding: "4px 6px", borderRadius: 5, background: "var(--color-neutral-100)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", wordBreak: "break-word" }}>{r.description}</div>
+                      : <span style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 4, fontSize: 11, padding: "3px 8px", borderRadius: 5, border: "1px dashed var(--color-danger,#b4443c)", color: "var(--color-danger,#b4443c)" }}><Icon name="warn" size={12} />缺音色描述 · 点击补写</span>}
+                    <span style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{voiceUseLine(voiceUses(r.id, state.videos, state.segments, state.resources))}</span>
+                  </>
+                )}
+              </div>
             );
           })}
         </div>

@@ -62,7 +62,7 @@ export function UploadDialog({ packId }: { packId: string }) {
         {status ? <span>{status}</span> : <span>拖拽或粘贴文件到此处，或 <a href="#" onClick={(e) => { e.preventDefault(); pick(); }}>选择文件</a></span>}
         <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>图片 PNG/JPG · 视频 MP4/MOV · 音频 WAV/MP3，单个不超过 500MB</span>
       </div>
-      <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>要添加角色参考音色？<a href="#" onClick={(e) => { e.preventDefault(); open({ kind: "voiceUpload", packId }); }}>上传音色</a>（参考语音 + 逐字文本）</div>
+      <div style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>要添加角色参考音色？<a href="#" onClick={(e) => { e.preventDefault(); open({ kind: "voiceUpload", packId }); }}>上传音色</a>（参考音频 + 音色描述）</div>
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={close}>取消</button>
         <button className="btn btn-primary" onClick={pick} disabled={!!status}>上传</button>

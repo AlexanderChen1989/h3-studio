@@ -23,9 +23,9 @@ describe("recipes", () => {
     expect(DEFAULT_FEATURES).toEqual({ tools: false, queue: true, rewrite: true, krea: false, moss: true, wfHint: false, comfyStatus: false });
   });
   it("normalises stored workflows and features: unknown recipes and missing keys fall back to the defaults", () => {
-    const wf = normalizeWorkflows({ img_t2i_qwen: "qwen-12", tts: "gone", nope: "x" });
+    const wf = normalizeWorkflows({ img_t2i_qwen: "qwen-12", voice_design: "gone", nope: "x" });
     expect(wf.img_t2i_qwen).toBe("qwen-12");
-    expect(wf.tts).toBe(DEFAULT_WORKFLOWS.tts);
+    expect(wf.voice_design).toBe(DEFAULT_WORKFLOWS.voice_design);
     expect(Object.keys(wf)).toEqual(CAPS.map((c) => c.k));
     const ft = normalizeFeatures({ krea: true, queue: "yes" });
     expect(ft).toEqual({ ...DEFAULT_FEATURES, krea: true });

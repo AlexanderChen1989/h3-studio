@@ -4,7 +4,7 @@ import { removeResource } from "@/lib/ops";
 import { updateResource } from "@/lib/repo";
 
 type Ctx = { params: Promise<{ id: string }> };
-/** 图片描述 (design v16). */
+/** 图片描述 (design v16), 音色描述 (design 2026-10-25). */
 export const PATCH = route(async (req: Request, ctx: Ctx) => {
   const patch = await readJson(req, z.object({ description: z.string().max(2000) }));
   const resource = updateResource((await ctx.params).id, patch);

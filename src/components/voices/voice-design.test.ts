@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toggleTag } from "./VoiceDesignDialog";
+import { toggleTag } from "./VoiceTags";
 
 describe("AI 设计音色 tags", () => {
   it("add a tag to the description with a comma, and take it out again", () => {

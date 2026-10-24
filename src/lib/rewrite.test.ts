@@ -6,7 +6,6 @@ import { dataPath } from "./files";
 import * as repo from "./repo";
 import { closingShot, rewriteInstruction, rewriteSegment, VideoRewriteSchema } from "./rewrite";
 import { rewriteInputs } from "./rewrite-inputs";
-import { lipSyncPrompt, nativeVoicePrompt, stripDialogue } from "./dialogue";
 
 useTempDataDir();
 afterEach(() => vi.unstubAllGlobals());
@@ -62,101 +61,42 @@ describe("rewriteSegment", () => {
   });
 });
 
-describe("rewriteSegment — 对白 · TTS (design 2026-10-24)", () => {
-  const S4 = "阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”";
-  const answer = { sections: { integrated_multimodal_description: "Rainy alley, Ali runs. (S1)<d>[Chinese] 别回头，他们已经跟上来了。</d> (S2)<d>[Chinese] 站住！</d> Lips follow the dubbing.", overall_soundscape: "Rain.", non_diegetic_music: "N/A" }, changes: [], warnings: [] };
-
-  it("takes the quoted lines into the segment's 对白, binds roles named like a 音色, and rewrites the picture with the lines as <d>", async () => {
-    const fetchMock = llmReturns(answer);
-    const s = setup();
-    const p = repo.createPack();
-    const voice = repo.createResource({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", status: "ready", meta: { text: "x", lang: "中文普通话" } });
-    repo.updateSegment(s.id, { prompt: S4 });
-    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
-    expect(out.dlg.map((l) => [l.who, l.text])).toEqual([["阿离", "别回头，他们已经跟上来了。"], ["追兵", "站住！"]]);
-    expect(repo.getVideo(s.videoId)!.voiceBind).toEqual({ 阿离: voice.id });
-    const sent = JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages.at(-1).content);
-    expect(sent.prompt).toBe(lipSyncPrompt(stripDialogue(S4), out.dlg, () => "中文普通话"));
-    expect(out.prompt).toBe(S4); // the original prompt stays as written
-    expect(out.rewrite).toMatchObject({ use: "rw", inputs: rewriteInputs(out, []) });
+describe("rewriteSegment — 音色引用 (design 2026-10-25)", () => {
+  const VOICED = (o: Partial<Record<string, string>> = {}) => H3_REF({
+    subject_definitions: "<Subject 1> is the grey plush rabbit in <Picture 1>, with upright long ears.\n<Audio 1> is the voice-timbre reference for <Subject 1>'s voice (speaker S1). It is the voice of a very old man. <Subject 1> speaks with exactly this voice. Do not deepen, raise, age or otherwise adjust the voice to match the appearance.",
+    retention_analysis: "<Subject 1> (appears in [Shot 1]): fully_preserved - grey plush fur and long ears.\n<Audio 1>: reference - vocal timbre only, including its pitch range, gender and age quality and texture, applied unchanged to <Subject 1>'s spoken lines.",
+    summary: "[reference generation + audio reference] <Subject 1> eats a carrot and speaks in the voice of <Audio 1>.", ...o,
   });
-
-  it("视频原生语音: H3 voices the lines — no 音色 bound, no 情绪 asked, the words kept as <d>", async () => {
-    const fetchMock = llmReturns(answer);
-    const s = setup();
-    const p = repo.createPack();
-    repo.createResource({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", status: "ready", meta: { text: "x", lang: "中文普通话" } });
-    repo.updateSegment(s.id, { prompt: S4, voiceSrc: "native" });
-    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
-    expect(out.dlg.map((l) => l.text)).toEqual(["别回头，他们已经跟上来了。", "站住！"]);
-    expect(repo.getVideo(s.videoId)!.voiceBind).toEqual({});
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    const sent = JSON.parse(body.messages.at(-1).content);
-    expect(sent.prompt).toBe(nativeVoicePrompt(stripDialogue(S4), out.dlg, () => undefined));
-    expect(sent.dialogueLines).toEqual([]);
-    expect(out.rewrite).toMatchObject({ inputs: rewriteInputs(out, []) });
-  });
-
-  it("rewrites the prompt as written with the switch off, or when it has no quoted lines", async () => {
-    const fetchMock = llmReturns({ ...answer, sections: { ...answer.sections, integrated_multimodal_description: "Aerial night city." } });
-    const s = setup();
-    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
-    expect(out.dlg).toEqual([]);
-    expect(JSON.parse(JSON.parse(fetchMock.mock.calls[0][1].body).messages.at(-1).content).prompt).toBe("雨夜城市航拍，镜头缓慢下压");
-  });
-});
-
-describe("rewriteSegment — 对白情绪与语速 (2026-10-24)", () => {
-  const S4 = "阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”";
-  const sections = { integrated_multimodal_description: "Rainy alley, Ali runs, glancing back in fear. (S1)<d>[Chinese] 别回头，他们已经跟上来了。</d> (S2)<d>[Chinese] 站住！</d>", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
-  const withLines = () => {
-    const s = setup();
-    // lines from an earlier extraction: the second one's 情绪 was set in the 对白 panel
-    repo.updateSegment(s.id, { prompt: S4, dlg: [{ id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。" }, { id: "dl_b", who: "追兵", text: "站住！", emo: "愤怒", pace: "正常", by: "user" }] });
-    return s;
+  const voiced = () => {
+    const s = setup("ref");
+    const pack = repo.createPack();
+    const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "兔子.png", status: "ready", file: "files/uploads/r.png", description: "灰色毛绒兔子" });
+    const v = repo.updateResource(repo.createResource({ packId: pack.id, type: "voice", source: "design", name: "老爷爷", status: "ready", file: "files/uploads/v.wav" }).id, { description: "七十多岁的老爷爷，声音低沉沙哑" })!;
+    repo.updateSegment(s.id, { refs: [r.id], refVoice: { [r.id]: v.id }, prompt: "@1 咬了一口胡萝卜说：“真甜。”" });
+    return { s, v };
   };
 
-  it("asks for each line's 情绪 and 语速 with the lines' ids, and keeps the ones set in the panel", async () => {
-    const fetchMock = llmReturns({ sections, changes: [], warnings: [], dialogue: [{ id: "dl_a", emotion: "恐惧", pace: "快" }, { id: "dl_b", emotion: "高兴", pace: "慢" }] });
-    const s = withLines();
-    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.messages[0].content).toContain("中性/高兴/悲伤/愤怒/惊讶/恐惧/厌恶");
-    expect(JSON.parse(body.messages.at(-1).content).dialogueLines).toEqual([
-      { id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。" },
-      { id: "dl_b", who: "追兵", text: "站住！", emotion: "愤怒", pace: "正常", fixed: true },
-    ]);
-    expect(out.dlg).toEqual([
-      { id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。", emo: "恐惧", pace: "快", by: "ai" },
-      { id: "dl_b", who: "追兵", text: "站住！", emo: "愤怒", pace: "正常", by: "user" },
-    ]);
+  it("hands a picture's 音色 to the model as <Audio N>, with its description and the timbre-only rule", async () => {
+    const f = llmReturns({ sections: VOICED(), changes: [], warnings: [] });
+    const { s } = voiced();
+    const out = await rewriteSegment(s.id);
+    const msgs = JSON.parse(f.mock.calls[0][1].body).messages;
+    const user = JSON.parse(msgs.at(-1).content);
+    expect(user.referenceAudios).toEqual([{ name: "老爷爷", description: "", label: "<Audio 1>", timbreOf: "<Picture 1>", voiceDescription: "七十多岁的老爷爷，声音低沉沙哑" }]);
+    expect(user.referenceAudioCount).toBe(1);
+    expect(user.availableTags.audios).toEqual(["<Audio 1>"]);
+    expect(msgs[0].content).toContain("voice-timbre reference for <Subject k>'s voice");
+    expect(out.rewrite).toMatchObject({ inputs: repo.segmentRewriteInputs(out) });
+    expect(repo.segmentRewriteChanges(out)).toEqual([]);
   });
 
-  it("ignores a 情绪 or 语速 outside the lists, and lines it does not know", async () => {
-    llmReturns({ sections, changes: [], warnings: [], dialogue: [{ id: "dl_a", emotion: "狂喜", pace: "很快" }, { id: "dl_zz", emotion: "悲伤" }] });
-    const s = withLines();
-    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
-    expect(out.dlg[0]).toEqual({ id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。" });
-  });
-
-  it("does not ask without 对白", async () => {
-    const fetchMock = llmReturns({ sections: { ...sections, integrated_multimodal_description: "Aerial night city." }, changes: [], warnings: [] });
-    const s = setup();
-    await rewriteSegment(s.id, undefined, { extractDialogue: true });
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.messages[0].content).not.toContain("dialogueLines");
-    expect(JSON.parse(body.messages.at(-1).content).dialogueLines).toEqual([]);
-  });
-
-  it("re-extracting keeps a line's id, 情绪 and 语速 while its words and speaker stay the same", async () => {
-    llmReturns({ sections, changes: [], warnings: [] });
-    const s = withLines();
-    repo.updateSegment(s.id, { prompt: S4.replace("站住！", "站住！别跑！") });
-    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true }).catch(() => repo.getSegment(s.id)!);
-    expect(out.dlg[0]).toMatchObject({ id: "dl_a", who: "阿离" });
-    expect(out.dlg[1]).toMatchObject({ who: "追兵", text: "站住！别跑！" });
-    expect(out.dlg[1].id).not.toBe("dl_b");
-    expect(out.dlg[1].emo).toBeUndefined();
+  it("sends an answer that leaves out a 音色 back to the model; a changed 音色描述 makes the rewrite stale", async () => {
+    const f = llmReturns({ sections: H3_REF(), changes: [], warnings: [] }, { sections: VOICED(), changes: [], warnings: [] });
+    const { s, v } = voiced();
+    const out = await rewriteSegment(s.id);
+    expect(JSON.parse(JSON.parse(f.mock.calls[1][1].body).messages.at(-1).content).validationError).toContain("<Audio 1> is the voice-timbre reference");
+    repo.updateResource(v.id, { description: "七十多岁的老爷爷，声音低沉" });
+    expect(repo.segmentRewriteChanges(repo.getSegment(out.id)!)).toEqual(["音色"]);
   });
 });
 

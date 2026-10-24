@@ -4,7 +4,7 @@ import { FakeComfy } from "@/test/fake-comfy";
 import * as repo from "../repo";
 import type { JobMeta } from "../types";
 import { buildSegmentGraph, type SegmentGraphArgs } from "../workflows/h3";
-import { DRAMA3, H3, MING } from "../workflows/models";
+import { DRAMA3, H3 } from "../workflows/models";
 import { FREE_NODE, setComfyClientFactory } from "./client";
 import { beforeQueue, checkMemory, memoryRisk, memoryStatus, modelFiles, resetMemoryForTests } from "./memory";
 
@@ -47,18 +47,14 @@ describe("free before a model switch", () => {
     expect(new Set(queuedFrees(fake).map((q) => JSON.stringify(q.workflow))).size).toBe(2); // never cached by ComfyUI
   });
 
-  it("lets light models (Ming 0.5b TTS) load beside the others: no free going to them or back", async () => {
-    const ming = { m: { class_type: "UNETLoader", inputs: { unet_name: MING.tts, weight_dtype: "default" } }, v: { class_type: "VAELoader", inputs: { vae_name: MING.vae } } };
+  it("frees between AI 设计音色 (Drama 3 pins ~39 GB) and a video model, either way", async () => {
     const drama = { m: { class_type: "Drama3Loader", inputs: { model_name: DRAMA3.model } }, c: { class_type: "Drama3CodecLoader", inputs: { codec_name: DRAMA3.codec } } };
-    await beforeQueue(fake.asClient(), ming); // a dialogue first: nothing heavy is loaded yet
     await beforeQueue(fake.asClient(), text);
-    await beforeQueue(fake.asClient(), ming); // video → dialogue → video, as segments alternate
-    await beforeQueue(fake.asClient(), text);
-    expect(queuedFrees(fake)).toHaveLength(0);
-    await beforeQueue(fake.asClient(), drama); // Drama 3 pins ~39 GB: it never shares RAM with a video model
+    await beforeQueue(fake.asClient(), drama);
     await beforeQueue(fake.asClient(), text);
     expect(queuedFrees(fake)).toHaveLength(2);
   });
+
 
   it("falls back to /free on a ComfyUI without the node", async () => {
     fake.nodes.clear();

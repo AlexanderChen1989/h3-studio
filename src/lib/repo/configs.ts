@@ -14,7 +14,7 @@ export function factoryConfig(): UserConfig {
   return {
     workflows: { ...DEFAULT_WORKFLOWS }, features: { ...DEFAULT_FEATURES },
     defRatio: "16:9", defRes: DEFAULT_RES, defMode: "text", defDur: 5, defVideoModel: "fast",
-    rwModel: env[0]?.name ?? "", autoUseRw: true, ttsSpeed: 1, models: env, comfyUrl: process.env.COMFY_URL || "http://100.64.0.16:8288",
+    rwModel: env[0]?.name ?? "", autoUseRw: true, models: env, comfyUrl: process.env.COMFY_URL || "http://100.64.0.16:8288",
   };
 }
 
@@ -29,7 +29,6 @@ export const ConfigSchema = z.object({
   defVideoModel: z.enum(["standard", "turbo", "fast"]),
   rwModel: z.string().max(100),
   autoUseRw: z.boolean(),
-  ttsSpeed: z.union([z.literal(0.8), z.literal(1), z.literal(1.2)]),
   models: z.array(ModelSchema).max(20),
   comfyUrl: z.url("ComfyUI 地址无效"),
 });

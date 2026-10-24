@@ -52,22 +52,20 @@ describe("repositories", () => {
 
 });
 
-describe("对白 · TTS (design 2026-10-24)", () => {
-  it("deleting a 音色 unbinds it from every video's roles; deleting a dialogue audio clears it from its segment", () => {
+describe("图片音色 (design 2026-10-25)", () => {
+  it("a deleted picture takes its 音色 binding along; a deleted 音色 stays named (shown as 音色已删除)", () => {
     const p = repo.createPack();
-    const voice = repo.createResource({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", status: "ready", meta: { text: "别回头" } });
-    const keep = repo.createResource({ packId: p.id, type: "voice", source: "design", name: "旁白", status: "ready", meta: { text: "夜色" } });
+    const pic = (n: string) => repo.createResource({ packId: p.id, type: "image", source: "upload", name: n, status: "ready" });
+    const voice = repo.createResource({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", status: "ready" });
+    const a = pic("a.png"), b = pic("b.png");
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    expect(v.voiceBind).toEqual({});
-    repo.updateVideo(v.id, { voiceBind: { 阿离: voice.id, 旁白: keep.id } });
     const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
-    expect(s).toMatchObject({ dlg: [], dlgRes: null });
-    const audio = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "对白_片段 1", status: "ready" });
-    repo.updateSegment(s.id, { dlg: [{ id: "dl1", who: "阿离", text: "别回头" }], dlgRes: audio.id, refs: [audio.id] });
+    expect(s).toMatchObject({ refVoice: {}, swDismiss: false });
+    repo.updateSegment(s.id, { refs: [a.id, b.id], refVoice: { [a.id]: voice.id, [b.id]: voice.id } });
+    repo.deleteResource(a.id);
+    expect(repo.getSegment(s.id)).toMatchObject({ refs: [b.id], refVoice: { [b.id]: voice.id } });
     repo.deleteResource(voice.id);
-    expect(repo.getVideo(v.id)!.voiceBind).toEqual({ 旁白: keep.id });
-    repo.deleteResource(audio.id);
-    expect(repo.getSegment(s.id)).toMatchObject({ dlgRes: null, refs: [], dlg: [{ id: "dl1", who: "阿离", text: "别回头" }] });
+    expect(repo.getSegment(s.id)!.refVoice).toEqual({ [b.id]: voice.id });
   });
 });
 

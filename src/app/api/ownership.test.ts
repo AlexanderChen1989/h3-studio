@@ -17,11 +17,12 @@ import * as cancel from "./queue/cancel/route";
 import * as resDelete from "./resources/delete/route";
 import * as resource from "./resources/[id]/route";
 import * as segGenerate from "./segments/[id]/generate/route";
+import * as segDuplicate from "./segments/[id]/duplicate/route";
+import * as segMove from "./segments/[id]/move/route";
 import * as segment from "./segments/[id]/route";
 import * as state from "./state/route";
 import * as video from "./videos/[id]/route";
 import * as videoSegments from "./videos/[id]/segments/route";
-import * as videoSubjects from "./videos/[id]/subjects/route";
 import * as videos from "./videos/route";
 import * as packVoices from "./packs/[id]/voices/route";
 
@@ -37,7 +38,7 @@ async function suContent() {
   const img = (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [up] }, cookie: su.cookie })).body.resources[0];
   const { video: v, segment: s } = (await call(videos.POST, { cookie: su.cookie })).body;
   const vu = await uploadFixture(makeAudio(path.join(dir(), "v.wav"), 3), "v.wav", su.cookie);
-  const vo = (await call(packVoices.POST, { params: { id: p.id }, body: { ...vu, name: "旁白", text: "你好" }, cookie: su.cookie })).body.resource;
+  const vo = (await call(packVoices.POST, { params: { id: p.id }, body: { ...vu, name: "旁白", desc: "沉稳的男声", text: "你好" }, cookie: su.cookie })).body.resource;
   return { su, pack: p, img, video: v, seg: s, voice: vo };
 }
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
@@ -69,6 +70,8 @@ describe("content ownership", () => {
       call(videoSegments.POST, { params: { id: c.video.id }, cookie }),
       call(segment.PATCH, { method: "PATCH", params: { id: c.seg.id }, body: { prompt: "x" }, cookie }),
       call(segGenerate.POST, { params: { id: c.seg.id }, body: {}, cookie }),
+      call(segDuplicate.POST, { params: { id: c.seg.id }, cookie }),
+      call(segMove.POST, { params: { id: c.seg.id }, body: { by: 1 }, cookie }),
       call(resource.DELETE, { method: "DELETE", params: { id: c.voice.id }, cookie }),
     ];
     for (const r of await Promise.all(tries)) expect(r.status).toBe(404);
@@ -79,7 +82,6 @@ describe("content ownership", () => {
     expect(theirs).toEqual(missing); // the same answer as for an id that does not exist
     expect(theirs.status).toBeGreaterThanOrEqual(400);
     const { video: mine } = (await call(videos.POST, { cookie })).body;
-    expect((await call(videoSubjects.POST, { params: { id: mine.id }, body: { resId: c.img.id }, cookie })).status).toBe(404);
     expect((await call(resDelete.POST, { body: { ids: [c.img.id] }, cookie })).body.deleted).toBe(0);
     expect(repo.getPack(c.pack.id)).toMatchObject({ name: c.pack.name });
     expect(repo.getResource(c.img.id)).toBeDefined();

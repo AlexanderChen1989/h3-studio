@@ -12,7 +12,7 @@ import * as repo from "../repo";
 import { DEF_SV, SV_OPTS } from "../video-settings";
 
 const SV_UNET0 = SV_OPTS.unet[0];
-import { submitDialogue, submitFaceSwap, submitImages, submitPost, submitSegment, submitTts, submitUpscale, submitVoiceDesign } from "./submit";
+import { submitFaceSwap, submitImages, submitPost, submitSegment, submitUpscale, submitVoiceDesign } from "./submit";
 
 useTempDataDir();
 let fake: FakeComfy;
@@ -85,7 +85,7 @@ describe("submitVoiceDesign (AI 设计音色)", () => {
   });
 });
 
-describe("submitImages / submitTts", () => {
+describe("submitImages", () => {
   it("creates N generating resources with distinct seeds", async () => {
     const p = repo.createPack("城市夜景");
     const res = await submitImages({ packId: p.id, workflow: "t2i", refIds: [], prompt: "雨夜霓虹", count: 2, size: { mode: "preset", ratio: "16:9", mp: 1 }, seed: 100 });
@@ -103,113 +103,39 @@ describe("submitImages / submitTts", () => {
     expect(wf.latent.inputs).toMatchObject({ width: 640, height: 352 });
     await expect(submitImages({ packId: p.id, workflow: "edit", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "src", mp: 2 } })).rejects.toThrow("参考图");
   });
-
-  it("queues TTS cloning the chosen 音色 resources with Ming", async () => {
-    const p = repo.createPack();
-    const rel = "files/uploads/vo.wav";
-    makeAudio(dataPath(rel), 6);
-    const voice = (name: string, text: string, lang = "中文普通话") =>
-      repo.createResource({ packId: p.id, type: "voice", source: "upload", name, status: "ready", file: rel, durationSec: 6, meta: { text, lang } });
-    const v1 = voice("旁白 · 沉稳男声", "夜色");
-    const v2 = voice("阿离 · 清冷女声", "别回头", "粤语");
-    const r = await submitTts({ packId: p.id, voiceIds: [v1.id, v2.id], script: "[旁白] 夜色压低了城市。\n[阿离] 别回头", speed: 1 });
-    expect(r).toMatchObject({ type: "audio", source: "tts", status: "generating", name: "对话_夜色压低了城", meta: { voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声" } });
-    const wf = fake.queued[0].workflow;
-    expect(wf.rv0.inputs.transcript).toBe("夜色");
-    expect(wf.l0.inputs).toMatchObject({ text: "夜色压低了城市。", voice: ["rv0", 0], task: "speak" });
-    expect(wf.l1.inputs).toMatchObject({ text: "别回头", voice: ["rv1", 0], task: "dialect" });
-    await expect(submitTts({ packId: p.id, voiceIds: [v1.id], script: "[老陈] 你好", speed: 1 })).rejects.toThrow("未匹配");
-    await expect(submitTts({ packId: p.id, voiceIds: [image(p.id).id], script: "你好", speed: 1 })).rejects.toThrow("音色不存在");
-  });
 });
 
-describe("对白 · TTS (design 2026-10-24)", () => {
-  const voice = (packId: string, name: string, lang = "中文普通话") => {
+describe("submitSegment — 图片音色 (design 2026-10-25)", () => {
+  const voice = (packId: string, name: string, desc: string) => {
     const rel = `files/uploads/${name}.wav`;
     makeAudio(dataPath(rel), 4);
-    return repo.createResource({ packId, type: "voice", source: "upload", name, status: "ready", file: rel, durationSec: 4, meta: { text: "参考", lang } });
+    return repo.updateResource(repo.createResource({ packId, type: "voice", source: "upload", name, status: "ready", file: rel, durationSec: 4 }).id, { description: desc })!;
   };
-  const scene = (mode: "text" | "ref" = "text") => {
-    const p = repo.createPack("旁白与配角音色");
-    const v = repo.createVideo({ name: "雨夜追踪", ratio: "16:9", res: "720P" });
-    repo.updateVideo(v.id, { packIds: [p.id] });
-    const s = repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 });
-    repo.updateSegment(s.id, { prompt: "阿离奔入巷口", dlg: [{ id: "dl1", who: "阿离", text: "别回头。" }, { id: "dl2", who: "追兵", text: "站住！" }] });
-    return { p, v, s };
-  };
-
-  it("合成对白: speaks the lines in the bound 音色 into the video's first pack, and the segment keeps it", async () => {
-    const { p, v, s } = scene();
-    const ali = voice(p.id, "阿离 · 清冷女声"), chaser = voice(p.id, "追兵 · 低沉男声");
-    repo.updateVideo(v.id, { voiceBind: { 阿离: ali.id, 追兵: chaser.id } });
-    const { resource, segment } = await submitDialogue(s.id);
-    expect(resource).toMatchObject({ packId: p.id, type: "audio", source: "tts", status: "generating", name: "对白_片段 1", meta: { text: "[阿离] 别回头。\n[追兵] 站住！", voiceNames: "阿离 · 清冷女声 / 追兵 · 低沉男声" } });
-    expect(segment).toMatchObject({ dlgRes: resource.id, refs: [] });
-    const wf = fake.queued[0].workflow;
-    expect(wf.l0.inputs).toMatchObject({ text: "别回头。", voice: ["rv0", 0] });
-    expect(wf.l1.inputs).toMatchObject({ text: "站住！", voice: ["rv1", 0] });
+  it("a picture's 音色 is an audio reference of its own, numbered in reference order; a 音色 can be one directly", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "阿离.png"), b = image(p.id, "老陈.png");
+    const music = repo.createResource({ packId: p.id, type: "audio", source: "upload", name: "雨声.wav", status: "ready", file: "files/uploads/雨声.wav" });
+    makeAudio(dataPath("files/uploads/雨声.wav"), 3);
+    const ali = voice(p.id, "阿离 · 清冷女声", "清冷女声"), phone = voice(p.id, "电话 · 沙哑男声", "沙哑男声");
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: [music.id, a.id, phone.id, b.id], refVoice: { [a.id]: ali.id }, prompt: "@2 听着 @1，电话里 @3 说话，@4 在旁边" });
+    const job = await submitSegment(s.id);
+    const wf = fake.queued.at(-1)!.workflow;
+    const audio = (i: number) => String(wf[String((wf.condition.inputs[`ref_audios.ref_audio_${i}`] as unknown[])[0])].inputs.audio);
+    expect([0, 1, 2].map(audio)).toEqual([`h3v_${job.id}_aud1.wav`, `h3v_${job.id}_aud2.wav`, `h3v_${job.id}_aud3.wav`]);
+    expect(job.remoteInputs).toEqual(expect.arrayContaining([`h3v_${job.id}_ref1.png`, `h3v_${job.id}_ref3.png`]));
+    expect(String(wf.condition.inputs.prompt)).toContain("<Picture 1> 听着 <Audio 1>，电话里 <Audio 3> 说话，<Picture 2> 在旁边");
   });
-
-  it("speaks each line with its 情绪 and keeps its 语速 for when the lines are joined", async () => {
-    const { p, v, s } = scene();
-    repo.updateVideo(v.id, { voiceBind: { 阿离: voice(p.id, "阿离 · 清冷女声").id, 追兵: voice(p.id, "追兵 · 低沉男声").id } });
-    repo.updateSegment(s.id, { dlg: [{ id: "dl1", who: "阿离", text: "别回头。", emo: "悲伤", pace: "慢" }, { id: "dl2", who: "追兵", text: "站住！", emo: "愤怒", pace: "快", by: "user" }, { id: "dl3", who: "阿离", text: "走。" }] });
-    const { resource } = await submitDialogue(s.id);
-    const wf = fake.queued[0].workflow;
-    expect(wf.l0.inputs).toMatchObject({ task: "instruction", "task.instruction": expect.stringMatching(/^悲伤/) });
-    expect(wf.l1.inputs).toMatchObject({ task: "emotion", "task.emotion": "angry" });
-    expect(wf.l2.inputs).toMatchObject({ task: "speak" });
-    expect(repo.getJob(resource.jobId!)!.meta).toMatchObject({ speed: 1, tempos: [0.85, 1.15, 1] });
-  });
-
-  it("引用: the dialogue audio joins the references, taking the place of the one synthesized before", async () => {
-    const { p, v, s } = scene("ref");
-    const ali = voice(p.id, "阿离 · 清冷女声"), chaser = voice(p.id, "追兵 · 低沉男声");
-    repo.updateVideo(v.id, { voiceBind: { 阿离: ali.id, 追兵: chaser.id } });
-    const img = image(p.id);
-    repo.updateSegment(s.id, { refs: [img.id] });
-    const first = await submitDialogue(s.id);
-    expect(first.segment.refs).toEqual([img.id, first.resource.id]);
-    const again = await submitDialogue(s.id);
-    expect(again.segment.refs).toEqual([img.id, again.resource.id]);
-  });
-
-  it("refuses unbound roles, blank lines, and a video without a pack", async () => {
-    const { p, v, s } = scene();
-    repo.updateVideo(v.id, { voiceBind: { 阿离: voice(p.id, "阿离 · 清冷女声").id } });
-    await expect(submitDialogue(s.id)).rejects.toThrow("「追兵」还没有绑定音色");
-    repo.updateVideo(v.id, { voiceBind: { ...repo.getVideo(v.id)!.voiceBind, 追兵: voice(p.id, "追兵 · 低沉男声").id } });
-    repo.updateSegment(s.id, { dlg: [{ id: "dl1", who: "阿离", text: " " }] });
-    await expect(submitDialogue(s.id)).rejects.toThrow("空白台词");
-    repo.updateSegment(s.id, { dlg: [{ id: "dl1", who: "阿离", text: "别回头。" }] });
-    repo.updateVideo(v.id, { packIds: [] });
-    await expect(submitDialogue(s.id)).rejects.toThrow("资源包");
-  });
-
-  it("生成 fuses the dubbing: 文生 anchors the ready dialogue audio; one still synthesizing must finish first", async () => {
-    const { p, s } = scene();
-    const rel = "files/gen/dlg.flac";
-    makeAudio(dataPath(rel), 3);
-    const audio = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "对白_片段 1.flac", status: "generating" });
-    repo.updateSegment(s.id, { dlgRes: audio.id });
-    await expect(submitSegment(s.id)).rejects.toThrow("对白还在合成中");
-    repo.updateResource(audio.id, { status: "ready", file: rel, durationSec: 3 });
-    await submitSegment(s.id);
-    const wf = fake.queued[0].workflow;
-    expect(wf.dlgGuide.inputs.audio).toEqual(["dlg", 0]);
-    expect(String(wf.dlg.inputs.audio)).toMatch(/_dlg\.flac$/);
-  });
-  it("视频原生语音: generation leaves the dubbing out and 合成对白 is not needed", async () => {
-    const { p, s } = scene();
-    const rel = "files/gen/dlg.flac";
-    makeAudio(dataPath(rel), 3);
-    const audio = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "对白_片段 1.flac", status: "ready", file: rel, durationSec: 3 });
-    repo.updateSegment(s.id, { dlgRes: audio.id, voiceSrc: "native" });
-    await submitSegment(s.id);
-    const wf = fake.queued[0].workflow;
-    expect(wf.dlgGuide).toBeUndefined();
-    expect(wf.dlg).toBeUndefined();
-    await expect(submitDialogue(s.id)).rejects.toThrow("视频原生语音");
+  it("a picture's 音色 past H3's 3 audio references is left out (H3 voices that person itself)", async () => {
+    const p = repo.createPack();
+    const pic = image(p.id);
+    const audios = ["1", "2", "3"].map((n) => { makeAudio(dataPath(`files/uploads/${n}.wav`), 2); return repo.createResource({ packId: p.id, type: "audio", source: "upload", name: `${n}.wav`, status: "ready", file: `files/uploads/${n}.wav` }); });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: [pic.id, ...audios.map((x) => x.id)], refVoice: { [pic.id]: voice(p.id, "v", "d").id }, prompt: "@1" });
+    const job = await submitSegment(s.id);
+    expect(job.remoteInputs.filter((n) => n.includes("_aud"))).toHaveLength(3);
   });
 });
 

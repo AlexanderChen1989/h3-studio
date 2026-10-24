@@ -2,7 +2,6 @@ import { h3Length, parseDims } from "../dims";
 import { newId } from "../ids";
 import { dlog } from "../log";
 import * as repo from "../repo";
-import { MING } from "../workflows/models";
 import type { Workflow } from "../workflows/types";
 import { comfyClient, comfyKey, FREE_NODE, type ComfyClient } from "./client";
 
@@ -113,16 +112,10 @@ async function queueFree(client: ComfyClient, reason: string): Promise<void> {
  */
 export const releaseAfter = (client: ComfyClient, reason: string): Promise<void> => queueFree(client, reason);
 
-/**
- * Models small enough to stay loaded beside any other (Ming 0.5B TTS, ~3 GB): a dialogue between two video jobs then
- * leaves the video model loaded, where a free would make both reload.
- */
-const LIGHT_MODELS = new Set<string>([MING.tts, MING.vae]);
-
 /** Before queueing `wf`: if it loads (heavy) models the jobs we queued there since its last free did not, free first. */
 export async function beforeQueue(client: ComfyClient, wf: Workflow): Promise<void> {
   const m = mem(client.base);
-  const files = modelFiles(wf).filter((f) => !LIGHT_MODELS.has(f));
+  const files = modelFiles(wf);
   m.busyAt = Date.now();
   m.idleFreed = false;
   if (!files.length) return;

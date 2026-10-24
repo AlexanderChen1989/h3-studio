@@ -48,11 +48,6 @@ export const KREA2_FREE = {
   sampler: "euler",
 } as const;
 /**
- * Ming-3.0-tts 0.5B (inclusionAI, MIT) as converted by Nynxz/ComfyUI-MingTTS: dialogue by cloning a voice's reference
- * clip. ~3 GB loaded, so it stays beside the video models; the VAE also holds the CAM++ speaker encoder cloning needs.
- */
-export const MING = { tts: "ming/ming-3.0-tts-0.5b_bf16.safetensors", vae: "ming/ming-3.0_audio_vae.safetensors" } as const;
-/**
  * Fish Audio Drama 3 (PedroMarinhoDev/ComfyUI-Drama3), FP8 experts: AI 设计音色 from a description. Its experts sit in
  * ~39 GB of pinned RAM while loaded, so it never shares memory with a video model.
  */

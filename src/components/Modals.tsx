@@ -2,12 +2,10 @@
 import { useWb } from "./ctx";
 import { ImageGenDialog } from "./packs/ImageGenDialog";
 import { PreviewDialog } from "./packs/PreviewDialog";
-import { TtsDialog } from "./packs/TtsDialog";
 import { UploadDialog } from "./packs/UploadDialog";
 import { FaceSwapDialog } from "./tools/FaceSwapDialog";
 import { ExportDialog } from "./videos/ExportDialog";
 import { HistoryDialog } from "./videos/HistoryDialog";
-import { SubjectsDialog } from "./videos/SubjectsDialog";
 import { LinkPacksDialog } from "./videos/LinkPacksDialog";
 import { OutputDialog } from "./videos/OutputDialog";
 import { PostDialog } from "./videos/PostDialog";
@@ -26,11 +24,9 @@ export function Modals() {
     case "output": return <OutputDialog videoId={modal.videoId} />;
     case "post": return <PostDialog videoId={modal.videoId} />;
     case "voiceUpload": return <VoiceUploadDialog packId={modal.packId} />;
-    case "voiceDesign": return <VoiceDesignDialog packId={modal.packId} text={modal.text} role={modal.role} videoId={modal.videoId} />;
+    case "voiceDesign": return <VoiceDesignDialog packId={modal.packId} />;
     case "faceswap": return <FaceSwapDialog />;
     case "hist": return <HistoryDialog segId={modal.segId} />;
-    case "subj": return <SubjectsDialog videoId={modal.videoId} />;
-    case "tts": return <TtsDialog packId={modal.packId} voiceIds={modal.voiceIds} />;
     default: return null;
   }
 }

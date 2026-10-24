@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { EMOTIONS, PACES } from "@/lib/dialogue";
 import { SEG_MAX_SEC, SEG_MIN_SEC } from "@/lib/dims";
 import { json, readJson, route } from "@/lib/http";
 import { patchSegment, removeSegment } from "@/lib/ops";
@@ -20,13 +19,10 @@ const Patch = z.object({
   faceFix: z.boolean().optional(),
   sharpen: z.boolean().optional(),
   motion: z.boolean().optional(),
-  /** 对白 · TTS (design 2026-10-24): the lines as edited in the 对白 panel, with each one's 情绪 and 语速. */
-  dlg: z.array(z.object({
-    id: z.string().max(40), who: z.string().max(40), text: z.string().max(500),
-    emo: z.enum(EMOTIONS).optional(), pace: z.enum(PACES).optional(), by: z.enum(["ai", "user"]).optional(),
-  })).max(60, "对白最多 60 句").optional(),
-  /** 对白来源: TTS 配音, or 视频原生语音 (H3 voices the lines itself). */
-  voiceSrc: z.enum(["tts", "native"]).optional(),
+  /** 图片音色 (design 2026-10-25): 引用 picture id → its 音色 id (the whole map; a picture left out has none). */
+  refVoice: z.record(z.string().max(40), z.string().max(40)).optional(),
+  /** 「切换到引用模式」 hint dismissed for this segment. */
+  swDismiss: z.boolean().optional(),
   /** 改写结果 box and 生成使用 / 采用 (design v21): merged onto the stored rewrite, so these saves can land in any order. */
   rewriteText: z.string().max(24000).optional(),
   rewriteUse: z.enum(["orig", "rw"]).optional(),

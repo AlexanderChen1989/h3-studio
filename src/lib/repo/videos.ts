@@ -9,7 +9,8 @@ import { visible } from "./access";
 import { getPack } from "./packs";
 import { vMotion, vRefine, type MotionCfg, type RefineCfg } from "../video-settings";
 
-function withPacks(row: typeof videos.$inferSelect): Video {
+/** A row as a Video; voiceBind (retired with TTS) stays in the database only. */
+function withPacks({ voiceBind: _voiceBind, ...row }: typeof videos.$inferSelect): Video {
   const packIds = getDb().select().from(videoPacks).where(eq(videoPacks.videoId, row.id)).all().map((r) => r.packId);
   return { ...row, ratio: row.ratio as Ratio, res: row.res as Res, packIds, motion: vMotion(row), refine: vRefine(row) };
 }
@@ -22,9 +23,9 @@ export function getVideo(id: string): Video | undefined {
 export function createVideo(input: { name: string; ratio: Ratio; res: Res }): Video {
   const row = { id: newId("vd"), ownerId: maybeUser()?.id ?? null, createdAt: Date.now(), ...input };
   getDb().insert(videos).values(row).run();
-  return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}), voiceBind: {} };
+  return { ...row, packIds: [], motion: vMotion({}), refine: vRefine({}) };
 }
-export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg; voiceBind: Record<string, string> }>): Video | undefined {
+export function updateVideo(id: string, patch: Partial<{ name: string; ratio: Ratio; res: Res; packIds: string[]; motion: MotionCfg; refine: RefineCfg }>): Video | undefined {
   if (!getVideo(id)) return undefined;
   const { packIds, refine, ...rest } = patch;
   if (refine) Object.assign(rest, { refine: vRefine({ refine }) });

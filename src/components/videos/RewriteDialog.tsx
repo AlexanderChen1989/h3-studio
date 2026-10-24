@@ -1,6 +1,5 @@
 "use client";
-import type { Segment, Video } from "@/lib/types";
-import { DialoguePanel } from "./DialoguePanel";
+import type { Resource, Segment } from "@/lib/types";
 import { useState } from "react";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -8,18 +7,14 @@ import { copyText } from "../ui/clipboard";
 import { Corners, Dialog } from "../ui/Dialog";
 import { EditableText } from "../ui/EditableText";
 import { Icon, Spinner } from "../ui/Icon";
+import { voiceRefSummary } from "../vm";
 
 export type RewriteEdit = { rewriteText?: string; rewriteUse?: "orig" | "rw"; rewriteCurrent?: true };
 
 type Props = {
   seg: Segment;
-  video: Video;
-  /** 改写时自动抽离对白 (design 2026-10-24). */
-  autoDlg: boolean;
-  setAutoDlg: (on: boolean) => void;
   promptLabel: string;
   promptPh: string;
-  subjN: number;
   /** 改写稿已过期: the materials changed since the rewrite (rewriteChanges). */
   stale: string[];
   models: string[];
@@ -36,8 +31,8 @@ type Props = {
 };
 
 /** AI 改写 (design v21): original and rewrite side by side; rewrite with a model, or copy the instruction to any LLM and paste back. */
-export function RewriteDialog({ seg, video, autoDlg, setAutoDlg, promptLabel, promptPh, subjN, stale, models, model, setModel, busy, onRun, commitPrompt, promptSaved, patch, onAdopted, onClose }: Props) {
-  const { run, toast } = useWb();
+export function RewriteDialog({ seg, promptLabel, promptPh, stale, models, model, setModel, busy, onRun, commitPrompt, promptSaved, patch, onAdopted, onClose }: Props) {
+  const { state, run, toast } = useWb();
   const rw = seg.rewrite;
   // What is typed in the result box; 采用 sends it with use:"rw", so it does not matter which of the two saves lands first.
   const [typed, setTyped] = useState<string | null>(null);
@@ -59,7 +54,6 @@ export function RewriteDialog({ seg, video, autoDlg, setAutoDlg, promptLabel, pr
     <Dialog width={1080} onClose={onClose} style={{ maxHeight: "92vh", overflow: "auto", gap: "var(--space-4)" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <span className="dialog-title" style={{ flex: 1, minWidth: 200 }}>AI 改写提示词 · {seg.name}</span>
-        {subjN > 0 && <span title="AI 改写时这些主体以 subject_definitions 传入" style={{ fontSize: 12, color: "var(--color-accent-700)", display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap" }}><Icon name="user" size={14} />含 {subjN} 个主体定义</span>}
         <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="关闭"><Icon name="x" size={18} /></button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: "var(--space-4)" }}>
@@ -80,7 +74,7 @@ export function RewriteDialog({ seg, video, autoDlg, setAutoDlg, promptLabel, pr
           </div>
         </div>
       </div>
-      <DialoguePanel seg={seg} video={video} auto={autoDlg} setAuto={setAutoDlg} />
+      {seg.mode === "ref" && <VoiceRefRow seg={seg} staleVoice={!busy && !!rw && stale.includes("音色")} busy={busy} onRewrite={() => void rewrite()} onManage={onClose} resources={state.resources} />}
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <select className="input" value={model} onChange={(e) => setModel(e.target.value)} title="改写模型" disabled={!models.length} style={{ width: "auto", minHeight: 34, padding: "4px 10px", fontSize: 13 }}>
           {models.length ? models.map((m) => <option key={m} value={m}>{m}</option>) : <option value="">未配置模型</option>}
@@ -88,12 +82,36 @@ export function RewriteDialog({ seg, video, autoDlg, setAutoDlg, promptLabel, pr
         <button className="btn btn-secondary" onClick={() => void rewrite()} disabled={busy || !models.length} title={models.length ? "" : "还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加"}>
           <Icon name="sparkle" size={13} />{busy ? "改写中…" : rw ? "重新改写" : "改写"}
         </button>
-        <button className="btn btn-ghost" onClick={() => void copy()} title="复制完整改写指令（规则 + 主体定义 + 原始提示词），可粘贴到任意大模型使用"><Icon name="copy" size={14} />复制改写指令</button>
+        <button className="btn btn-ghost" onClick={() => void copy()} title="复制完整改写指令（规则 + 素材与音色说明 + 原始提示词），可粘贴到任意大模型使用"><Icon name="copy" size={14} />复制改写指令</button>
         <span style={{ flex: 1 }} />
         <button className="btn btn-ghost" onClick={onClose}>取消</button>
         <button className="btn btn-primary blueprint" onClick={() => void adopt()} disabled={busy || !text.trim()}>采用改写结果<Corners /></button>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * 音色引用 (design 2026-10-25): which 音色 the rewrite writes in as <Audio N>, and which are left out; 管理绑定 goes back
+ * to the segment's pictures. A 音色 changed since the rewrite makes it stale.
+ */
+function VoiceRefRow({ seg, staleVoice, busy, onRewrite, onManage, resources }: { seg: Segment; staleVoice: boolean; busy: boolean; onRewrite: () => void; onManage: () => void; resources: Resource[] }) {
+  const v = voiceRefSummary(seg, resources);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 14px", borderRadius: 8, background: "var(--color-neutral-100)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, flex: "none" }}><Icon name="mic" size={15} />音色引用</span>
+        <span style={{ flex: "1 1 300px", minWidth: 0, lineHeight: 1.55, color: v.has ? undefined : "var(--color-neutral-700)" }}>{v.line}</span>
+        <button className="btn btn-ghost" onClick={onManage} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理绑定</button>
+      </div>
+      {v.has && <span style={{ fontSize: 11, color: "var(--color-neutral-600)", lineHeight: 1.5 }}>改写会把每个音色的描述写进提示词并注明「只参考音色」；音色和人物外貌反差大时，会写明「不要按外貌调整声音」。</span>}
+      {staleVoice && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 10px", borderRadius: 6, background: "var(--color-surface)", border: "1px solid var(--color-danger,#b4443c)", color: "var(--color-danger,#b4443c)", fontSize: 12 }}>
+          <Icon name="warn" size={14} /><span style={{ flex: "1 1 200px" }}>音色已变化，当前改写稿已过期。重新改写后才会写入新的音色描述。</span>
+          <button className="btn btn-secondary" onClick={onRewrite} disabled={busy} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>重新改写</button>
+        </div>
+      )}
+    </div>
   );
 }
 

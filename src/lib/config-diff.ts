@@ -6,7 +6,7 @@ export const CONFIG_SECTIONS = [
   { k: "features", l: "功能开关", d: "工作台中各功能模块是否对该用户可见", keys: ["features"] },
   { k: "models", l: "模型管理", d: "提示词改写所用的 LLM 接口与默认模型", keys: ["models", "rwModel"] },
   { k: "comfy", l: "ComfyUI", d: "生成任务提交的 ComfyUI 服务", keys: ["comfyUrl"] },
-  { k: "defaults", l: "默认值", d: "新建视频与片段时的默认参数", keys: ["defRatio", "defRes", "defMode", "defDur", "defVideoModel", "autoUseRw", "ttsSpeed"] },
+  { k: "defaults", l: "默认值", d: "新建视频与片段时的默认参数", keys: ["defRatio", "defRes", "defMode", "defDur", "defVideoModel", "autoUseRw"] },
 ] as const satisfies readonly { k: string; l: string; d: string; keys: readonly (keyof UserConfig)[] }[];
 export type ConfigSection = (typeof CONFIG_SECTIONS)[number];
 

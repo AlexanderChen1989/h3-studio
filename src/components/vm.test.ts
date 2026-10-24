@@ -3,8 +3,8 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, dlg: [], dlgRes: null, voiceSrc: "tts", ...p });
-const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE, voiceBind: {} };
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
+const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", ownerId: null, comfyUrl: null, kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
 describe("view models", () => {
@@ -71,18 +71,19 @@ describe("preview helpers", () => {
   it("lists preview metadata in design order", () => {
     const r = { id: "r", packId: "p", type: "audio", source: "tts", name: "对话_夜色.flac", file: "f", thumb: null, width: null, height: null, durationSec: 4.2, status: "ready", jobId: null, createdAt: 0, meta: { workflow: "TTS · Ming 0.5B", voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声", text: "[旁白] 夜色" } } as Resource;
     expect(previewFacts(r, "配乐与音效")).toEqual([
-      { k: "来源", v: "TTS" }, { k: "ComfyUI 工作流", v: "TTS · Ming 0.5B" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
+      { k: "来源", v: "TTS（旧）" }, { k: "ComfyUI 工作流", v: "TTS · Ming 0.5B" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
       { k: "合成文本", v: "[旁白] 夜色", scroll: true }, { k: "时长", v: "0:04" }, { k: "所属资源包", v: "配乐与音效" },
     ]);
   });
-  it("lists a 音色's reference text, language and AI 设计 description", () => {
+  it("lists a 音色's optional transcript and language (its 音色描述 has a box of its own)", () => {
     const r = { id: "vo", packId: "p", type: "voice", source: "design", name: "房东 · 慵懒中年女声", file: "f", thumb: null, width: null, height: null, durationSec: 7, status: "ready", jobId: null, createdAt: 0,
-      meta: { text: "这么晚了还往外跑。", lang: "中文普通话", voiceDesc: "四十多岁的女性，慵懒沙哑" } } as Resource;
-    expect(previewFacts(r, "旁白与配角音色", ["雨夜追踪 · 房东"])).toEqual([
-      { k: "来源", v: "AI 设计" }, { k: "参考文本", v: "这么晚了还往外跑。", scroll: true }, { k: "语言", v: "中文普通话" },
-      { k: "音色描述", v: "四十多岁的女性，慵懒沙哑", scroll: true }, { k: "绑定角色", v: "雨夜追踪 · 房东" }, { k: "时长", v: "0:07" }, { k: "所属资源包", v: "旁白与配角音色" },
+      description: "四十多岁的女性，慵懒沙哑", meta: { text: "这么晚了还往外跑。", lang: "中文普通话", voiceDesc: "四十多岁的女性，慵懒沙哑" } } as Resource;
+    expect(previewFacts(r, "旁白与配角音色")).toEqual([
+      { k: "来源", v: "AI 设计" }, { k: "逐字文本 · 可选", v: "这么晚了还往外跑。", scroll: true }, { k: "语言", v: "中文普通话" },
+      { k: "时长", v: "0:07" }, { k: "所属资源包", v: "旁白与配角音色" },
     ]);
-    expect(previewFacts(r, "旁白与配角音色", []).find((f) => f.k === "绑定角色")!.v).toBe("未绑定");
+    const bare = { ...r, source: "upload", meta: { lang: "粤语" } } as Resource;
+    expect(previewFacts(bare, "p").slice(0, 3)).toEqual([{ k: "来源", v: "上传" }, { k: "逐字文本 · 可选", v: "未填写" }, { k: "语言", v: "粤语" }]);
   });
   it("live view while a resource generates (design v10): waits for ComfyUI until sampling, then the real step", () => {
     expect(resourceLive(2, null)).toMatchObject({ wait: true });
@@ -97,16 +98,10 @@ describe("preview helpers", () => {
   });
 });
 
-import { sizeAspect, sizeLabel, ttsSummary } from "./vm";
+import { sizeAspect, sizeLabel } from "./vm";
 import { size } from "@/lib/image-size";
 
 describe("dialog helpers", () => {
-  it("summarises TTS scripts like the design", () => {
-    const l = (who: string, estSec: number) => ({ voiceId: who, who, text: "x", estSec });
-    expect(ttsSummary([l("旁白", 3), l("阿离", 2)], [])).toBe("2 句 · 对话 · 旁白 / 阿离 · 约 5s");
-    expect(ttsSummary([l("旁白", 3)], [])).toBe("1 句 · 独白 · 旁白 · 约 3s");
-    expect(ttsSummary([l("旁白", 3)], ["[老陈] 你好"])).toBe("1 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）");
-  });
   it("labels image sizes (design v13: 自定义宽 × 高 is 自定义)", () => {
     expect(sizeLabel(size({ ratio: "src", mp: 2 }))).toBe("跟随原图");
     expect(sizeLabel(size({ ratio: "16:9", mp: 1 }))).toBe("16:9 · 1MP");
@@ -290,5 +285,26 @@ describe("resampleBars (预览 TTS 语音)", () => {
     expect(resampleBars([0.1, 0.9, 0.2, 0.4, 1, 0.3], 3)).toEqual([0.9, 0.4, 1]);
     expect(resampleBars([0.2, 0.8], 4)).toEqual([0.2, 0.2, 0.8, 0.8]);
     expect(resampleBars([], 2)).toEqual([0, 0]);
+  });
+});
+
+describe("图片音色 helpers (design 2026-10-25)", async () => {
+  const { voiceRefSummary, voiceUses, voiceUseLine, voiceShort } = await import("./vm");
+  const R = (id: string, type: Resource["type"], name = `${id}.png`) => ({ id, type, name, status: "ready" }) as Resource;
+  const resources = [R("img1", "image", "阿离_正面.png"), R("img2", "image", "老陈.png"), R("vo1", "voice", "阿离 · 清冷女声"), R("vo2", "voice", "电话 · 沙哑男声")];
+  it("sums up which 音色 a 引用 segment writes in, and which are left out", () => {
+    expect(voiceShort("阿离 · 清冷女声")).toBe("清冷女声");
+    const s = seg({ mode: "ref", refs: ["img1", "img2", "vo2"], refVoice: { img1: "vo1", img2: "gone" } });
+    expect(voiceRefSummary(s, resources)).toEqual({ has: true, line: "@1 阿离_正面 → 清冷女声（Audio 1）；@2 老陈 → 音色已删除，H3 自动配音；@3 沙哑男声（Audio 2，画外）" });
+    expect(voiceRefSummary(seg({ mode: "ref", refs: ["img1"] }), resources)).toEqual({ has: false, line: "本片段没有音色引用，人声由 H3 自动配音。可在引用素材的图片上选择音色。" });
+    expect(voiceRefSummary(seg({ mode: "ref", refs: ["img2"], refVoice: { img2: "gone" } }), resources)).toEqual({ has: false, line: "@1 老陈 → 音色已删除，H3 自动配音。没有可用的音色引用，人声由 H3 自动配音。" });
+  });
+  it("lists where a 音色 is used, per video", () => {
+    const v = { ...video, id: "v", name: "雨夜追踪 · 预告片" };
+    const segs = [seg({ id: "s1", position: 1, mode: "text" }), seg({ id: "s2", position: 2, mode: "ref", refs: ["img1"], refVoice: { img1: "vo1" } }), seg({ id: "s3", position: 3, mode: "ref", refs: ["vo1"] })];
+    const uses = voiceUses("vo1", [v], segs, resources);
+    expect(uses.map((x) => x.uses)).toEqual([["02 · 阿离_正面", "03 · 直接引用"]]);
+    expect(voiceUseLine(uses)).toBe("用于 · 雨夜追踪 02、03");
+    expect(voiceUseLine(voiceUses("vo2", [v], segs, resources))).toBe("未使用");
   });
 });

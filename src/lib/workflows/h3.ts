@@ -44,8 +44,6 @@ export type SegmentGraphArgs = {
   faceFix?: boolean;
   /** 清晰增强: NVIDIA RTX Deblur on the delivered frames (Deno Custom Nodes + nvidia-vfx on the ComfyUI). */
   sharpen?: boolean;
-  /** 对白 · TTS: the segment's dubbing (uploaded input). 文生 / 首尾帧 anchor it as a guide; 引用 gets it as a reference. */
-  dialogue?: string;
 };
 export type MotionArgs = { video: string; ctx: number; actx: number };
 export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
@@ -272,16 +270,6 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
   commonTail(wf, a);
   addCondition(wf, a, "condition", a.width, a.height, withRefPrefix);
   wf.guider.inputs.conditioning = addMotion(wf, a, "condition", ["condition", 1], { shift: "shiftGuides", motion: "motion" });
-  if (a.dialogue && a.mode !== "ref") {
-    // The dubbing becomes the sound H3 animates to (lip-sync): an audio guide anchored where the segment's own frames
-    // start. 8288, 2026-10-24: the soundtrack then follows the dubbing (speaker similarity 0.93, envelope 0.99).
-    wf.dlg = { class_type: "LoadAudio", inputs: { audio: a.dialogue } };
-    wf.dlgGuide = {
-      class_type: "MiniMaxH3AddGuide",
-      inputs: { positive: wf.guider.inputs.conditioning, latent: ["condition", 1], audio_vae: ["audioVae", 0], audio: ["dlg", 0], frame_idx: a.motion?.ctx ?? 0 },
-    };
-    wf.guider.inputs.conditioning = ["dlgGuide", 0];
-  }
   // Refine samples without the preview: whole-clip decodes at its canvas would cost seconds a step.
   if (a.refine) addRefine(wf, a, baseModel, withRefPrefix);
   let images: Link = ["decode", 0];

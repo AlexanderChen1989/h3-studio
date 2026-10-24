@@ -121,14 +121,14 @@ export function ModelsPanel({ c, set, toast }: Panel) {
       <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <H6>生成模型（经 ComfyUI）</H6>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 13 }}>
-          {["视频 · MiniMax H3", "视频 · MiniMax H3 Turbo", "视频 · MiniMax H3 Fast", "图片 · Qwen Image 2.1", "图片 · Krea 2 Turbo", "图片 · MOSS Image", "超分 · SeedVR2", "TTS · Ming-3.0-tts"].map((t) => <span key={t} className="tag tag-neutral">{t}</span>)}
+          {["视频 · MiniMax H3", "视频 · MiniMax H3 Turbo", "视频 · MiniMax H3 Fast", "图片 · Qwen Image 2.1", "图片 · Krea 2 Turbo", "图片 · MOSS Image", "超分 · SeedVR2", "音色设计 · Drama 3"].map((t) => <span key={t} className="tag tag-neutral">{t}</span>)}
         </div>
       </section>
     </>
   );
 }
 
-/** ComfyUI: the server this person's (or new users') image, video, TTS and upscale jobs are sent to. */
+/** ComfyUI: the server this person's (or new users') image, video, voice design and upscale jobs are sent to. */
 export function ComfyPanel({ c, tpl, set, toast }: Panel) {
   const test = async () => {
     try {
@@ -148,13 +148,13 @@ export function ComfyPanel({ c, tpl, set, toast }: Panel) {
       </div>
       {tpl && tpl.comfyUrl !== c.comfyUrl && <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>模板：{tpl.comfyUrl}</span>}
       <div style={{ fontSize: 12, color: "var(--color-neutral-600)", lineHeight: 1.6 }}>
-        {tpl ? "该用户的图片、视频、TTS、超分任务都提交到这个 ComfyUI 服务，按提交顺序排队。" : "新用户的任务提交到这个 ComfyUI 服务。"}改地址后，已经在排队或运行的任务仍在原来的服务上完成。
+        {tpl ? "该用户的图片、视频、音色设计、超分任务都提交到这个 ComfyUI 服务，按提交顺序排队。" : "新用户的任务提交到这个 ComfyUI 服务。"}改地址后，已经在排队或运行的任务仍在原来的服务上完成。
       </div>
     </div>
   );
 }
 
-/** 默认值: what new videos and segments start with, AI 改写 and TTS defaults. */
+/** 默认值: what new videos and segments start with, and AI 改写 defaults. */
 export function DefaultsPanel({ c, set }: Panel) {
   return (
     <div style={{ ...card, display: "flex", flexDirection: "column", gap: 18, padding: "16px 18px" }}>
@@ -191,10 +191,6 @@ export function DefaultsPanel({ c, set }: Panel) {
             <Switch on={c.autoUseRw} />改写完成后自动切换为使用改写提示词
           </button>
         </div>
-      </section>
-      <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <H6>TTS</H6>
-        <div className="field"><label>默认语速</label><Seg<number> value={c.ttsSpeed} onChange={(ttsSpeed) => set({ ttsSpeed })} options={[0.8, 1, 1.2].map((v) => ({ value: v, label: `${v.toFixed(1)}x` }))} /></div>
       </section>
     </div>
   );

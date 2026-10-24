@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { SEG_MAX_SEC, SEG_MIN_SEC } from "@/lib/dims";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { MAX_AUDIO_REFS, voiceSig } from "@/lib/ref-voices";
 import { rewriteChanges } from "@/lib/rewrite-inputs";
 import { featureOn, segmentWorkflowName } from "@/lib/recipes";
 import { connects } from "@/lib/video-settings";
 import type { MemoryRisk } from "@/lib/comfy/memory";
 import type { Segment, Video } from "@/lib/types";
+import { fileUrl } from "@/lib/urls";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -16,26 +18,32 @@ import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
 import { AudioChip } from "../ui/AudioChip";
 import { Thumb } from "../ui/Thumb";
-import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, takeHistory } from "../vm";
+import { useAudio } from "../ui/useAudio";
+import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, segVoices, takeHistory, voiceShort } from "../vm";
 import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
-import { useAutoExtract, VoiceSrcSeg } from "./DialoguePanel";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
 import { SegmentPreview } from "./SegmentPreview";
+import { VoicePickDialog } from "./VoicePickDialog";
 
 const PROMPT_LABEL: Record<SegmentMode, string> = { text: "提示词", frames: "运动 / 镜头描述", ref: "提示词" };
 const PROMPT_PH: Record<SegmentMode, string> = { text: "描述画面、主体、动作与镜头运动…", frames: "描述首帧到尾帧之间的运动与镜头变化…", ref: "用 @1 @2 指代引用素材，例如：@1 在 @2 的场景中奔跑" };
 const DURS = [5, 8, 10, 15];
+const WARN = "var(--color-danger,#b4443c)";
+/** Quoted lines in a prompt: H3 voices them itself outside 引用 (design 2026-10-25, 切换到引用模式). */
+const hasQuote = (t: string) => /[“「"][^”」"]+[”」"]/.test(t);
 
-type Props = { video: Video; seg: Segment; index: number; slot: "first" | "last" | null; setSlot: (s: "first" | "last" | null) => void; onDeleted: () => void };
+/** `vertical`: the segment list runs top to bottom (layout B), so moving is up / down. `onSelect`: open another segment (a copy). */
+type Props = { video: Video; seg: Segment; index: number; slot: "first" | "last" | null; setSlot: (s: "first" | "last" | null) => void; onDeleted: () => void; onSelect: (id: string) => void; vertical?: boolean };
 
-export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: Props) {
+export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onSelect, vertical }: Props) {
   const { state, run, toast, open } = useWb();
+  const player = useAudio();
+  const [vpick, setVpick] = useState<string | null>(null);
   const models = state.config.models.map((m) => m.name);
   const [rwModel, setRwModel] = useState(state.config.rwModel || models[0] || "");
   const [busy, setBusy] = useState(false);
   const [rwOpen, setRwOpen] = useState(false);
-  const [autoDlg, setAutoDlg] = useAutoExtract();
   const [tab, setTab] = useState<"orig" | "rw">("orig");
   const [submitting, setSubmitting] = useState(false);
   const [staleAsk, setStaleAsk] = useState(false);
@@ -45,16 +53,18 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   useEffect(() => { setCustom(!DURS.includes(seg.durationSec)); setDurDraft(String(seg.durationSec)); }, [seg.id, seg.durationSec]);
   const st = segStatus(seg);
   const hist = takeHistory(state.takes.filter((t) => t.segmentId === seg.id), seg);
-  // 全局主体 (design v27): every 引用 segment uses all of them as @1…@N, before its own references, sharing the 6 slots.
+  // 全局主体 (design v27) left the UI on 2026-10-25 (moved into each segment's references); none remain after that migration.
   const on = segSubjects(seg, state.subjects);
-  const refTotal = on.length + seg.refs.length;
+  // 图片音色 (design 2026-10-25): a picture's 音色 is an audio reference of its own, so it counts toward H3's limits.
+  const rv = segVoices(seg, state.resources);
+  const refTotal = on.length + rv.total;
   const insertPrompt = useRef<((text: string) => void) | null>(null);
-  const openSubjects = () => open({ kind: "subj", videoId: seg.videoId });
   // Each 生成 queues one more generation (as in ComfyUI): the one executing, then those waiting behind it.
   const [job, ...queuedJobs] = segmentJobs(state.jobs, seg.id);
   const res = (id: string | null) => (id ? state.resources.find((r) => r.id === id) : undefined);
   const order = picOrder(seg, state.subjects);
-  const prevSeg = state.segments.filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position)[index - 1];
+  const siblings = state.segments.filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position);
+  const prevSeg = siblings[index - 1];
   // 首尾帧 + Motion: the previous take's tail opens the clip in place of the first frame (submit skips it).
   const opensOnPrev = continuesTake(seg, index, prevSeg);
   const patch = (p: Partial<Segment> & RewriteEdit) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
@@ -70,7 +80,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
   // 改写稿已过期: the materials changed since the rewrite, which still describes the old ones.
-  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId), connects(seg, index)) : [];
+  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId), connects(seg, index), voiceSig(rv)) : [];
   // 原始 / 改写 tabs (design v21) appear once there is a rewrite (or one is running).
   const rwTab = rewriteOn && (rw || busy) ? tab : "orig";
   // 输入顺序 · 点击插入 (design v28) writes into the original prompt; from 改写 it switches over and inserts once the box is back.
@@ -119,13 +129,51 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
     }
     setBusy(true);
     await promptSave.current;
-    const out = await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel, extractDialogue: autoDlg }), "改写完成");
+    const out = await run(api.post(`/api/segments/${seg.id}/rewrite`, { model: rwModel }), "改写完成");
     setBusy(false);
     return !!out;
   };
   const remove = async () => {
     if (!confirm(`删除片段「${seg.name}」？${seg.status === "running" ? "正在进行的生成会被终止。" : ""}`)) return;
     if (await run(api.del(`/api/segments/${seg.id}`), "已删除片段")) onDeleted();
+  };
+  const move = (by: -1 | 1) => run(api.post(`/api/segments/${seg.id}/move`, { by }), `片段已移到第 ${segIndex(index + by)} 位`);
+  const duplicate = async () => {
+    const out = await run(api.post<{ segment: Segment }>(`/api/segments/${seg.id}/duplicate`), `已复制为片段 ${segIndex(index + 1)} · 素材、图片音色、提示词一并复制`);
+    if (out) onSelect(out.segment.id);
+  };
+  const dropVoice = (id: string) => void patchRun({ refVoice: Object.fromEntries(Object.entries(seg.refVoice).filter(([r]) => r !== id)) });
+  // The 音色 chip under a picture (design 2026-10-25): which voice its person speaks with, and whether H3 gets it.
+  const chip = { display: "flex", alignItems: "center", gap: 4, minHeight: 24, padding: "0 4px", borderRadius: 6, fontSize: 11, minWidth: 0 } as const;
+  const pictureVoice = (id: string) => {
+    const s = rv.states[id];
+    if (!s) {
+      const full = rv.audioCount >= MAX_AUDIO_REFS ? `音频位已满 ${rv.audioCount}/${MAX_AUDIO_REFS}` : refTotal >= MAX_REFS ? `引用已满 ${refTotal}/${MAX_REFS}` : null;
+      return full
+        ? <span title="先移除一段音频或一个素材，才能给这张图片选择音色" style={{ ...chip, border: "1px dashed var(--color-divider)", color: "var(--color-neutral-500)" }}><Icon name="mic" size={12} />{full}</span>
+        : <button onClick={() => setVpick(id)} title="选择这张图片里人物的音色" style={{ ...chip, border: "1px dashed var(--color-neutral-400)", background: "none", font: "inherit", color: "var(--color-neutral-700)", cursor: "pointer" }}><Icon name="mic" size={12} />选择音色</button>;
+    }
+    if (s.state === "deleted" || !s.voice) {
+      return (
+        <span style={{ ...chip, border: `1px solid ${WARN}`, color: WARN }}>
+          <Icon name="warn" size={12} /><span style={{ flex: 1 }}>音色已删除</span>
+          <button className="btn btn-ghost" onClick={() => setVpick(id)} style={{ fontSize: 11, padding: "0 4px", minHeight: 20, color: WARN }}>重选</button>
+        </span>
+      );
+    }
+    const v = s.voice;
+    const on = s.state === "on";
+    const over = s.state === "audFull" ? "音频已满" : "引用已满";
+    return (
+      <span style={{ ...chip, border: `1px solid ${on ? "var(--color-accent)" : "var(--color-divider)"}`, background: on ? "var(--color-accent-100)" : "var(--color-neutral-100)" }}>
+        <button onClick={() => player.toggle(v.id, fileUrl(v.file))} title="试听" style={{ display: "flex", padding: 0, border: 0, background: "none", color: "var(--color-accent-800)", cursor: "pointer" }}><Icon name={player.playingId === v.id ? "pause" : "play"} size={12} /></button>
+        <button onClick={() => setVpick(id)} title={`${v.name} · 点击更换`} style={{ flex: 1, minWidth: 0, padding: 0, border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}>{voiceShort(v.name)}</button>
+        {!v.description.trim() && <span title="音色描述为空，效果会变差" style={{ display: "flex", color: WARN }}><Icon name="warn" size={12} /></span>}
+        {on ? <span title="作为本片段音频引用" style={{ fontSize: 9, fontWeight: 700, padding: "0 4px", borderRadius: 3, background: "var(--color-accent-800)", color: "#fff" }}>A{s.audio}</span>
+          : <span title={`${over}，本片段用不上这个音色`} style={{ fontSize: 9, fontWeight: 700, color: WARN, whiteSpace: "nowrap" }}>{over}</span>}
+        <button onClick={() => dropVoice(id)} title="移除音色" style={{ display: "flex", padding: 0, border: 0, background: "none", color: "var(--color-neutral-600)", cursor: "pointer" }}><Icon name="x" size={11} /></button>
+      </span>
+    );
   };
   const commitDur = (raw: string) => {
     const n = Math.min(SEG_MAX_SEC, Math.max(SEG_MIN_SEC, Math.round(Number(raw) || 5)));
@@ -144,6 +192,12 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
             <Icon name="film" />历史 {hist.count} · 使用 {hist.pickLabel}
           </button>
         )}
+        <div style={{ display: "flex", alignItems: "center", gap: 2, padding: 2, borderRadius: 7, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
+          <button className="btn btn-ghost btn-icon" onClick={() => void move(-1)} disabled={index === 0} title="前移一位" style={{ width: 28, height: 28 }}><Icon name={vertical ? "up" : "back"} size={15} /></button>
+          <button className="btn btn-ghost btn-icon" onClick={() => void move(1)} disabled={index >= siblings.length - 1} title="后移一位" style={{ width: 28, height: 28 }}><Icon name={vertical ? "down" : "fwd"} size={15} /></button>
+          <span style={{ width: 1, height: 16, background: "var(--color-divider)" }} />
+          <button className="btn btn-ghost" onClick={() => void duplicate()} title="复制片段：素材、图片音色、提示词与参数一并复制，插在当前片段之后" style={{ fontSize: 12, padding: "3px 8px", minHeight: 28, gap: 5 }}><Icon name="copy" size={14} />复制片段</button>
+        </div>
         <Seg<SegmentMode> value={seg.mode} onChange={(mode) => { setSlot(null); void patchRun({ mode }); }} style={{ marginLeft: "auto" }}
           options={(["text", "frames", "ref"] as const).map((m) => ({ value: m, label: <><Icon name={m} size={14} />{MODE_LABEL[m]}</> }))} />
       </div>
@@ -178,34 +232,11 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
 
           {seg.mode === "ref" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <span style={{ color: "var(--color-accent-700)" }}><Icon name="user" size={14} /></span><span style={{ fontSize: 13, fontWeight: 700 }}>全局主体</span>
-                  <span style={{ fontSize: 11, color: "var(--color-neutral-600)", flex: "1 1 200px" }}>所有引用片段自动使用 · 按主体顺序固定为 @1…@N，片段素材接在其后；仅在「管理」中增删</span>
-                  <button className="btn btn-ghost" onClick={openSubjects} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>管理</button>
-                </div>
-                {on.length > 0 ? (
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {on.map((j, k) => {
-                      const r = res(j.resId);
-                      const desc = j.description.trim() || r?.description.trim() || "";
-                      return (
-                        <button key={j.id} onClick={openSubjects} title={`${r?.name ?? "资源已删除"}\n${desc || "无描述：AI 改写前会先识图生成描述（存入资源并复制到本视频）"}`} className="hov-dim"
-                          style={{ position: "relative", width: 64, aspectRatio: "1", padding: 0, borderRadius: 7, cursor: "pointer", border: 0, overflow: "hidden", background: "var(--color-neutral-200)", outline: "2px solid var(--color-accent)", outlineOffset: 1 }}>
-                          {r && <Thumb res={r} size="pick" bare />}
-                          <span style={{ position: "absolute", left: 3, top: 3, fontWeight: 700, fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "var(--color-accent)", color: "#fff" }}>@{k + 1}</span>
-                          {!desc && <span style={{ position: "absolute", left: 3, right: 3, bottom: 3, fontSize: 9, padding: "1px 0", borderRadius: 3, background: "rgba(0,0,0,.55)", color: "#fff", textAlign: "center" }}>无描述 · 仅图</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>本视频还没有全局主体，点「管理」从资源中添加角色或道具</span>}
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(96px,1fr))", gap: "var(--space-2)" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(116px,1fr))", gap: "var(--space-2)" }}>
                 {seg.refs.map((id, i) => {
                   const r = res(id);
                   if (!r) return null;
-                  // 预览 TTS 语音: an audio reference (a 对白 dubbing, say) plays in its tile.
+                  // An audio reference (a 音色, say) plays in its tile.
                   const audio = r.type === "audio" || r.type === "voice";
                   return (
                     <div key={id} style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
@@ -214,6 +245,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                         <button onClick={() => void patchRun({ refs: seg.refs.filter((x) => x !== id) })} style={{ position: "absolute", right: 4, top: 4, width: 20, height: 20, padding: 0, border: 0, background: "var(--color-bg)", color: "var(--color-text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={12} /></button>
                       </Thumb>
                       {audio && <span title={r.name} style={{ fontSize: 11, color: "var(--color-neutral-700)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>}
+                      {r.type === "image" && pictureVoice(id)}
                     </div>
                   );
                 })}
@@ -223,7 +255,12 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
                   </div>
                 )}
               </div>
-              <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>片段引用素材 · 图片 / 视频 / 音频 · 含主体共 {refTotal}/{MAX_REFS}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12, color: "var(--color-neutral-700)" }}>
+                <span>片段引用素材 · 图片可选音色，作为该人物的音频引用</span>
+                <span style={{ flex: 1 }} />
+                <span style={{ color: refTotal >= MAX_REFS ? WARN : undefined }}>引用 <b>{refTotal}</b>/{MAX_REFS}</span>
+                <span style={{ color: rv.audioCount >= MAX_AUDIO_REFS ? WARN : undefined }}>音频 <b>{rv.audioCount}</b>/{MAX_AUDIO_REFS}</span>
+              </div>
               {order.length > 0 && (
                 <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 11, color: "var(--color-neutral-700)", marginTop: 6 }}>
                   <span style={{ marginRight: 2 }}>输入顺序 · 点击插入</span>
@@ -283,14 +320,23 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
               </div>
             )}
           </div>
-          {seg.dlg.length > 0 && <DialogueStrip seg={seg} video={video} onEdit={rewriteOn ? () => setRwOpen(true) : undefined} />}
+          {seg.mode !== "ref" && !seg.swDismiss && hasQuote(seg.prompt) && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "-6px 0 0", padding: "6px 10px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12 }}>
+              <Icon name="info" size={14} />
+              <span style={{ flex: "1 1 220px", lineHeight: 1.5 }}>提示词里有台词。当前模式下由 H3 自动配音，声音不可控；需要固定音色，请切换到引用模式，在人物图片上选择音色。</span>
+              <button className="btn btn-ghost" onClick={() => { setSlot(null); void run(api.patch(`/api/segments/${seg.id}`, { mode: "ref" }), "已切换到引用模式 · 在人物图片上选择音色"); }}
+                style={{ fontSize: 12, padding: "2px 8px", minHeight: 24, color: "var(--color-accent-800)" }}><Icon name="ref" size={13} />切换到引用模式</button>
+              <button className="btn btn-ghost btn-icon" onClick={() => void patchRun({ swDismiss: true })} title="本片段不再提示" style={{ width: 22, height: 22 }}><Icon name="x" size={12} /></button>
+            </div>
+          )}
+          {vpick && <VoicePickDialog seg={seg} resId={vpick} onClose={() => setVpick(null)} />}
           {memAsk && <MemoryRiskDialog risk={memAsk.risk} onGo={() => { setMemAsk(null); void submit(memAsk.orig); }} onClose={() => setMemAsk(null)} />}
           {staleAsk && (
             <StaleRewriteDialog changed={stale} onRewrite={() => void staleChoice("rewrite")} onOrig={() => void staleChoice("orig")}
               onKeep={() => void staleChoice("keep")} onClose={() => setStaleAsk(false)} />
           )}
           {rwOpen && (
-            <RewriteDialog seg={seg} video={video} autoDlg={autoDlg} setAutoDlg={setAutoDlg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} subjN={seg.mode === "ref" ? on.length : 0} stale={stale}
+            <RewriteDialog seg={seg} promptLabel={PROMPT_LABEL[seg.mode]} promptPh={PROMPT_PH[seg.mode]} stale={stale}
               models={models} model={rwModel} setModel={setRwModel} busy={busy} onRun={rewrite} commitPrompt={commitPrompt} promptSaved={() => promptSave.current}
               patch={patch} onAdopted={() => { setRwOpen(false); setTab("rw"); }} onClose={() => setRwOpen(false)} />
           )}
@@ -335,30 +381,5 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted }: P
         <SegmentPreview seg={seg} video={video} index={index} job={job} queued={queuedJobs.length} submitting={submitting} onCancel={() => void cancel()} onCancelQueued={() => void cancelQueued()} onRetry={() => void generate()} />
       </div>
     </>
-  );
-}
-
-/** 对白 under the prompt (design 2026-10-24): how many lines, each role's 音色, the synthesized audio; 编辑对白 opens AI 改写. */
-function DialogueStrip({ seg, video, onEdit }: { seg: Segment; video: Video; onEdit?: () => void }) {
-  const { state } = useWb();
-  const roles = [...new Set(seg.dlg.map((l) => l.who.trim()).filter(Boolean))];
-  const native = seg.voiceSrc === "native";
-  const dub = seg.dlgRes && !native ? state.resources.find((r) => r.id === seg.dlgRes) : undefined;
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", margin: "-6px 0 var(--space-3)", padding: "6px 10px", borderRadius: 7, background: "var(--color-neutral-100)", fontSize: 12 }}>
-      <span style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 600, color: "var(--color-neutral-800)" }}><Icon name="mic" size={14} />对白 {seg.dlg.length} 句</span>
-      <VoiceSrcSeg seg={seg} />
-      {roles.map((r) => {
-        const v = state.resources.find((x) => x.id === video.voiceBind[r] && x.type === "voice");
-        return (
-          <span key={r} style={{ display: "flex", alignItems: "center", gap: 4, padding: "1px 7px", borderRadius: 5, background: "var(--color-surface)", color: v || native ? "var(--color-neutral-800)" : "var(--color-danger,#b4443c)" }}>
-            <b>{r}</b>{native ? "" : v ? ` · ${v.name.split(" · ")[1] ?? v.name}` : " · 未绑定音色"}
-          </span>
-        );
-      })}
-      <span style={{ flex: 1 }} />
-      {dub && dub.status !== "failed" && <div style={{ flex: "1 1 220px", maxWidth: 320 }}><AudioChip res={dub} bars={32} /></div>}
-      {onEdit && <button className="btn btn-ghost" onClick={onEdit} style={{ fontSize: 12, padding: "2px 8px", minHeight: 24 }}>编辑对白</button>}
-    </div>
   );
 }

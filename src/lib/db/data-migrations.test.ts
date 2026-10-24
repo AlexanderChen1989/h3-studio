@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import * as repo from "../repo";
 import { rewriteInputs } from "../rewrite-inputs";
-import { comfyPerUser, runDataMigrations, splitUserConfigs, splitVideoRows, switchFastToErosMax6 } from "./data-migrations";
+import { comfyPerUser, runDataMigrations, splitUserConfigs, splitVideoRows, subjectsIntoRefs, switchFastToErosMax6, voiceDescriptions } from "./data-migrations";
 import { getDb } from "./index";
 import { segments, segmentTakes, settings, userConfigs, videos, voices } from "./schema";
 
@@ -40,6 +40,38 @@ describe("data migration — 音色 move into resource packs", () => {
   it("makes no pack for an owner without voices", () => {
     rerun();
     expect(repo.listPacks()).toEqual([]);
+  });
+});
+
+describe("data migration — 全局主体 become references (design 2026-10-25)", () => {
+  it("puts a video's subjects first in each 引用 segment's references, so every @N keeps its picture; a current rewrite stays current", () => {
+    const p = repo.createPack();
+    const pic = (n: string) => repo.createResource({ packId: p.id, type: "image", source: "upload", name: n, status: "ready", file: `files/uploads/${n}` });
+    const a = pic("a.png"), b = pic("b.png"), street = pic("street.png");
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    const text = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.createSubject({ videoId: v.id, resId: a.id, name: "a" });
+    repo.createSubject({ videoId: v.id, resId: b.id, name: "b" });
+    repo.updateSegment(s.id, { refs: [street.id], prompt: "@1 与 @2 站在 @3 旁" });
+    repo.updateSegment(s.id, { rewrite: { text: "t", model: "m", meta: "m", warnings: [], use: "rw", inputs: repo.segmentRewriteInputs(repo.getSegment(s.id)!) } });
+    subjectsIntoRefs(getDb());
+    const now = repo.getSegment(s.id)!;
+    expect(now).toMatchObject({ refs: [a.id, b.id, street.id], prompt: "@1 与 @2 站在 @3 旁" });
+    expect(repo.listSubjects()).toEqual([]);
+    expect(repo.segmentRewriteChanges(now)).toEqual([]);
+    expect(repo.getSegment(text.id)!.refs).toEqual([]);
+  });
+});
+
+describe("data migration — 音色描述 (design 2026-10-25)", () => {
+  it("a designed 音色 without a description takes its design description; one with a description keeps it", () => {
+    const p = repo.createPack();
+    const designed = repo.createResource({ packId: p.id, type: "voice", source: "design", name: "房东", status: "ready", meta: { voiceDesc: "四十多岁的女性，慵懒沙哑" } });
+    const own = repo.updateResource(repo.createResource({ packId: p.id, type: "voice", source: "design", name: "阿离", status: "ready", meta: { voiceDesc: "x" } }).id, { description: "清冷女声" })!;
+    voiceDescriptions(getDb());
+    expect(repo.getResource(designed.id)!.description).toBe("四十多岁的女性，慵懒沙哑");
+    expect(repo.getResource(own.id)!.description).toBe("清冷女声");
   });
 });
 
@@ -119,7 +151,7 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
   const model = { id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" };
   const legacy = {
     runMode: "prod", comfyUrl: "http://100.64.0.16:8188", defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo",
-    rwModel: "DeepSeek-V3", autoUseRw: false, ttsSpeed: 1.2, models: [model],
+    rwModel: "DeepSeek-V3", autoUseRw: false, models: [model],
     workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6" } },
     features: { tools: { dev: true, prod: false }, wfHint: { dev: false, prod: true } },
   };
@@ -129,7 +161,7 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
     const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
     legacyApp({ ...legacy, runMode: "dev" });
     splitUserConfigs(getDb());
-    const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo", rwModel: "DeepSeek-V3", autoUseRw: false, ttsSpeed: 1.2, models: [model] };
+    const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo", rwModel: "DeepSeek-V3", autoUseRw: false, models: [model] };
     expect(repo.templateConfig()).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-25", vid_fast_ref: "fast-erosmax6", vid_text: "h3-int8" }, features: { tools: false, wfHint: true, krea: false } });
     // Dev rows that were never saved get the Dev column's factory value (the lighter variants, experimental modules on).
     expect(repo.userConfig(admin.id)).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-12", vid_fast_ref: "fast-erosmax6-r2vsa", vid_text: "h3-w6a8" }, features: { tools: true, wfHint: false, krea: true } });

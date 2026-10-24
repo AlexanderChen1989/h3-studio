@@ -3,9 +3,8 @@ import { videoDims } from "./dims";
 import { UserError } from "./http";
 import { fillResourceDescription } from "./describe-subject";
 import { chatJson, type ChatMessage } from "./llm";
-import { applyTones, autoBind, carryOver, EMOTIONS, extractDialogue, lipSyncPrompt, nativeVoicePrompt, PACES, stripDialogue, voiceAlias } from "./dialogue";
-import { newId } from "./ids";
-import { h3RefPrompt, type RefKind } from "./prompt-tags";
+import { withRefTags } from "./prompt-tags";
+import { refTagList } from "./ref-voices";
 import * as repo from "./repo";
 import type { LlmModel, Resource, Segment, SegmentRewrite } from "./types";
 import { MAX_REFS } from "./workflows/reference-inputs";
@@ -28,13 +27,12 @@ export const VideoRewriteSchema = z.object({
   referenceVideoCount: z.number().int().min(0).max(3).default(0),
   referenceAudioCount: z.number().int().min(0).max(6).default(0),
   referenceVideos: z.array(z.object({name: z.string().max(300), description: z.string().max(2400).default(""), audioLabel: z.string().max(30).default("")})).max(3).default([]),
-  referenceAudios: z.array(z.object({name: z.string().max(300), description: z.string().max(8000).default(""), label: z.string().max(30)})).max(3).default([]),
+  // 音色引用 (design 2026-10-25): `timbreOf` marks a 音色 — the voice of that <Picture N>'s person, or of someone off-screen.
+  referenceAudios: z.array(z.object({name: z.string().max(300), description: z.string().max(8000).default(""), label: z.string().max(30), timbreOf: z.string().max(30).optional(), voiceDescription: z.string().max(500).optional()})).max(3).default([]),
   // 全局主体 (design v15, v27): all of the video's subjects, in list order; their pictures lead references.
   subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(MAX_REFS).default([]),
   // 衔接 (Motion): the previous take's last pinnedSeconds are pinned at the head; the clip must hold its closing shot first.
   continuation: z.object({ previousPrompt: z.string().max(3000), previousEnding: z.string().max(3000), pinnedSeconds: z.number().positive(), holdUntil: z.number().positive() }).optional(),
-  // 对白 · TTS: the lines the model gives a 情绪 and 语速; `fixed` ones were set in the 对白 panel and stay.
-  dialogueLines: z.array(z.object({ id: z.string().max(40), who: z.string().max(40), text: z.string().max(500), emotion: z.enum(EMOTIONS).optional(), pace: z.enum(PACES).optional(), fixed: z.literal(true).optional() })).max(60).default([]),
 });
 export type VideoRewriteInput = z.infer<typeof VideoRewriteSchema>;
 
@@ -63,7 +61,11 @@ H3 规则：
    - [Shot 1] 至少持续到 holdUntil 秒；这段时间里人物要有呼吸、视线、重心变化等细微动作，不要静止，也不安排新台词；
    - 需要换场景、机位或开始新内容时，用 [Shot 2] At 不早于 holdUntil 的时间切过去；用户原文的内容都要保留，按时间往后安排；
    - 所有 At 时间从钉入段的开头算起，必须小于 durationSec + pinnedSeconds；
-   - 引用模式 summary 的任务类型加上 video continuation，例如 [video continuation + reference generation]；首尾帧模式下首帧由钉入段代替，不写首帧锚点。`;
+   - 引用模式 summary 的任务类型加上 video continuation，例如 [video continuation + reference generation]；首尾帧模式下首帧由钉入段代替，不写首帧锚点。
+12. referenceAudios 中带 timbreOf 的是音色引用：只参考音色，用来让该人物用这个声音说台词。对每个音色引用：
+   - subject_definitions 写一行：「<Audio N> is the voice-timbre reference for <Subject k>'s voice (speaker Sx). It is the voice of …（把 voiceDescription 译成具体的英文描述：性别、年龄、音高、质感、说话习惯）. <Subject k> speaks with exactly this voice. Do not deepen, raise, age or otherwise adjust the voice to match the appearance.」；<Subject k> 是 timbreOf 那张图片里的人物。音色与人物外貌（性别、年龄）明显不符时，在 speaks with exactly this voice 后加上 even though … 和 The contrast between appearance and voice is intentional.。timbreOf 为 off-screen 时写成画外说话人：「<Audio N> is the voice-timbre reference for the off-screen speaker (speaker Sx). It is …」。
+   - retention_analysis 写「<Audio N>: reference - vocal timbre only, including its pitch range, gender and age quality and texture, applied unchanged to <Subject k>'s spoken lines. Its original words, language, emotion, pacing, accent, background sound and music are not reused; the delivery follows the description below.」。
+   - summary 的任务类型加上 audio reference；detailed_description 中该人物说台词时写 in the voice of <Audio N>，表情与动作按场景写；overall_soundscape 写明台词以 <Audio N> 的声音说出。不写 fully_copy，不提参考音频里的原话。`;
 export const VIDEO_REWRITE_SYSTEM = `${REWRITE_INTRO}\n${REWRITE_JSON_OUT}\n${REWRITE_RULES}`;
 
 const ResultSchema = z.object({
@@ -84,22 +86,17 @@ const rewritePayload = (input: VideoRewriteInput) => ({ ...input, availableTags:
   videos: Array.from({ length: input.mode === "reference" ? input.referenceVideoCount : 0 }, (_, i) => `<Video ${i + 1}>`),
 } });
 
-/** With 对白 lines: the model also picks each line's TTS 情绪 and 语速 (Ming carries them, see workflows/tts). */
-const DIALOGUE_TONE_RULE = `12. dialogueLines 是这些台词的 TTS 配音。按场景、人物关系和上下文，给每句选一个配音情绪（只能是 ${EMOTIONS.join("/")}）和语速（只能是 ${PACES.join("/")}），写进 JSON 的 dialogue 数组，每句一项、用它的 id。fixed 为 true 的句子由用户指定，照抄其 emotion 和 pace。没有明显情绪就写 中性、正常，不要为了表现力夸大。画面描述里说话人的表情、神态和动作要与该句情绪一致。`;
-
 export async function rewriteVideoPrompt(input: VideoRewriteInput, model: LlmModel) {
   const fields = rewriteFields(input);
   const pictureCount = pictureCountOf(input);
-  const tones = input.dialogueLines.length > 0;
-  const shape = { sections: Object.fromEntries(fields.map((f) => [f, "该段正文"])), changes: [], warnings: [], ...(tones ? { dialogue: [{ id: "台词 id", emotion: "情绪", pace: "语速" }] } : {}) };
+  const shape = { sections: Object.fromEntries(fields.map((f) => [f, "该段正文"])), changes: [], warnings: [] };
   const messages: ChatMessage[] = [
-    { role: "system", content: VIDEO_REWRITE_SYSTEM + (tones ? `\n${DIALOGUE_TONE_RULE}` : "") + `\n本次 sections 必须包含这些字段：${fields.join(", ")}。平台会自动添加首尾帧对齐语句。严格填充此 JSON 结构：${JSON.stringify(shape)}` },
+    { role: "system", content: VIDEO_REWRITE_SYSTEM + `\n本次 sections 必须包含这些字段：${fields.join(", ")}。平台会自动添加首尾帧对齐语句。严格填充此 JSON 结构：${JSON.stringify(shape)}` },
     { role: "user", content: JSON.stringify(rewritePayload(input)) },
   ];
   for (let attempt = 0; attempt < 2; attempt++) {
     const value = await chatJson(model, messages, { reasoningEffort: "high", timeoutMs: 90_000 });
-    // The tones are checked line by line where they are applied (applyTones): a bad one never fails the rewrite.
-    try { return { ...validateRewrite(value, model.name, input, fields, pictureCount), dialogue: tones ? (value as { dialogue?: unknown })?.dialogue : undefined }; }
+    try { return validateRewrite(value, model.name, input, fields, pictureCount); }
     catch (error) {
       if (attempt === 1) throw error;
       messages.push({role:"user",content:JSON.stringify({invalidResponse:value,validationError:error instanceof Error?error.message:String(error),request:"仅修正上述格式/校验问题，仍须保留原意和逐字台词，重新输出完整 sections JSON，不输出解释。changes 应相对最初原文描述，不提上一版或内部校验过程。"})});
@@ -180,6 +177,11 @@ function checkReferenceFormat(sections: Record<string, string>, input: VideoRewr
   const audio = /^<Audio \d+>: (fully_copy|partially_copy|reference|weak_reference) - \S/;
   const badRet = lines(sections.retention_analysis).find((l) => !visual.test(l) && !audio.test(l));
   if (badRet) throw new Error(`retention_analysis 每行须写成「<Subject N> (appears in [Shot 1]): fully_preserved - …」，标记只能是 fully_preserved / partially_preserved / attribute_transfer / weak_reference（音频为 fully_copy / partially_copy / reference / weak_reference）：${badRet.slice(0, 80)}`);
+  // 音色引用: each is defined as a voice-timbre reference and kept as timbre only (rule 12).
+  for (const a of input.referenceAudios.filter((x) => x.timbreOf)) {
+    if (!defs.some((l) => l.startsWith(`${a.label} is`))) throw new Error(`subject_definitions 缺少音色引用 ${a.label} 的定义，须写成「${a.label} is the voice-timbre reference for …」`);
+    if (!lines(sections.retention_analysis).some((l) => l.startsWith(`${a.label}: reference - `))) throw new Error(`retention_analysis 中音色引用 ${a.label} 须写成「${a.label}: reference - vocal timbre only, …」`);
+  }
   const defined = new Set(defs.map((l) => l.match(/^<[A-Za-z]+ \d+>/)![0]));
   for (const m of Object.values(sections).join("\n").matchAll(/<Subject \d+>/g)) {
     if (!defined.has(m[0])) throw new Error(`${m[0]} 没有在 subject_definitions 中定义`);
@@ -219,11 +221,11 @@ function continuationOf(seg: Segment, ctx: number): VideoRewriteInput["continuat
  * (saved on the resource, copied into an empty subject copy) and `notes` say so; without it nothing is described and
  * `undescribed` lists those pictures (复制改写指令 asks the user to attach them).
  */
-/** `prompt`: what to rewrite instead of the segment's own prompt (its 对白 taken out, see extractSegmentDialogue). */
-async function prepareRewrite(seg: Segment, describeWith?: LlmModel, prompt = seg.prompt): Promise<{ input: VideoRewriteInput; notes: string[]; undescribed: string[] }> {
+async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ input: VideoRewriteInput; notes: string[]; undescribed: string[] }> {
   const video = repo.getVideo(seg.videoId)!;
-  // 音色 are never material (a dialogue's synthesized audio is); generation refuses them, so they are left out here.
-  const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r): r is Resource & { type: RefKind } => !!r && r.type !== "voice") : [];
+  const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r): r is Resource => !!r) : [];
+  // 图片音色 (design 2026-10-25): pictures' 音色 and 音色 references, numbered with the other audio as in generation.
+  const rv = repo.segmentRefVoices(seg);
   // 图片描述 (design v16) first, then what the resource was generated from.
   const describe = (r: { name: string; description: string; meta: { prompt?: string; text?: string } }) => ({ name: r.name, description: r.description || r.meta.prompt || r.meta.text || "" });
   // 全局主体 lead the pictures (Picture 1…k), so the segment's own @n shift after them, as in generation.
@@ -256,12 +258,14 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel, prompt = se
   // 衔接: the pinned head takes the first frame's place, as in generation.
   const first = seg.mode === "frames" && seg.firstRes && !continuation ? repo.getResource(seg.firstRes) : undefined;
   const last = seg.mode === "frames" && seg.lastRes ? repo.getResource(seg.lastRes) : undefined;
-  const audios = refs.filter((r) => r.type === "audio");
   const videos = refs.filter((r) => r.type === "video");
+  const picNo = (id: string) => subjects.length + imageRefs.findIndex((r) => r.id === id) + 1;
+  const audios = rv.audios.map((a) => a.kind === "audio" ? { ...describe(a.res), label: `<Audio ${a.audio}>` }
+    : { name: a.voice!.name, description: "", label: `<Audio ${a.audio}>`, timbreOf: a.kind === "voice" ? "off-screen" : `<Picture ${picNo(a.refId)}>`, voiceDescription: a.voice!.description.trim() });
   let input: VideoRewriteInput;
   try {
     input = VideoRewriteSchema.parse({
-      prompt: seg.mode === "ref" ? h3RefPrompt(prompt, refs.map((r) => r.type), subjects.length, "subject") : prompt,
+      prompt: seg.mode === "ref" ? withRefTags(seg.prompt, [...subjects.map((_, i) => `<Picture ${i + 1}>`), ...refTagList(seg.refs, rv, repo.getResource, subjects.length)], subjects.length, "subject") : seg.prompt,
       mode: ({ text: "t2v", frames: "keyframes", ref: "reference" } as const)[seg.mode],
       durationSec: seg.durationSec, width: gen.width, height: gen.height,
       quality: seg.model === "standard" ? "normal" : seg.model,
@@ -270,7 +274,7 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel, prompt = se
       firstFrame: first?.name ?? "", lastFrame: last?.name ?? "",
       referenceVideoCount: videos.length, referenceAudioCount: audios.length,
       referenceVideos: videos.map((r) => ({ ...describe(r), audioLabel: "" })),
-      referenceAudios: audios.map((r, i) => ({ ...describe(r), label: `<Audio ${i + 1}>` })),
+      referenceAudios: audios,
       continuation,
     });
   } catch (e) {
@@ -280,50 +284,15 @@ async function prepareRewrite(seg: Segment, describeWith?: LlmModel, prompt = se
   return { input, notes, undescribed };
 }
 
-/** The 音色 resources the signed-in user may use (those of the packs they can open). */
-const visibleVoices = () => repo.listResources().filter((r) => r.type === "voice" && r.status === "ready" && !!repo.getResource(r.id));
-
-/**
- * 仅抽离对白 / 改写时自动抽离对白 (design 2026-10-24): the prompt's quoted lines become the segment's 对白 (replacing
- * what it had), and each role named like a 音色 is bound to it for the video. Who says a line is found among the video's
- * 全局主体, its bound roles and the 音色 names. Returns the segment, unchanged when the prompt has no quoted lines.
- */
-export function extractSegmentDialogue(seg: Segment): Segment {
-  const video = repo.getVideo(seg.videoId)!;
-  const voices = visibleVoices();
-  const known = [...repo.listSubjectsForVideo(video.id).map((s) => s.name), ...Object.keys(video.voiceBind), ...voices.map((v) => voiceAlias(v.name))];
-  const lines = extractDialogue(seg.prompt, known);
-  if (!lines.length) return seg;
-  // 视频原生语音 needs no 音色: H3 voices the lines.
-  if (seg.voiceSrc !== "native") repo.updateVideo(video.id, { voiceBind: autoBind(video.voiceBind, lines, voices) });
-  return repo.updateSegment(seg.id, { dlg: carryOver(seg.dlg, lines, () => newId("dl")) })!;
-}
-
-/** The language of the 音色 bound to each role of the segment's video (for the rewrite's <d> tags). */
-function roleLang(seg: Segment): (who: string) => string | undefined {
-  const bind = repo.getVideo(seg.videoId)?.voiceBind ?? {};
-  return (who) => (bind[who] ? repo.getResource(bind[who])?.meta.lang : undefined);
-}
-
-export async function rewriteSegment(segmentId: string, modelName?: string, opts: { extractDialogue?: boolean } = {}): Promise<Segment> {
-  let seg = repo.getSegment(segmentId);
+export async function rewriteSegment(segmentId: string, modelName?: string): Promise<Segment> {
+  const seg = repo.getSegment(segmentId);
   if (!seg) throw new UserError("片段不存在", 404);
   if (!seg.prompt.trim()) throw new UserError("请先填写原始提示词");
   const settings = repo.currentConfig();
   const model = settings.models.find((m) => m.name === (modelName || settings.rwModel)) ?? settings.models[0];
   if (!model) throw new UserError("还没有可用的改写模型，请管理员在后台「配置管理 → 模型管理」中添加");
   if (!model.key) throw new UserError(`模型 ${model.name} 未配置 API Key`);
-  // 改写时自动抽离对白: the model gets the picture, the lip-sync note and the lines as <d>; the prompt stays as written.
-  let prompt = seg.prompt;
-  const native = seg.voiceSrc === "native";
-  if (opts.extractDialogue) {
-    seg = extractSegmentDialogue(seg);
-    // Lines typed in the 对白 panel count too: generation fuses their dubbing whatever the prompt says.
-    if (seg.dlg.length) prompt = (native ? nativeVoicePrompt : lipSyncPrompt)(stripDialogue(seg.prompt), seg.dlg, roleLang(seg));
-  }
-  const { input, notes } = await prepareRewrite(seg, model, prompt);
-  // …and the model gives each line its 情绪 and 语速 for the TTS, but for those set in the 对白 panel.
-  if (opts.extractDialogue && !native) input.dialogueLines = seg.dlg.map((l) => ({ id: l.id, who: l.who, text: l.text, ...(l.by === "user" ? { emotion: l.emo ?? "中性", pace: l.pace ?? "正常", fixed: true as const } : {}) }));
+  const { input, notes } = await prepareRewrite(seg, model);
   let result: Awaited<ReturnType<typeof rewriteVideoPrompt>>;
   try {
     result = await rewriteVideoPrompt(input, model);
@@ -335,7 +304,7 @@ export async function rewriteSegment(segmentId: string, modelName?: string, opts
     meta: `${model.name}${result.changes.length ? ` · ${result.changes.length} 处修改` : ""}`,
     use: settings.autoUseRw ? "rw" : seg.rewrite?.use ?? "orig", inputs: repo.segmentRewriteInputs(seg),
   };
-  return repo.updateSegment(seg.id, { rewrite, ...(result.dialogue ? { dlg: applyTones(seg.dlg, result.dialogue) } : {}) })!;
+  return repo.updateSegment(seg.id, { rewrite })!;
 }
 
 /**

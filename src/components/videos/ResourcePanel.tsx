@@ -7,7 +7,7 @@ import { Thumb } from "../ui/Thumb";
 import { editorLayout, segRefs, segSubjects } from "../vm";
 
 type L = ReturnType<typeof editorLayout>;
-type TypeF = "all" | "image" | "video" | "audio";
+type TypeF = "all" | "image" | "video" | "audio" | "voice";
 const HINT = { text: "文字模式：点击资源预览", frames: "首尾帧模式：点击图片依次设为首帧、尾帧", ref: "引用模式：点击资源加入/移出引用，提示词中用 @1 @2 指代" } as const;
 
 export function ResourcePanel({ L, video, cur, collapsed, toggle, onPick }: { L: L; video: Video; cur?: Segment; collapsed: boolean; toggle: () => void; onPick: (r: Resource) => void }) {
@@ -16,8 +16,7 @@ export function ResourcePanel({ L, video, cur, collapsed, toggle, onPick }: { L:
   const [typeF, setTypeF] = useState<TypeF>("all");
   const linked = state.packs.filter((p) => video.packIds.includes(p.id));
   const tabId = tab === "other" || (tab && video.packIds.includes(tab)) ? tab : linked[0]?.id ?? "other";
-  // 音色 are voices to clone, not material (design 2026-10-24): the 对白 panel picks them, not this panel.
-  const pool = state.resources.filter((r) => r.type !== "voice" && (tabId === "other" ? !video.packIds.includes(r.packId) : r.packId === tabId));
+  const pool = state.resources.filter((r) => (tabId === "other" ? !video.packIds.includes(r.packId) : r.packId === tabId));
   const shown = pool.filter((r) => typeF === "all" || r.type === typeF);
   // A 全局主体 is in use too (and cannot be picked again as a segment reference).
   const used = cur ? [...segRefs(cur), ...segSubjects(cur, state.subjects).map((j) => j.resId)] : [];
@@ -46,9 +45,9 @@ export function ResourcePanel({ L, video, cur, collapsed, toggle, onPick }: { L:
               })}
             </div>
             <div style={{ display: "flex", gap: 2, borderBottom: "1px solid var(--color-divider)" }}>
-              {(["all", "image", "video", "audio"] as const).map((k) => {
+              {(["all", "image", "video", "audio", "voice"] as const).map((k) => {
                 const on = typeF === k;
-                return <button key={k} onClick={() => setTypeF(k)} style={{ padding: "6px 8px", font: "inherit", fontSize: 12, cursor: "pointer", border: 0, borderBottom: `2px solid ${on ? "var(--color-accent)" : "transparent"}`, background: "none", color: on ? "var(--color-accent-800)" : "var(--color-neutral-700)", marginBottom: -1 }}>{{ all: "全部", image: "图片", video: "视频", audio: "音频" }[k]}</button>;
+                return <button key={k} onClick={() => setTypeF(k)} style={{ padding: "6px 8px", font: "inherit", fontSize: 12, cursor: "pointer", border: 0, borderBottom: `2px solid ${on ? "var(--color-accent)" : "transparent"}`, background: "none", color: on ? "var(--color-accent-800)" : "var(--color-neutral-700)", marginBottom: -1 }}>{{ all: "全部", image: "图片", video: "视频", audio: "音频", voice: "音色" }[k]}</button>;
               })}
             </div>
           </div>

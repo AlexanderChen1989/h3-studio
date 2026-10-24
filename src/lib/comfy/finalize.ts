@@ -3,10 +3,9 @@ import path from "node:path";
 import { atomically } from "../db";
 import { dataPath, removeFiles, VOICE_DESIGN_DIR } from "../files";
 import { dlog } from "../log";
-import { audioPeaks, changeTempo, joinLines, makeThumb, probe, remuxFaststart } from "../media";
+import { audioPeaks, makeThumb, probe, remuxFaststart } from "../media";
 import * as repo from "../repo";
 import type { Job, VoiceCandidate } from "../types";
-import { LINE_GAP } from "../workflows/tts";
 import { CANDIDATES } from "../workflows/voice-design";
 import { outputFiles, type ComfyClient, type ComfyFileRef, type HistoryEntry } from "./client";
 
@@ -152,49 +151,6 @@ async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient)
   }
 }
 
-async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
-  const res = repo.getResource(job.targetId);
-  if (!res || res.jobId !== job.id) return null;
-  const speed = job.meta.speed ?? 1;
-  // One file per line (`_L<n>_`): levelled, paced and joined here. Jobs queued before that save the whole script.
-  const lineRefs = (job.meta.tempos ?? []).map((_, j) => outs.find((o) => AUDIO_RE.test(o.filename) && o.filename.includes(`_L${j}_`)));
-  const perLine = lineRefs.length > 0;
-  if (perLine && lineRefs.some((r) => !r)) throw new Error("ComfyUI 未返回全部台词的音频");
-  const ref = perLine ? lineRefs[0]! : pick(outs, AUDIO_RE, "音频");
-  const ext = path.extname(ref.filename).toLowerCase();
-  const rel = `files/gen/${res.id}${ext}`;
-  const raw = `files/gen/${res.id}_raw${ext}`;
-  const lines = lineRefs.map((_, j) => `files/gen/${res.id}_L${j}${ext}`);
-  try {
-    if (perLine) {
-      for (const [j, r] of lineRefs.entries()) await fetchTo(client, r!, lines[j]);
-      await joinLines(lines.map((l, j) => ({ abs: dataPath(l), tempo: speed * job.meta.tempos![j] })), LINE_GAP, dataPath(rel));
-      removeFiles(lines);
-    } else {
-      await fetchTo(client, ref, speed === 1 ? rel : raw);
-      if (speed !== 1) {
-        await changeTempo(dataPath(raw), dataPath(rel), speed);
-        removeFiles([raw]);
-      }
-    }
-    const info = await probe(dataPath(rel));
-    // 预览 TTS 语音: the players draw its waveform.
-    const peaks = await audioPeaks(dataPath(rel), 48);
-    return {
-      files: [rel],
-      commit: () => {
-        const now = repo.getResource(res.id);
-        if (!now) return discard([rel]);
-        repo.updateResource(res.id, { status: "ready", file: rel, durationSec: info.durationSec, name: now.name.endsWith(ext) ? now.name : `${now.name}${ext}`, meta: { ...now.meta, peaks } });
-        return true;
-      },
-    };
-  } catch (e) {
-    removeFiles([rel, raw, ...lines]);
-    throw e;
-  }
-}
-
 /** AI 设计音色: each candidate's audio, its length and waveform, kept on the job until one is saved as a 音色. */
 async function prepareVoiceDesign(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
   const files: string[] = [];
@@ -221,7 +177,8 @@ async function prepareVoiceDesign(job: Job, outs: ComfyFileRef[], client: ComfyC
 export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyClient): Promise<void> {
   const outs = outputFiles(entry);
   dlog("job", `${job.id} outputs: ${outs.map((o) => o.filename).join(", ") || "(none)"}`);
-  const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: prepareTts, voice_design: prepareVoiceDesign }[job.kind];
+  // TTS jobs (语音合成, removed 2026-10-25) can no longer be queued; one finishing anyway keeps nothing.
+  const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: async () => null, voice_design: prepareVoiceDesign }[job.kind];
   const prepared = await prepare(job, outs, client);
   const won = atomically(() => {
     if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return false;

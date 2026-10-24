@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Resource, Segment } from "@/lib/types";
 import { cantGenerate, continuesTake, effectivePrompt, pickPatch } from "./pick";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "frames", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, dlg: [], dlgRes: null, voiceSrc: "tts", ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "frames", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
 const res = (id: string, type: Resource["type"], status: Resource["status"] = "ready") => ({ id, type, status, name: `${id}.x` }) as Resource;
 
 describe("pickPatch", () => {
@@ -27,7 +27,11 @@ describe("pickPatch", () => {
     // a 全局主体's image cannot also be a segment reference
     expect(pickPatch(seg({ mode: "ref", refs: [] }), res("b", "image"), null, undefined, ["a", "b"])).toEqual({ toast: "该图片已作为全局主体 @2 使用，不能再作为片段素材" });
     const three = (id: string) => res(id, "video");
-    expect(pickPatch(seg({ mode: "ref", refs: ["v1", "v2", "v3"] }), three("v4"), null, (id) => three(id))).toEqual({ toast: "最多引用 3 段视频、3 段音频" });
+    expect(pickPatch(seg({ mode: "ref", refs: ["v1", "v2", "v3"] }), three("v4"), null, (id) => three(id))).toEqual({ toast: "最多引用 3 段视频" });
+    // 音色 are audio references too (design 2026-10-25): a 音色 can be picked, up to 3 audio in all
+    const kind = (id: string) => res(id, id.startsWith("vo") ? "voice" : "audio");
+    expect(pickPatch(seg({ mode: "ref", refs: ["a1", "vo1"] }), kind("vo2"), null, kind)).toEqual({ patch: { refs: ["a1", "vo1", "vo2"] } });
+    expect(pickPatch(seg({ mode: "ref", refs: ["a1", "vo1", "a2"] }), kind("vo2"), null, kind)).toEqual({ toast: "音频引用最多 3 段" });
   });
   it("previews in text mode and refuses unfinished resources", () => {
     expect(pickPatch(seg({ mode: "text" }), res("a", "image"), null)).toEqual({ preview: true });

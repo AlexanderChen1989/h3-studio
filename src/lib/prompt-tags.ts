@@ -16,7 +16,10 @@ const refNum = (d: string): number => Number(d.replace(/[０-９]/g, (c) => Stri
  * Subjects become their picture for generation, or `<Subject n>` for AI 改写; references keep their media tags.
  */
 export function h3RefPrompt(prompt: string, kinds: RefKind[], lead = 0, subjects: "picture" | "subject" = "picture"): string {
-  const tags = refTags([...Array<RefKind>(lead).fill("image"), ...kinds]);
+  return withRefTags(prompt, refTags([...Array<RefKind>(lead).fill("image"), ...kinds]), lead, subjects);
+}
+/** h3RefPrompt with each @N's tag given (subjects first): audio numbers can interleave with pictures' 音色 (ref-voices). */
+export function withRefTags(prompt: string, tags: string[], lead = 0, subjects: "picture" | "subject" = "picture"): string {
   return prompt.replace(REF_TAG, (m, d: string) => {
     const n = refNum(d);
     if (n >= 1 && n <= lead && subjects === "subject") return `<Subject ${n}>`;

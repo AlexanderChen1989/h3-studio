@@ -18,7 +18,10 @@ export function pickPatch(seg: Segment, r: Resource, slot: "first" | "last" | nu
   const k = subjRes.indexOf(r.id);
   if (k >= 0) return { toast: `该图片已作为全局主体 @${k + 1} 使用，不能再作为片段素材` };
   if (seg.refs.length + subjRes.length >= MAX_REFS) return { toast: `MiniMax H3 最多 ${MAX_REFS} 个引用（全局主体 + 片段素材）` };
-  if (r.type !== "image" && seg.refs.map(lookup).filter((x) => x?.type === r.type).length >= 3) return { toast: "最多引用 3 段视频、3 段音频" };
+  // 音色 count as audio (design 2026-10-25): a 音色 among the references is the voice of someone off-screen.
+  const isAudio = (x?: Resource) => x?.type === "audio" || x?.type === "voice";
+  if (isAudio(r) && seg.refs.map(lookup).filter(isAudio).length >= 3) return { toast: "音频引用最多 3 段" };
+  if (r.type === "video" && seg.refs.map(lookup).filter((x) => x?.type === "video").length >= 3) return { toast: "最多引用 3 段视频" };
   return { patch: { refs: [...seg.refs, r.id] } };
 }
 

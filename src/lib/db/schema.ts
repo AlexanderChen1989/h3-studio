@@ -1,5 +1,5 @@
 import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import type { DialogueLine, JobMeta, ResourceMeta, SegmentRewrite, VoiceSrc } from "../types";
+import type { JobMeta, ResourceMeta, SegmentRewrite } from "../types";
 import type { MotionCfg, RefineCfg } from "../video-settings";
 
 export const settings = sqliteTable("settings", {
@@ -117,7 +117,7 @@ export const videos = sqliteTable("videos", {
   motion: text("motion", { mode: "json" }).$type<MotionCfg | null>(),
   refine: text("refine", { mode: "json" }).$type<RefineCfg | null>(),
   ownerId: text("owner_id"),
-  /** 角色音色 (design 2026-10-24): each dialogue role's 音色 resource, shared by all segments of the video. */
+  /** Retired 2026-10-25 (角色音色 for TTS); kept so old rows still read. */
   voiceBind: text("voice_bind", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
 });
 export const videoPacks = sqliteTable(
@@ -168,11 +168,14 @@ export const segments = sqliteTable("segments", {
   genBaseDims: text("gen_base_dims"),
   /** The picked take's frame rate (null: from before 插帧, 24). */
   genFps: integer("gen_fps"),
-  /** 对白 · TTS (design 2026-10-24): the segment's lines, and the dialogue audio last synthesized from them. */
-  dlg: text("dlg", { mode: "json" }).$type<DialogueLine[]>().notNull().default([]),
+  /** Retired 2026-10-25 with TTS (对白 lines, their synthesized audio, 对白来源); kept so old rows still read. */
+  dlg: text("dlg", { mode: "json" }).$type<unknown[]>().notNull().default([]),
   dlgRes: text("dlg_res"),
-  /** 对白来源 (design 2026-10-24): "tts" (the dubbing) or "native" (H3 voices the lines itself). */
-  voiceSrc: text("voice_src").$type<VoiceSrc>().notNull().default("tts"),
+  voiceSrc: text("voice_src").notNull().default("tts"),
+  /** 图片音色 (design 2026-10-25): 引用 image reference id → the 音色 its person speaks with (an <Audio N> of its own). */
+  refVoice: text("ref_voice", { mode: "json" }).$type<Record<string, string>>().notNull().default({}),
+  /** The 「切换到引用模式」 hint was dismissed for this segment (文生 / 首尾帧 prompts with quoted lines). */
+  swDismiss: integer("sw_dismiss", { mode: "boolean" }).notNull().default(false),
 });
 /** 全局主体: a character / prop image reused across a video's segments, with identity notes for AI 改写. */
 export const subjects = sqliteTable("subjects", {

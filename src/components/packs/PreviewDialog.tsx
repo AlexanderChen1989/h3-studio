@@ -16,7 +16,7 @@ import { LIVE } from "../ui/live";
 import { Seg } from "../ui/Seg";
 import { TYPE_VISUAL, typeIcon } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
-import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs } from "../vm";
+import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs, voiceUses } from "../vm";
 
 const KV_LABEL: React.CSSProperties = { fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--color-neutral-600)" };
 /** Long free text scrolls inside its own box (about 8 lines) instead of stretching the dialog. */
@@ -31,7 +31,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
   const usedIn = resourceUsage(r.id, state.videos, state.segments, state.subjects);
   const job = state.jobs.find((j) => j.targetId === r.id);
   const cur = view.v === "video" ? (state.segments.find((s) => s.id === view.seg && s.videoId === view.id) ?? state.segments.find((s) => s.videoId === view.id)) : undefined;
-  // 音色 are voices to clone, never segment material (design 2026-10-24).
+  // A 音色 joins a segment through a picture's 选择音色, or from the resource panel (design 2026-10-25).
   const canAdd = !!pickResource && !!cur && r.status === "ready" && r.type !== "voice" && (cur.mode === "ref" || (cur.mode === "frames" && r.type === "image")) && !segRefs(cur).includes(r.id);
   const vis = TYPE_VISUAL[r.type];
   const remove = async () => {
@@ -63,7 +63,7 @@ export function PreviewDialog({ resId }: { resId: string }) {
           </div>
           {/* Design v26: the facts sit under the preview in a grid; long text (prompt, script, error) takes a whole row. */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: "var(--space-3) var(--space-4)", marginTop: "var(--space-4)" }}>
-            {previewFacts(r, pack?.name ?? "—", r.type === "voice" ? state.videos.flatMap((v) => Object.entries(v.voiceBind).filter(([, id]) => id === r.id).map(([role]) => `${v.name.split(" · ")[0]} · ${role}`)) : undefined).map((k) => (
+            {previewFacts(r, pack?.name ?? "—").map((k) => (
               <div key={k.k} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, ...(k.scroll ? { gridColumn: "1 / -1" } : null) }}>
                 <span style={KV_LABEL}>{k.k}</span>
                 <div style={{ position: "relative" }}>
@@ -77,13 +77,15 @@ export function PreviewDialog({ resId }: { resId: string }) {
         <div style={{ flex: "1 1 240px", display: "flex", flexDirection: "column", gap: "var(--space-3)", minWidth: 0 }}>
           {r.type === "image" && r.status === "ready" && <UpscaleCard r={r} />}
           {r.type === "image" && r.status === "ready" && <ImageDescription id={r.id} text={r.description} />}
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={KV_LABEL}>被引用于</span>
-            <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-              {usedIn.map((u) => <span key={u} className="tag tag-accent">{u}</span>)}
-              {!usedIn.length && <span style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>尚未被任何片段引用</span>}
+          {r.type === "voice" ? <VoiceDescription id={r.id} text={r.description} /> : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={KV_LABEL}>被引用于</span>
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                {usedIn.map((u) => <span key={u} className="tag tag-accent">{u}</span>)}
+                {!usedIn.length && <span style={{ fontSize: 13, color: "var(--color-neutral-600)" }}>尚未被任何片段引用</span>}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
       <div className="dialog-actions">
@@ -128,7 +130,7 @@ function LiveView({ type, job }: { type: ResourceType; job?: ActiveJob }) {
   );
 }
 
-/** 图片描述 · 作为全局主体时复用 (design v16): editable; AI uses what the box says as requirements. */
+/** 图片描述 (design v16): editable; AI uses what the box says as requirements. */
 function ImageDescription({ id, text }: { id: string; text: string }) {
   const { state, run, describing, describeRes } = useWb();
   const [draft, setDraft] = useState(text);
@@ -139,7 +141,7 @@ function ImageDescription({ id, text }: { id: string; text: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ ...KV_LABEL, flex: 1 }}>图片描述 · 作为全局主体时复用</span>
+        <span style={{ ...KV_LABEL, flex: 1 }}>图片描述</span>
         <button className="btn btn-ghost" onClick={() => void describeRes(id, draft)} disabled={busy}
           title={has ? "以输入框内容作为要求，结合图片重新生成描述（覆盖当前内容）" : "输入框为空：直接基于图片生成描述"} style={{ fontSize: 12, padding: "2px 8px", minHeight: 26 }}>
           <Icon name="sparkle" size={13} />{busy ? "识图中…" : has ? "AI 参考输入重新描述" : "AI 识图生成描述"}
@@ -155,6 +157,40 @@ function ImageDescription({ id, text }: { id: string; text: string }) {
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * 音色描述 (design 2026-10-25): written into H3 prompts next to the clip, so it is edited here; and the segments that
+ * use the 音色 (a picture's 音色, or the 音色 itself among the references), by video.
+ */
+function VoiceDescription({ id, text }: { id: string; text: string }) {
+  const { state, run, go, close } = useWb();
+  const [draft, setDraft] = useState(text);
+  useEffect(() => setDraft(text), [text]);
+  const uses = voiceUses(id, state.videos, state.segments, state.resources);
+  const empty = !draft.trim();
+  return (
+    <>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <span style={KV_LABEL}>音色描述 · 写进 H3 提示词</span>
+        <EditableText key={id} multiline value={text} delayMs={700} onDraft={setDraft} onCommit={(description) => run(api.patch(`/api/resources/${id}`, { description }))}
+          placeholder="写清性别、年龄、音高、质感和说话习惯，例如：七十多岁的老爷爷，声音非常低沉沙哑，语速缓慢，带着气声" className="input"
+          style={{ minHeight: 84, fontSize: 12, width: "100%", borderColor: empty ? "var(--color-danger,#b4443c)" : undefined }} />
+        {empty && <span style={{ display: "flex", alignItems: "flex-start", gap: 4, fontSize: 11, lineHeight: 1.45, color: "var(--color-danger,#b4443c)" }}><span style={{ flex: "none", marginTop: 1 }}><Icon name="warn" size={12} /></span>描述为空。只靠参考音频时贴近度会下降，建议补写性别、年龄、音高和质感。</span>}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <span style={KV_LABEL}>使用这个音色的片段</span>
+        {uses.map(({ video, uses: list }) => (
+          <div key={video.id} style={{ display: "flex", flexDirection: "column", gap: 5, padding: "8px 10px", borderRadius: 7, border: "1px solid var(--color-divider)", background: "var(--color-surface)" }}>
+            <button className="hov-accent" onClick={() => { close(); go({ v: "video", id: video.id }); }} title="打开视频" style={{ display: "flex", alignItems: "center", gap: 6, padding: 0, border: 0, background: "none", font: "inherit", fontSize: 12, fontWeight: 700, color: "var(--color-text)", cursor: "pointer", textAlign: "left" }}><Icon name="film" size={14} />{video.name}</button>
+            <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>{list.map((u) => <span key={u} className="tag tag-accent" style={{ fontSize: 11 }}>{u}</span>)}</div>
+          </div>
+        ))}
+        {!uses.length && <span style={{ fontSize: 12, lineHeight: 1.5, color: "var(--color-neutral-600)" }}>尚未使用。在引用模式片段里给图片选择这个音色，或把音色直接加入引用素材后，会显示在这里。</span>}
+        {uses.length > 1 && <span style={{ fontSize: 11, lineHeight: 1.45, color: "var(--color-neutral-600)" }}>用在 {uses.length} 个视频中 · 修改描述会影响这些视频之后的改写</span>}
+      </div>
+    </>
   );
 }
 

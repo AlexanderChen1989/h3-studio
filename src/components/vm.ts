@@ -2,7 +2,7 @@ import { clock, dimsLabel } from "@/lib/dims";
 import { finalDims, segSig } from "@/lib/video-settings";
 import { MODE_LABEL, MODEL_LABEL, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
 import type { ImageSizeSpec } from "@/lib/image-size";
-import type { ScriptLine } from "@/lib/tts-script";
+import { refVoices, type RefVoices } from "@/lib/ref-voices";
 import type { ActiveJob, Resource, Segment, Subject, Take, Video } from "@/lib/types";
 
 /** What an editable field shows: the user's draft while focused, the in-flight value until the server catches up. */
@@ -140,29 +140,21 @@ export function resampleBars(peaks: number[], n: number): number[] {
  * and `copy` adds a copy button (the prompt).
  */
 export type PreviewFact = { k: string; v: string; scroll?: true; copy?: true };
-/** `roles`: for a 音色, the 「视频 · 角色」 it is bound to (design 2026-10-24). */
-export function previewFacts(r: Resource, packName: string, roles?: string[]): PreviewFact[] {
+export function previewFacts(r: Resource, packName: string): PreviewFact[] {
   const facts: PreviewFact[] = [{ k: "来源", v: SOURCE_LABEL[r.source] }];
   if (r.meta.workflow) facts.push({ k: "ComfyUI 工作流", v: r.meta.workflow });
   if (r.meta.prompt) facts.push({ k: "提示词", v: r.meta.prompt, scroll: true, copy: true });
   if (r.meta.voiceNames) facts.push({ k: "音色", v: r.meta.voiceNames });
-  if (r.meta.text) facts.push({ k: r.type === "voice" ? "参考文本" : "合成文本", v: r.meta.text, scroll: true });
+  // A 音色's transcript is optional (design 2026-10-25): 音色引用 does not need it.
+  if (r.type === "voice") facts.push(r.meta.text ? { k: "逐字文本 · 可选", v: r.meta.text, scroll: true } : { k: "逐字文本 · 可选", v: "未填写" });
+  else if (r.meta.text) facts.push({ k: "合成文本", v: r.meta.text, scroll: true });
   if (r.type === "voice" && r.meta.lang) facts.push({ k: "语言", v: r.meta.lang });
-  if (r.type === "voice" && r.meta.voiceDesc) facts.push({ k: "音色描述", v: r.meta.voiceDesc, scroll: true });
-  if (r.type === "voice" && roles) facts.push({ k: "绑定角色", v: roles.join("、") || "未绑定" });
   if (r.meta.size || (r.width && r.height)) facts.push({ k: "尺寸", v: r.meta.size ?? `${r.width}×${r.height}` });
   else if (r.durationSec) facts.push({ k: "时长", v: clock(r.durationSec) });
   if (r.meta.seed) facts.push({ k: "种子", v: String(r.meta.seed) });
   if (r.meta.error) facts.push({ k: "错误", v: r.meta.error, scroll: true });
   facts.push({ k: "所属资源包", v: packName });
   return facts;
-}
-
-export function ttsSummary(lines: ScriptLine[], unmatched: string[]): string {
-  if (unmatched.length) return `${unmatched.length} 行未匹配到已选音色（检查 [角色] 名称或勾选对应音色）`;
-  const speakers = [...new Set(lines.map((l) => l.who))];
-  const kind = speakers.length > 1 ? `对话 · ${speakers.join(" / ")}` : `独白 · ${speakers[0] ?? ""}`;
-  return `${lines.length} 句 · ${kind} · 约 ${lines.reduce((a, l) => a + l.estSec, 0)}s`;
 }
 
 export function sizeLabel(spec: ImageSizeSpec, srcLabel = "跟随原图"): string {
@@ -305,3 +297,56 @@ export function batchDeleteNote(ids: string[], segs: Segment[], subjects: Subjec
   const n = segs.filter((s) => segRefs(s).some((id) => chosen.has(id)) || segSubjects(s, subjects).some((j) => chosen.has(j.resId))).length;
   return n ? `其中有资源被 ${n} 个片段引用，删除后这些片段会移除对应引用。` : "这些资源未被任何片段引用。";
 }
+
+/** A 音色's short name: 「阿离 · 清冷女声」 → 清冷女声. */
+export const voiceShort = (name: string): string => name.split(" · ")[1] ?? name;
+const baseName = (name: string) => name.replace(/\.[^.]+$/, "");
+
+/** 图片音色 (design 2026-10-25) of a segment, from the resources the page has. */
+export const segVoices = (seg: Segment, resources: Resource[]): RefVoices =>
+  refVoices(seg.mode === "ref" ? seg.refs : [], seg.refVoice, (id) => resources.find((r) => r.id === id));
+
+const LEFT_OUT = { deleted: "音色已删除，H3 自动配音", audFull: "音频位已满，H3 自动配音", totFull: "引用已满，H3 自动配音" } as const;
+/**
+ * The AI 改写 dialog's 音色引用 line: each picture with a 音色 and each 音色 among the references, as its @N, and the
+ * <Audio N> it becomes (or why it is left out). `has`: some 音色 is written in.
+ */
+export function voiceRefSummary(seg: Segment, resources: Resource[]): { has: boolean; line: string } {
+  const rv = segVoices(seg, resources);
+  const parts: string[] = [];
+  let has = false;
+  seg.refs.forEach((id, i) => {
+    const r = resources.find((x) => x.id === id);
+    if (!r) return;
+    if (r.type === "voice") {
+      has = true;
+      parts.push(`@${i + 1} ${voiceShort(r.name)}（Audio ${rv.audios.find((a) => a.refId === id)!.audio}，画外）`);
+    } else if (rv.states[id]) {
+      const s = rv.states[id];
+      if (s.state === "on") has = true;
+      parts.push(`@${i + 1} ${baseName(r.name)} → ${s.state === "on" ? `${voiceShort(s.voice!.name)}（Audio ${s.audio}）` : LEFT_OUT[s.state]}`);
+    }
+  });
+  const line = parts.join("；");
+  if (has) return { has, line };
+  return { has, line: line ? `${line}。没有可用的音色引用，人声由 H3 自动配音。` : "本片段没有音色引用，人声由 H3 自动配音。可在引用素材的图片上选择音色。" };
+}
+
+/** Where a 音色 is used: per video, each 引用 segment as 「03 · 阿离_正面」 (a picture's 音色) or 「07 · 直接引用」. */
+export function voiceUses(voiceId: string, videos: Video[], segments: Segment[], resources: Resource[]): { video: Video; uses: string[] }[] {
+  return videos.map((video) => {
+    const segs = segments.filter((s) => s.videoId === video.id).sort((a, b) => a.position - b.position);
+    const uses = segs.flatMap((s, i) => {
+      if (s.mode !== "ref") return [];
+      const pic = s.refs.find((r) => s.refVoice[r] === voiceId);
+      if (pic) return [`${segIndex(i)} · ${baseName(resources.find((r) => r.id === pic)?.name ?? "")}`];
+      return s.refs.includes(voiceId) ? [`${segIndex(i)} · 直接引用`] : [];
+    });
+    return { video, uses };
+  }).filter((x) => x.uses.length > 0);
+}
+
+/** A 音色 card's 「用于 · 雨夜追踪 03、05」 line (or 未使用). */
+export const voiceUseLine = (uses: ReturnType<typeof voiceUses>): string =>
+  uses.length ? `用于 · ${uses.map((x) => `${x.video.name.split(" · ")[0]} ${x.uses.map((u) => u.slice(0, 2)).join("、")}`).join("；")}` : "未使用";
+

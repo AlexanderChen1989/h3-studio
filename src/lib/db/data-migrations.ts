@@ -193,6 +193,36 @@ export function voicesToResources(db: Db): void {
   db.delete(voices).run();
 }
 
+/**
+ * Design 2026-10-25 drops 全局主体: every 引用 segment of a video with subjects takes their pictures as its first
+ * references (they were @1…@k already, so each @N keeps its meaning), and the subjects go. A rewrite written for
+ * those materials stays current.
+ */
+export function subjectsIntoRefs(db: Db): void {
+  const same = (a: unknown, b: string[]) => JSON.stringify(a ?? []) === JSON.stringify(b);
+  for (const videoId of new Set(db.select().from(subjects).all().map((j) => j.videoId))) {
+    const subj = db.select().from(subjects).where(eq(subjects.videoId, videoId)).orderBy(asc(subjects.position)).all().map((j) => j.resId);
+    for (const s of db.select().from(segments).where(eq(segments.videoId, videoId)).all()) {
+      if (s.mode !== "ref") continue;
+      const refs = [...subj.filter((id) => !s.refs.includes(id)), ...s.refs];
+      let rewrite = s.rewrite;
+      if (rewrite?.inputs) {
+        const k = JSON.parse(rewrite.inputs) as { mode?: string; subjects?: string[]; refs?: string[] };
+        if (k.mode === "ref" && same(k.subjects, subj) && same(k.refs, s.refs)) rewrite = { ...rewrite, inputs: JSON.stringify({ ...k, subjects: [], refs }) };
+      }
+      db.update(segments).set({ refs, rewrite }).where(eq(segments.id, s.id)).run();
+    }
+  }
+  db.delete(subjects).run();
+}
+
+/** 音色描述 (design 2026-10-25) is a 音色's description, written into H3 prompts; designed ones start from their design. */
+export function voiceDescriptions(db: Db): void {
+  for (const r of db.select().from(resources).where(eq(resources.type, "voice")).all()) {
+    if (!r.description.trim() && r.meta.voiceDesc?.trim()) db.update(resources).set({ description: r.meta.voiceDesc.trim() }).where(eq(resources.id, r.id)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -204,6 +234,8 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:comfy-per-user", run: comfyPerUser },
   { key: "migration:turbo-kitchen-fast-omni", run: switchToKitchenAndOmni },
   { key: "migration:voices-to-resources", run: voicesToResources },
+  { key: "migration:subjects-into-refs", run: subjectsIntoRefs },
+  { key: "migration:voice-descriptions", run: voiceDescriptions },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

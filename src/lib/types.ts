@@ -32,16 +32,7 @@ export type Resource = {
   /** 图片描述 (design v16): identity notes, copied into a 全局主体 when one is added. */
   description: string;
 };
-/** `voiceBind`: 角色音色 (design 2026-10-24), each dialogue role's 音色 resource id, shared by the video's segments. */
-export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg; voiceBind: Record<string, string> };
-/** How a 对白 line is delivered (2026-10-24): AI 改写 picks it from the scene, the 对白 panel changes it. */
-export type Emotion = "中性" | "高兴" | "悲伤" | "愤怒" | "惊讶" | "恐惧" | "厌恶";
-export type Pace = "慢" | "正常" | "快";
-/**
- * A line of a segment's 对白 · TTS: who says it (a role, bound to a 音色 per video) and the words; its 情绪 and 语速
- * (absent: 中性, 正常), and `by`, who set them — AI 改写 leaves the ones set in the panel ("user") alone.
- */
-export type DialogueLine = { id: string; who: string; text: string; emo?: Emotion; pace?: Pace; by?: "ai" | "user" };
+export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
 export type SegmentRewrite = {
   text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw";
@@ -62,12 +53,11 @@ export type Segment = {
   genPost: string | null; genBaseDims: string | null;
   /** 插帧: the picked take's frame rate; null on segments from before it (24). */
   genFps: number | null;
-  /** 对白 · TTS: the lines, and the dialogue audio last synthesized from them (fused into generation). */
-  dlg: DialogueLine[]; dlgRes: string | null;
-  /** 对白来源: TTS 配音 (the dubbing above), or 视频原生语音 (H3 voices the lines as it generates; the dubbing is unused). */
-  voiceSrc: VoiceSrc;
+  /** 图片音色 (design 2026-10-25): 引用 image reference id → the 音色 (resource id) its person speaks with. */
+  refVoice: Record<string, string>;
+  /** The 「切换到引用模式」 hint is dismissed for this segment. */
+  swDismiss: boolean;
 };
-export type VoiceSrc = "tts" | "native";
 /** 全局主体 (design v15): a video-wide character / prop reference. */
 export type Subject = { id: string; videoId: string; resId: string; position: number; name: string; description: string; createdAt: number };
 /** One successful generation of a segment (历史片段, design v11). */
@@ -88,8 +78,6 @@ export type VoiceCandidate = { k: "A" | "B" | "C"; note: string; file: string; d
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
 export type JobMeta = {
   genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number;
-  /** TTS jobs: each line's tempo (语速), applied when its audio is levelled and joined; absent on jobs saving one file. */
-  tempos?: number[];
   /** Segment jobs: what the take is generated with (the prompt is the AI 改写 text when that is used). */
   prompt?: string; seed?: number;
   /** Segment jobs: the prompt as ComfyUI got it (实际发送). */
@@ -121,7 +109,7 @@ export type LlmModel = { id: string; name: string; provider: string; endpoint: s
 export type UserConfig = {
   workflows: Workflows; features: Features;
   defRatio: Ratio; defRes: Res; defMode: SegmentMode; defDur: number; defVideoModel: VideoModel;
-  rwModel: string; autoUseRw: boolean; ttsSpeed: number; models: LlmModel[]; comfyUrl: string;
+  rwModel: string; autoUseRw: boolean; models: LlmModel[]; comfyUrl: string;
 };
 /** Metadata of the latest live preview; the bytes are served by /api/jobs/[id]/preview. */
 export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };

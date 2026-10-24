@@ -37,7 +37,7 @@ describe("per-user configs", () => {
   it("the template starts from the factory config, with the env model seeded once", () => {
     process.env.LLM_BASE_URL = "https://api.deepseek.com"; process.env.LLM_MODEL = "deepseek-chat"; process.env.LLM_API_KEY = "sk-1234567890";
     const t = repo.templateConfig();
-    expect(t).toMatchObject({ workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES, defRatio: "16:9", defRes: "720P", defVideoModel: "fast", rwModel: "deepseek-chat", autoUseRw: true, ttsSpeed: 1 });
+    expect(t).toMatchObject({ workflows: DEFAULT_WORKFLOWS, features: DEFAULT_FEATURES, defRatio: "16:9", defRes: "720P", defVideoModel: "fast", rwModel: "deepseek-chat", autoUseRw: true });
     expect(t.models).toEqual([{ id: "m_env", name: "deepseek-chat", provider: "OpenAI 兼容", endpoint: "https://api.deepseek.com", key: "sk-1234567890" }]);
     expect(t).not.toHaveProperty("runMode");
     delete process.env.LLM_MODEL;
@@ -65,8 +65,8 @@ describe("per-user configs", () => {
     repo.saveConfig("template", { ...repo.templateConfig(), models: [qwen], rwModel: "Qwen3-Max" });
     const masked = repo.maskConfig(repo.templateConfig());
     expect(masked.models[0].key).toBe("••••8f2a");
-    repo.saveConfig("template", { ...masked, ttsSpeed: 1.2 });
-    expect(repo.templateConfig()).toMatchObject({ ttsSpeed: 1.2, models: [qwen] });
+    repo.saveConfig("template", { ...masked, autoUseRw: false });
+    expect(repo.templateConfig()).toMatchObject({ autoUseRw: false, models: [qwen] });
     repo.saveConfig(a.id, { ...repo.userConfig(a.id), models: [], rwModel: "" });
     repo.saveConfig(a.id, { ...repo.maskConfig(repo.userConfig(a.id)), models: masked.models, rwModel: "Qwen3-Max" }); // 重置为模板
     expect(repo.userConfig(a.id).models).toEqual([qwen]);
@@ -83,11 +83,11 @@ describe("per-user configs", () => {
     const { getDb } = await import("../db");
     const { userConfigs } = await import("../db/schema");
     const a = user("a@x.cn");
-    getDb().insert(userConfigs).values({ owner: a.id, value: { defRes: "768P", defRatio: "9:16", workflows: { tts: "gone" } }, updatedAt: 0 }).run();
-    expect(repo.userConfig(a.id)).toMatchObject({ defRes: "720P", defRatio: "9:16", workflows: { tts: DEFAULT_WORKFLOWS.tts }, features: DEFAULT_FEATURES });
+    getDb().insert(userConfigs).values({ owner: a.id, value: { defRes: "768P", defRatio: "9:16", workflows: { voice_design: "gone" } }, updatedAt: 0 }).run();
+    expect(repo.userConfig(a.id)).toMatchObject({ defRes: "720P", defRatio: "9:16", workflows: { voice_design: DEFAULT_WORKFLOWS.voice_design }, features: DEFAULT_FEATURES });
     expect(() => repo.saveConfig("template", { ...repo.templateConfig(), defDur: 99 })).toThrow();
     expect(() => repo.saveConfig("template", { ...repo.templateConfig(), defDur: 1 })).toThrow();
     expect(repo.saveConfig("template", { ...repo.templateConfig(), defDur: 2 }).defDur).toBe(2);
-    expect(() => repo.saveConfig("template", { ...repo.templateConfig(), workflows: { ...DEFAULT_WORKFLOWS, tts: "gone" } })).toThrow();
+    expect(() => repo.saveConfig("template", { ...repo.templateConfig(), workflows: { ...DEFAULT_WORKFLOWS, voice_design: "gone" } })).toThrow();
   });
 });

@@ -13,16 +13,14 @@ export type Modal =
   | { kind: "preview"; resId: string }
   | { kind: "upload"; packId: string }
   | { kind: "imageGen"; packId: string }
-  | { kind: "tts"; packId: string; voiceIds?: string[] }
   | { kind: "voiceUpload"; packId: string }
-  | { kind: "voiceDesign"; packId?: string; text?: string; role?: string; videoId?: string }
+  | { kind: "voiceDesign"; packId?: string }
   | { kind: "link"; videoId: string }
   | { kind: "output"; videoId: string }
   | { kind: "post"; videoId: string }
   | { kind: "export"; videoId: string }
   | { kind: "faceswap" }
-  | { kind: "hist"; segId: string }
-  | { kind: "subj"; videoId: string };
+  | { kind: "hist"; segId: string };
 
 export type Wb = {
   state: AppState;
