@@ -163,6 +163,8 @@ export const segments = sqliteTable("segments", {
   /** 后处理 (design v24): copies of the picked take's post tag and pre-upscale size. */
   genPost: text("gen_post"),
   genBaseDims: text("gen_base_dims"),
+  /** The picked take's frame rate (null: from before 插帧, 24). */
+  genFps: integer("gen_fps"),
 });
 /** 全局主体: a character / prop image reused across a video's segments, with identity notes for AI 改写. */
 export const subjects = sqliteTable("subjects", {
@@ -196,6 +198,8 @@ export const segmentTakes = sqliteTable("segment_takes", {
   post: text("post"),
   sourceTakeId: text("source_take_id"),
   baseDims: text("base_dims"),
+  /** 24, or 48 after 插帧. */
+  fps: integer("fps").notNull().default(24),
   /** 实际发送: the prompt ComfyUI got (@n as <Picture n>…, plus any reference preamble); null before it was recorded. */
   sentPrompt: text("sent_prompt"),
 });

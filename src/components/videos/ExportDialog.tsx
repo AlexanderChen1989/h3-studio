@@ -9,7 +9,7 @@ import { Corners, Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
 import { Seg } from "../ui/Seg";
-import { exportCheck, isStale, moveItem, outputLabel, segIndex, segStatus, TONE_VISUAL } from "../vm";
+import { exportCheck, isStale, moveItem, outputLabel, segFps, segIndex, segStatus, TONE_VISUAL } from "../vm";
 
 type Transition = "none" | "fade" | "fadewhite";
 
@@ -79,6 +79,8 @@ export function ExportDialog({ videoId }: { videoId: string }) {
           <div className="field"><label>输出（视频全局设置）</label>
             <div style={{ fontSize: 14, fontWeight: 500 }}>{video.ratio} · {dims}</div>
             {check.mismatch && <div style={{ marginTop: 6, padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>标记的片段分辨率与视频全局设置不一致，无法拼接。请取消勾选，或按当前设置重新生成。</div>}
+            {check.fpsMismatch && <div style={{ marginTop: 6, padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>
+              所选片段帧率不一致：{check.chosen.map((s) => `「${s.name}」${segFps(s)} fps`).join("，")}。请给其余片段也做插帧（后处理），或只选同一帧率的片段。</div>}
           </div>
           <div className="field"><label>片段转场</label>
             <Seg<Transition> value={transition} onChange={setTransition} options={[{ value: "none", label: "无" }, { value: "fade", label: "淡入淡出" }, { value: "fadewhite", label: "闪白" }]} />

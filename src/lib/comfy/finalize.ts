@@ -109,7 +109,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
           segmentId: now.id, jobId: job.id, file: rel, thumb: fs.existsSync(dataPath(thumbRel)) ? thumbRel : null,
           prompt: source.prompt, sentPrompt: source.sentPrompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: source.genSig, seed: source.seed,
-          createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims,
+          createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims, fps: job.meta.fps ?? source.fps,
         });
         if (now.takeId === source.id) repo.pickTake(now.id, take.id);
         return true;

@@ -49,10 +49,14 @@ export const isStale = (seg: Segment, video: Video, index: number): boolean => s
 export const segPosIndex = (segs: Segment[], seg: Segment): number =>
   [...segs].filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position).findIndex((s) => s.id === seg.id);
 
+/** The frame rate a segment exports at: its picked take's (48 after 插帧, else H3's 24). */
+export const segFps = (s: Pick<Segment, "genFps">): number => s.genFps ?? 24;
 export function exportCheck(segs: Segment[], video: Video, selected: string[]) {
   const chosen = selected.map((id) => segs.find((s) => s.id === id)).filter((s): s is Segment => !!s && s.status === "done");
   const mismatch = chosen.some((s) => isStale(s, video, segPosIndex(segs, s)));
-  return { chosen, mismatch, blocked: !chosen.length || mismatch, totalSec: chosen.reduce((a, s) => a + s.durationSec, 0) };
+  // Takes at different frame rates are not stitched: give the rest 插帧 too, or pick takes of one rate.
+  const fpsMismatch = new Set(chosen.map(segFps)).size > 1;
+  return { chosen, mismatch, fpsMismatch, blocked: !chosen.length || mismatch || fpsMismatch, totalSec: chosen.reduce((a, s) => a + s.durationSec, 0) };
 }
 
 export type QueueTask = { jobId: string; name: string; kind: string; where: string; wf: string; pid: string; stateLabel: string; stateClass: string; progress: number; isHead: boolean };

@@ -1,4 +1,5 @@
 import type { Graph, Link, Workflow } from "./types";
+import { addFrameGeneration } from "./vfi";
 
 export type SeedVR2Args = {
   scale: number; seed: number; sampler: string; scheduler: string; denoise: number; color: string;
@@ -45,7 +46,8 @@ function addSeedVR2(wf: Workflow, sv: SeedVR2Args, images: Link, tiles = SV_TILE
   return ["svPost", 0];
 }
 
-export type PostGraphArgs = { video: string; sv: SeedVR2Args; width: number; height: number; outputPrefix: string };
+/** `interp`: frame generation after the crop, the video then at 2 × `fps` (the take's frame rate). */
+export type PostGraphArgs = { video: string; sv: SeedVR2Args; width: number; height: number; outputPrefix: string; interp?: boolean; fps?: number };
 
 /**
  * 后处理 · SeedVR2 (design v24): LoadVideo → SeedVR2 on its frames → crop to width×height (the source × multiplier on
@@ -59,7 +61,8 @@ export function buildPostGraph(a: PostGraphArgs): Graph {
   };
   const images = addSeedVR2(wf, a.sv, ["parts", 0]);
   wf.fit = { class_type: "ImageScale", inputs: { image: images, width: a.width, height: a.height, upscale_method: "bilinear", crop: "center" } };
-  wf.video = { class_type: "CreateVideo", inputs: { images: ["fit", 0], audio: ["parts", 1], fps: ["parts", 2], bit_depth: ["parts", 3] } };
+  const out: Link = a.interp ? addFrameGeneration(wf, ["fit", 0]) : ["fit", 0];
+  wf.video = { class_type: "CreateVideo", inputs: { images: out, audio: ["parts", 1], fps: a.interp ? (a.fps ?? 24) * 2 : ["parts", 2], bit_depth: ["parts", 3] } };
   wf.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } };
   return { workflow: wf, samplerNode: "svSample" };
 }

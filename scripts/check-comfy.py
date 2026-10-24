@@ -26,6 +26,7 @@ NODES = {
     "h3v_face_refine (+ ComfyUI_MiniMaxH3_Director)": ["H3VFaceRefine"],
     "h3v_free_memory": ["H3VFreeMemory"],
     "deno-custom-nodes": ["DenoRTXVFXEasyUpscale", "DenoRTXVFXVideoFinisher"],
+    "ComfyUI_Nvidia_VFX_Nodes ≥ 0.2.1 (nvidia-vfx ≥ 0.2)": ["RTXVideoFrameGeneration"],
     "ComfyUI-FishAudioS2": ["FishS2MultiSpeakerTTS"],
     "ComfyUI-Ref2VA-VSA (optional recipe)": ["Ref2VAVSAGatePatch"],
 }

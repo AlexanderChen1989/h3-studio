@@ -3,7 +3,7 @@ import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", ownerId: null, comfyUrl: null, kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
@@ -26,6 +26,9 @@ describe("view models", () => {
     expect(isStale(seg({ status: "done", genDims: "1344×768" }), video, 0)).toBe(true);
     const c = exportCheck([seg({ id: "a", status: "done", genDims: "1280×720" }), seg({ id: "b", status: "done", genDims: "768×1344" })], video, ["a", "b"]);
     expect(c).toMatchObject({ mismatch: true, blocked: true, totalSec: 10 });
+    const f = exportCheck([seg({ id: "a", status: "done", genDims: "1280×720" }), seg({ id: "b", status: "done", genDims: "1280×720", genFps: 48 })], video, ["a", "b"]);
+    expect(f).toMatchObject({ mismatch: false, fpsMismatch: true, blocked: true });
+    expect(exportCheck([seg({ id: "b", status: "done", genDims: "1280×720", genFps: 48 })], video, ["b"])).toMatchObject({ fpsMismatch: false, blocked: false });
   });
   it("orders queue tasks by ComfyUI position", () => {
     const t = queueTasks([job({ id: "b", queuePos: 2 }), job({ id: "a", status: "running", queuePos: 0, progress: 47.5 }), job({ id: "c", queuePos: null })]);
@@ -179,7 +182,7 @@ import type { Take } from "@/lib/types";
 describe("历史片段 helpers (design v11)", () => {
   const tk = (id: string, createdAt: number, p: Partial<Take> = {}): Take => ({
     id, segmentId: "s", jobId: null, file: `files/segments/${id}.mp4`, thumb: null, prompt: "雨夜", mode: "text", model: "turbo",
-    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, ...p,
+    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, fps: 24, ...p,
   });
   it("numbers takes v1…vn oldest first, lists them newest first, and marks the latest and the one used for export", () => {
     const h = takeHistory([tk("c", 3), tk("a", 1), tk("b", 2)], seg({ takeId: "a" }));

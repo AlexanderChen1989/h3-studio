@@ -570,6 +570,20 @@ describe("submitSegment — Motion / Refine", () => {
     repo.updateSegment(b.id, { motion: false });
     await expect(submitSegment(b.id)).resolves.toMatchObject({ kind: "segment" });
   });
+  it("continues the 24 fps take an interpolated (48 fps) take was made from: H3 runs at 24 fps", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const a = doneTake(v.id, "开场");
+    const base = repo.createTake({ segmentId: a.id, jobId: null, file: a.outputFile!, thumb: null, prompt: "开场", mode: "text", model: "turbo", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    const rel48 = `files/segments/${a.id}_48.mp4`;
+    makeVideo(dataPath(rel48), { size: "1280x720" });
+    const t48 = repo.createTake({ segmentId: a.id, jobId: null, file: rel48, thumb: null, prompt: "开场", mode: "text", model: "turbo", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 2, post: "48fps", sourceTakeId: base.id, fps: 48 });
+    repo.pickTake(a.id, t48.id);
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.updateSegment(b.id, { prompt: "x", motion: true });
+    await submitSegment(b.id);
+    const upload = fake.calls.find((c) => c.method === "upload" && String(c.args[1]).endsWith("_prev.mp4"))!;
+    expect(upload.args[0]).toBe(dataPath(a.outputFile!));
+  });
   it("首尾帧 with Motion on: the previous take leads instead of the first frame, which is neither uploaded nor required", async () => {
     const p = repo.createPack();
     const first = image(p.id, "first.png"), last = image(p.id, "last.png");
@@ -692,6 +706,49 @@ describe("submitPost — 后处理 · SeedVR2 (design v24)", () => {
   });
 });
 
+
+describe("submitPost — 插帧", () => {
+  function doneSeg(videoId: string, fps?: number) {
+    const s = repo.createSegment({ videoId, mode: "text", model: "fast", durationSec: 5 });
+    const rel = `files/segments/${s.id}.mp4`;
+    makeVideo(dataPath(rel), { size: "1280x720" });
+    const t = repo.createTake({ segmentId: s.id, jobId: null, file: rel, thumb: null, prompt: "雨夜", mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1, ...(fps ? { fps } : {}) });
+    repo.updateSegment(s.id, { name: "城市", status: "done" });
+    repo.pickTake(s.id, t.id);
+    return repo.getSegment(s.id)!;
+  }
+  it("alone: the take's frames at twice its frame rate, its size kept, tagged 48fps", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = doneSeg(v.id);
+    const [job] = await submitPost(v.id, [s.id], null, { interp: true });
+    expect(job.meta).toMatchObject({ post: "48fps", genDims: "1280×720", fps: 48 });
+    expect(job.workflowName).toBe("后处理 · 48fps");
+    const wf = fake.queued[0].workflow;
+    expect(wf.fg.class_type).toBe("RTXVideoFrameGeneration");
+    expect(wf.video.inputs.fps).toBe(48);
+    expect(wf.rtx ?? wf.svSample).toBeUndefined();
+  });
+  it("after an RTX or SeedVR2 upscale in the same job", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = doneSeg(v.id);
+    const [r] = await submitPost(v.id, [s.id], { method: "rtx", scale: 1.5, deblur: true }, { interp: true });
+    expect(r.meta).toMatchObject({ post: "RTX ×1.5 · 48fps", genDims: "1920×1080", fps: 48 });
+    expect(fake.queued[0].workflow.fg.inputs.images).toEqual(["rtx", 0]);
+    const [sv] = await submitPost(v.id, [s.id], DEF_SV, { interp: true });
+    expect(sv.meta).toMatchObject({ post: "SeedVR2 ×2 · 48fps", fps: 48 });
+    const [plain] = await submitPost(v.id, [s.id], DEF_SV);
+    expect(plain.meta).toMatchObject({ post: "SeedVR2 ×2", fps: 24 });
+  });
+  it("needs an upscale or 插帧, and does not interpolate a take that already has its frames doubled", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = doneSeg(v.id, 48);
+    await expect(submitPost(v.id, [s.id], null)).rejects.toThrow("请至少选择放大或插帧");
+    await expect(submitPost(v.id, [s.id], null, { interp: true })).rejects.toThrow("片段「城市」的版本已是 48 fps");
+    const [up] = await submitPost(v.id, [s.id], { method: "rtx", scale: 2, deblur: false });
+    expect(up.meta).toMatchObject({ post: "RTX ×2", fps: 48 });
+    expect(fake.queued[0].workflow.video.inputs.fps).toEqual(["parts", 2]);
+  });
+});
 
 describe("submitUpscale — 图片超分 (design v25)", () => {
   const nvfp4 = "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors";

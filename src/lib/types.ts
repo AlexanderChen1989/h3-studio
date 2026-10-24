@@ -52,6 +52,8 @@ export type Segment = {
   subj: string[];
   /** 后处理 (design v24): copies of the picked take's post tag and generated size. */
   genPost: string | null; genBaseDims: string | null;
+  /** 插帧: the picked take's frame rate; null on segments from before it (24). */
+  genFps: number | null;
 };
 /** 全局主体 (design v15): a video-wide character / prop reference. */
 export type Subject = { id: string; videoId: string; resId: string; position: number; name: string; description: string; createdAt: number };
@@ -62,6 +64,8 @@ export type Take = {
   genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; seed: number | null; createdAt: number;
   /** 后处理 (design v24): e.g. "SeedVR2 ×2", the take it was made from, and the size it was generated at (vs the video). */
   post: string | null; sourceTakeId: string | null; baseDims: string | null;
+  /** 24 as H3 generates, 48 after 插帧. */
+  fps: number;
   /** 实际发送: the prompt ComfyUI got; null for takes made before it was recorded. */
   sentPrompt: string | null;
 };
@@ -75,6 +79,8 @@ export type JobMeta = {
   sentPrompt?: string; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
   /** 后处理 jobs: the take being upscaled and the tag its result carries. */
   sourceTakeId?: string; post?: string;
+  /** 后处理 jobs: the frame rate of the take they make (48 after 插帧). */
+  fps?: number;
   /** The machine's RAM and its lowest free RAM while the job ran (bytes), as its ComfyUI reported them. */
   mem?: { total: number; minFree: number };
 };

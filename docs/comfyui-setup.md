@@ -20,7 +20,7 @@ python3 scripts/check-comfy.py http://100.64.0.16:8188 --all   # 再加上其他
 | Python / PyTorch | 3.12.3 / 2.13.0+cu130（CUDA 13.0） | |
 | ComfyUI | v0.42.1（`63be2f9b8`，2026-10-18） | H3、SeedVR2、Qwen Image 2.1、Model Sparse Attention 都是内置节点，版本不能太旧；dev-pod 的 0.42.0 也能跑 |
 | comfy-kitchen | 0.2.39 | `comfy kitchen attention`（INT8 注意力）和 sol-attn |
-| 其他 Python 包 | comfyui-frontend-package 1.55.18、comfyui-manager 4.2.2、nvidia-vfx 0.1.0.1、triton 3.7.1、ultralytics 8.4.155 | nvidia-vfx 给 Deno RTX 节点用，ultralytics 给人脸检测用 |
+| 其他 Python 包 | comfyui-frontend-package 1.55.18、comfyui-manager 4.2.2、nvidia-vfx 0.2.0.0、triton 3.7.1、ultralytics 8.4.155 | nvidia-vfx 给 Deno RTX 节点和 RTX 插帧用（2026-10-24 从 0.1.0.1 升级，Deno 自己也推荐 ≥ 0.2），ultralytics 给人脸检测用 |
 
 ## 2. 启动
 
@@ -73,6 +73,7 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 | Comfyui-MMH3-UltimateUpscale | [bbaudio-2025/…](https://github.com/bbaudio-2025/Comfyui-MMH3-UltimateUpscale)（`d91be5a`） | `MMH3LatentUpscaleWithModelParams`、`MMH3UltimateUpscale` | 精修放大（Refine） | — |
 | h3v_face_refine | 本仓库 `comfy-nodes/h3v_face_refine/` | `H3VFaceRefine` | 人脸修复 | 要同时装 [AIMixer/ComfyUI_MiniMaxH3_Director](https://github.com/AIMixer/ComfyUI_MiniMaxH3_Director)（`8151b29`），它带来 opencv-python-headless、imageio-ffmpeg、scenedetect、ultralytics；检测模型 `face_yolov8m.pt` |
 | h3v_free_memory | 本仓库 `comfy-nodes/h3v_free_memory/` | `H3VFreeMemory` | 换模型时插在队列里的释放任务；没装时平台退回直接调用 `/free` | — |
+| ComfyUI_Nvidia_VFX_Nodes 0.2.1 | [Comfy-Org/ComfyUI_Nvidia_VFX_Nodes](https://github.com/Comfy-Org/ComfyUI_Nvidia_VFX_Nodes)（取代 0.1.3 的 Nvidia_RTX_Nodes_ComfyUI） | `RTXVideoFrameGeneration` | 后处理 · 插帧 | nvidia-vfx ≥ 0.2（RTX 40 系及以上） |
 | deno-custom-nodes 0.7.121 | Manager / [Deno2026/comfyui-deno-custom-nodes](https://github.com/Deno2026/comfyui-deno-custom-nodes) | `DenoRTXVFXEasyUpscale`、`DenoRTXVFXVideoFinisher` | 清晰增强；后处理 · RTX 快速放大 | nvidia-vfx（需要 RTX GPU）、openai-whisper、nvidia-ml-py、psutil |
 | ComfyUI-FishAudioS2 | [Saganaki22/ComfyUI-FishAudioS2](https://github.com/Saganaki22/ComfyUI-FishAudioS2)（`521f33f`） | `FishS2MultiSpeakerTTS` | TTS | requirements.txt 较多（transformers、librosa、bitsandbytes 等） |
 | ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 只有可选配方「Fast · ErosMax beta6 · Ref2VA-VSA」用 | torch、safetensors |

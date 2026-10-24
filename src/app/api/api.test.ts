@@ -382,6 +382,21 @@ describe("API — 后处理 (design v24)", () => {
     expect(ok.status).toBe(200);
     expect(ok.body.jobs[0]).toMatchObject({ kind: "post", meta: { post: "RTX ×2", genDims: "2560×1440" } });
   });
+  it("插帧: alone or after an upscale, but one of the two", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    const rel = `files/segments/${s.id}.mp4`;
+    makeVideo(dataPath(rel), { size: "1280x720" });
+    const t = repo.createTake({ segmentId: s.id, jobId: null, file: rel, thumb: null, prompt: "雨夜", mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    repo.updateSegment(s.id, { status: "done" });
+    repo.pickTake(s.id, t.id);
+    const none = await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id] } });
+    expect(none).toMatchObject({ status: 400, body: { error: "请至少选择放大或插帧" } });
+    const alone = await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], interp: true } });
+    expect(alone.body.jobs[0]).toMatchObject({ kind: "post", meta: { post: "48fps", genDims: "1280×720", fps: 48 } });
+    const both = await call(videoPost.POST, { params: { id: v.id }, body: { segmentIds: [s.id], rtx: { scale: 2, deblur: true }, interp: true } });
+    expect(both.body.jobs[0]).toMatchObject({ meta: { post: "RTX ×2 · 48fps", genDims: "2560×1440", fps: 48 } });
+  });
 });
 
 

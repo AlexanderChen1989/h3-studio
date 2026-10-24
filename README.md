@@ -129,6 +129,13 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   的 Python 环境里，Linux 可用）：`LoadVideo` →（可选）同尺寸 Deblur Ultra → High Bitrate（High）直接放大到原尺寸 × 倍数（×1.5 / ×2，
   8 的倍数）→ `CreateVideo`（原片的声音、帧率、位深）→ `SaveVideo`。5 秒 720P 只要几秒（SeedVR2 要几分钟），版本标「RTX ×1.5」；
   它只锐化和放大，不像 SeedVR2 那样生成新细节，大片虚化的背景可能出现轻微色块。片段已开「清晰增强」时可以不勾「先去模糊」。
+- 后处理 · 插帧（同一弹窗勾「插帧 ×2」，放大方式可选「不放大」）：Comfy-Org ComfyUI_Nvidia_VFX_Nodes 0.2.1 的
+  `RTXVideoFrameGeneration`（HIGH 模式，自动识别镜头切换，需要 `nvidia-vfx` ≥ 0.2）在每两帧之间生成一帧，24 → 48 fps，时长和声音不变；
+  有放大时在放大之后做。2026-10-24 在 video-pc 上比过：5 秒 720P 插帧 1.5 秒；把原片每隔一帧删掉再补回来，奔跑的狗腿 HIGH 清晰无重影，
+  MEDIUM 和 RIFE 4.26（ComfyUI 内置 `FrameInterpolate`）都有重影。新版本标「48fps」或「RTX ×1.5 · 48fps」，每个版本记录帧率
+  （`segment_takes.fps`，片段的 `gen_fps` 是所选版本的副本）；已是 48 fps 的版本不能再插帧。导出按所选版本的帧率输出，
+  帧率不一致（有的 24、有的 48）时拒绝导出并列出各片段的帧率。下一个片段 Motion 衔接时，若上一段用的是 48 fps 版本，
+  改用它插帧之前的 24 fps 版本（H3 按 24 fps 生成）。
 - 图片超分（设计 v25，图片预览弹窗「超分 · SeedVR2」）：选模型（同上四个，默认 `seedvr2_7b_int8_convrot`）、调色
   （lab / wavelet / adain / none，默认 lab）和倍数 ×1.5 / ×2 / ×3 / ×4，照 video-pc 上的 `utility_seedvr2_7b_int8_upscale_image`：
   `LoadImage` → `JoinImageWithAlpha`（保留透明）→ 同一条 SeedVR2 链（单帧，VAE 分块 512/128/4096/8）→ 居中裁剪到原尺寸 × 倍数

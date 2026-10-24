@@ -99,6 +99,30 @@ describe("startExport — 后处理 takes (design v24)", () => {
   });
 });
 
+describe("export — 帧率", () => {
+  it("runs at the takes' frame rate (48 fps after 插帧)", () => {
+    const { args } = exportPlan([{ file: "a.mp4", durationSec: 2, hasAudio: true }], "none", dims, "out.mp4", 48);
+    expect(args[args.indexOf("-filter_complex") + 1]).toContain("fps=48,");
+    expect(args[args.indexOf("-r") + 1]).toBe("48");
+    expect(exportPlan([{ file: "a.mp4", durationSec: 2, hasAudio: true }], "none", dims, "out.mp4").args).toContain("24");
+  });
+  it("refuses segments whose picked takes run at different frame rates, naming them", async () => {
+    const v = repo.createVideo({ name: "帧率", ratio: "16:9", res: "720P" });
+    const mk = (name: string, genFps: number | null) => {
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const rel = `files/segments/${s.id}.mp4`;
+      makeVideo(dataPath(rel), { seconds: 1, size: "1280x720" });
+      return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, genDims: "1280×720", genFps })!;
+    };
+    const a = mk("开场", null), b = mk("追逐", 48), c = mk("收尾", 48);
+    await expect(startExport(v.id, [a.id, b.id], "none")).rejects.toThrow("所选片段帧率不一致：「开场」24 fps，「追逐」48 fps。请给其余片段也做插帧，或只选同一帧率的片段");
+    const run = await startExport(v.id, [b.id, c.id], "none");
+    await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 30_000, interval: 200 });
+    const fps = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", dataPath(run.file!)]).toString().trim();
+    expect(fps).toBe("48/1");
+  });
+});
+
 describe("export — review fixes", () => {
   it("I4: exports left running by a restart are marked failed and no longer block", async () => {
     const { recoverInterruptedExports } = await import("./export");

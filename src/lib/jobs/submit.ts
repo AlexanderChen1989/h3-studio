@@ -14,13 +14,14 @@ import { reserveQuota } from "../quota";
 import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
-import type { Job, Resource } from "../types";
+import type { Job, Resource, Segment } from "../types";
 import { connects, DEF_SV, finalDims, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildRtxPostGraph } from "../workflows/rtx";
 import { buildHeadSwap } from "../workflows/headswap";
 import { buildKrea2Image } from "../workflows/krea2";
 import { buildMossImage } from "../workflows/moss";
+import { buildFrameGenGraph } from "../workflows/vfi";
 import { buildQwenImage } from "../workflows/qwen-image";
 import { buildImageUpscaleGraph, buildPostGraph } from "../workflows/seedvr2";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
@@ -45,6 +46,16 @@ function ready(id: string | null | undefined, label: string): Resource & { file:
   const r = id ? repo.getResource(id) : undefined;
   if (!r || r.status !== "ready" || !r.file) throw new UserError(`${label}不可用或仍在生成中`);
   return r as Resource & { file: string };
+}
+
+/**
+ * The take Motion pins: the one the previous segment uses, unless 插帧 made it 48 fps; H3 runs at 24 fps, so then the
+ * 24 fps take it was made from (its upscales keep the frame rate, so the nearest one up the chain).
+ */
+function motionFile(prev: Segment): string {
+  let t = prev.genFps && prev.genFps !== 24 && prev.takeId ? repo.getTake(prev.takeId) : undefined;
+  while (t && t.fps !== 24 && t.sourceTakeId) t = repo.getTake(t.sourceTakeId);
+  return t && t.fps === 24 ? t.file : prev.outputFile!;
 }
 
 function build<T>(fn: () => T): T {
@@ -122,7 +133,7 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
     let refs: RefInputs | undefined;
     const kinds: RefKind[] = [];
     try {
-      if (motionSrc) motion = { video: await up.put(motionSrc.outputFile!, "prev"), ctx: video.motion.ctx, actx: video.motion.actx };
+      if (motionSrc) motion = { video: await up.put(motionFile(motionSrc), "prev"), ctx: video.motion.ctx, actx: video.motion.actx };
       if (seg.mode === "frames") {
         if (!motionSrc) {
           const f = ready(seg.firstRes, "首帧图片");
@@ -391,14 +402,20 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   return res;
 }
 
+export type PostUpscale = SeedVR2Cfg | ({ method: "rtx" } & RtxPostCfg);
+/** 插帧: RTX frame generation doubling the take's frame rate (24 → 48 fps), after the upscale when there is one. */
+export type PostOpts = { interp?: boolean };
+
 /**
  * 后处理 (design v24): one job per chosen segment, upscaling the take it uses for export with SeedVR2 or, with
- * `method: "rtx"`, NVIDIA RTX VFX (seconds, no generated detail); the result becomes a new take of that segment
- * (finalize). The segment itself stays done and exportable while the job runs. Like any job it can be queued again,
- * and also for a segment generating anew (from the take it uses now).
+ * `method: "rtx"`, NVIDIA RTX VFX (seconds, no generated detail), and/or doubling its frame rate (插帧); the result
+ * becomes a new take of that segment (finalize). The segment itself stays done and exportable while the job runs.
+ * Like any job it can be queued again, and also for a segment generating anew (from the take it uses now).
  */
-export async function submitPost(videoId: string, segmentIds: string[], cfg: SeedVR2Cfg | ({ method: "rtx" } & RtxPostCfg), client: ComfyClient = comfyClient()): Promise<Job[]> {
-  const rtx = "method" in cfg ? cfg : null;
+export async function submitPost(videoId: string, segmentIds: string[], cfg: PostUpscale | null, opts: PostOpts = {}, client: ComfyClient = comfyClient()): Promise<Job[]> {
+  const interp = !!opts.interp;
+  if (!cfg && !interp) throw new UserError("请至少选择放大或插帧");
+  const rtx = cfg && "method" in cfg ? cfg : null;
   const video = repo.getVideo(videoId);
   if (!video) throw new UserError("视频不存在", 404);
   if (!segmentIds.length) throw new UserError("请选择要放大的片段");
@@ -410,11 +427,12 @@ export async function submitPost(videoId: string, segmentIds: string[], cfg: See
     const src = parseDims(take?.genDims);
     if (!take || !src) throw new UserError(`片段「${seg.name}」尚未完成`);
     if (!fs.existsSync(dataPath(take.file))) throw new UserError(`片段「${seg.name}」的成片文件不存在`);
-    return { seg, take, index: order.indexOf(seg), out: scaleDims(src, cfg.scale) };
+    if (interp && take.fps !== 24) throw new UserError(`片段「${seg.name}」的版本已是 ${take.fps} fps，不能再插帧`);
+    return { seg, take, index: order.indexOf(seg), out: cfg ? scaleDims(src, cfg.scale) : src };
   });
   const release = reserveQuota("video", plans.reduce((n, p) => n + p.take.durationSec, 0), "本次后处理");
   try {
-    const tag = `${rtx ? "RTX" : "SeedVR2"} ×${cfg.scale}`;
+    const tag = [cfg && `${rtx ? "RTX" : "SeedVR2"} ×${cfg.scale}`, interp && "48fps"].filter(Boolean).join(" · ");
     const jobs: Job[] = [];
     for (const p of plans) {
       const jobId = newId("jb");
@@ -427,15 +445,17 @@ export async function submitPost(videoId: string, segmentIds: string[], cfg: See
         throw e;
       }
       const graph = build(() => {
-        if (rtx) return buildRtxPostGraph({ video: file, deblur: rtx.deblur, ...p.out, outputPrefix: `h3v/${jobId}` });
+        const common = { video: file, ...p.out, outputPrefix: `h3v/${jobId}`, interp, fps: p.take.fps };
+        if (!cfg) return buildFrameGenGraph(common);
+        if (rtx) return buildRtxPostGraph({ ...common, deblur: rtx.deblur });
         const { randSeed, ...sv } = cfg as SeedVR2Cfg;
-        return buildPostGraph({ video: file, sv: { ...sv, seed: randSeed ? randomSeed() : sv.seed }, ...p.out, outputPrefix: `h3v/${jobId}` });
+        return buildPostGraph({ ...common, sv: { ...sv, seed: randSeed ? randomSeed() : sv.seed } });
       });
       const promptId = await queue(client, up, graph);
       jobs.push(repo.createJob({
         id: jobId, comfyUrl: client.base, kind: "post", targetId: p.seg.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: `后处理 · ${tag}`,
         label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
-        meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec },
+        meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec, fps: interp ? p.take.fps * 2 : p.take.fps },
       }));
     }
     ensureTracker(client.base);

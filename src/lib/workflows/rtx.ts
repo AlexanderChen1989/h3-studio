@@ -1,6 +1,8 @@
-import type { Graph, Workflow } from "./types";
+import type { Graph, Link, Workflow } from "./types";
+import { addFrameGeneration } from "./vfi";
 
-export type RtxPostArgs = { video: string; deblur: boolean; width: number; height: number; outputPrefix: string };
+/** `interp`: frame generation after the upscale, the video then at 2 × `fps` (the take's frame rate). */
+export type RtxPostArgs = { video: string; deblur: boolean; width: number; height: number; outputPrefix: string; interp?: boolean; fps?: number };
 
 /**
  * 后处理 · RTX (Deno Custom Nodes + NVIDIA VFX): LoadVideo → optional same-size Deblur Ultra → High Bitrate (High)
@@ -20,8 +22,9 @@ export function buildRtxPostGraph(a: RtxPostArgs): Graph {
         resize_type: "Manual", scale: 2, megapixels: 4, width: a.width, height: a.height, divisible_by: "8", ratio_preset: "16:9", resize_method: "Center Crop (Fill)",
       },
     },
-    video: { class_type: "CreateVideo", inputs: { images: ["rtx", 0], audio: ["parts", 1], fps: ["parts", 2], bit_depth: ["parts", 3] } },
-    save: { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } },
   };
+  const images: Link = a.interp ? addFrameGeneration(wf, ["rtx", 0]) : ["rtx", 0];
+  wf.video = { class_type: "CreateVideo", inputs: { images, audio: ["parts", 1], fps: a.interp ? (a.fps ?? 24) * 2 : ["parts", 2], bit_depth: ["parts", 3] } };
+  wf.save = { class_type: "SaveVideo", inputs: { video: ["video", 0], filename_prefix: a.outputPrefix, format: "mp4", codec: "h264" } };
   return { workflow: wf, samplerNode: "" };
 }

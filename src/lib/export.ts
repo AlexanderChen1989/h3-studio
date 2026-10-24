@@ -16,12 +16,13 @@ export type Transition = "none" | "fade" | "fadewhite";
 export const TRANSITION_SEC = 0.5;
 export type ExportInput = { file: string; durationSec: number; hasAudio: boolean };
 
-export function exportPlan(inputs: ExportInput[], transition: Transition, dims: Dims, outAbs: string): { args: string[]; totalSec: number } {
+/** `fps`: the takes' frame rate (they share one; 48 after 插帧). */
+export function exportPlan(inputs: ExportInput[], transition: Transition, dims: Dims, outAbs: string, fps = 24): { args: string[]; totalSec: number } {
   const T = transition === "none" || inputs.length < 2 ? 0 : TRANSITION_SEC;
   const f: string[] = [];
   inputs.forEach((x, i) => {
     const d = x.durationSec.toFixed(3);
-    f.push(`[${i}:v]fps=24,scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,trim=0:${d},setpts=PTS-STARTPTS[v${i}]`);
+    f.push(`[${i}:v]fps=${fps},scale=${dims.width}:${dims.height}:force_original_aspect_ratio=decrease,pad=${dims.width}:${dims.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p,trim=0:${d},setpts=PTS-STARTPTS[v${i}]`);
     f.push(x.hasAudio
       ? `[${i}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad,atrim=0:${d},asetpts=PTS-STARTPTS[a${i}]`
       : `aevalsrc=0:c=stereo:s=48000:d=${d},aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`);
@@ -47,7 +48,7 @@ export function exportPlan(inputs: ExportInput[], transition: Transition, dims: 
   }
   const args = [
     "-y", "-v", "error", ...inputs.flatMap((x) => ["-i", x.file]), "-filter_complex", f.join(";"),
-    "-map", `[${v}]`, "-map", `[${a}]`, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", "24",
+    "-map", `[${v}]`, "-map", `[${a}]`, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", outAbs,
   ];
   return { args, totalSec: Math.round(total * 1000) / 1000 };
@@ -76,6 +77,11 @@ export async function startExport(videoId: string, segmentIds: string[], transit
     if ((s.genSig ?? segSig({}, s, index)) !== segSig(video, s, index)) throw new UserError(`片段「${s.name}」的 Motion / Refine 设置与视频不一致，请重新生成`);
     return s;
   });
+  // 插帧: takes at different frame rates are not stitched (24 fps ones would only repeat frames in a 48 fps cut).
+  const rates = segs.map((s) => s.genFps ?? 24);
+  if (new Set(rates).size > 1) {
+    throw new UserError(`所选片段帧率不一致：${segs.map((s, i) => `「${s.name}」${rates[i]} fps`).join("，")}。请给其余片段也做插帧，或只选同一帧率的片段`);
+  }
   const probed = await Promise.all(segs.map(async (s) => ({ s, info: await probe(dataPath(s.outputFile!)) })));
   const inputs = probed.map(({ s, info }) => ({ file: dataPath(s.outputFile!), durationSec: info.durationSec ?? s.durationSec, hasAudio: info.hasAudio }));
   // 后处理 (design v24): upscaled takes set the size; the others are scaled up to match.
@@ -83,7 +89,7 @@ export async function startExport(videoId: string, segmentIds: string[], transit
   // The random part keeps the path unguessable (/api/files only asks for a session) and apart from a same-second export.
   const rel = `exports/${safeName(video.name)}_${stamp()}_${randomBytes(8).toString("hex")}.mp4`;
   fs.mkdirSync(path.dirname(dataPath(rel)), { recursive: true });
-  const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel));
+  const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel), rates[0]);
   const run = repo.createExport({ id: newId("ex"), videoId, status: "running", progress: 0, file: rel });
   // ffmpeg's callbacks are background work: they must not act as the requesting user (whose access may change meanwhile).
   outsideAuth(() => follow(run.id, rel, totalSec, spawn(FFMPEG, args)));

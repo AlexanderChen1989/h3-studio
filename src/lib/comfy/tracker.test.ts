@@ -493,6 +493,16 @@ describe("后处理 jobs (design v24)", () => {
     expect(repo.getSegment(s.id)!.takeId).toBe(newer.id);
     expect(repo.listTakesForSegment(s.id)).toHaveLength(3);
   });
+  it("插帧: the new take runs at the job's frame rate, and the segment uses it at that rate", async () => {
+    const { s, t: take, job } = postJob("pf");
+    repo.updateJob(job.id, { meta: { sourceTakeId: take.id, post: "48fps", genDims: "1280×720", fps: 48 } });
+    expect(take.fps).toBe(24);
+    fake.finish("pf", "f.mp4", makeVideo(path.join(dir(), "f.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    const t = repo.listTakesForSegment(s.id).at(-1)!;
+    expect(t).toMatchObject({ post: "48fps", fps: 48, sourceTakeId: take.id });
+    expect(repo.getSegment(s.id)).toMatchObject({ takeId: t.id, genFps: 48 });
+  });
   it("a failed or cancelled upscale leaves the segment as it was", async () => {
     const { s, job } = postJob();
     handleMessage({ type: "execution_error", data: { prompt_id: "pp1", node_type: "KSampler", exception_message: "CUDA out of memory" } });
