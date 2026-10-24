@@ -56,7 +56,7 @@ uv run main.py \
 - **不重复启动：**同一个租户目录用 `flock` 加锁，已在运行时直接退出。
 - **自动重启：**ComfyUI 自己退出（崩溃、被 systemd-oomd 杀掉）时，5 秒后重启；启动不到 1 分钟就退出的，等 30 秒再试。在终端按 Ctrl+C 才会彻底停掉。重启记录写在 `<租户>/user/comfyui-restarts.log`。
 - **独立 scope：**ComfyUI 跑在自己的 systemd scope `comfyui-<端口>` 里，oomd 杀进程时只杀它，重启循环还在。
-- **`proxy`：**`~/.bashrc` 里的函数，给命令加上 `127.0.0.1:1081` 的 HTTP / SOCKS 代理，让 FishS2 首次下载模型、Manager 装节点能联网。`NO_PROXY` 里有 localhost、局域网和 Tailscale 网段，平台的请求不走代理。
+- **`proxy`：**`~/.bashrc` 里的函数，给命令加上 `127.0.0.1:1081` 的 HTTP / SOCKS 代理，让 Manager 装节点能联网（下载模型不要走代理，见第 4 节）。`NO_PROXY` 里有 localhost、局域网和 Tailscale 网段，平台的请求不走代理。
 - **`QWEN_PE_LLAMA_SERVER`：**给一个平台不用的提示词节点准备的，可以忽略。
 
 video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗格发按键前，先按进程确认是哪个窗格。
@@ -75,7 +75,6 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 | h3v_free_memory | 本仓库 `comfy-nodes/h3v_free_memory/` | `H3VFreeMemory` | 换模型时插在队列里的释放任务；没装时平台退回直接调用 `/free`。装上后每次释放还会把锁页内存还给系统：没有它，卸载后的 Drama 3 会一直占着约 29 GB，直到 ComfyUI 重启 | — |
 | ComfyUI_Nvidia_VFX_Nodes 0.2.1 | [Comfy-Org/ComfyUI_Nvidia_VFX_Nodes](https://github.com/Comfy-Org/ComfyUI_Nvidia_VFX_Nodes)（取代 0.1.3 的 Nvidia_RTX_Nodes_ComfyUI） | `RTXVideoFrameGeneration` | 后处理 · 插帧 | nvidia-vfx ≥ 0.2（RTX 40 系及以上） |
 | deno-custom-nodes 0.7.121 | Manager / [Deno2026/comfyui-deno-custom-nodes](https://github.com/Deno2026/comfyui-deno-custom-nodes) | `DenoRTXVFXEasyUpscale`、`DenoRTXVFXVideoFinisher` | 清晰增强；后处理 · RTX 快速放大 | nvidia-vfx（需要 RTX GPU）、openai-whisper、nvidia-ml-py、psutil |
-| ComfyUI-FishAudioS2 | [Saganaki22/ComfyUI-FishAudioS2](https://github.com/Saganaki22/ComfyUI-FishAudioS2)（`521f33f`） | `FishS2MultiSpeakerTTS` | TTS | requirements.txt 较多（transformers、librosa、bitsandbytes 等） |
 | ComfyUI-Drama3 | [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3)（`67a733a`，原样不改） | `Drama3Loader`、`Drama3CodecLoader`、`Drama3Generate`、`Drama3Decode` | AI 设计音色 | 无（只用 ComfyUI 自带的包）；锁页内存要靠 h3v_free_memory 释放 |
 | ComfyUI-MingTTS | [Nynxz/ComfyUI-MingTTS](https://github.com/Nynxz/ComfyUI-MingTTS)（`55cfe4f`），装到 `custom_nodes/ComfyUI-Ming` | `MingReferenceVoice`、`MingTTS` | 对白、TTS（克隆音色） | 无（纯 ComfyUI 实现） |
 | ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 只有可选配方「Fast · ErosMax beta6 · Ref2VA-VSA」用 | torch、safetensors |
@@ -145,10 +144,6 @@ RTX 快速放大和清晰增强不用模型文件，靠 nvidia-vfx 和 RTX GPU�
 | `moss/8-steps-dmd2-lora.safetensors` | loras | 1.2 GB | 可选（DMD2 8 步配方） |
 
 模型来自 Comfy-Org 的 MOSS-Image 重打包；ComfyUI 内置支持（v0.42.1 已带）。
-
-### TTS
-
-`fishaudioS2/s2-pro-fp8/`（7.5 GB）。第一次跑 TTS 时节点自动从 HF `drbaph/s2-pro-fp8` 下载，所以 8188 要用 `proxy` 启动。
 
 ### 音色设计和对白（Drama 3 + Ming）
 

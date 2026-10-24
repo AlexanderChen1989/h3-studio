@@ -47,7 +47,6 @@ export const KREA2_FREE = {
   steps: 10,
   sampler: "euler",
 } as const;
-export const S2_MODEL = "s2-pro-fp8 (auto download)";
 /**
  * Ming-3.0-tts 0.5B (inclusionAI, MIT) as converted by Nynxz/ComfyUI-MingTTS: dialogue by cloning a voice's reference
  * clip. ~3 GB loaded, so it stays beside the video models; the VAE also holds the CAM++ speaker encoder cloning needs.

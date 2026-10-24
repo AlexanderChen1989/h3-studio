@@ -1,6 +1,6 @@
 import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from "./labels";
 import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3";
-import { H3, HEADSWAP, KREA2, KREA2_FREE, MOSS, QWEN, S2_MODEL } from "./workflows/models";
+import { H3, HEADSWAP, KREA2, KREA2_FREE, MOSS, QWEN } from "./workflows/models";
 
 export type CapKey =
   | "img_t2i_qwen" | "img_t2i_krea" | "img_t2i_moss" | "img_edit" | "tts"
@@ -10,7 +10,7 @@ export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "moss" | "wfHint"
 export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
   weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; vsaGate?: VsaGate; shift?: { video: number; audio: number };
-  refPrefix?: boolean; ttsModel?: string;
+  refPrefix?: boolean;
   /** Image recipes: the sampler's CFG and the text encoder, where they are not the workflow's own. */
   cfg?: number; clip?: string;
   /** LoRA recipes: the model the LoRA patches instead of the mode's FL2VA / REF2VA (weights then do not apply). */
@@ -132,7 +132,7 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
     { id: "qwen-edit-25", label: "Qwen 2.1 编辑 · 25 步", short: "25 步", steps: 25 },
     { id: "qwen-edit-12", label: "Qwen 2.1 编辑 · 12 步（快速）", short: "12 步", steps: 12 },
   ],
-  tts: [{ id: "s2-pro-fp8", label: "FishS2 · S2 Pro FP8", short: "S2 Pro FP8", ttsModel: S2_MODEL }],
+  tts: [{ id: "ming-0.5b", label: "Ming-3.0-tts · 0.5B（克隆音色）", short: "Ming 0.5B" }],
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
@@ -164,7 +164,7 @@ export const DEFAULT_WORKFLOWS: Workflows = {
   img_t2i_krea: "krea-realism",
   img_t2i_moss: "moss-sft-50",
   img_edit: "qwen-edit-25",
-  tts: "s2-pro-fp8",
+  tts: "ming-0.5b",
   vid_text: "h3-int8",
   vid_frames: "h3-int8",
   vid_ref: "h3-int8",

@@ -27,7 +27,6 @@ NODES = {
     "h3v_free_memory": ["H3VFreeMemory"],
     "deno-custom-nodes": ["DenoRTXVFXEasyUpscale", "DenoRTXVFXVideoFinisher"],
     "ComfyUI_Nvidia_VFX_Nodes ≥ 0.2.1 (nvidia-vfx ≥ 0.2)": ["RTXVideoFrameGeneration"],
-    "ComfyUI-FishAudioS2": ["FishS2MultiSpeakerTTS"],
     "ComfyUI-Drama3 (67a733a)": ["Drama3Loader", "Drama3CodecLoader", "Drama3Generate", "Drama3Decode"],
     "ComfyUI-MingTTS (55cfe4f, as custom_nodes/ComfyUI-Ming)": ["MingReferenceVoice", "MingTTS"],
     "ComfyUI-Ref2VA-VSA (optional recipe)": ["Ref2VAVSAGatePatch"],
@@ -110,7 +109,7 @@ def main():
                 ok = f in have
                 missing += 0 if ok or not counts else 1
                 print(f"  {'✓' if ok else '✗'} {f}")
-    print("\n未覆盖：face_yolov8m.pt（models/ultralytics/bbox/）和 FishS2 模型（首次 TTS 自动下载）需在机器上确认。")
+    print("\n未覆盖：face_yolov8m.pt（models/ultralytics/bbox/）需在机器上确认。")
     print(f"\n{'全部就绪' if not missing else f'缺 {missing} 项（不含可选）'}")
     sys.exit(1 if missing else 0)
 

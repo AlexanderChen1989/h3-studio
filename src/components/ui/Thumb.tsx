@@ -1,16 +1,21 @@
 "use client";
 import { clock } from "@/lib/dims";
 import { TYPE_LABEL } from "@/lib/labels";
-import type { Resource } from "@/lib/types";
+import type { Resource, ResourceType } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
-import { Icon, Spinner } from "./Icon";
+import { Icon, Spinner, type IconName } from "./Icon";
 
 /** Placeholder visuals per type (design TYPES). */
 export const TYPE_VISUAL = {
   image: { bg: "repeating-linear-gradient(135deg,var(--color-accent-200) 0 6px,var(--color-accent-100) 6px 12px)", fg: "var(--color-accent-700)" },
   video: { bg: "var(--color-accent-800)", fg: "var(--color-accent-200)" },
   audio: { bg: "var(--color-neutral-200)", fg: "var(--color-neutral-700)" },
+  voice: { bg: "var(--color-accent-100)", fg: "var(--color-accent-800)" },
 } as const;
+/** The icon of a resource type (音色 use the microphone). */
+export const typeIcon = (t: ResourceType): IconName => (t === "voice" ? "mic" : t);
+/** The corner tag of a generated resource (design srcShort). */
+const SRC_SHORT = { upload: "", comfy: "AI", tts: "TTS", design: "AI" } as const;
 
 export const resBadge = (r: Resource): string => (r.type !== "image" && r.durationSec ? clock(r.durationSec) : TYPE_LABEL[r.type]);
 
@@ -42,9 +47,9 @@ export function Thumb({ res, size, progress, onCancel, used, aspect, bare, style
         outline: used ? "2px solid var(--color-accent)" : "none", outlineOffset: 1, ...style,
       }}
     >
-      {img ? <img className="thumb-img" src={fileUrl(img)!} alt="" loading="lazy" /> : <Icon name={res.type} size={iconSize} />}
+      {img ? <img className="thumb-img" src={fileUrl(img)!} alt="" loading="lazy" /> : <Icon name={typeIcon(res.type)} size={iconSize} />}
       {!bare && size === "grid" && res.source !== "upload" && (
-        <span style={{ position: "absolute", left: 4, top: 4, fontSize: 9, letterSpacing: ".06em", padding: "1px 5px", background: "var(--color-bg)", color: "var(--color-accent-800)" }}>{res.source === "comfy" ? "AI" : "TTS"}</span>
+        <span style={{ position: "absolute", left: 4, top: 4, fontSize: 9, letterSpacing: ".06em", padding: "1px 5px", background: "var(--color-bg)", color: "var(--color-accent-800)" }}>{SRC_SHORT[res.source]}</span>
       )}
       {!bare && size !== "preview" && (
         <span style={size === "grid"

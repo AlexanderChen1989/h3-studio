@@ -6,7 +6,7 @@ import { newId } from "./ids";
 import { refKeys, renumberRefs } from "./prompt-tags";
 import { audioPeaks, makeThumb, probe } from "./media";
 import * as repo from "./repo";
-import type { Resource, Segment, Subject, Video, Voice } from "./types";
+import type { Resource, Segment, Subject, Video } from "./types";
 import { MOTION_DEFAULT } from "./video-settings";
 import { MAX_REFS } from "./workflows/reference-inputs";
 
@@ -40,10 +40,12 @@ export async function commitUploads(packId: string, uploads: UploadRef[]): Promi
   return out;
 }
 
-export async function createVoiceFromUpload(input: UploadRef & { name: string; text: string }): Promise<Voice> {
+/** 上传音色: a reference clip and its exact transcript, as a 音色 resource of the pack. */
+export async function createVoiceFromUpload(packId: string, input: UploadRef & { name: string; text: string; lang?: string }): Promise<Resource> {
+  if (!repo.getPack(packId)) throw new UserError("资源包不存在", 404);
   if (mediaKind(input.filename) !== "audio") throw new UserError("参考语音须为 WAV / MP3 / M4A / FLAC 音频");
   const id = newId("vo");
-  const rel = `files/voices/${id}${extOf(input.uploadId)}`;
+  const rel = `files/uploads/${id}${extOf(input.uploadId)}`;
   moveFile(uploadRel(input.uploadId), rel);
   const info = await probe(dataPath(rel)).catch(() => null);
   const d = info?.durationSec ?? 0;
@@ -51,9 +53,10 @@ export async function createVoiceFromUpload(input: UploadRef & { name: string; t
     removeFiles([rel]);
     throw new UserError("无法读取参考语音，请换一个音频文件");
   }
-  return repo.createVoice({
-    id, name: input.name.trim(), lang: /[㐀-鿿]/.test(input.text) ? "中文普通话" : "English",
-    refFile: rel, refText: input.text.trim(), durationSec: d, peaks: await audioPeaks(dataPath(rel), 48),
+  const lang = input.lang ?? (/[㐀-鿿]/.test(input.text) ? "中文普通话" : "English");
+  return repo.createResource({
+    id, packId, type: "voice", source: "upload", name: input.name.trim(), status: "ready", file: rel, durationSec: d,
+    meta: { text: input.text.trim(), lang, peaks: await audioPeaks(dataPath(rel), 48) },
   });
 }
 
@@ -107,13 +110,6 @@ export async function removePack(id: string): Promise<void> {
   if (!repo.getPack(id)) throw new UserError("资源包不存在", 404);
   for (const r of repo.listPackResources(id)) await removeResource(r.id);
   repo.deletePack(id);
-}
-
-export function removeVoice(id: string): void {
-  const v = repo.getVoice(id);
-  if (!v) throw new UserError("音色不存在", 404);
-  removeFiles([v.refFile]);
-  repo.deleteVoice(id);
 }
 
 export function createVideoWithDefaults(): { video: Video; segment: Segment } {

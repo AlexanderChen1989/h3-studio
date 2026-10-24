@@ -171,7 +171,6 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
         const now = repo.getResource(res.id);
         if (!now) return discard([rel]);
         repo.updateResource(res.id, { status: "ready", file: rel, durationSec: info.durationSec, name: now.name.endsWith(ext) ? now.name : `${now.name}${ext}` });
-        repo.addVoiceUses(job.meta.voiceIds ?? []);
         return true;
       },
     };

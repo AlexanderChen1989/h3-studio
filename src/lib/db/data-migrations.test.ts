@@ -5,12 +5,43 @@ import * as repo from "../repo";
 import { rewriteInputs } from "../rewrite-inputs";
 import { comfyPerUser, runDataMigrations, splitUserConfigs, splitVideoRows, switchFastToErosMax6 } from "./data-migrations";
 import { getDb } from "./index";
-import { segments, segmentTakes, settings, userConfigs, videos } from "./schema";
+import { segments, segmentTakes, settings, userConfigs, videos, voices } from "./schema";
 
 useTempDataDir();
 /** The settings row as it was stored before per-user configs (a Dev and a Prod column per row). */
 const legacyApp = (value: Record<string, unknown>) => getDb().insert(settings).values({ key: "app", value }).onConflictDoUpdate({ target: settings.key, set: { value } }).run();
 const app = () => getDb().select().from(settings).where(eq(settings.key, "app")).get()?.value as { workflows: Record<string, unknown> } & Record<string, unknown>;
+
+describe("data migration — 音色 move into resource packs", () => {
+  const voice = (id: string, ownerId: string | null, name: string) =>
+    getDb().insert(voices).values({ id, name, lang: "中文普通话", refFile: `files/voices/${id}.wav`, refText: `${name}的参考文本`, durationSec: 6.5, peaks: [0.1, 0.9], uses: 3, createdAt: 1, ownerId }).run();
+  const rerun = () => {
+    getDb().delete(settings).where(eq(settings.key, "migration:voices-to-resources")).run();
+    runDataMigrations(getDb());
+  };
+
+  it("puts each owner's voices into a new 音色库 pack as 音色 resources (same id, file, transcript, language) and empties the table", () => {
+    const lin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
+    voice("vo_a", lin.id, "旁白 · 沉稳男声");
+    voice("vo_b", lin.id, "阿离 · 清冷女声");
+    voice("vo_c", null, "老陈 · 沙哑中年");
+    rerun();
+    const packs = repo.listPacks().filter((p) => p.name === "音色库");
+    expect(packs.map((p) => p.ownerId).sort()).toEqual([lin.id, null].sort());
+    const mine = packs.find((p) => p.ownerId === lin.id)!;
+    expect(repo.listPackResources(mine.id).map((r) => r.id).sort()).toEqual(["vo_a", "vo_b"]);
+    expect(repo.getResource("vo_a")).toMatchObject({
+      type: "voice", source: "upload", name: "旁白 · 沉稳男声", status: "ready", file: "files/voices/vo_a.wav", durationSec: 6.5,
+      meta: { text: "旁白 · 沉稳男声的参考文本", lang: "中文普通话", peaks: [0.1, 0.9] },
+    });
+    expect(getDb().select().from(voices).all()).toEqual([]);
+  });
+
+  it("makes no pack for an owner without voices", () => {
+    rerun();
+    expect(repo.listPacks()).toEqual([]);
+  });
+});
 
 describe("data migration — rewrites record what they were written for", () => {
   it("takes each existing rewrite as written for the segment's current materials", () => {

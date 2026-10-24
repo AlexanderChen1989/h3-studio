@@ -5,7 +5,8 @@ import { CAPS, FEATS, normalizeFeatures, normalizeWorkflows, type CapKey, type F
 import { rewriteInputs } from "../rewrite-inputs";
 import { scaleDims, vRefine } from "../video-settings";
 import type { Db } from "./index";
-import { segments, segmentTakes, settings, subjects, userConfigs, users, videos } from "./schema";
+import { newId } from "../ids";
+import { packs, resources, segments, segmentTakes, settings, subjects, userConfigs, users, videos, voices } from "./schema";
 
 /**
  * Design v19 numbers 全局主体 and segment references as one @N sequence. Prompts written before it used `#n` for the
@@ -170,6 +171,28 @@ export function switchToKitchenAndOmni(db: Db): void {
   }
 }
 
+/**
+ * 音色 are resources in packs since the 2026-10-24 design, no longer a global list (音色管理). Each owner's voices go into a
+ * new pack 「音色库」 as 音色 resources keeping their id, reference clip, transcript, language and waveform; the old
+ * table is left empty.
+ */
+export function voicesToResources(db: Db): void {
+  const packOf = new Map<string | null, string>();
+  for (const v of db.select().from(voices).all()) {
+    let packId = packOf.get(v.ownerId);
+    if (!packId) {
+      packId = newId("pk");
+      db.insert(packs).values({ id: packId, name: "音色库", description: "从「音色管理」迁移来的参考音色", ownerId: v.ownerId, createdAt: Date.now() }).run();
+      packOf.set(v.ownerId, packId);
+    }
+    db.insert(resources).values({
+      id: v.id, packId, type: "voice", source: "upload", name: v.name, file: v.refFile, durationSec: v.durationSec, status: "ready",
+      meta: { text: v.refText, lang: v.lang, peaks: v.peaks }, createdAt: v.createdAt,
+    }).run();
+  }
+  db.delete(voices).run();
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -180,6 +203,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:user-configs", run: splitUserConfigs },
   { key: "migration:comfy-per-user", run: comfyPerUser },
   { key: "migration:turbo-kitchen-fast-omni", run: switchToKitchenAndOmni },
+  { key: "migration:voices-to-resources", run: voicesToResources },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

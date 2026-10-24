@@ -32,7 +32,7 @@ import * as resUpscale from "./resources/[id]/upscale/route";
 import { DEF_SV } from "@/lib/video-settings";
 import * as videoSegs from "./videos/[id]/segments/route";
 import * as videos from "./videos/route";
-import * as voices from "./voices/route";
+import * as packVoices from "./packs/[id]/voices/route";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -99,15 +99,18 @@ describe("API", () => {
     expect(repo.getSegment(s.id)).toMatchObject({ status: "draft", stopped: true });
   });
 
-  it("accepts reference voices of any length (no 5–30 s limit) and stores peaks", async () => {
+  it("上传音色 saves a 音色 resource of the pack: any clip length, its transcript, language and peaks", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
     const short = await uploadFixture(makeAudio(path.join(dir(), "s.wav"), 3), "短.wav");
-    const s = await call(voices.POST, { body: { ...short, name: "学姐", text: "别回头" } });
+    const s = await call(packVoices.POST, { params: { id: p.id }, body: { ...short, name: "学姐", text: "别回头" } });
     expect(s.status).toBe(200);
-    expect(s.body.voice.durationSec).toBeCloseTo(3, 0);
+    expect(s.body.resource.durationSec).toBeCloseTo(3, 0);
     const ok = await uploadFixture(makeAudio(path.join(dir(), "o.wav"), 6), "ok.wav");
-    const v = (await call(voices.POST, { body: { ...ok, name: "阿离 · 清冷女声", text: "别回头，他们已经跟上来了。" } })).body.voice;
-    expect(v).toMatchObject({ name: "阿离 · 清冷女声", lang: "中文普通话" });
-    expect(v.peaks).toHaveLength(48);
+    const v = (await call(packVoices.POST, { params: { id: p.id }, body: { ...ok, name: "阿离 · 清冷女声", text: "别回头，他们已经跟上来了。" } })).body.resource;
+    expect(v).toMatchObject({ packId: p.id, type: "voice", source: "upload", name: "阿离 · 清冷女声", meta: { text: "别回头，他们已经跟上来了。", lang: "中文普通话" } });
+    expect(v.meta.peaks).toHaveLength(48);
+    const en = await uploadFixture(makeAudio(path.join(dir(), "e.wav"), 3), "e.wav");
+    expect((await call(packVoices.POST, { params: { id: p.id }, body: { ...en, name: "Narrator", text: "Hello there.", lang: "English" } })).body.resource.meta.lang).toBe("English");
   });
 });
 

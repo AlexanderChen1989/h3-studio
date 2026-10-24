@@ -11,12 +11,15 @@ import { Seg } from "../ui/Seg";
 import { Thumb } from "../ui/Thumb";
 import { batchDeleteNote } from "../vm";
 
-type TypeF = "all" | "image" | "video" | "audio";
-type SrcF = "all" | "upload" | "comfy" | "tts";
+type TypeF = "all" | "image" | "video" | "audio" | "voice";
+type SrcF = "all" | "upload" | "comfy" | "tts" | "design";
+const TYPE_OPTS: [TypeF, string][] = [["all", "全部"], ["image", "图片"], ["video", "视频"], ["audio", "音频"], ["voice", "音色"]];
+/** 按来源过滤 (design 2026-10-24): what made the resource. */
+const SRC_OPTS: [SrcF, string][] = [["all", "全部来源"], ["upload", "上传"], ["tts", "TTS 合成"], ["design", "AI 设计音色"], ["comfy", "AI 生成图片"]];
 
-export function PackView({ id }: { id: string }) {
+export function PackView({ id, type }: { id: string; type?: "voice" }) {
   const { state, go, open, run } = useWb();
-  const [typeF, setTypeF] = useState<TypeF>("all");
+  const [typeF, setTypeF] = useState<TypeF>(type ?? "all");
   const [srcF, setSrcF] = useState<SrcF>("all");
   // 批量删除 (design v20): selection mode on the visible (filtered) resources.
   const [selMode, setSelMode] = useState(false);
@@ -63,7 +66,7 @@ export function PackView({ id }: { id: string }) {
             <button className="btn btn-ghost btn-icon" onClick={remove} title="删除资源包" style={{ width: 36, height: 36, color: "var(--color-neutral-700)" }}><Icon name="trash" /></button>
             <button className="btn btn-secondary" onClick={() => open({ kind: "upload", packId: id })}><Icon name="upload" />上传</button>
             <button className="btn btn-secondary" onClick={() => open({ kind: "tts", packId: id })}><Icon name="mic" />TTS 合成</button>
-            <PrimaryButton onClick={() => open({ kind: "imageGen", packId: id })}><Icon name="workflow" />ComfyUI 生成</PrimaryButton>
+            <PrimaryButton onClick={() => open({ kind: "imageGen", packId: id })}><Icon name="workflow" />AI 生成图片</PrimaryButton>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 13, color: "var(--color-neutral-700)", marginBottom: "var(--space-6)" }}>
@@ -74,8 +77,10 @@ export function PackView({ id }: { id: string }) {
           {!videos.length && <span>暂无</span>}
         </div>
         <div style={{ display: "flex", gap: "var(--space-4)", flexWrap: "wrap", alignItems: "center", paddingBottom: "var(--space-3)", marginBottom: "var(--space-4)", borderBottom: "1px solid var(--color-divider)" }}>
-          <Seg<TypeF> value={typeF} onChange={setTypeF} options={(["all", "image", "video", "audio"] as const).map((t) => ({ value: t, label: { all: "全部", image: "图片", video: "视频", audio: "音频" }[t], count: count(t) }))} />
-          <Seg<SrcF> value={srcF} onChange={setSrcF} options={[{ value: "all", label: "全部来源" }, { value: "upload", label: "上传" }, { value: "comfy", label: "ComfyUI" }, { value: "tts", label: "TTS" }]} />
+          <Seg<TypeF> value={typeF} onChange={setTypeF} options={TYPE_OPTS.map(([t, label]) => ({ value: t, label, count: count(t) }))} />
+          <select className="input" value={srcF} onChange={(e) => setSrcF(e.target.value as SrcF)} title="按来源过滤" style={{ width: "auto", minHeight: 34, padding: "4px 28px 4px 10px", fontSize: 13 }}>
+            {SRC_OPTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
           <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8, flex: "none" }}>
             {!selMode ? (
               <>
@@ -94,7 +99,7 @@ export function PackView({ id }: { id: string }) {
         </div>
         {res.length === 0 && (
           <div style={{ padding: "48px 16px", border: "1.5px dashed var(--color-neutral-400)", borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 10, color: "var(--color-neutral-600)", fontSize: 13 }}>
-            <Icon name="pkg" size={24} />这个资源包还没有资源，上传素材或用 ComfyUI / TTS 生成
+            <Icon name="pkg" size={24} />这个资源包还没有资源，上传素材或用 AI 生成
           </div>
         )}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(132px,1fr))", gap: "var(--space-4)" }}>
@@ -114,7 +119,7 @@ export function PackView({ id }: { id: string }) {
                 </Thumb>
                 <div style={{ minWidth: 0, width: "100%" }}>
                   <div style={{ fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</div>
-                  <div style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{SOURCE_LABEL[r.source]}{r.meta.workflow ? ` · ${r.meta.workflow}` : r.meta.size ? ` · ${r.meta.size}` : ""}</div>
+                  <div style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{SOURCE_LABEL[r.source]}{r.type === "voice" ? (r.meta.lang ? ` · ${r.meta.lang}` : "") : r.meta.workflow ? ` · ${r.meta.workflow}` : r.meta.size ? ` · ${r.meta.size}` : ""}</div>
                 </div>
                 {r.type === "image" && r.status === "ready" && <CardDescription id={r.id} text={r.description} />}
               </button>

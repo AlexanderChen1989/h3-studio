@@ -44,11 +44,11 @@ const { resources } = await call("POST", "/api/generate/image", { packId: pack.i
 const img = await waitFor(ready("resources", resources[0].id, "image"), "image");
 console.log(`    ok ${img.width}×${img.height}`);
 
-console.log("2/4 FishS2 TTS (synthetic reference voice) …");
+console.log("2/4 Ming TTS (synthetic reference voice) …");
 const tmp = path.join(os.tmpdir(), "h3v-smoke-voice.wav");
 execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=6", tmp]);
 const up = await (await fetch(`${BASE}/api/uploads?filename=voice.wav`, { method: "POST", body: fs.readFileSync(tmp), headers: { cookie } })).json();
-const { voice } = await call("POST", "/api/voices", { ...up, name: "冒烟 · 测试音色", text: "这是一段测试参考语音。" });
+const { resource: voice } = await call("POST", `/api/packs/${pack.id}/voices`, { ...up, name: "冒烟 · 测试音色", text: "这是一段测试参考语音。" });
 const { resource: tts } = await call("POST", "/api/generate/tts", { packId: pack.id, voiceIds: [voice.id], script: "[冒烟] 你好，这是一次冒烟测试。", speed: 1 });
 const audio = await waitFor(ready("resources", tts.id, "tts"), "tts");
 console.log(`    ok ${audio.durationSec?.toFixed(1)} s`);

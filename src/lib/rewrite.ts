@@ -3,9 +3,9 @@ import { videoDims } from "./dims";
 import { UserError } from "./http";
 import { fillResourceDescription } from "./describe-subject";
 import { chatJson, type ChatMessage } from "./llm";
-import { h3RefPrompt } from "./prompt-tags";
+import { h3RefPrompt, type RefKind } from "./prompt-tags";
 import * as repo from "./repo";
-import type { LlmModel, Segment, SegmentRewrite } from "./types";
+import type { LlmModel, Resource, Segment, SegmentRewrite } from "./types";
 import { MAX_REFS } from "./workflows/reference-inputs";
 
 export const VideoRewriteSchema = z.object({
@@ -211,7 +211,8 @@ function continuationOf(seg: Segment, ctx: number): VideoRewriteInput["continuat
  */
 async function prepareRewrite(seg: Segment, describeWith?: LlmModel): Promise<{ input: VideoRewriteInput; notes: string[]; undescribed: string[] }> {
   const video = repo.getVideo(seg.videoId)!;
-  const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r) => !!r) : [];
+  // 音色 are never material (a dialogue's synthesized audio is); generation refuses them, so they are left out here.
+  const refs = seg.mode === "ref" ? seg.refs.map((id) => repo.getResource(id)).filter((r): r is Resource & { type: RefKind } => !!r && r.type !== "voice") : [];
   // 图片描述 (design v16) first, then what the resource was generated from.
   const describe = (r: { name: string; description: string; meta: { prompt?: string; text?: string } }) => ({ name: r.name, description: r.description || r.meta.prompt || r.meta.text || "" });
   // 全局主体 lead the pictures (Picture 1…k), so the segment's own @n shift after them, as in generation.

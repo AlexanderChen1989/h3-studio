@@ -24,7 +24,7 @@ export function Modals() {
     case "link": return <LinkPacksDialog videoId={modal.videoId} />;
     case "output": return <OutputDialog videoId={modal.videoId} />;
     case "post": return <PostDialog videoId={modal.videoId} />;
-    case "voiceUpload": return <VoiceUploadDialog />;
+    case "voiceUpload": return <VoiceUploadDialog packId={modal.packId} />;
     case "faceswap": return <FaceSwapDialog />;
     case "hist": return <HistoryDialog segId={modal.segId} />;
     case "subj": return <SubjectsDialog videoId={modal.videoId} />;

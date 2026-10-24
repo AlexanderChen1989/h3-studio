@@ -25,7 +25,7 @@ import { buildFrameGenGraph } from "../workflows/vfi";
 import { buildQwenImage } from "../workflows/qwen-image";
 import { buildImageUpscaleGraph, buildPostGraph } from "../workflows/seedvr2";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
-import { buildDialogueTts, ttsLanguage, type TtsRole } from "../workflows/tts";
+import { buildDialogueMing, type TtsRole } from "../workflows/tts";
 import type { Graph } from "../workflows/types";
 
 /** Uploads inputs under job-unique remote names so cleanup of one job never touches another's inputs. */
@@ -110,6 +110,8 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
   // 全局主体 (design v15, v27): all of the video's subjects' images come first as Picture 1…k, then the segment's own refs.
   const subjRes = repo.segmentSubjects(seg).map((s) => ready(s.resId, `主体「${s.name}」`));
   const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];
+  // 音色 are voices to clone, not material (the reference pickers leave them out); a dialogue's audio is the reference.
+  if (refRes.some((r) => r.type === "voice")) throw new UserError("音色不能作为引用素材，请改用合成的对白音频");
   if (seg.mode === "ref") {
     const ids = (t: string) => refRes.filter((r) => r.type === t).map((r) => r.id);
     build(() => checkRefs({ images: [...subjRes.map((r) => r.id), ...ids("image")], videos: ids("video"), audios: ids("audio") }));
@@ -148,7 +150,7 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
         for (const [i, r] of refRes.entries()) {
           const name = await up.put(r.file, `ref${i}`);
           (r.type === "image" ? refs.images : r.type === "video" ? refs.videos : refs.audios).push(name);
-          kinds.push(r.type);
+          kinds.push(r.type as RefKind);
         }
       }
     } catch (e) {
@@ -370,8 +372,9 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   const pack = repo.getPack(input.packId);
   if (!pack) throw new UserError("资源包不存在", 404);
   const voices = input.voiceIds.map((id) => {
-    const v = repo.getVoice(id);
-    if (!v) throw new UserError("音色不存在", 404);
+    const v = repo.getResource(id);
+    if (!v || v.type !== "voice") throw new UserError("音色不存在", 404);
+    if (v.status !== "ready" || !v.file || !v.meta.text?.trim()) throw new UserError(`音色「${v.name}」缺少参考语音或逐字文本`);
     return v;
   });
   const { lines, unmatched } = parseScript(input.script, voices);
@@ -390,8 +393,8 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   const up = new Uploader(client, jobId);
   try {
     const roles: TtsRole[] = [];
-    for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.refFile, `v${i}`), refText: v.refText });
-    const graph = build(() => buildDialogueTts({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), language: ttsLanguage(roleVoices[0].lang), seed: 42, outputPrefix: `h3v/${jobId}`, model: recipe.ttsModel }));
+    for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.file!, `v${i}`), refText: v.meta.text!, lang: v.meta.lang });
+    const graph = build(() => buildDialogueMing({ roles, lines: lines.map((l) => ({ role: roleIds.indexOf(l.voiceId), text: l.text })), seed: 42, outputPrefix: `h3v/${jobId}` }));
     const promptId = await queue(client, up, graph);
     repo.createJob({ id: jobId, comfyUrl: client.base, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds: roleIds, speed: input.speed } });
   } catch (e) {

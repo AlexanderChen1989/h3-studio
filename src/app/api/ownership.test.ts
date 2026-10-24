@@ -23,8 +23,7 @@ import * as video from "./videos/[id]/route";
 import * as videoSegments from "./videos/[id]/segments/route";
 import * as videoSubjects from "./videos/[id]/subjects/route";
 import * as videos from "./videos/route";
-import * as voice from "./voices/[id]/route";
-import * as voicesRoute from "./voices/route";
+import * as packVoices from "./packs/[id]/voices/route";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -38,26 +37,25 @@ async function suContent() {
   const img = (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [up] }, cookie: su.cookie })).body.resources[0];
   const { video: v, segment: s } = (await call(videos.POST, { cookie: su.cookie })).body;
   const vu = await uploadFixture(makeAudio(path.join(dir(), "v.wav"), 3), "v.wav", su.cookie);
-  const vo = (await call(voicesRoute.POST, { body: { ...vu, name: "旁白", text: "你好" }, cookie: su.cookie })).body.voice;
+  const vo = (await call(packVoices.POST, { params: { id: p.id }, body: { ...vu, name: "旁白", text: "你好" }, cookie: su.cookie })).body.resource;
   return { su, pack: p, img, video: v, seg: s, voice: vo };
 }
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
 
 describe("content ownership", () => {
-  it("each user's workbench lists only their own packs, resources, videos, segments and voices", async () => {
+  it("each user's workbench lists only their own packs, resources (音色 too), videos and segments", async () => {
     const c = await suContent();
     expect(c.pack.ownerId).toBe(c.su.user.id);
     const chen = userCookie("chen@x.cn");
     await call(packs.POST, { body: { name: "陈默的包" }, cookie: chen.cookie });
     const mine = (await call(state.GET, { method: "GET", cookie: c.su.cookie })).body;
     expect(ids(mine.packs)).toEqual([c.pack.id]);
-    expect(ids(mine.resources)).toEqual([c.img.id]);
+    expect(ids(mine.resources).sort()).toEqual([c.img.id, c.voice.id].sort());
     expect(ids(mine.videos)).toEqual([c.video.id]);
     expect(ids(mine.segments)).toEqual([c.seg.id]);
-    expect(ids(mine.voices)).toEqual([c.voice.id]);
     const theirs = (await call(state.GET, { method: "GET", cookie: chen.cookie })).body;
     expect(theirs.packs.map((p: { name: string }) => p.name)).toEqual(["陈默的包"]);
-    expect([theirs.resources, theirs.videos, theirs.segments, theirs.voices]).toEqual([[], [], [], []]);
+    expect([theirs.resources, theirs.videos, theirs.segments]).toEqual([[], [], []]);
   });
 
   it("someone else's content is 不存在 (404) to an ordinary user, read or write", async () => {
@@ -71,7 +69,7 @@ describe("content ownership", () => {
       call(videoSegments.POST, { params: { id: c.video.id }, cookie }),
       call(segment.PATCH, { method: "PATCH", params: { id: c.seg.id }, body: { prompt: "x" }, cookie }),
       call(segGenerate.POST, { params: { id: c.seg.id }, body: {}, cookie }),
-      call(voice.DELETE, { method: "DELETE", params: { id: c.voice.id }, cookie }),
+      call(resource.DELETE, { method: "DELETE", params: { id: c.voice.id }, cookie }),
     ];
     for (const r of await Promise.all(tries)) expect(r.status).toBe(404);
     // Ids in a request body count too: their image cannot be a reference, a subject or deleted in bulk.
@@ -106,7 +104,7 @@ describe("content ownership", () => {
     expect(ids(all.packs).sort()).toEqual([c.pack.id, p.id].sort());
     expect(all.owners).toMatchObject({ [c.su.user.id]: "su", [admin.user.id]: "boss" });
     const one = await as(admin.cookie, c.su.user.id);
-    expect([ids(one.packs), ids(one.videos), ids(one.voices), ids(one.resources)]).toEqual([[c.pack.id], [c.video.id], [c.voice.id], [c.img.id]]);
+    expect([ids(one.packs), ids(one.videos), ids(one.resources).sort()]).toEqual([[c.pack.id], [c.video.id], [c.img.id, c.voice.id].sort()]);
     expect(one.scope).toBe(c.su.user.id);
     const su = await as(c.su.cookie, "all");
     expect([ids(su.packs), su.scope, su.owners]).toEqual([[c.pack.id], "me", {}]);

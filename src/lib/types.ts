@@ -4,14 +4,17 @@ import type { Features, Workflows } from "./recipes";
 import type { MotionCfg, RefineCfg } from "./video-settings";
 export type { SegmentMode, VideoModel };
 
-export type ResourceType = "image" | "video" | "audio";
-export type ResourceSource = "upload" | "comfy" | "tts";
+export type ResourceType = "image" | "video" | "audio" | "voice";
+/** design: AI 设计音色 (Drama 3). */
+export type ResourceSource = "upload" | "comfy" | "tts" | "design";
 export type ResourceStatus = "ready" | "generating" | "failed";
 export type ResourceMeta = {
   workflow?: string; prompt?: string; seed?: number; size?: string; refIds?: string[];
   voiceIds?: string[]; voiceNames?: string; text?: string; speed?: number; error?: string; originalName?: string;
   /** 图片超分 (design v25): the image this one was upscaled from; listed right after it. */
   upscaleOf?: string;
+  /** 音色: `text` is the reference clip's exact transcript; its language, AI 设计音色's description, waveform peaks (0–1). */
+  lang?: string; voiceDesc?: string; peaks?: number[];
 };
 /** 账号 (design v29); the password hash never leaves the repo. */
 export type Role = "admin" | "user";
@@ -28,10 +31,6 @@ export type Resource = {
   status: ResourceStatus; meta: ResourceMeta; jobId: string | null; createdAt: number;
   /** 图片描述 (design v16): identity notes, copied into a 全局主体 when one is added. */
   description: string;
-};
-export type Voice = {
-  id: string; name: string; lang: string; refFile: string; refText: string;
-  durationSec: number; peaks: number[]; uses: number; ownerId: string | null; createdAt: number;
 };
 export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
@@ -116,6 +115,6 @@ export type AppState = {
   scope: string; owners: Record<string, string>;
   comfy: { url: string; connected: boolean; error?: string };
   /** The signed-in user's config, API keys masked. */
-  config: UserConfig; packs: Pack[]; resources: Resource[]; voices: Voice[];
+  config: UserConfig; packs: Pack[]; resources: Resource[];
   videos: Video[]; segments: Segment[]; takes: Take[]; subjects: Subject[]; jobs: ActiveJob[]; exports: ExportRun[];
 };

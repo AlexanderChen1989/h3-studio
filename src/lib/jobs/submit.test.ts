@@ -95,17 +95,22 @@ describe("submitImages / submitTts", () => {
     await expect(submitImages({ packId: p.id, workflow: "edit", refIds: [], prompt: "x", count: 1, size: { mode: "preset", ratio: "src", mp: 2 } })).rejects.toThrow("参考图");
   });
 
-  it("queues TTS with uploaded reference voices", async () => {
+  it("queues TTS cloning the chosen 音色 resources with Ming", async () => {
     const p = repo.createPack();
-    const rel = "files/voices/vo.wav";
+    const rel = "files/uploads/vo.wav";
     makeAudio(dataPath(rel), 6);
-    const v1 = repo.createVoice({ name: "旁白 · 沉稳男声", lang: "中文普通话", refFile: rel, refText: "夜色", durationSec: 6, peaks: [] });
-    const v2 = repo.createVoice({ name: "阿离 · 清冷女声", lang: "中文普通话", refFile: rel, refText: "别回头", durationSec: 6, peaks: [] });
+    const voice = (name: string, text: string, lang = "中文普通话") =>
+      repo.createResource({ packId: p.id, type: "voice", source: "upload", name, status: "ready", file: rel, durationSec: 6, meta: { text, lang } });
+    const v1 = voice("旁白 · 沉稳男声", "夜色");
+    const v2 = voice("阿离 · 清冷女声", "别回头", "粤语");
     const r = await submitTts({ packId: p.id, voiceIds: [v1.id, v2.id], script: "[旁白] 夜色压低了城市。\n[阿离] 别回头", speed: 1 });
-    expect(r).toMatchObject({ type: "audio", source: "tts", status: "generating", name: "对话_夜色压低了城" });
+    expect(r).toMatchObject({ type: "audio", source: "tts", status: "generating", name: "对话_夜色压低了城", meta: { voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声" } });
     const wf = fake.queued[0].workflow;
-    expect(wf.tts.inputs.text).toBe("[speaker_1]: 夜色压低了城市。\n[speaker_2]: 别回头");
+    expect(wf.rv0.inputs.transcript).toBe("夜色");
+    expect(wf.l0.inputs).toMatchObject({ text: "夜色压低了城市。", voice: ["rv0", 0], task: "speak" });
+    expect(wf.l1.inputs).toMatchObject({ text: "别回头", voice: ["rv1", 0], task: "dialect" });
     await expect(submitTts({ packId: p.id, voiceIds: [v1.id], script: "[老陈] 你好", speed: 1 })).rejects.toThrow("未匹配");
+    await expect(submitTts({ packId: p.id, voiceIds: [image(p.id).id], script: "你好", speed: 1 })).rejects.toThrow("音色不存在");
   });
 });
 

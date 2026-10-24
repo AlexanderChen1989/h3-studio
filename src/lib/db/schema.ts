@@ -79,8 +79,8 @@ export const packs = sqliteTable("packs", {
 export const resources = sqliteTable("resources", {
   id: text("id").primaryKey(),
   packId: text("pack_id").notNull().references(() => packs.id, { onDelete: "cascade" }),
-  type: text("type", { enum: ["image", "video", "audio"] }).notNull(),
-  source: text("source", { enum: ["upload", "comfy", "tts"] }).notNull(),
+  type: text("type", { enum: ["image", "video", "audio", "voice"] }).notNull(),
+  source: text("source", { enum: ["upload", "comfy", "tts", "design"] }).notNull(),
   name: text("name").notNull(),
   file: text("file"),
   thumb: text("thumb"),
@@ -94,6 +94,7 @@ export const resources = sqliteTable("resources", {
   description: text("description").notNull().default(""),
   createdAt: integer("created_at").notNull(),
 });
+/** Retired: 音色 are `voice` resources since 2026-10-24 (migration:voices-to-resources); kept for that migration. */
 export const voices = sqliteTable("voices", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),

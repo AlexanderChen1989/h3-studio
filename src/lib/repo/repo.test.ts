@@ -50,11 +50,6 @@ describe("repositories", () => {
     expect(repo.getJob(job.id)!.meta.genDims).toBe("1280×720");
   });
 
-  it("counts voice uses", () => {
-    const v = repo.createVoice({ name: "阿离 · 清冷女声", lang: "中文普通话", refFile: "files/voices/x.wav", refText: "别回头", durationSec: 9, peaks: [0.5] });
-    repo.addVoiceUses([v.id, v.id]);
-    expect(repo.getVoice(v.id)!.uses).toBe(2);
-  });
 });
 
 describe("videos — Motion / Refine", () => {

@@ -30,7 +30,7 @@ export const segIndex = (i: number): string => String(i + 1).padStart(2, "0");
 export const videoSummary = (segs: Segment[]): string =>
   `${segs.length} 个片段 · 已完成 ${segs.filter((s) => s.status === "done").length} · ${clock(segs.reduce((a, s) => a + s.durationSec, 0))}`;
 export const packCounts = (res: Resource[]): string =>
-  (["image", "video", "audio"] as const).map((t) => `${TYPE_LABEL[t]} ${res.filter((r) => r.type === t).length}`).join(" · ");
+  (["image", "video", "audio", "voice"] as const).map((t) => `${TYPE_LABEL[t]} ${res.filter((r) => r.type === t).length}`).join(" · ");
 /** What a take is delivered at: the output size, or output × scale with Refine on. */
 export const outputLabel = (video: Video): string => dimsLabel(finalDims(video.ratio, video.res, video.refine));
 /**
@@ -135,7 +135,9 @@ export function previewFacts(r: Resource, packName: string): PreviewFact[] {
   if (r.meta.workflow) facts.push({ k: "ComfyUI 工作流", v: r.meta.workflow });
   if (r.meta.prompt) facts.push({ k: "提示词", v: r.meta.prompt, scroll: true, copy: true });
   if (r.meta.voiceNames) facts.push({ k: "音色", v: r.meta.voiceNames });
-  if (r.meta.text) facts.push({ k: "合成文本", v: r.meta.text, scroll: true });
+  if (r.meta.text) facts.push({ k: r.type === "voice" ? "参考文本" : "合成文本", v: r.meta.text, scroll: true });
+  if (r.type === "voice" && r.meta.lang) facts.push({ k: "语言", v: r.meta.lang });
+  if (r.type === "voice" && r.meta.voiceDesc) facts.push({ k: "音色描述", v: r.meta.voiceDesc, scroll: true });
   if (r.meta.size || (r.width && r.height)) facts.push({ k: "尺寸", v: r.meta.size ?? `${r.width}×${r.height}` });
   else if (r.durationSec) facts.push({ k: "时长", v: clock(r.durationSec) });
   if (r.meta.seed) facts.push({ k: "种子", v: String(r.meta.seed) });

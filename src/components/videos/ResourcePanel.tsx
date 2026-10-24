@@ -16,7 +16,8 @@ export function ResourcePanel({ L, video, cur, collapsed, toggle, onPick }: { L:
   const [typeF, setTypeF] = useState<TypeF>("all");
   const linked = state.packs.filter((p) => video.packIds.includes(p.id));
   const tabId = tab === "other" || (tab && video.packIds.includes(tab)) ? tab : linked[0]?.id ?? "other";
-  const pool = state.resources.filter((r) => (tabId === "other" ? !video.packIds.includes(r.packId) : r.packId === tabId));
+  // 音色 are voices to clone, not material (design 2026-10-24): the 对白 panel picks them, not this panel.
+  const pool = state.resources.filter((r) => r.type !== "voice" && (tabId === "other" ? !video.packIds.includes(r.packId) : r.packId === tabId));
   const shown = pool.filter((r) => typeF === "all" || r.type === typeF);
   // A 全局主体 is in use too (and cannot be picked again as a segment reference).
   const used = cur ? [...segRefs(cur), ...segSubjects(cur, state.subjects).map((j) => j.resId)] : [];

@@ -4,8 +4,8 @@ export const MODE_LABEL: Record<SegmentMode, string> = { text: "文字", frames:
 export const MODE_WORKFLOW: Record<SegmentMode, string> = { text: "H3 · 文生视频", frames: "H3 · 首尾帧生视频", ref: "H3 · 参考生视频" };
 export const MODEL_LABEL: Record<VideoModel, string> = { standard: "MiniMax H3", turbo: "MiniMax H3 Turbo", fast: "MiniMax H3 Fast" };
 export const MODEL_SHORT: Record<VideoModel, string> = { standard: "标准", turbo: "Turbo", fast: "Fast" };
-export const TYPE_LABEL = { image: "图片", video: "视频", audio: "音频" } as const;
-export const SOURCE_LABEL = { upload: "上传", comfy: "ComfyUI", tts: "TTS" } as const;
+export const TYPE_LABEL = { image: "图片", video: "视频", audio: "音频", voice: "音色" } as const;
+export const SOURCE_LABEL = { upload: "上传", comfy: "ComfyUI", tts: "TTS", design: "AI 设计" } as const;
 export type ImageModel = "qwen" | "krea" | "moss";
 export const IMAGE_MODELS: { v: ImageModel; label: string; hint: string }[] = [
   { v: "qwen", label: "Qwen Image 2.1", hint: "细节与中文文字表现好" },
@@ -16,7 +16,7 @@ export const imageModelLabel = (m: ImageModel): string => IMAGE_MODELS.find((x) 
 /** Reference edit is Qwen-only; text-to-image can use either model. */
 export const imageWorkflowLabel = (workflow: "t2i" | "edit", model: ImageModel): string =>
   workflow === "edit" ? "Qwen Image 2.1 · 引用编辑" : `${imageModelLabel(model)} · 文生图`;
-export const TTS_LABEL = "FishAudio S2 · TTS";
+export const TTS_LABEL = "TTS";
 /** 账号 (design v29). */
 export const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
 export const STATUS_LABEL = { active: "正常", invited: "待接受邀请", disabled: "已禁用" } as const;

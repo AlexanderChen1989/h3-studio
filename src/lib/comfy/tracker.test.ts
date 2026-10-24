@@ -283,16 +283,14 @@ describe("tracker", () => {
     fake.finish("pi", "img_00001_.png", makeImage(path.join(dir(), "g.png"), "1344x736"));
     await settle(j1.id);
     expect(repo.getResource(img.id)).toMatchObject({ status: "ready", width: 1344, height: 736 });
-    const voice = repo.createVoice({ name: "阿离 · 清冷女声", lang: "中文普通话", refFile: "files/voices/a.wav", refText: "t", durationSec: 6, peaks: [] });
     const tts = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "独白_别回头", status: "generating", meta: { speed: 1.2 } });
-    const j2 = repo.createJob({ kind: "tts", targetId: tts.id, promptId: "pt", status: "running", samplerNode: "tts", workflowName: "TTS", label: tts.name, whereLabel: p.name, remoteInputs: [], meta: { voiceIds: [voice.id], speed: 1.2 } });
+    const j2 = repo.createJob({ kind: "tts", targetId: tts.id, promptId: "pt", status: "running", samplerNode: "l0", workflowName: "TTS", label: tts.name, whereLabel: p.name, remoteInputs: [], meta: { voiceIds: ["vo_x"], speed: 1.2 } });
     repo.updateResource(tts.id, { jobId: j2.id });
     fake.finish("pt", "tts_00001_.flac", makeAudio(path.join(dir(), "t.flac"), 4), "audio");
     await settle(j2.id);
     const done = repo.getResource(tts.id)!;
     expect(done).toMatchObject({ status: "ready", name: "独白_别回头.flac" });
     expect(done.durationSec!).toBeLessThan(3.6);
-    expect(repo.getVoice(voice.id)!.uses).toBe(1);
   });
 });
 

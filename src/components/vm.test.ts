@@ -69,10 +69,18 @@ describe("preview helpers", () => {
     expect(Math.max(...a)).toBeLessThanOrEqual(0.92);
   });
   it("lists preview metadata in design order", () => {
-    const r = { id: "r", packId: "p", type: "audio", source: "tts", name: "对话_夜色.flac", file: "f", thumb: null, width: null, height: null, durationSec: 4.2, status: "ready", jobId: null, createdAt: 0, meta: { workflow: "FishAudio S2 · TTS", voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声", text: "[旁白] 夜色" } } as Resource;
+    const r = { id: "r", packId: "p", type: "audio", source: "tts", name: "对话_夜色.flac", file: "f", thumb: null, width: null, height: null, durationSec: 4.2, status: "ready", jobId: null, createdAt: 0, meta: { workflow: "TTS · Ming 0.5B", voiceNames: "旁白 · 沉稳男声 / 阿离 · 清冷女声", text: "[旁白] 夜色" } } as Resource;
     expect(previewFacts(r, "配乐与音效")).toEqual([
-      { k: "来源", v: "TTS" }, { k: "ComfyUI 工作流", v: "FishAudio S2 · TTS" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
+      { k: "来源", v: "TTS" }, { k: "ComfyUI 工作流", v: "TTS · Ming 0.5B" }, { k: "音色", v: "旁白 · 沉稳男声 / 阿离 · 清冷女声" },
       { k: "合成文本", v: "[旁白] 夜色", scroll: true }, { k: "时长", v: "0:04" }, { k: "所属资源包", v: "配乐与音效" },
+    ]);
+  });
+  it("lists a 音色's reference text, language and AI 设计 description", () => {
+    const r = { id: "vo", packId: "p", type: "voice", source: "design", name: "房东 · 慵懒中年女声", file: "f", thumb: null, width: null, height: null, durationSec: 7, status: "ready", jobId: null, createdAt: 0,
+      meta: { text: "这么晚了还往外跑。", lang: "中文普通话", voiceDesc: "四十多岁的女性，慵懒沙哑" } } as Resource;
+    expect(previewFacts(r, "旁白与配角音色")).toEqual([
+      { k: "来源", v: "AI 设计" }, { k: "参考文本", v: "这么晚了还往外跑。", scroll: true }, { k: "语言", v: "中文普通话" },
+      { k: "音色描述", v: "四十多岁的女性，慵懒沙哑", scroll: true }, { k: "时长", v: "0:07" }, { k: "所属资源包", v: "旁白与配角音色" },
     ]);
   });
   it("live view while a resource generates (design v10): waits for ComfyUI until sampling, then the real step", () => {

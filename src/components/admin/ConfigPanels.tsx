@@ -121,7 +121,7 @@ export function ModelsPanel({ c, set, toast }: Panel) {
       <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <H6>生成模型（经 ComfyUI）</H6>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 13 }}>
-          {["视频 · MiniMax H3", "视频 · MiniMax H3 Turbo", "视频 · MiniMax H3 Fast", "图片 · Qwen Image 2.1", "图片 · Krea 2 Turbo", "图片 · MOSS Image", "超分 · SeedVR2", "TTS · FishAudio S2"].map((t) => <span key={t} className="tag tag-neutral">{t}</span>)}
+          {["视频 · MiniMax H3", "视频 · MiniMax H3 Turbo", "视频 · MiniMax H3 Fast", "图片 · Qwen Image 2.1", "图片 · Krea 2 Turbo", "图片 · MOSS Image", "超分 · SeedVR2", "TTS · Ming-3.0-tts"].map((t) => <span key={t} className="tag tag-neutral">{t}</span>)}
         </div>
       </section>
     </>

@@ -4,10 +4,9 @@ import type { AppState } from "@/lib/types";
 
 export type View =
   | { v: "packs" }
-  | { v: "pack"; id: string }
+  | { v: "pack"; id: string; type?: "voice" }
   | { v: "videos" }
   | { v: "video"; id: string; seg?: string }
-  | { v: "voices" }
   | { v: "tools" };
 
 export type Modal =
@@ -15,7 +14,7 @@ export type Modal =
   | { kind: "upload"; packId: string }
   | { kind: "imageGen"; packId: string }
   | { kind: "tts"; packId: string; voiceIds?: string[] }
-  | { kind: "voiceUpload" }
+  | { kind: "voiceUpload"; packId: string }
   | { kind: "link"; videoId: string }
   | { kind: "output"; videoId: string }
   | { kind: "post"; videoId: string }
@@ -54,6 +53,7 @@ export function viewToQuery(v: View): string {
   const q = new URLSearchParams({ v: v.v });
   if ("id" in v) q.set("id", v.id);
   if (v.v === "video" && v.seg) q.set("seg", v.seg);
+  if (v.v === "pack" && v.type) q.set("type", v.type);
   return `?${q}`;
 }
 export function viewFromQuery(search: string): View {
@@ -61,9 +61,8 @@ export function viewFromQuery(search: string): View {
   const id = q.get("id");
   switch (q.get("v")) {
     case "packs": return { v: "packs" };
-    case "pack": return id ? { v: "pack", id } : { v: "packs" };
+    case "pack": return id ? { v: "pack", id, type: q.get("type") === "voice" ? "voice" : undefined } : { v: "packs" };
     case "video": return id ? { v: "video", id, seg: q.get("seg") ?? undefined } : { v: "videos" };
-    case "voices": return { v: "voices" };
     case "tools": return { v: "tools" };
     default: return { v: "videos" };
   }

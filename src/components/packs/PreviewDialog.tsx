@@ -14,7 +14,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { LIVE } from "../ui/live";
 import { Seg } from "../ui/Seg";
-import { TYPE_VISUAL } from "../ui/Thumb";
+import { TYPE_VISUAL, typeIcon } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
 import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs } from "../vm";
 
@@ -31,7 +31,8 @@ export function PreviewDialog({ resId }: { resId: string }) {
   const usedIn = resourceUsage(r.id, state.videos, state.segments, state.subjects);
   const job = state.jobs.find((j) => j.targetId === r.id);
   const cur = view.v === "video" ? (state.segments.find((s) => s.id === view.seg && s.videoId === view.id) ?? state.segments.find((s) => s.videoId === view.id)) : undefined;
-  const canAdd = !!pickResource && !!cur && r.status === "ready" && (cur.mode === "ref" || (cur.mode === "frames" && r.type === "image")) && !segRefs(cur).includes(r.id);
+  // 音色 are voices to clone, never segment material (design 2026-10-24).
+  const canAdd = !!pickResource && !!cur && r.status === "ready" && r.type !== "voice" && (cur.mode === "ref" || (cur.mode === "frames" && r.type === "image")) && !segRefs(cur).includes(r.id);
   const vis = TYPE_VISUAL[r.type];
   const remove = async () => {
     if (!confirm(usedIn.length ? `「${r.name}」被 ${usedIn.length} 个片段引用，删除后将从这些片段中移除。确定删除？` : `删除「${r.name}」？`)) return;
@@ -50,14 +51,14 @@ export function PreviewDialog({ resId }: { resId: string }) {
           <div style={{ position: "relative", aspectRatio: "16/9", background: r.type === "image" && r.file ? "var(--color-neutral-100)" : vis.bg, color: vis.fg, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--color-divider)", overflow: "hidden" }}>
             {r.status === "ready" && r.type === "image" && r.file && <img src={fileUrl(r.file)!} alt={r.name} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />}
             {r.status === "ready" && r.type === "video" && r.file && <video src={fileUrl(r.file)!} poster={fileUrl(r.thumb) ?? undefined} controls style={{ width: "100%", height: "100%", background: "#000" }} />}
-            {r.status === "ready" && r.type === "audio" && (
+            {r.status === "ready" && (r.type === "audio" || r.type === "voice") && (
               <div style={{ display: "flex", alignItems: "center", gap: 14, width: "84%" }}>
                 <button className="btn btn-secondary btn-icon" onClick={() => audio.toggle(r.id, fileUrl(r.file))} style={{ flex: "none", background: "var(--color-bg)" }}><Icon name={audio.playingId === r.id ? "pause" : "play"} /></button>
-                <AudioBars peaks={pseudoBars(r.id, 48)} progress={audio.playingId === r.id ? audio.progress : 0} height={96} gap={3} />
+                <AudioBars peaks={r.meta.peaks?.length ? r.meta.peaks : pseudoBars(r.id, 48)} progress={audio.playingId === r.id ? audio.progress : 0} height={96} gap={3} />
                 <span style={{ fontSize: 12 }}>{r.durationSec ? clock(r.durationSec) : ""}</span>
               </div>
             )}
-            {r.status !== "ready" && <Icon name={r.status === "failed" ? "x" : r.type} size={56} />}
+            {r.status !== "ready" && <Icon name={r.status === "failed" ? "x" : typeIcon(r.type)} size={56} />}
             {r.status === "generating" && <LiveView type={r.type} job={job} />}
           </div>
           {/* Design v26: the facts sit under the preview in a grid; long text (prompt, script, error) takes a whole row. */}
@@ -109,7 +110,7 @@ function LiveView({ type, job }: { type: ResourceType; job?: ActiveJob }) {
           {!src && (
             <>
               <div style={{ position: "absolute", left: "14%", right: "14%", top: "12%", bottom: "22%", background: LIVE.block, filter: l.blur, opacity: l.opacity, transition: "filter .35s,opacity .35s" }} />
-              <div style={{ position: "relative", filter: l.blur, opacity: l.opacity, transition: "filter .35s" }}><Icon name={type} size={56} /></div>
+              <div style={{ position: "relative", filter: l.blur, opacity: l.opacity, transition: "filter .35s" }}><Icon name={typeIcon(type)} size={56} /></div>
             </>
           )}
           <span style={{ position: "absolute", right: 10, top: 10, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: LIVE.bar, color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: ".06em" }}>

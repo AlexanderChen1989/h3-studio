@@ -21,7 +21,7 @@ export function getAppState(): AppState {
     owners: me?.role === "admin" ? Object.fromEntries(repo.listUsers().map((u) => [u.id, u.name])) : {},
     comfy: { url: config.comfyUrl, ...trackerStatus(config.comfyUrl) },
     config: repo.maskConfig(config),
-    packs, resources: repo.listResources().filter((r) => packIds.has(r.packId)), voices: repo.listVoices().filter((v) => repo.inScope(v.ownerId)),
+    packs, resources: repo.listResources().filter((r) => packIds.has(r.packId)),
     videos, segments, takes: repo.listTakes().filter((t) => segmentIds.has(t.segmentId)), subjects: repo.listSubjects().filter((s) => videoIds.has(s.videoId)),
     jobs: repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId)).map((j) => {
       const p = livePreview(j.id);

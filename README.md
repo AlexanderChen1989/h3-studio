@@ -1,6 +1,6 @@
 # H3 视频工坊
 
-多用户 Next.js 应用（邮箱 + 密码登录），实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS）、音色库、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。生成提交到每人配置里的 ComfyUI（video-pc 上；本地出厂默认是租户 `alex`，`http://100.64.0.16:8288`）。
+多用户 Next.js 应用（邮箱 + 密码登录），实现 Claude Design 原型「视频生成平台 柔和版」：资源包（上传 / AI 图片 / TTS / 音色）、由 MiniMax H3 片段组成的视频编辑器（文字 / 首尾帧 / 引用，AI 提示词改写）、ComfyUI 任务队列与 MP4 拼接导出。生成提交到每人配置里的 ComfyUI（video-pc 上；本地出厂默认是租户 `alex`，`http://100.64.0.16:8288`）。
 
 设计与实现文档：`docs/superpowers/specs/2026-10-05-h3-video-design.md`、`docs/superpowers/plans/2026-10-05-h3-video.md`。设计稿副本在 `design/`。
 
@@ -31,7 +31,7 @@ mise exec -- pnpm build && mise exec -- pnpm start
 - **防暴力破解：** 同一邮箱连续输错 5 次密码，锁定 15 分钟。锁定记录只存在内存里，重启服务后清零。
 - **接口：** 除 `/api/auth/*` 外的所有接口都需要登录，未登录返回 401。被要求修改密码的账号，改完之前其他接口都返回 403。来自其他网站的写请求会被拒绝。
 
-- **内容归属：** 资源包、音色、视频、任务记在创建人名下；资源跟着所在的资源包，片段、历史版本、主体、导出跟着所在的视频。
+- **内容归属：** 资源包、视频、任务记在创建人名下；资源（音色也是资源）跟着所在的资源包，片段、历史版本、主体、导出跟着所在的视频。
   普通用户只看得到、改得了自己的内容，别人的内容对他等同不存在（接口返回 404，请求里引用别人的 id 也按不存在处理）。
   管理员能打开所有内容；顶栏的「查看」下拉框选看「我的 / 全部 / 某个用户」（存在 `h3v_scope` Cookie 里），看别人的内容时卡片上标出所属用户。
   「终止全部」只终止当前查看范围内的任务。文件接口 `/api/files/...` 只要求登录，不逐个检查归属（文件名是随机 id）。
@@ -84,8 +84,8 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 
 | 路径 | 内容 |
 |---|---|
-| `data/app.sqlite` | 账号、登录会话、邀请、每人配置、用量、操作日志、资源包、资源、音色、视频、片段、任务、导出、设置 |
-| `data/files/uploads` · `gen` · `voices` · `segments` | 上传素材、生成的图片/音频、参考音色、片段视频 |
+| `data/app.sqlite` | 账号、登录会话、邀请、每人配置、用量、操作日志、资源包、资源（含音色）、视频、片段、任务、导出、设置 |
+| `data/files/uploads` · `gen` · `voices` · `segments` | 上传素材和参考音色、生成的图片/音频、旧版参考音色、片段视频 |
 | `data/thumbs` | 缩略图 |
 | `data/exports` | 拼接导出的 MP4 |
 
@@ -201,7 +201,10 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 - 功能 · FaceSwap：照 video-pc 上的 `headswap.json`（Qwen 2.1 BF16 + `p_qwen_image_2.1_8step` + `bfs_head_v1.1` LoRA，8 步 `deis_2m`，CFG 1）。
   Body 作 `<image1>`（居中裁剪到输出尺寸），Face 作 `<image2>`（等比缩放进同一画布），结果以 `FaceSwap_<Body 名>.png` 默认存入 Body 所在资源包（可在「存入资源包」改选）；
   尺寸默认「跟随 Body」，也可选预设 / 自定义比例。
-- TTS：FishAudio S2 多说话人，`[角色] 台词` 对应音色；0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
+- 音色（2026-10-24 设计）：资源包里的一种资源，来源是上传（参考语音 + 逐字文本 + 语言）或 AI 设计；不能作为片段的引用素材。
+  旧的全局「音色管理」由数据迁移 `voices-to-resources` 搬进每人一个「音色库」资源包（id、文件、文本、语言不变）。
+- TTS：Ming-3.0-tts 0.5B 克隆所选音色（`MingReferenceVoice` 用参考语音和逐字文本），`[角色] 台词` 对应音色，逐句生成后按顺序拼接，句间 0.25 秒；
+  粤语音色用 Ming 的方言任务，English 音色指定英文。0.8× / 1.2× 语速在本机用 ffmpeg `atempo` 处理。
 - 改写：OpenAI 兼容 `/chat/completions`，系统提示词移植自 `video-pipeline/web` 的 H3 改写规则。
   AI 改写弹窗（设计 v21）左右对照原始提示词与改写结果：可选模型直接改写，也可「复制改写指令」（同样的规则与输入，不调用模型）
   到任意大模型，把结果粘贴回来（记为「手动粘贴」），「采用改写结果」后生成改用改写提示词。片段编辑器的提示词有「原始 / 改写」两页，
@@ -238,7 +241,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
 | H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 · LoRA v1.0 · comfy kitchen attention（可换原方案 INT8 / W6A8、LoRA v1.1 768p + kitchen、LoRA v1.1 + VSA + kitchen） | W6A8 |
 | H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 4 步 LoRA（极速）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
-| TTS | FishS2 S2 Pro FP8 | 同左 |
+| TTS | Ming-3.0-tts · 0.5B（克隆音色） | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 功能开关 | 任务队列、AI 改写、MOSS 选项开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
 
@@ -332,4 +335,3 @@ video-pc 有 85 GB 内存，平时只跑 8188 一台 ComfyUI（8288 只在测试
 - 任务从 ComfyUI 队列和历史里消失超过 30 秒（例如服务重启），会标记为「ComfyUI 丢失了该任务」，片段可以直接重试。
 - ComfyUI 停了（例如因内存不足被 systemd-oomd 杀掉）：连续 1 分钟连不上、WebSocket 也断开时，这台上运行中和排队的任务标为失败
   （「ComfyUI 已停止响应超过 1 分钟…」，不计用量），不会一直显示运行中。WebSocket 还连着说明它只是忙或慢，任务保留。
-- 第一次 TTS 可能较慢：FishS2 模型首次会在 video-pc 上自动下载。
