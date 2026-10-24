@@ -34,8 +34,14 @@ export type Resource = {
 };
 /** `voiceBind`: 角色音色 (design 2026-10-24), each dialogue role's 音色 resource id, shared by the video's segments. */
 export type Video = { id: string; name: string; ratio: Ratio; res: Res; ownerId: string | null; createdAt: number; packIds: string[]; motion: MotionCfg; refine: RefineCfg; voiceBind: Record<string, string> };
-/** A line of a segment's 对白 · TTS: who says it (a role, bound to a 音色 per video) and the words. */
-export type DialogueLine = { id: string; who: string; text: string };
+/** How a 对白 line is delivered (2026-10-24): AI 改写 picks it from the scene, the 对白 panel changes it. */
+export type Emotion = "中性" | "高兴" | "悲伤" | "愤怒" | "惊讶" | "恐惧" | "厌恶";
+export type Pace = "慢" | "正常" | "快";
+/**
+ * A line of a segment's 对白 · TTS: who says it (a role, bound to a 音色 per video) and the words; its 情绪 and 语速
+ * (absent: 中性, 正常), and `by`, who set them — AI 改写 leaves the ones set in the panel ("user") alone.
+ */
+export type DialogueLine = { id: string; who: string; text: string; emo?: Emotion; pace?: Pace; by?: "ai" | "user" };
 export type SegmentStatus = "draft" | "running" | "done" | "failed";
 export type SegmentRewrite = {
   text: string; model: string; meta: string; warnings: string[]; use: "orig" | "rw";
@@ -79,6 +85,8 @@ export type VoiceCandidate = { k: "A" | "B" | "C"; note: string; file: string; d
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
 export type JobMeta = {
   genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number;
+  /** TTS jobs: each line's tempo (语速), applied when its audio is levelled and joined; absent on jobs saving one file. */
+  tempos?: number[];
   /** Segment jobs: what the take is generated with (the prompt is the AI 改写 text when that is used). */
   prompt?: string; seed?: number;
   /** Segment jobs: the prompt as ComfyUI got it (实际发送). */

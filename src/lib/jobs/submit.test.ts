@@ -150,6 +150,18 @@ describe("对白 · TTS (design 2026-10-24)", () => {
     expect(wf.l1.inputs).toMatchObject({ text: "站住！", voice: ["rv1", 0] });
   });
 
+  it("speaks each line with its 情绪 and keeps its 语速 for when the lines are joined", async () => {
+    const { p, v, s } = scene();
+    repo.updateVideo(v.id, { voiceBind: { 阿离: voice(p.id, "阿离 · 清冷女声").id, 追兵: voice(p.id, "追兵 · 低沉男声").id } });
+    repo.updateSegment(s.id, { dlg: [{ id: "dl1", who: "阿离", text: "别回头。", emo: "悲伤", pace: "慢" }, { id: "dl2", who: "追兵", text: "站住！", emo: "愤怒", pace: "快", by: "user" }, { id: "dl3", who: "阿离", text: "走。" }] });
+    const { resource } = await submitDialogue(s.id);
+    const wf = fake.queued[0].workflow;
+    expect(wf.l0.inputs).toMatchObject({ task: "instruction", "task.instruction": expect.stringMatching(/^悲伤/) });
+    expect(wf.l1.inputs).toMatchObject({ task: "emotion", "task.emotion": "angry" });
+    expect(wf.l2.inputs).toMatchObject({ task: "speak" });
+    expect(repo.getJob(resource.jobId!)!.meta).toMatchObject({ speed: 1, tempos: [0.85, 1.15, 1] });
+  });
+
   it("引用: the dialogue audio joins the references, taking the place of the one synthesized before", async () => {
     const { p, v, s } = scene("ref");
     const ali = voice(p.id, "阿离 · 清冷女声"), chaser = voice(p.id, "追兵 · 低沉男声");

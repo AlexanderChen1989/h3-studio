@@ -90,6 +90,60 @@ describe("rewriteSegment — 对白 · TTS (design 2026-10-24)", () => {
   });
 });
 
+describe("rewriteSegment — 对白情绪与语速 (2026-10-24)", () => {
+  const S4 = "阿离奔入巷口，镜头跟随，水花四溅。阿离喘着气说：“别回头，他们已经跟上来了。”远处传来追兵的喊声：“站住！”";
+  const sections = { integrated_multimodal_description: "Rainy alley, Ali runs, glancing back in fear. (S1)<d>[Chinese] 别回头，他们已经跟上来了。</d> (S2)<d>[Chinese] 站住！</d>", overall_soundscape: "Rain.", non_diegetic_music: "N/A" };
+  const withLines = () => {
+    const s = setup();
+    // lines from an earlier extraction: the second one's 情绪 was set in the 对白 panel
+    repo.updateSegment(s.id, { prompt: S4, dlg: [{ id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。" }, { id: "dl_b", who: "追兵", text: "站住！", emo: "愤怒", pace: "正常", by: "user" }] });
+    return s;
+  };
+
+  it("asks for each line's 情绪 and 语速 with the lines' ids, and keeps the ones set in the panel", async () => {
+    const fetchMock = llmReturns({ sections, changes: [], warnings: [], dialogue: [{ id: "dl_a", emotion: "恐惧", pace: "快" }, { id: "dl_b", emotion: "高兴", pace: "慢" }] });
+    const s = withLines();
+    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.messages[0].content).toContain("中性/高兴/悲伤/愤怒/惊讶/恐惧/厌恶");
+    expect(JSON.parse(body.messages.at(-1).content).dialogueLines).toEqual([
+      { id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。" },
+      { id: "dl_b", who: "追兵", text: "站住！", emotion: "愤怒", pace: "正常", fixed: true },
+    ]);
+    expect(out.dlg).toEqual([
+      { id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。", emo: "恐惧", pace: "快", by: "ai" },
+      { id: "dl_b", who: "追兵", text: "站住！", emo: "愤怒", pace: "正常", by: "user" },
+    ]);
+  });
+
+  it("ignores a 情绪 or 语速 outside the lists, and lines it does not know", async () => {
+    llmReturns({ sections, changes: [], warnings: [], dialogue: [{ id: "dl_a", emotion: "狂喜", pace: "很快" }, { id: "dl_zz", emotion: "悲伤" }] });
+    const s = withLines();
+    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true });
+    expect(out.dlg[0]).toEqual({ id: "dl_a", who: "阿离", text: "别回头，他们已经跟上来了。" });
+  });
+
+  it("does not ask without 对白", async () => {
+    const fetchMock = llmReturns({ sections: { ...sections, integrated_multimodal_description: "Aerial night city." }, changes: [], warnings: [] });
+    const s = setup();
+    await rewriteSegment(s.id, undefined, { extractDialogue: true });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.messages[0].content).not.toContain("dialogueLines");
+    expect(JSON.parse(body.messages.at(-1).content).dialogueLines).toEqual([]);
+  });
+
+  it("re-extracting keeps a line's id, 情绪 and 语速 while its words and speaker stay the same", async () => {
+    llmReturns({ sections, changes: [], warnings: [] });
+    const s = withLines();
+    repo.updateSegment(s.id, { prompt: S4.replace("站住！", "站住！别跑！") });
+    const out = await rewriteSegment(s.id, undefined, { extractDialogue: true }).catch(() => repo.getSegment(s.id)!);
+    expect(out.dlg[0]).toMatchObject({ id: "dl_a", who: "阿离" });
+    expect(out.dlg[1]).toMatchObject({ who: "追兵", text: "站住！别跑！" });
+    expect(out.dlg[1].id).not.toBe("dl_b");
+    expect(out.dlg[1].emo).toBeUndefined();
+  });
+});
+
 describe("rewriteSegment — 全局主体 (design v15)", () => {
   it("accepts up to 9 subjects, MiniMax H3's reference limit (design v28)", () => {
     const sj = (i: number) => ({ tag: `<Subject ${i}>`, picture: `<Picture ${i}>`, file: `${i}.png` });

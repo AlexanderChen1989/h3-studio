@@ -3,7 +3,7 @@ import { videoDims } from "./dims";
 import { UserError } from "./http";
 import { fillResourceDescription } from "./describe-subject";
 import { chatJson, type ChatMessage } from "./llm";
-import { autoBind, extractDialogue, lipSyncPrompt, stripDialogue, voiceAlias } from "./dialogue";
+import { applyTones, autoBind, carryOver, EMOTIONS, extractDialogue, lipSyncPrompt, PACES, stripDialogue, voiceAlias } from "./dialogue";
 import { newId } from "./ids";
 import { h3RefPrompt, type RefKind } from "./prompt-tags";
 import * as repo from "./repo";
@@ -33,6 +33,8 @@ export const VideoRewriteSchema = z.object({
   subjects: z.array(z.object({ tag: z.string().max(20), picture: z.string().max(20), file: z.string().max(300), description: z.string().max(2000).default("") })).max(MAX_REFS).default([]),
   // 衔接 (Motion): the previous take's last pinnedSeconds are pinned at the head; the clip must hold its closing shot first.
   continuation: z.object({ previousPrompt: z.string().max(3000), previousEnding: z.string().max(3000), pinnedSeconds: z.number().positive(), holdUntil: z.number().positive() }).optional(),
+  // 对白 · TTS: the lines the model gives a 情绪 and 语速; `fixed` ones were set in the 对白 panel and stay.
+  dialogueLines: z.array(z.object({ id: z.string().max(40), who: z.string().max(40), text: z.string().max(500), emotion: z.enum(EMOTIONS).optional(), pace: z.enum(PACES).optional(), fixed: z.literal(true).optional() })).max(60).default([]),
 });
 export type VideoRewriteInput = z.infer<typeof VideoRewriteSchema>;
 
@@ -82,16 +84,22 @@ const rewritePayload = (input: VideoRewriteInput) => ({ ...input, availableTags:
   videos: Array.from({ length: input.mode === "reference" ? input.referenceVideoCount : 0 }, (_, i) => `<Video ${i + 1}>`),
 } });
 
+/** With 对白 lines: the model also picks each line's TTS 情绪 and 语速 (Ming carries them, see workflows/tts). */
+const DIALOGUE_TONE_RULE = `12. dialogueLines 是这些台词的 TTS 配音。按场景、人物关系和上下文，给每句选一个配音情绪（只能是 ${EMOTIONS.join("/")}）和语速（只能是 ${PACES.join("/")}），写进 JSON 的 dialogue 数组，每句一项、用它的 id。fixed 为 true 的句子由用户指定，照抄其 emotion 和 pace。没有明显情绪就写 中性、正常，不要为了表现力夸大。画面描述里说话人的表情、神态和动作要与该句情绪一致。`;
+
 export async function rewriteVideoPrompt(input: VideoRewriteInput, model: LlmModel) {
   const fields = rewriteFields(input);
   const pictureCount = pictureCountOf(input);
+  const tones = input.dialogueLines.length > 0;
+  const shape = { sections: Object.fromEntries(fields.map((f) => [f, "该段正文"])), changes: [], warnings: [], ...(tones ? { dialogue: [{ id: "台词 id", emotion: "情绪", pace: "语速" }] } : {}) };
   const messages: ChatMessage[] = [
-    { role: "system", content: VIDEO_REWRITE_SYSTEM + `\n本次 sections 必须包含这些字段：${fields.join(", ")}。平台会自动添加首尾帧对齐语句。严格填充此 JSON 结构：${JSON.stringify({sections:Object.fromEntries(fields.map(f=>[f,"该段正文"])),changes:[],warnings:[]})}` },
+    { role: "system", content: VIDEO_REWRITE_SYSTEM + (tones ? `\n${DIALOGUE_TONE_RULE}` : "") + `\n本次 sections 必须包含这些字段：${fields.join(", ")}。平台会自动添加首尾帧对齐语句。严格填充此 JSON 结构：${JSON.stringify(shape)}` },
     { role: "user", content: JSON.stringify(rewritePayload(input)) },
   ];
   for (let attempt = 0; attempt < 2; attempt++) {
     const value = await chatJson(model, messages, { reasoningEffort: "high", timeoutMs: 90_000 });
-    try { return validateRewrite(value, model.name, input, fields, pictureCount); }
+    // The tones are checked line by line where they are applied (applyTones): a bad one never fails the rewrite.
+    try { return { ...validateRewrite(value, model.name, input, fields, pictureCount), dialogue: tones ? (value as { dialogue?: unknown })?.dialogue : undefined }; }
     catch (error) {
       if (attempt === 1) throw error;
       messages.push({role:"user",content:JSON.stringify({invalidResponse:value,validationError:error instanceof Error?error.message:String(error),request:"仅修正上述格式/校验问题，仍须保留原意和逐字台词，重新输出完整 sections JSON，不输出解释。changes 应相对最初原文描述，不提上一版或内部校验过程。"})});
@@ -287,7 +295,7 @@ export function extractSegmentDialogue(seg: Segment): Segment {
   const lines = extractDialogue(seg.prompt, known);
   if (!lines.length) return seg;
   repo.updateVideo(video.id, { voiceBind: autoBind(video.voiceBind, lines, voices) });
-  return repo.updateSegment(seg.id, { dlg: lines.map((l) => ({ id: newId("dl"), ...l })) })!;
+  return repo.updateSegment(seg.id, { dlg: carryOver(seg.dlg, lines, () => newId("dl")) })!;
 }
 
 /** The language of the 音色 bound to each role of the segment's video (for the rewrite's <d> tags). */
@@ -312,6 +320,8 @@ export async function rewriteSegment(segmentId: string, modelName?: string, opts
     if (seg.dlg.length) prompt = lipSyncPrompt(stripDialogue(seg.prompt), seg.dlg, roleLang(seg));
   }
   const { input, notes } = await prepareRewrite(seg, model, prompt);
+  // …and the model gives each line its 情绪 and 语速 for the TTS, but for those set in the 对白 panel.
+  if (opts.extractDialogue) input.dialogueLines = seg.dlg.map((l) => ({ id: l.id, who: l.who, text: l.text, ...(l.by === "user" ? { emotion: l.emo ?? "中性", pace: l.pace ?? "正常", fixed: true as const } : {}) }));
   let result: Awaited<ReturnType<typeof rewriteVideoPrompt>>;
   try {
     result = await rewriteVideoPrompt(input, model);
@@ -323,7 +333,7 @@ export async function rewriteSegment(segmentId: string, modelName?: string, opts
     meta: `${model.name}${result.changes.length ? ` · ${result.changes.length} 处修改` : ""}`,
     use: settings.autoUseRw ? "rw" : seg.rewrite?.use ?? "orig", inputs: repo.segmentRewriteInputs(seg),
   };
-  return repo.updateSegment(seg.id, { rewrite })!;
+  return repo.updateSegment(seg.id, { rewrite, ...(result.dialogue ? { dlg: applyTones(seg.dlg, result.dialogue) } : {}) })!;
 }
 
 /**

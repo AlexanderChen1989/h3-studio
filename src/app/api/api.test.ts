@@ -186,8 +186,11 @@ describe("API — 对白 · TTS (design 2026-10-24)", () => {
     expect(ex.status).toBe(200);
     expect(ex.body.segment.dlg.map((l: { who: string }) => l.who)).toEqual(["阿离", "追兵"]);
     expect(ex.body.video.voiceBind).toEqual({ 阿离: ali.id, 追兵: chaser.id }); // both named like a 音色
-    const edited = [...ex.body.segment.dlg, { id: "dl_new", who: "阿离", text: "快走。" }];
-    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { dlg: edited } })).body.segment.dlg).toHaveLength(3);
+    const edited = [...ex.body.segment.dlg, { id: "dl_new", who: "阿离", text: "快走。", emo: "恐惧", pace: "快", by: "user" }];
+    const saved = (await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { dlg: edited } })).body.segment.dlg;
+    expect(saved).toHaveLength(3);
+    expect(saved[2]).toEqual({ id: "dl_new", who: "阿离", text: "快走。", emo: "恐惧", pace: "快", by: "user" });
+    expect((await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { dlg: [{ ...edited[2], emo: "狂喜" }] } })).status).toBe(400);
     const syn = await call(segDialogueSynth.POST, { params: { id: s.id } });
     expect(syn.status).toBe(200);
     expect(syn.body.segment.dlgRes).toBe(syn.body.resource.id);

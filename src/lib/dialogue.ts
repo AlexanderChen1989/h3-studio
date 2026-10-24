@@ -3,9 +3,15 @@
  * video prompt keeps only the picture and the lip-sync note. The rules follow the design's prototype (dlgExtract /
  * dlgStrip / autoBind).
  */
-import type { DialogueLine } from "./types";
+import type { DialogueLine, Emotion, Pace } from "./types";
 
 export type Line = Pick<DialogueLine, "who" | "text">;
+
+/** The 情绪 and 语速 a 对白 line can be given (AI 改写 picks from these; Ming's controls for them are in workflows/tts). */
+export const EMOTIONS = ["中性", "高兴", "悲伤", "愤怒", "惊讶", "恐惧", "厌恶"] as const satisfies readonly Emotion[];
+export const PACES = ["慢", "正常", "快"] as const satisfies readonly Pace[];
+/** 语速 as a tempo change after synthesis (pitch kept): Ming ignores pace directions, and its pace task loses the voice. */
+export const PACE_TEMPO: Record<Pace, number> = { 慢: 0.85, 正常: 1, 快: 1.15 };
 
 const QUOTE = /[“「"]([^”」"]+)[”」"]/g;
 /** What sits between a speaker and the words: verbs of speaking, and sounds heard from somewhere. */
@@ -29,6 +35,36 @@ export function extractDialogue(src: string, known: string[]): Line[] {
     out.push({ who, text: m[1].trim() });
   }
   return out;
+}
+
+/**
+ * A new extraction's lines as 对白: a line with the same speaker and words as one before keeps its id, 情绪 and 语速
+ * (each earlier line once); the others are new.
+ */
+export function carryOver(before: DialogueLine[], lines: Line[], newId: () => string): DialogueLine[] {
+  const left = [...before];
+  return lines.map((l) => {
+    const i = left.findIndex((b) => b.who.trim() === l.who && b.text.trim() === l.text);
+    if (i < 0) return { id: newId(), ...l };
+    const [was] = left.splice(i, 1);
+    return { ...was, who: l.who, text: l.text };
+  });
+}
+
+/**
+ * AI 改写's 情绪 and 语速 (`[{ id, emotion, pace }]`, as the model wrote them) on the lines not set in the 对白 panel.
+ * Anything outside EMOTIONS / PACES, or for a line it does not have, is ignored.
+ */
+export function applyTones(lines: DialogueLine[], tones: unknown): DialogueLine[] {
+  const byId = new Map<string, { emotion?: unknown; pace?: unknown }>();
+  if (Array.isArray(tones)) for (const t of tones) if (t && typeof t === "object" && typeof t.id === "string") byId.set(t.id, t);
+  return lines.map((l) => {
+    const t = byId.get(l.id);
+    if (!t || l.by === "user") return l;
+    const emo = EMOTIONS.find((e) => e === t.emotion);
+    const pace = PACES.find((p) => p === t.pace);
+    return emo || pace ? { ...l, ...(emo ? { emo } : {}), ...(pace ? { pace } : {}), by: "ai" } : l;
+  });
 }
 
 /** `src` with its quoted lines taken out (and the punctuation that led into them). */

@@ -3,9 +3,10 @@ import path from "node:path";
 import { atomically } from "../db";
 import { dataPath, removeFiles, VOICE_DESIGN_DIR } from "../files";
 import { dlog } from "../log";
-import { audioPeaks, changeTempo, makeThumb, probe, remuxFaststart } from "../media";
+import { audioPeaks, changeTempo, joinLines, makeThumb, probe, remuxFaststart } from "../media";
 import * as repo from "../repo";
 import type { Job, VoiceCandidate } from "../types";
+import { LINE_GAP } from "../workflows/tts";
 import { CANDIDATES } from "../workflows/voice-design";
 import { outputFiles, type ComfyClient, type ComfyFileRef, type HistoryEntry } from "./client";
 
@@ -154,16 +155,27 @@ async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient)
 async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
   const res = repo.getResource(job.targetId);
   if (!res || res.jobId !== job.id) return null;
-  const ref = pick(outs, AUDIO_RE, "音频");
+  const speed = job.meta.speed ?? 1;
+  // One file per line (`_L<n>_`): levelled, paced and joined here. Jobs queued before that save the whole script.
+  const lineRefs = (job.meta.tempos ?? []).map((_, j) => outs.find((o) => AUDIO_RE.test(o.filename) && o.filename.includes(`_L${j}_`)));
+  const perLine = lineRefs.length > 0;
+  if (perLine && lineRefs.some((r) => !r)) throw new Error("ComfyUI 未返回全部台词的音频");
+  const ref = perLine ? lineRefs[0]! : pick(outs, AUDIO_RE, "音频");
   const ext = path.extname(ref.filename).toLowerCase();
   const rel = `files/gen/${res.id}${ext}`;
   const raw = `files/gen/${res.id}_raw${ext}`;
-  const speed = job.meta.speed ?? 1;
-  await fetchTo(client, ref, speed === 1 ? rel : raw);
+  const lines = lineRefs.map((_, j) => `files/gen/${res.id}_L${j}${ext}`);
   try {
-    if (speed !== 1) {
-      await changeTempo(dataPath(raw), dataPath(rel), speed);
-      removeFiles([raw]);
+    if (perLine) {
+      for (const [j, r] of lineRefs.entries()) await fetchTo(client, r!, lines[j]);
+      await joinLines(lines.map((l, j) => ({ abs: dataPath(l), tempo: speed * job.meta.tempos![j] })), LINE_GAP, dataPath(rel));
+      removeFiles(lines);
+    } else {
+      await fetchTo(client, ref, speed === 1 ? rel : raw);
+      if (speed !== 1) {
+        await changeTempo(dataPath(raw), dataPath(rel), speed);
+        removeFiles([raw]);
+      }
     }
     const info = await probe(dataPath(rel));
     return {
@@ -176,7 +188,7 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
       },
     };
   } catch (e) {
-    removeFiles([rel, raw]);
+    removeFiles([rel, raw, ...lines]);
     throw e;
   }
 }

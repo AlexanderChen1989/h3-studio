@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
+import { EMOTIONS, PACE_TEMPO, PACES } from "@/lib/dialogue";
 import { clock } from "@/lib/dims";
 import { estimateSpeechSec } from "@/lib/tts-script";
-import type { DialogueLine, Segment, Video } from "@/lib/types";
+import type { DialogueLine, Emotion, Pace, Segment, Video } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -20,6 +21,9 @@ export function useAutoExtract(): [boolean, (on: boolean) => void] {
 }
 
 const lineId = () => `dl_${Math.random().toString(16).slice(2, 12)}`;
+/** A line's length once spoken at its 语速. */
+const lineSec = (l: DialogueLine) => Math.round((estimateSpeechSec(l.text) / PACE_TEMPO[l.pace ?? "正常"]) * 10) / 10;
+const TONE_TITLE = { ai: "AI 改写按场景标注，可修改", user: "已手动设置，AI 改写不会覆盖" };
 
 /**
  * 对白 · TTS in the AI 改写 dialog (design 2026-10-24): the segment's lines (role, words), each role's 音色 for the whole
@@ -36,11 +40,13 @@ export function DialoguePanel({ seg, video, auto, setAuto }: { seg: Segment; vid
   const roles = [...new Set(lines.map((l) => l.who.trim()).filter(Boolean))];
   const unbound = roles.filter((r) => !voiceOf(r));
   const empty = lines.some((l) => !l.text.trim() || !l.who.trim());
-  const total = lines.reduce((a, l) => a + estimateSpeechSec(l.text), 0);
+  const total = Math.round(lines.reduce((a, l) => a + lineSec(l), 0));
   const pack = state.packs.find((p) => video.packIds.includes(p.id));
   const dub = seg.dlgRes ? state.resources.find((r) => r.id === seg.dlgRes) : undefined;
 
   const save = (next: DialogueLine[]) => run(api.patch(`/api/segments/${seg.id}`, { dlg: next }));
+  // Set in the panel: AI 改写 leaves the line's 情绪 and 语速 alone from now on.
+  const tone = (id: string, patch: { emo?: Emotion; pace?: Pace }) => save(lines.map((x) => (x.id === id ? { ...x, ...patch, by: "user" as const } : x)));
   const bind = (who: string, voiceId: string) => run(api.patch(`/api/videos/${video.id}`, { voiceBind: { [who]: voiceId || null } }));
   const extract = async () => {
     const out = await run(api.post<{ found: boolean; segment: Segment }>(`/api/segments/${seg.id}/dialogue/extract`));
@@ -75,9 +81,9 @@ export function DialoguePanel({ seg, video, auto, setAuto }: { seg: Segment; vid
           <button className="btn btn-ghost" onClick={() => void save([{ id: lineId(), who: "旁白", text: "" }])} style={{ fontSize: 12, padding: "1px 6px", minHeight: 22 }}><Icon name="plus" size={12} />手动添加一句</button>
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: "var(--space-4)" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(380px,1fr))", gap: "var(--space-4)" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>台词 · 按顺序合成为一条音频</span>
+            <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>台词 · 按顺序合成为一条音频；情绪和语速由 AI 改写按场景标注，可修改</span>
             {lines.map((l, i) => (
               <div key={l.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ width: 16, flex: "none", fontSize: 11, color: "var(--color-neutral-600)", textAlign: "right" }}>{i + 1}</span>
@@ -85,7 +91,21 @@ export function DialoguePanel({ seg, video, auto, setAuto }: { seg: Segment; vid
                   style={{ ...small, width: 76, flex: "none", fontSize: 12, fontWeight: 600 }} />
                 <EditableText value={l.text} onCommit={(text) => save(lines.map((x) => (x.id === l.id ? { ...x, text } : x)))} placeholder="台词" className="input"
                   style={{ ...small, flex: 1, minWidth: 0, fontSize: 13 }} />
-                <span style={{ width: 28, flex: "none", fontSize: 11, color: "var(--color-neutral-600)" }}>{estimateSpeechSec(l.text)}s</span>
+                {(() => {
+                  const yue = voiceOf(l.who.trim())?.meta.lang === "粤语";
+                  const title = yue ? "粤语音色用方言合成，暂不支持情绪" : l.by ? TONE_TITLE[l.by] : "情绪";
+                  return (
+                    <select className="input" value={yue ? "中性" : l.emo ?? "中性"} disabled={yue} onChange={(e) => void tone(l.id, { emo: e.target.value as Emotion })} title={title}
+                      style={{ width: 58, flex: "none", minHeight: 32, padding: "2px 4px", fontSize: 12, color: l.by === "ai" ? "var(--color-accent-800)" : undefined }}>
+                      {EMOTIONS.map((e) => <option key={e} value={e}>{e}</option>)}
+                    </select>
+                  );
+                })()}
+                <select className="input" value={l.pace ?? "正常"} onChange={(e) => void tone(l.id, { pace: e.target.value as Pace })} title={l.by ? TONE_TITLE[l.by] : "语速"}
+                  style={{ width: 50, flex: "none", minHeight: 32, padding: "2px 4px", fontSize: 12, color: l.by === "ai" ? "var(--color-accent-800)" : undefined }}>
+                  {PACES.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+                <span style={{ width: 30, flex: "none", fontSize: 11, color: "var(--color-neutral-600)" }}>{lineSec(l)}s</span>
                 <button className="btn btn-ghost btn-icon" onClick={() => void save(lines.filter((x) => x.id !== l.id))} title="删除这句" style={{ width: 28, height: 28 }}><Icon name="x" /></button>
               </div>
             ))}

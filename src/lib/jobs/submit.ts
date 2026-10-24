@@ -3,6 +3,7 @@ import { z } from "zod";
 import { comfyClient, type ComfyClient } from "../comfy/client";
 import { beforeQueue, releaseAfter } from "../comfy/memory";
 import { ensureTracker } from "../comfy/tracker";
+import { PACE_TEMPO } from "../dialogue";
 import { dimsLabel, genDims, parseDims } from "../dims";
 import { dataPath, extOf, sweepDirs, VOICE_DESIGN_DIR } from "../files";
 import { UserError } from "../http";
@@ -14,7 +15,7 @@ import { reserveQuota } from "../quota";
 import * as repo from "../repo";
 import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
 import { parseScript } from "../tts-script";
-import type { Job, Pack, Resource, Segment } from "../types";
+import type { Emotion, Job, Pace, Pack, Resource, Segment } from "../types";
 import { connects, DEF_SV, finalDims, postSizeLevel, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
 import { buildRtxPostGraph } from "../workflows/rtx";
@@ -396,7 +397,8 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
  * One TTS job: the lines spoken by Ming in their roles' 音色 (cloned from each reference clip and transcript) into an
  * audio resource of the pack, generating until the job finishes.
  */
-async function queueSpeech(pack: Pack, roleVoices: Resource[], lines: { role: number; who: string; text: string }[], name: string, speed: number, client: ComfyClient): Promise<Resource> {
+type SpeechLine = { role: number; who: string; text: string; emo?: Emotion; pace?: Pace };
+async function queueSpeech(pack: Pack, roleVoices: Resource[], lines: SpeechLine[], name: string, speed: number, client: ComfyClient): Promise<Resource> {
   const jobId = newId("jb");
   const recipe = recipeFor(repo.currentConfig(), "tts");
   const ttsLabel = `${TTS_LABEL} · ${recipe.short}`;
@@ -411,7 +413,8 @@ async function queueSpeech(pack: Pack, roleVoices: Resource[], lines: { role: nu
     for (const [i, v] of roleVoices.entries()) roles.push({ refAudio: await up.put(v.file!, `v${i}`), refText: v.meta.text!, lang: v.meta.lang });
     const graph = build(() => buildDialogueMing({ roles, lines, seed: 42, outputPrefix: `h3v/${jobId}` }));
     const promptId = await queue(client, up, graph);
-    repo.createJob({ id: jobId, comfyUrl: client.base, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds, speed } });
+    const tempos = lines.map((l) => PACE_TEMPO[l.pace ?? "正常"]);
+    repo.createJob({ id: jobId, comfyUrl: client.base, kind: "tts", targetId: res.id, promptId, status: "queued", samplerNode: graph.samplerNode, workflowName: ttsLabel, label: name, whereLabel: pack.name, remoteInputs: up.names, meta: { voiceIds, speed, tempos } });
   } catch (e) {
     repo.deleteResource(res.id);
     throw e;
@@ -443,7 +446,7 @@ export async function submitDialogue(segmentId: string, client: ComfyClient = co
   const subjects = repo.segmentSubjects(seg).length;
   const reuse = seg.mode === "ref" && !!seg.dlgRes && seg.refs.includes(seg.dlgRes);
   if (seg.mode === "ref" && !reuse && subjects + seg.refs.length >= MAX_REFS) throw new UserError(`引用素材已满 ${MAX_REFS} 个，放不下对白音频`);
-  const resource = await queueSpeech(pack, roles.map((r) => voiceOf(r)!), seg.dlg.map((l) => ({ role: roles.indexOf(l.who.trim()), who: l.who.trim(), text: l.text.trim() })), `对白_${seg.name}`, 1, client);
+  const resource = await queueSpeech(pack, roles.map((r) => voiceOf(r)!), seg.dlg.map((l) => ({ role: roles.indexOf(l.who.trim()), who: l.who.trim(), text: l.text.trim(), emo: l.emo, pace: l.pace })), `对白_${seg.name}`, 1, client);
   const refs = seg.mode !== "ref" ? seg.refs : reuse ? seg.refs.map((id) => (id === seg.dlgRes ? resource.id : id)) : [...seg.refs, resource.id];
   return { resource, segment: repo.updateSegment(seg.id, { dlgRes: resource.id, refs })! };
 }

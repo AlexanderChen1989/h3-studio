@@ -292,6 +292,21 @@ describe("tracker", () => {
     expect(done).toMatchObject({ status: "ready", name: "独白_别回头.flac" });
     expect(done.durationSec!).toBeLessThan(3.6);
   });
+  it("levels, paces and joins a dialogue's lines (saved one file per line) into one audio", async () => {
+    const p = repo.createPack("包");
+    const tts = repo.createResource({ packId: p.id, type: "audio", source: "tts", name: "对白_01", status: "generating", meta: { speed: 1 } });
+    const job = repo.createJob({ kind: "tts", targetId: tts.id, promptId: "pd", status: "running", samplerNode: "l0,l1", workflowName: "TTS", label: tts.name, whereLabel: p.name, remoteInputs: [], meta: { voiceIds: ["vo_x"], speed: 1, tempos: [1, 1.25] } });
+    repo.updateResource(tts.id, { jobId: job.id });
+    fake.finishMany("pd", [
+      { node: "s1", filename: `${job.id}_L1_00001_.flac`, fixture: makeAudio(path.join(dir(), "l1.flac"), 2, -10) },
+      { node: "s0", filename: `${job.id}_L0_00001_.flac`, fixture: makeAudio(path.join(dir(), "l0.flac"), 2) },
+    ]);
+    await settle(job.id);
+    const done = repo.getResource(tts.id)!;
+    expect(done).toMatchObject({ status: "ready", name: "对白_01.flac" });
+    expect(done.durationSec!).toBeCloseTo(2 + 0.25 + 1.6, 1);
+    expect(fs.readdirSync(path.join(dir(), "files/gen")).filter((f) => f.startsWith(tts.id))).toEqual([`${tts.id}.flac`]);
+  });
 });
 
 describe("tracker — usage (design v29 额度)", () => {

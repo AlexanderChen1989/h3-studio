@@ -17,8 +17,9 @@ export function makeImage(abs: string, size = "320x180"): string {
   ff(["-f", "lavfi", "-i", `testsrc=size=${size}:duration=1`, "-frames:v", "1", abs]);
   return abs;
 }
-export function makeAudio(abs: string, seconds = 6): string {
+/** A 330 Hz tone (RMS about -21 dBFS), `gainDb` louder or quieter. */
+export function makeAudio(abs: string, seconds = 6, gainDb = 0): string {
   prep(abs);
-  ff(["-f", "lavfi", "-i", `sine=frequency=330:duration=${seconds}`, abs]);
+  ff(["-f", "lavfi", "-i", `sine=frequency=330:duration=${seconds}`, ...(gainDb ? ["-af", `volume=${gainDb}dB`] : []), abs]);
   return abs;
 }
