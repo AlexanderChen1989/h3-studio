@@ -114,6 +114,18 @@ export function scaleDims(d: Dims, k: number): Dims {
   return { width: Math.round((d.width * k) / 8) * 8, height: Math.round((d.height * k) / 8) * 8 };
 }
 
+/** 后处理 size lines on the short side: 1080p, the default and above which it warns; 2K (2560×1440), above which it is refused. */
+export const POST_1080P = 1080;
+export const POST_2K = 1440;
+const shortSide = (d: Dims) => Math.min(d.width, d.height);
+/** The largest multiplier (0.01 steps, at least ×1) that keeps a take within 1080p on the 8-pixel grid. */
+export function fit1080Scale(d: Dims): number {
+  let k = Math.floor((POST_1080P / shortSide(d)) * 100) / 100;
+  while (k > 1 && shortSide(scaleDims(d, k)) > POST_1080P) k = Math.round((k - 0.01) * 100) / 100;
+  return Math.max(1, k);
+}
+export const postSizeLevel = (out: Dims): "ok" | "warn" | "over" => (shortSide(out) > POST_2K ? "over" : shortSide(out) > POST_1080P ? "warn" : "ok");
+
 /** "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors" → "seedvr2_7b_sharp_nvfp4", as the design labels models. */
 export const svModelLabel = (unet: string) => unet.replace(/^seedvr2\//, "").replace(/\.safetensors$/, "");
 

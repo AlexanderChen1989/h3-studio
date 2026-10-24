@@ -739,6 +739,18 @@ describe("submitPost — 插帧", () => {
     const [plain] = await submitPost(v.id, [s.id], DEF_SV);
     expect(plain.meta).toMatchObject({ post: "SeedVR2 ×2", fps: 24 });
   });
+  it("refuses an upscale beyond 2K (short side 1440), naming the size", async () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = doneSeg(v.id);
+    await expect(submitPost(v.id, [s.id], { ...DEF_SV, scale: 2.5 })).rejects.toThrow("片段「城市」放大后 3200×1800 超过 2K（短边 1440）上限，请调小倍数");
+    await expect(submitPost(v.id, [s.id], { ...DEF_SV, scale: 2 })).resolves.toHaveLength(1); // 2560×1440: 2K itself is allowed
+    expect(fake.queued).toHaveLength(1);
+    // 插帧 alone keeps the size: a take already beyond 2K (e.g. an older upscale) can still be interpolated.
+    const { id: _id, ...base } = repo.getTake(s.takeId!)!;
+    const big = repo.createTake({ ...base, genDims: "3200×1800", createdAt: 2 });
+    repo.pickTake(s.id, big.id);
+    await expect(submitPost(v.id, [s.id], null, { interp: true })).resolves.toHaveLength(1);
+  });
   it("needs an upscale or 插帧, and does not interpolate a take that already has its frames doubled", async () => {
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
     const s = doneSeg(v.id, 48);

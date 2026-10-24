@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { clock, dimsLabel, parseDims } from "@/lib/dims";
 import { fileUrl } from "@/lib/urls";
-import { DEF_RTX, DEF_SV, RtxPostSchema, scaleDims, SeedVR2Schema, type RtxPostCfg, type SeedVR2Cfg } from "@/lib/video-settings";
+import { DEF_RTX, DEF_SV, fit1080Scale, POST_1080P, POST_2K, postSizeLevel, RtxPostSchema, scaleDims, SeedVR2Schema, type RtxPostCfg, type SeedVR2Cfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
@@ -41,6 +41,8 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [focusId, setFocusId] = useState<string | null>(null);
   const [sv, setSvState] = useState<SeedVR2Cfg>(() => load("h3studio-post-sv", SeedVR2Schema, DEF_SV));
+  // SeedVR2's multiplier starts at what takes the shown take to 1080p each time the dialog opens, until it is changed.
+  const [svScaleSet, setSvScaleSet] = useState(false);
   const [rtx, setRtxState] = useState<RtxPostCfg>(() => load("h3studio-post-rtx", RtxPostSchema, DEF_RTX));
   const [method, setMethodState] = useState<Method>(() => load("h3studio-post-method", METHOD_SCHEMA, "interp"));
   // 插帧 after an upscale (the 插帧 tab always interpolates).
@@ -50,9 +52,6 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const setRtx = (next: RtxPostCfg) => { setRtxState(next); save("h3studio-post-rtx", next); };
   const setMethod = (next: Method) => { setMethodState(next); save("h3studio-post-method", next); };
   const setInterp = (next: boolean) => { setInterpState(next); save("h3studio-post-interp", next); };
-  const scale = method === "rtx" ? rtx.scale : method === "seedvr2" ? sv.scale : 1;
-  const interp = method === "interp" || interpAfter;
-  const what = [method === "rtx" ? `快速放大 ×${scale}` : method === "seedvr2" ? `精修放大 ×${scale}` : "", interp ? "插帧 48fps" : ""].filter(Boolean).join(" + ");
   const video = state.videos.find((v) => v.id === videoId);
   if (!video) return null;
   const upscaling = new Set(state.jobs.filter((j) => j.kind === "post").map((j) => j.targetId));
@@ -70,11 +69,24 @@ export function PostDialog({ videoId }: { videoId: string }) {
   const pickable = rows;
   const all = pickable.length > 0 && chosen.length === pickable.length;
   const focus = rows.find((r) => r.seg.id === focusId) ?? rows[0];
+  const focusDims = parseDims(focus?.take.genDims ?? null);
+  const svEff: SeedVR2Cfg = svScaleSet || !focusDims ? sv : { ...sv, scale: fit1080Scale(focusDims) };
+  const scale = method === "rtx" ? rtx.scale : method === "seedvr2" ? svEff.scale : 1;
+  const interp = method === "interp" || interpAfter;
+  const what = [method === "rtx" ? `快速放大 ×${scale}` : method === "seedvr2" ? `精修放大 ×${scale}` : "", interp ? "插帧 48fps" : ""].filter(Boolean).join(" + ");
+  // Size lines on the short side for every chosen take (the shown one until some are chosen): above 2K is refused.
+  const outs = method === "interp" ? [] : (chosen.length ? chosen : focus ? [focus] : []).flatMap((r) => {
+    const d = parseDims(r.take.genDims);
+    return d ? [{ name: r.seg.name, out: scaleDims(d, scale) }] : [];
+  });
+  const over = outs.filter((o) => postSizeLevel(o.out) === "over");
+  const big = outs.filter((o) => postSizeLevel(o.out) === "warn");
+  const sizes = (xs: typeof outs) => xs.map((o) => `「${o.name}」${dimsLabel(o.out)}`).join("，");
   const toggle = (id: string) => setSel((s) => ({ ...s, [id]: !s[id] }));
   const submit = async () => {
-    if (!chosen.length || submitting) return;
+    if (!chosen.length || submitting || over.length) return;
     setSubmitting(true);
-    const body = { segmentIds: chosen.map((r) => r.seg.id), ...(method === "rtx" ? { rtx } : method === "seedvr2" ? { sv } : {}), interp };
+    const body = { segmentIds: chosen.map((r) => r.seg.id), ...(method === "rtx" ? { rtx } : method === "seedvr2" ? { sv: svEff } : {}), interp };
     const ok = await run(api.post(`/api/videos/${videoId}/post`, body), `已提交 ${what} · ${chosen.length} 个片段，完成后作为新版本并设为拼接使用`);
     setSubmitting(false);
     if (ok) close();
@@ -162,19 +174,26 @@ export function PostDialog({ videoId }: { videoId: string }) {
                     <input type="checkbox" checked={rtx.deblur} onChange={(e) => setRtx({ ...rtx, deblur: e.target.checked })} style={check} />先去模糊
                   </label>
                 </div>
-              ) : <SeedVR2Fields sv={sv} set={(x) => setSv({ ...sv, ...x })} reset={() => setSv(DEF_SV)} />}
+              ) : <SeedVR2Fields sv={svEff} set={(x) => { if (x.scale !== undefined) setSvScaleSet(true); setSv({ ...svEff, ...x }); }} reset={() => { setSvScaleSet(false); setSv(DEF_SV); }} />}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", padding: "12px 14px", borderRadius: 8, background: "var(--color-neutral-100)" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>当前</span><span style={{ fontSize: 18, fontWeight: 700 }}>{focus.take.genDims} · {focus.take.fps}fps</span></div>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: 1 }}><span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>处理后</span><span style={{ fontSize: 18, fontWeight: 700, color: "var(--color-accent-800)" }}>{upLabel(focus.take.genDims, scale)} · {interp && focus.take.fps === 24 ? 48 : focus.take.fps}fps</span></div>
               <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>{clock(focus.take.durationSec)}</span>
             </div>
+            {over.length > 0 ? (
+              <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>
+                放大后超过 2K（短边 {POST_2K}）上限：{sizes(over)}。请调小倍数。</div>
+            ) : big.length > 0 && (
+              <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)", fontSize: 12, lineHeight: 1.45 }}>
+                放大后超过 1080p（短边 {POST_1080P}）：{sizes(big)}。处理会更慢、更占显存。</div>
+            )}
           </div>
         </div>
       )}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: "var(--space-2)", padding: "12px 18px", borderTop: "1px solid var(--color-divider)" }}>
         <button className="btn btn-secondary" onClick={close}>取消</button>
-        <button className="btn btn-primary" onClick={() => void submit()} disabled={!chosen.length || submitting}>
+        <button className="btn btn-primary" onClick={() => void submit()} disabled={!chosen.length || submitting || over.length > 0}>
           {submitting ? "提交中…" : chosen.length ? `处理 ${chosen.length} 个片段` : "请选择片段"}
         </button>
       </div>
