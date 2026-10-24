@@ -1,4 +1,6 @@
 "use client";
+import { Icon } from "../ui/Icon";
+import { voiceDescThin } from "../vm";
 
 /** Design 2026-10-24: tags that add to (or take out of) a 音色 description. */
 const TAGS: [string, string[]][] = [
@@ -33,5 +35,16 @@ export function VoiceTags({ desc, onChange }: { desc: string; onChange: (desc: s
         </div>
       ))}
     </div>
+  );
+}
+
+/** Under a 音色描述 box: says when the description is too thin for H3 to keep the voice (voiceDescThin). */
+export function VoiceDescHint({ desc, style }: { desc: string; style?: React.CSSProperties }) {
+  const thin = voiceDescThin(desc);
+  if (!thin) return null;
+  return (
+    <span style={{ display: "flex", alignItems: "flex-start", gap: 4, fontSize: 11, lineHeight: 1.45, color: "var(--color-danger,#b4443c)", ...style }}>
+      <span style={{ flex: "none", marginTop: 1 }}><Icon name="warn" size={12} /></span>{thin}。写清性别、年龄、音高和质感，例如：二十出头的女性，中高音，音色清亮，略带鼻音。
+    </span>
   );
 }

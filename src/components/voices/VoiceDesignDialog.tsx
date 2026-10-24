@@ -10,7 +10,7 @@ import { Icon, Spinner } from "../ui/Icon";
 import { Seg } from "../ui/Seg";
 import { useAudio } from "../ui/useAudio";
 import { VOICE_LANGS, type VoiceLang } from "./VoiceUploadDialog";
-import { VoiceTags } from "./VoiceTags";
+import { VoiceDescHint, VoiceTags } from "./VoiceTags";
 
 const DEFAULT_TEXT = "夜色压低了整座城市，雨声把所有脚步都藏了起来。";
 
@@ -126,6 +126,7 @@ export function VoiceDesignDialog({ packId }: { packId?: string }) {
             <label>音色描述 <span style={{ color: "var(--color-danger,#b4443c)" }}>*</span> · 已从上方描述带入，会写进 H3 提示词，可修改</label>
             <textarea className="input" value={voiceDesc} onChange={(e) => setSaveDesc(e.target.value)} placeholder="写清性别、年龄、音高、质感和说话习惯" style={{ minHeight: 56, fontSize: 13 }} />
             {!voiceDesc.trim() && <span style={{ display: "block", marginTop: 4, fontSize: 11, color: "var(--color-danger,#b4443c)" }}>音色描述不能为空</span>}
+            <VoiceDescHint desc={voiceDesc} style={{ marginTop: 4 }} />
           </div>
         </>
       )}

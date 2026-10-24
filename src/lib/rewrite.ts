@@ -63,9 +63,12 @@ H3 规则：
    - 所有 At 时间从钉入段的开头算起，必须小于 durationSec + pinnedSeconds；
    - 引用模式 summary 的任务类型加上 video continuation，例如 [video continuation + reference generation]；首尾帧模式下首帧由钉入段代替，不写首帧锚点。
 12. referenceAudios 中带 timbreOf 的是音色引用：只参考音色，用来让该人物用这个声音说台词。对每个音色引用：
-   - subject_definitions 写一行：「<Audio N> is the voice-timbre reference for <Subject k>'s voice (speaker Sx). It is the voice of …（把 voiceDescription 译成具体的英文描述：性别、年龄、音高、质感、说话习惯）. <Subject k> speaks with exactly this voice. Do not deepen, raise, age or otherwise adjust the voice to match the appearance.」；<Subject k> 是 timbreOf 那张图片里的人物。音色与人物外貌（性别、年龄）明显不符时，在 speaks with exactly this voice 后加上 even though … 和 The contrast between appearance and voice is intentional.。timbreOf 为 off-screen 时写成画外说话人：「<Audio N> is the voice-timbre reference for the off-screen speaker (speaker Sx). It is …」。
+   - subject_definitions 写一行：「<Audio N> is the voice-timbre reference for <Subject k>'s voice (speaker Sx). It is the voice of …. <Subject k> speaks with exactly this voice. Do not deepen, raise, age or otherwise adjust the voice to match the appearance.」；<Subject k> 是 timbreOf 那张图片里的人物。It is the voice of 后面只写音色：把 voiceDescription 里写到的性别、年龄、音区或音高、质感译成英文，不要补充 voiceDescription 里没有的音色特征，也不要在这里写语速、情绪、语气或说话风格。voiceDescription 只是人设或称呼（如「高冷学姐」）时，只写它能确定的性别和大致年龄（如 a young woman's voice），并在 warnings 提醒用户在音色描述里写清性别、年龄、音高和质感。音色与人物外貌（性别、年龄）明显不符时，在 speaks with exactly this voice 后加上 even though … 和 The contrast between appearance and voice is intentional.。timbreOf 为 off-screen 时写成画外说话人：「<Audio N> is the voice-timbre reference for the off-screen speaker (speaker Sx). It is …」。
    - retention_analysis 写「<Audio N>: reference - vocal timbre only, including its pitch range, gender and age quality and texture, applied unchanged to <Subject k>'s spoken lines. Its original words, language, emotion, pacing, accent, background sound and music are not reused; the delivery follows the description below.」。
-   - summary 的任务类型加上 audio reference；detailed_description 中该人物说台词时写 in the voice of <Audio N>，表情与动作按场景写；overall_soundscape 写明台词以 <Audio N> 的声音说出。不写 fully_copy，不提参考音频里的原话。`;
+   - 该人物的每句台词写成 (Sx)<d>[Chinese] 原文</d>：(Sx) 写在 <d> 前面，与 subject_definitions 中的 speaker Sx 一致。
+   - 怎么说（情绪、语气、语速、音调起伏）按场景和原文写在 detailed_description 里，不从音色描述推断；voiceDescription 里的语气、语速词（如 慵懒、语速偏慢）只在场景没有另外要求时作为默认说话方式，与场景冲突时以场景为准。台词处点明声音，例如 in the young woman's voice of <Audio N>（性别和年龄取自 voiceDescription）。
+   - 原文是唱（唱着、哼、歌词）时按唱来写：detailed_description 写 sings … with a … melody，旋律风格按场景（如 light swinging、slow lyrical），并写明 keeps exactly the same timbre while singing；overall_soundscape 写明是 <Audio N> 音色的歌声，不写 level / flat / monotone 之类压低旋律的词。
+   - summary 的任务类型加上 audio reference；overall_soundscape 写明台词以 <Audio N> 的声音说出或唱出。不写 fully_copy，不提参考音频里的原话。`;
 export const VIDEO_REWRITE_SYSTEM = `${REWRITE_INTRO}\n${REWRITE_JSON_OUT}\n${REWRITE_RULES}`;
 
 const ResultSchema = z.object({
@@ -117,10 +120,12 @@ function validateRewrite(value: unknown, model: string, input: VideoRewriteInput
   // Keep speaker metadata outside spoken text when the model embeds it in <d>.
   sections[bodyKey] = sections[bodyKey].replace(/<d>(\[[^\]]+\])?\s*([\s\S]*?)<\/d>/g, (full, language: string | undefined, words: string) => {
     let text = words.trim();
-    const speaker = text.match(/^\(S\d+\)\s*/)?.[0] || "";
-    text = text.slice(speaker.length);
+    const speaker = text.match(/^\(S\d+\)/)?.[0] || "";
+    text = text.slice(speaker.length).trim();
+    const said = text;
     for (const name of names) { if (text.startsWith(name + "：") || text.startsWith(name + ":")) { text = text.slice(name.length + 1).trim(); break; } }
-    return utterances.includes(text) ? `${speaker}<d>${language || ""} ${text}</d>` : full;
+    if (utterances.includes(text)) return `${speaker}<d>${language || ""} ${text}</d>`;
+    return speaker ? `${speaker}<d>${language ? `${language} ` : ""}${said}</d>` : full;
   });
   if (!/\[Shot\s+1\]/i.test(sections[bodyKey])) sections[bodyKey] = `[Shot 1] ${sections[bodyKey]}`;
   if (input.mode === "reference") checkReferenceFormat(sections, input);
@@ -181,6 +186,10 @@ function checkReferenceFormat(sections: Record<string, string>, input: VideoRewr
   for (const a of input.referenceAudios.filter((x) => x.timbreOf)) {
     if (!defs.some((l) => l.startsWith(`${a.label} is`))) throw new Error(`subject_definitions 缺少音色引用 ${a.label} 的定义，须写成「${a.label} is the voice-timbre reference for …」`);
     if (!lines(sections.retention_analysis).some((l) => l.startsWith(`${a.label}: reference - `))) throw new Error(`retention_analysis 中音色引用 ${a.label} 须写成「${a.label}: reference - vocal timbre only, …」`);
+  }
+  // A line names its speaker, which ties it to that speaker's 音色 (speaker Sx).
+  if (input.referenceAudios.some((x) => x.timbreOf) && /(?<!\(S\d+\)\s*)<d>/.test(sections.detailed_description)) {
+    throw new Error("有音色引用时，每句台词须写成「(S1)<d>[Chinese] 原文</d>」：(Sx) 写在 <d> 前面，与 subject_definitions 中的 speaker Sx 一致");
   }
   const defined = new Set(defs.map((l) => l.match(/^<[A-Za-z]+ \d+>/)![0]));
   for (const m of Object.values(sections).join("\n").matchAll(/<Subject \d+>/g)) {

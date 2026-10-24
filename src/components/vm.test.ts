@@ -308,3 +308,16 @@ describe("图片音色 helpers (design 2026-10-25)", async () => {
     expect(voiceUseLine(voiceUses("vo2", [v], segs, resources))).toBe("未使用");
   });
 });
+
+describe("voiceDescThin (2026-10-25 A/B: 「高冷学姐」 let H3 pick another voice)", async () => {
+  const { voiceDescThin } = await import("./vm");
+  it("flags a 音色描述 without a gender, or with neither pitch nor texture", () => {
+    expect(voiceDescThin("高冷学姐")).toBe("音色描述太简略（缺年龄、音高、质感），H3 可能换成别的声音");
+    expect(voiceDescThin("中年男性")).toBe("音色描述太简略（缺音高、质感），H3 可能换成别的声音");
+    expect(voiceDescThin("声音低沉沙哑")).toBe("音色描述太简略（缺性别、年龄），H3 可能换成别的声音");
+  });
+  it("lets a description with gender and pitch or texture be, and leaves an empty one to its own warning", () => {
+    for (const d of ["少女，明亮，俏皮，语速偏快", "二十出头的女性，声音清冷偏低，带一点气声", "七十多岁的老爷爷，声音非常低沉沙哑", "青年男性，明亮，坚定", "中年女性，温暖，慵懒"]) expect(voiceDescThin(d), d).toBeNull();
+    expect(voiceDescThin("  ")).toBeNull();
+  });
+});

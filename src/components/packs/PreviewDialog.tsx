@@ -17,6 +17,7 @@ import { Seg } from "../ui/Seg";
 import { TYPE_VISUAL, typeIcon } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
 import { previewFacts, pseudoBars, resourceLive, resourceUsage, segRefs, voiceUses } from "../vm";
+import { VoiceDescHint } from "../voices/VoiceTags";
 
 const KV_LABEL: React.CSSProperties = { fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--color-neutral-600)" };
 /** Long free text scrolls inside its own box (about 8 lines) instead of stretching the dialog. */
@@ -178,6 +179,7 @@ function VoiceDescription({ id, text }: { id: string; text: string }) {
           placeholder="写清性别、年龄、音高、质感和说话习惯，例如：七十多岁的老爷爷，声音非常低沉沙哑，语速缓慢，带着气声" className="input"
           style={{ minHeight: 84, fontSize: 12, width: "100%", borderColor: empty ? "var(--color-danger,#b4443c)" : undefined }} />
         {empty && <span style={{ display: "flex", alignItems: "flex-start", gap: 4, fontSize: 11, lineHeight: 1.45, color: "var(--color-danger,#b4443c)" }}><span style={{ flex: "none", marginTop: 1 }}><Icon name="warn" size={12} /></span>描述为空。只靠参考音频时贴近度会下降，建议补写性别、年龄、音高和质感。</span>}
+        <VoiceDescHint desc={draft} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <span style={KV_LABEL}>使用这个音色的片段</span>

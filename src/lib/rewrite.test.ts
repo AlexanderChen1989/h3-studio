@@ -100,6 +100,46 @@ describe("rewriteSegment — 音色引用 (design 2026-10-25)", () => {
   });
 });
 
+describe("rewriteSegment — 音色引用 lines and voices (2026-10-25 A/B)", () => {
+  const voicedSeg = (prompt: string) => {
+    const s = setup("ref");
+    const pack = repo.createPack();
+    const r = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "男生.png", status: "ready", file: "files/uploads/r.png", description: "肌肉青年" });
+    const v = repo.updateResource(repo.createResource({ packId: pack.id, type: "voice", source: "upload", name: "学姐", status: "ready", file: "files/uploads/v.wav" }).id, { description: "高冷学姐" })!;
+    repo.updateSegment(s.id, { refs: [r.id], refVoice: { [r.id]: v.id }, prompt });
+    return s;
+  };
+  const SUNG = (line: string) => H3_REF({
+    subject_definitions: "<Subject 1> is the young man in <Picture 1>, with a buzz cut.\n<Audio 1> is the voice-timbre reference for <Subject 1>'s voice (speaker S1). It is the voice of a young woman. <Subject 1> sings with exactly this voice.",
+    retention_analysis: "<Subject 1> (appears in [Shot 1]): fully_preserved - buzz cut.\n<Audio 1>: reference - vocal timbre only, applied unchanged to <Subject 1>'s sung line.",
+    summary: "[reference generation + audio reference] <Subject 1> sings.",
+    detailed_description: `A playful look.\n[Shot 1] <Subject 1> sings in the young woman's voice of <Audio 1>: ${line}`,
+  });
+
+  it("asks for each line of a voiced person as (Sx)<d>, and sends a line without its speaker back", async () => {
+    const f = llmReturns({ sections: SUNG("<d>[Chinese] 来呀～快活呀</d>"), changes: [], warnings: [] }, { sections: SUNG("(S1)<d>[Chinese] 来呀～快活呀</d>"), changes: [], warnings: [] });
+    const s = voicedSeg("@1 一边扭动一边唱着：<d>[Chinese] 来呀～快活呀</d>");
+    const out = await rewriteSegment(s.id);
+    expect(JSON.parse(JSON.parse(f.mock.calls[1][1].body).messages.at(-1).content).validationError).toContain("(S1)<d>");
+    expect(out.rewrite!.text).toContain("(S1)<d>[Chinese] 来呀～快活呀</d>");
+  });
+
+  it("moves a speaker written inside <d> out in front of it", async () => {
+    llmReturns({ sections: SUNG("<d>[Chinese] (S1) 来呀～快活呀</d>"), changes: [], warnings: [] });
+    const s = voicedSeg("@1 一边扭动一边唱着：<d>[Chinese] 来呀～快活呀</d>");
+    expect((await rewriteSegment(s.id)).rewrite!.text).toContain("(S1)<d>[Chinese] 来呀～快活呀</d>");
+  });
+
+  it("tells the model to write only the timbre the 音色描述 gives, the delivery from the scene, and singing as singing", async () => {
+    const f = llmReturns({ sections: SUNG("(S1)<d>[Chinese] 来呀～快活呀</d>"), changes: [], warnings: [] });
+    await rewriteSegment(voicedSeg("@1 一边扭动一边唱着：<d>[Chinese] 来呀～快活呀</d>").id);
+    const system = JSON.parse(f.mock.calls[0][1].body).messages[0].content as string;
+    expect(system).toContain("不要补充 voiceDescription 里没有的");
+    expect(system).toContain("(Sx)<d>");
+    expect(system).toContain("keeps exactly the same timbre while singing");
+  });
+});
+
 describe("rewriteSegment — 全局主体 (design v15)", () => {
   it("accepts up to 9 subjects, MiniMax H3's reference limit (design v28)", () => {
     const sj = (i: number) => ({ tag: `<Subject ${i}>`, picture: `<Picture ${i}>`, file: `${i}.png` });

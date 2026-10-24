@@ -6,7 +6,7 @@ import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { useAudio } from "../ui/useAudio";
-import { segVoices } from "../vm";
+import { segVoices, voiceDescThin } from "../vm";
 
 const WARN = "var(--color-danger,#b4443c)";
 
@@ -56,7 +56,7 @@ export function VoicePickDialog({ seg, resId, onClose }: { seg: Segment; resId: 
                   <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{packName(v.packId)}{v.meta.lang ? ` · ${v.meta.lang}` : ""}</span>
                   {isCur && <span className="tag tag-accent">当前</span>}
                 </span>
-                {desc ? <span style={{ fontSize: 12, lineHeight: 1.45, color: "var(--color-neutral-700)" }}>{desc}</span>
+                {desc ? <span style={{ fontSize: 12, lineHeight: 1.45, color: "var(--color-neutral-700)" }}>{desc}{voiceDescThin(desc) && <span style={{ marginLeft: 6, fontSize: 11, color: WARN }}>· 描述太简略</span>}</span>
                   : <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: WARN }}><Icon name="warn" size={12} />缺音色描述 · 绑定后效果会变差</span>}
               </button>
             </div>

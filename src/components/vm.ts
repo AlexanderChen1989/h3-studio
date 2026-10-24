@@ -302,6 +302,23 @@ export function batchDeleteNote(ids: string[], segs: Segment[], subjects: Subjec
 export const voiceShort = (name: string): string => name.split(" · ")[1] ?? name;
 const baseName = (name: string) => name.replace(/\.[^.]+$/, "");
 
+/** What a 音色描述 can say about a voice, and the words that show it says it. */
+const VOICE_ASPECTS: [string, RegExp][] = [
+  ["性别", /男|女|姐|妹|哥|弟|爷|奶|婆|叔|姨|童声/],
+  ["年龄", /岁|出头|少年|少女|青年|中年|老年|老人|孩|儿童|童声|年轻|成熟|爷|奶|[二三四五六七八九]十/],
+  ["音高", /音高|音调|音区|高音|低音|中音|偏高|偏低|尖|细|低沉|高亢|浑厚|粗/],
+  ["质感", /明亮|清亮|清脆|沙哑|嘶哑|低哑|气声|温暖|清冷|磁性|鼻音|醇厚|柔和|甜|干净|空灵|厚实|单薄|烟嗓|圆润|软糯|慵懒/],
+];
+/**
+ * A 音色描述 too thin for H3 to hold on to the voice (2026-10-25: with 「高冷学姐」 it sang in another young woman's
+ * voice): no gender, or neither pitch nor texture. An empty one has its own warning.
+ */
+export function voiceDescThin(desc: string): string | null {
+  if (!desc.trim()) return null;
+  const gaps = VOICE_ASPECTS.filter(([, re]) => !re.test(desc)).map(([k]) => k);
+  return gaps.includes("性别") || (gaps.includes("音高") && gaps.includes("质感")) ? `音色描述太简略（缺${gaps.join("、")}），H3 可能换成别的声音` : null;
+}
+
 /** 图片音色 (design 2026-10-25) of a segment, from the resources the page has. */
 export const segVoices = (seg: Segment, resources: Resource[]): RefVoices =>
   refVoices(seg.mode === "ref" ? seg.refs : [], seg.refVoice, (id) => resources.find((r) => r.id === id));

@@ -5,7 +5,7 @@ import { api } from "../api";
 import { useWb } from "../ctx";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { VoiceTags } from "./VoiceTags";
+import { VoiceDescHint, VoiceTags } from "./VoiceTags";
 
 export const VOICE_LANGS = ["中文普通话", "粤语", "English"] as const;
 export type VoiceLang = (typeof VOICE_LANGS)[number];
@@ -65,6 +65,7 @@ export function VoiceUploadDialog({ packId }: { packId: string }) {
       <div className="field"><label>音色描述 <span style={{ color: "var(--color-danger,#b4443c)" }}>*</span> · 会写进 H3 提示词</label>
         <textarea className="input" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="写清性别、年龄、音高、质感和说话习惯，例如：七十多岁的老爷爷，声音非常低沉沙哑，语速缓慢，带着气声" style={{ minHeight: 72 }} />
         <VoiceTags desc={desc} onChange={setDesc} />
+        <VoiceDescHint desc={desc} style={{ marginTop: 6 }} />
         {!desc.trim() && <span style={{ display: "block", marginTop: 6, fontSize: 11, color: "var(--color-danger,#b4443c)" }}>必填 · 描述为空时不能保存。H3 靠描述 + 音频一起贴近音色，只给音频效果会变差。</span>}
       </div>
       <div className="field"><label>逐字文本 · 可选</label><textarea className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="参考音频里说的内容。音色引用不需要，可以留空" style={{ minHeight: 52 }} /></div>
