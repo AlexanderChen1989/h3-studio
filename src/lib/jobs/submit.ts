@@ -4,11 +4,11 @@ import { comfyClient, type ComfyClient } from "../comfy/client";
 import { beforeQueue } from "../comfy/memory";
 import { ensureTracker } from "../comfy/tracker";
 import { dimsLabel, genDims, parseDims } from "../dims";
-import { dataPath, extOf } from "../files";
+import { dataPath, extOf, sweepDirs, VOICE_DESIGN_DIR } from "../files";
 import { UserError } from "../http";
 import { newId, randomSeed } from "../ids";
 import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
-import { imageWorkflowLabel, TTS_LABEL } from "../labels";
+import { imageWorkflowLabel, TTS_LABEL, VOICE_DESIGN_LABEL } from "../labels";
 import { h3RefPrompt, qwenRefPrompt, type RefKind } from "../prompt-tags";
 import { reserveQuota } from "../quota";
 import * as repo from "../repo";
@@ -26,6 +26,7 @@ import { buildQwenImage } from "../workflows/qwen-image";
 import { buildImageUpscaleGraph, buildPostGraph } from "../workflows/seedvr2";
 import { checkRefs, type RefInputs } from "../workflows/reference-inputs";
 import { buildDialogueMing, type TtsRole } from "../workflows/tts";
+import { buildVoiceDesign } from "../workflows/voice-design";
 import type { Graph } from "../workflows/types";
 
 /** Uploads inputs under job-unique remote names so cleanup of one job never touches another's inputs. */
@@ -403,6 +404,34 @@ export async function submitTts(input: TtsInput, client: ComfyClient = comfyClie
   }
   ensureTracker(client.base);
   return res;
+}
+
+export const VoiceDesignSchema = z.object({
+  desc: z.string().trim().min(1, "请先描述想要的音色").max(300),
+  text: z.string().trim().min(1, "请填写试听文本").max(200),
+  lang: z.enum(["中文普通话", "粤语", "English"]),
+});
+export type VoiceDesignInput = z.infer<typeof VoiceDesignSchema>;
+
+/**
+ * AI 设计音色 (design 2026-10-24): Drama 3 speaks the 试听文本 as three candidate voices from the description. The job is
+ * its own target; finalize keeps the candidates on it until one is saved as a 音色 (saveDesignedVoice).
+ */
+export async function submitVoiceDesign(input: VoiceDesignInput, client: ComfyClient = comfyClient()): Promise<Job> {
+  sweepDirs(VOICE_DESIGN_DIR, 24 * 3600_000);
+  const jobId = newId("jb");
+  const recipe = recipeFor(repo.currentConfig(), "voice_design");
+  const label = `${VOICE_DESIGN_LABEL} · ${recipe.short}`;
+  const graph = build(() => buildVoiceDesign({ ...input, seed: randomSeed(), outputPrefix: `h3v/${jobId}` }));
+  const up = new Uploader(client, jobId);
+  const promptId = await queue(client, up, graph);
+  const job = repo.createJob({
+    id: jobId, comfyUrl: client.base, kind: "voice_design", targetId: jobId, promptId, status: "queued", samplerNode: graph.samplerNode,
+    workflowName: label, label: `音色候选 · ${input.desc.slice(0, 12)}`, whereLabel: VOICE_DESIGN_LABEL, remoteInputs: [],
+    meta: { voiceDesc: input.desc, voiceText: input.text, voiceLang: input.lang },
+  });
+  ensureTracker(client.base);
+  return job;
 }
 
 export type PostUpscale = SeedVR2Cfg | ({ method: "rtx" } & RtxPostCfg);

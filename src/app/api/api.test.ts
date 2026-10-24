@@ -33,6 +33,10 @@ import { DEF_SV } from "@/lib/video-settings";
 import * as videoSegs from "./videos/[id]/segments/route";
 import * as videos from "./videos/route";
 import * as packVoices from "./packs/[id]/voices/route";
+import * as voiceDesign from "./voice-design/route";
+import * as voiceDesignId from "./voice-design/[id]/route";
+import * as voiceDesignSave from "./voice-design/[id]/save/route";
+import { settle } from "@/lib/comfy/tracker";
 
 const dir = useTempDataDir();
 let fake: FakeComfy;
@@ -111,6 +115,52 @@ describe("API", () => {
     expect(v.meta.peaks).toHaveLength(48);
     const en = await uploadFixture(makeAudio(path.join(dir(), "e.wav"), 3), "e.wav");
     expect((await call(packVoices.POST, { params: { id: p.id }, body: { ...en, name: "Narrator", text: "Hello there.", lang: "English" } })).body.resource.meta.lang).toBe("English");
+  });
+});
+
+describe("API — AI 设计音色 (Drama 3)", () => {
+  const body = { desc: "四十多岁的女性，慵懒沙哑", text: "这么晚了还往外跑。", lang: "中文普通话" };
+  const finish = (job: { id: string; promptId: string }) =>
+    fake.finishMany(job.promptId, ["A", "B", "C"].map((k) => ({ node: `s${k}`, filename: `${job.id}_${k}_00001_.flac`, fixture: makeAudio(path.join(dir(), `${k}.flac`), 3) })));
+  const status = async (id: string) => (await call(voiceDesignId.GET, { method: "GET", params: { id } })).body;
+
+  it("queues three candidates, keeps them on the job when done, and saves the chosen one as a 音色 of the pack", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    const r = await call(voiceDesign.POST, { body });
+    expect(r.status).toBe(200);
+    const job = r.body.job;
+    expect(job).toMatchObject({ kind: "voice_design", status: "queued", workflowName: "AI 设计音色 · Drama 3" });
+    expect(fake.queued[0].workflow.gA.inputs.text).toBe("[四十多岁的女性，慵懒沙哑] 这么晚了还往外跑。");
+    expect(await status(job.id)).toMatchObject({ status: "queued", candidates: [] });
+    finish(job);
+    await settle(job.id);
+    const done = await status(job.id);
+    expect(done.status).toBe("success");
+    expect(done.candidates.map((c: { k: string; note: string }) => [c.k, c.note])).toEqual([["A", "贴近描述"], ["B", "更明亮"], ["C", "更低沉"]]);
+    expect(done.candidates[0].peaks).toHaveLength(40);
+    expect(done.candidates[1].durationSec).toBeCloseTo(3, 0);
+    expect(fs.existsSync(dataPath(done.candidates[2].file))).toBe(true);
+    const saved = await call(voiceDesignSave.POST, { params: { id: job.id }, body: { pick: "B", name: "房东 · 慵懒中年女声", packId: p.id } });
+    expect(saved.status).toBe(200);
+    expect(saved.body.resource).toMatchObject({
+      packId: p.id, type: "voice", source: "design", name: "房东 · 慵懒中年女声", status: "ready",
+      meta: { text: "这么晚了还往外跑。", lang: "中文普通话", voiceDesc: "四十多岁的女性，慵懒沙哑，声音更明亮" },
+    });
+    expect(saved.body.resource.file).toMatch(/^files\/uploads\//);
+    expect(fs.existsSync(dataPath(saved.body.resource.file))).toBe(true);
+  });
+
+  it("refuses an empty description, saving before the candidates exist, and a pack that does not exist", async () => {
+    expect((await call(voiceDesign.POST, { body: { ...body, desc: " " } })).status).toBe(400);
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    const job = (await call(voiceDesign.POST, { body })).body.job;
+    const early = await call(voiceDesignSave.POST, { params: { id: job.id }, body: { pick: "A", name: "x", packId: p.id } });
+    expect(early.status).toBe(400);
+    expect(early.body.error).toMatch("候选");
+    finish(job);
+    await settle(job.id);
+    expect((await call(voiceDesignSave.POST, { params: { id: job.id }, body: { pick: "A", name: "x", packId: "pk_missing" } })).status).toBe(404);
+    expect((await status("jb_missing")).error).toMatch("不存在");
   });
 });
 

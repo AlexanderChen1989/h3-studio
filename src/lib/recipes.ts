@@ -3,7 +3,7 @@ import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3"
 import { H3, HEADSWAP, KREA2, KREA2_FREE, MOSS, QWEN } from "./workflows/models";
 
 export type CapKey =
-  | "img_t2i_qwen" | "img_t2i_krea" | "img_t2i_moss" | "img_edit" | "tts"
+  | "img_t2i_qwen" | "img_t2i_krea" | "img_t2i_moss" | "img_edit" | "tts" | "voice_design"
   | "vid_text" | "vid_frames" | "vid_ref" | "vid_turbo_text" | "vid_turbo_frames" | "vid_turbo_ref" | "vid_fast" | "vid_fast_frames" | "vid_fast_ref"
   | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "moss" | "wfHint" | "comfyStatus";
@@ -26,6 +26,7 @@ export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "img_t2i_moss", g: "图片", l: "文生图 · MOSS Image SFT" },
   { k: "img_edit", g: "图片", l: "引用编辑 · Qwen Image 2.1" },
   { k: "tts", g: "TTS", l: "语音合成（独白 / 对话）" },
+  { k: "voice_design", g: "TTS", l: "AI 设计音色" },
   // One row per video mode and tier, so each workflow can be tuned on its own.
   { k: "vid_text", g: "视频", l: "H3 · 标准 · 文生视频" },
   { k: "vid_frames", g: "视频", l: "H3 · 标准 · 首尾帧" },
@@ -133,6 +134,7 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
     { id: "qwen-edit-12", label: "Qwen 2.1 编辑 · 12 步（快速）", short: "12 步", steps: 12 },
   ],
   tts: [{ id: "ming-0.5b", label: "Ming-3.0-tts · 0.5B（克隆音色）", short: "Ming 0.5B" }],
+  voice_design: [{ id: "drama3-fp8", label: "Fish Audio Drama 3 · FP8（按描述生成音色）", short: "Drama 3" }],
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
@@ -165,6 +167,7 @@ export const DEFAULT_WORKFLOWS: Workflows = {
   img_t2i_moss: "moss-sft-50",
   img_edit: "qwen-edit-25",
   tts: "ming-0.5b",
+  voice_design: "drama3-fp8",
   vid_text: "h3-int8",
   vid_frames: "h3-int8",
   vid_ref: "h3-int8",

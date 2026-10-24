@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { atomically } from "../db";
-import { dataPath, removeFiles } from "../files";
+import { dataPath, removeFiles, VOICE_DESIGN_DIR } from "../files";
 import { dlog } from "../log";
-import { changeTempo, makeThumb, probe, remuxFaststart } from "../media";
+import { audioPeaks, changeTempo, makeThumb, probe, remuxFaststart } from "../media";
 import * as repo from "../repo";
-import type { Job } from "../types";
+import type { Job, VoiceCandidate } from "../types";
+import { CANDIDATES } from "../workflows/voice-design";
 import { outputFiles, type ComfyClient, type ComfyFileRef, type HistoryEntry } from "./client";
 
 const VIDEO_RE = /\.(mp4|webm|mov)$/i;
@@ -180,11 +181,33 @@ async function prepareTts(job: Job, outs: ComfyFileRef[], client: ComfyClient): 
   }
 }
 
+/** AI 设计音色: each candidate's audio, its length and waveform, kept on the job until one is saved as a 音色. */
+async function prepareVoiceDesign(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
+  const files: string[] = [];
+  const candidates: VoiceCandidate[] = [];
+  try {
+    for (const { k, note } of CANDIDATES) {
+      const ref = outs.find((o) => AUDIO_RE.test(o.filename) && o.filename.includes(`${job.id}_${k}_`));
+      if (!ref) continue;
+      const rel = `${VOICE_DESIGN_DIR}/${job.id}/${k}${path.extname(ref.filename).toLowerCase()}`;
+      await fetchTo(client, ref, rel);
+      files.push(rel);
+      const info = await probe(dataPath(rel));
+      candidates.push({ k, note, file: rel, durationSec: info.durationSec ?? 0, peaks: await audioPeaks(dataPath(rel), 40) });
+    }
+  } catch (e) {
+    removeFiles(files);
+    throw e;
+  }
+  if (!candidates.length) throw new Error("ComfyUI 未返回候选音色");
+  return { files, commit: () => (repo.updateJob(job.id, { meta: { ...job.meta, candidates } }), true) };
+}
+
 /** Downloads and post-processes outputs, then claims the job once; a job that stopped meanwhile discards them. */
 export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyClient): Promise<void> {
   const outs = outputFiles(entry);
   dlog("job", `${job.id} outputs: ${outs.map((o) => o.filename).join(", ") || "(none)"}`);
-  const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: prepareTts }[job.kind];
+  const prepare = { segment: prepareSegment, post: preparePost, image: prepareImage, tts: prepareTts, voice_design: prepareVoiceDesign }[job.kind];
   const prepared = await prepare(job, outs, client);
   const won = atomically(() => {
     if (!repo.transitionJob(job.id, { status: "success", progress: 100, finishedAt: Date.now() })) return false;

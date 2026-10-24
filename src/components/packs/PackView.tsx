@@ -66,6 +66,7 @@ export function PackView({ id, type }: { id: string; type?: "voice" }) {
             <button className="btn btn-ghost btn-icon" onClick={remove} title="删除资源包" style={{ width: 36, height: 36, color: "var(--color-neutral-700)" }}><Icon name="trash" /></button>
             <button className="btn btn-secondary" onClick={() => open({ kind: "upload", packId: id })}><Icon name="upload" />上传</button>
             <button className="btn btn-secondary" onClick={() => open({ kind: "tts", packId: id })}><Icon name="mic" />TTS 合成</button>
+            <button className="btn btn-secondary" onClick={() => open({ kind: "voiceDesign", packId: id })}><Icon name="sparkle" />AI 设计音色</button>
             <PrimaryButton onClick={() => open({ kind: "imageGen", packId: id })}><Icon name="workflow" />AI 生成图片</PrimaryButton>
           </div>
         </div>

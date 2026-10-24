@@ -65,5 +65,13 @@ export class FakeComfy {
     this.fixtures.set(filename, fixture);
     this.histories.set(promptId, { status: { status_str: "success", completed: true }, outputs: { save: { [key]: [{ filename, subfolder: "h3v", type: "output" }] } } });
   }
+  /** Like finish(), with several output nodes (AI 设计音色 saves one candidate per node). */
+  finishMany(promptId: string, outs: { node: string; filename: string; fixture: string; key?: "images" | "audio" }[]) {
+    this.running = this.running.filter((p) => p !== promptId);
+    this.pending = this.pending.filter((p) => p !== promptId);
+    for (const o of outs) this.fixtures.set(o.filename, o.fixture);
+    const outputs = Object.fromEntries(outs.map((o) => [o.node, { [o.key ?? "audio"]: [{ filename: o.filename, subfolder: "h3v", type: "output" }] }]));
+    this.histories.set(promptId, { status: { status_str: "success", completed: true }, outputs });
+  }
   asClient(): ComfyClient { return this as unknown as ComfyClient; }
 }

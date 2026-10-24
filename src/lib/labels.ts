@@ -17,6 +17,7 @@ export const imageModelLabel = (m: ImageModel): string => IMAGE_MODELS.find((x) 
 export const imageWorkflowLabel = (workflow: "t2i" | "edit", model: ImageModel): string =>
   workflow === "edit" ? "Qwen Image 2.1 · 引用编辑" : `${imageModelLabel(model)} · 文生图`;
 export const TTS_LABEL = "TTS";
+export const VOICE_DESIGN_LABEL = "AI 设计音色";
 /** 账号 (design v29). */
 export const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
 export const STATUS_LABEL = { active: "正常", invited: "待接受邀请", disabled: "已禁用" } as const;

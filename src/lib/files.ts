@@ -53,6 +53,25 @@ export function moveFile(fromRel: string, toRel: string): void {
   fs.renameSync(dataPath(fromRel), to);
 }
 
+/** Where AI 设计音色 keeps each job's candidates until one is saved; unsaved ones go after a day. */
+export const VOICE_DESIGN_DIR = "files/gen/vd";
+
+/** Removes the folders directly under `rel` last changed before `olderThanMs` ago (e.g. unsaved 音色 candidates). */
+export function sweepDirs(rel: string, olderThanMs: number): void {
+  const dir = dataPath(rel);
+  for (const name of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    const abs = path.join(dir, name);
+    const st = fs.statSync(abs, { throwIfNoEntry: false });
+    if (st?.isDirectory() && Date.now() - st.mtimeMs > olderThanMs) fs.rmSync(abs, { recursive: true, force: true });
+  }
+}
+
+export function copyFile(fromRel: string, toRel: string): void {
+  const to = dataPath(toRel);
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.copyFileSync(dataPath(fromRel), to);
+}
+
 export function removeFiles(rels: (string | null | undefined)[]): void {
   for (const r of rels) if (r) fs.rmSync(dataPath(r), { force: true });
 }

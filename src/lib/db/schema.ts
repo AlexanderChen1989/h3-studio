@@ -206,7 +206,7 @@ export const segmentTakes = sqliteTable("segment_takes", {
 });
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),
-  kind: text("kind", { enum: ["segment", "image", "tts", "post"] }).notNull(),
+  kind: text("kind", { enum: ["segment", "image", "tts", "post", "voice_design"] }).notNull(),
   targetId: text("target_id").notNull(),
   promptId: text("prompt_id").notNull(),
   status: text("status", { enum: ["queued", "running", "success", "error", "cancelled"] }).notNull(),

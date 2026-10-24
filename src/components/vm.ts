@@ -60,7 +60,7 @@ export function exportCheck(segs: Segment[], video: Video, selected: string[]) {
 }
 
 export type QueueTask = { jobId: string; name: string; kind: string; where: string; wf: string; pid: string; stateLabel: string; stateClass: string; progress: number; isHead: boolean };
-const KIND = { segment: "片段", image: "图片", tts: "音频", post: "后处理" } as const;
+const KIND = { segment: "片段", image: "图片", tts: "音频", post: "后处理", voice_design: "音色" } as const;
 export function queueTasks(jobs: ActiveJob[]): QueueTask[] {
   return [...jobs]
     .sort((a, b) => (a.queuePos ?? 1e9) - (b.queuePos ?? 1e9) || a.createdAt - b.createdAt)

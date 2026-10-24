@@ -68,7 +68,9 @@ export type Take = {
   /** 实际发送: the prompt ComfyUI got; null for takes made before it was recorded. */
   sentPrompt: string | null;
 };
-export type JobKind = "segment" | "image" | "tts" | "post";
+/** voice_design: AI 设计音色, whose candidates wait on the job until one is saved as a 音色. */
+export type JobKind = "segment" | "image" | "tts" | "post" | "voice_design";
+export type VoiceCandidate = { k: "A" | "B" | "C"; note: string; file: string; durationSec: number; peaks: number[] };
 export type JobStatus = "queued" | "running" | "success" | "error" | "cancelled";
 export type JobMeta = {
   genRatio?: Ratio; genRes?: Res; genDims?: string; genSig?: string; motionFrom?: string; voiceIds?: string[]; speed?: number;
@@ -82,6 +84,8 @@ export type JobMeta = {
   fps?: number;
   /** The machine's RAM and its lowest free RAM while the job ran (bytes), as its ComfyUI reported them. */
   mem?: { total: number; minFree: number };
+  /** AI 设计音色: the description, 试听文本 and language asked for, and the candidates once they are made. */
+  voiceDesc?: string; voiceText?: string; voiceLang?: string; candidates?: VoiceCandidate[];
 };
 export type Job = {
   id: string; kind: JobKind; targetId: string; promptId: string; status: JobStatus; progress: number;

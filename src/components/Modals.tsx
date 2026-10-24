@@ -11,6 +11,7 @@ import { SubjectsDialog } from "./videos/SubjectsDialog";
 import { LinkPacksDialog } from "./videos/LinkPacksDialog";
 import { OutputDialog } from "./videos/OutputDialog";
 import { PostDialog } from "./videos/PostDialog";
+import { VoiceDesignDialog } from "./voices/VoiceDesignDialog";
 import { VoiceUploadDialog } from "./voices/VoiceUploadDialog";
 
 export function Modals() {
@@ -25,6 +26,7 @@ export function Modals() {
     case "output": return <OutputDialog videoId={modal.videoId} />;
     case "post": return <PostDialog videoId={modal.videoId} />;
     case "voiceUpload": return <VoiceUploadDialog packId={modal.packId} />;
+    case "voiceDesign": return <VoiceDesignDialog packId={modal.packId} text={modal.text} />;
     case "faceswap": return <FaceSwapDialog />;
     case "hist": return <HistoryDialog segId={modal.segId} />;
     case "subj": return <SubjectsDialog videoId={modal.videoId} />;

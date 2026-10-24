@@ -1,6 +1,6 @@
 import { outsideAuth } from "./auth/context";
 import { cancelJob } from "./comfy/tracker";
-import { dataPath, extOf, mediaKind, moveFile, removeFiles, uploadRel } from "./files";
+import { copyFile, dataPath, extOf, mediaKind, moveFile, removeFiles, uploadRel } from "./files";
 import { UserError } from "./http";
 import { newId } from "./ids";
 import { refKeys, renumberRefs } from "./prompt-tags";
@@ -9,6 +9,7 @@ import * as repo from "./repo";
 import type { Resource, Segment, Subject, Video } from "./types";
 import { MOTION_DEFAULT } from "./video-settings";
 import { MAX_REFS } from "./workflows/reference-inputs";
+import { CANDIDATES, type CandidateKey } from "./workflows/voice-design";
 
 export type UploadRef = { uploadId: string; filename: string };
 
@@ -57,6 +58,26 @@ export async function createVoiceFromUpload(packId: string, input: UploadRef & {
   return repo.createResource({
     id, packId, type: "voice", source: "upload", name: input.name.trim(), status: "ready", file: rel, durationSec: d,
     meta: { text: input.text.trim(), lang, peaks: await audioPeaks(dataPath(rel), 48) },
+  });
+}
+
+/**
+ * Saves an AI 设计音色 candidate as a 音色 of the pack: its audio becomes the reference clip, the 试听文本 its transcript,
+ * and the description (with the candidate's nudge) is kept as 音色描述. Several candidates of one job may be saved.
+ */
+export function saveDesignedVoice(jobId: string, input: { pick: CandidateKey; name: string; packId: string }): Resource {
+  const job = repo.getJob(jobId);
+  if (!job || job.kind !== "voice_design") throw new UserError("设计任务不存在", 404);
+  const c = job.status === "success" ? job.meta.candidates?.find((x) => x.k === input.pick) : undefined;
+  if (!c) throw new UserError("候选音色还没有生成好");
+  if (!repo.getPack(input.packId)) throw new UserError("资源包不存在", 404);
+  const id = newId("vo");
+  const rel = `files/uploads/${id}${extOf(c.file)}`;
+  copyFile(c.file, rel);
+  const nudge = CANDIDATES.find((x) => x.k === c.k)?.nudge ?? "";
+  return repo.createResource({
+    id, packId: input.packId, type: "voice", source: "design", name: input.name.trim(), status: "ready", file: rel, durationSec: c.durationSec,
+    meta: { text: job.meta.voiceText, lang: job.meta.voiceLang, voiceDesc: `${job.meta.voiceDesc ?? ""}${nudge}`, peaks: c.peaks },
   });
 }
 
