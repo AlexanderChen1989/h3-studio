@@ -12,7 +12,7 @@ import * as repo from "../repo";
 import { DEF_SV, SV_OPTS } from "../video-settings";
 
 const SV_UNET0 = SV_OPTS.unet[0];
-import { submitFaceSwap, submitImages, submitPost, submitSegment, submitTts, submitUpscale } from "./submit";
+import { submitFaceSwap, submitImages, submitPost, submitSegment, submitTts, submitUpscale, submitVoiceDesign } from "./submit";
 
 useTempDataDir();
 let fake: FakeComfy;
@@ -73,6 +73,15 @@ describe("submitSegment", () => {
     expect(repo.getSegment(s.id)!.status).toBe("draft");
     expect(fake.calls.some((c) => c.method === "cleanup")).toBe(true);
     expect(repo.listActiveJobs()).toHaveLength(0);
+  });
+});
+
+describe("submitVoiceDesign (AI 设计音色)", () => {
+  it("queues a free right behind the candidates: Drama 3 pins ~39 GB, so it never stays loaded after a design", async () => {
+    const job = await submitVoiceDesign({ desc: "四十多岁的女性，慵懒沙哑", text: "这么晚了还往外跑。", lang: "中文普通话" });
+    const kinds = fake.prompts.map((q) => (Object.values(q.workflow).some((n) => n.class_type === FREE_NODE) ? "free" : q.workflow.gA ? "design" : "?"));
+    expect(kinds).toEqual(["design", "free"]);
+    expect(job).toMatchObject({ kind: "voice_design", targetId: job.id, meta: { voiceDesc: "四十多岁的女性，慵懒沙哑", voiceText: "这么晚了还往外跑。", voiceLang: "中文普通话" } });
   });
 });
 

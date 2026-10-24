@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { z } from "zod";
 import { comfyClient, type ComfyClient } from "../comfy/client";
-import { beforeQueue } from "../comfy/memory";
+import { beforeQueue, releaseAfter } from "../comfy/memory";
 import { ensureTracker } from "../comfy/tracker";
 import { dimsLabel, genDims, parseDims } from "../dims";
 import { dataPath, extOf, sweepDirs, VOICE_DESIGN_DIR } from "../files";
@@ -425,6 +425,8 @@ export async function submitVoiceDesign(input: VoiceDesignInput, client: ComfyCl
   const graph = build(() => buildVoiceDesign({ ...input, seed: randomSeed(), outputPrefix: `h3v/${jobId}` }));
   const up = new Uploader(client, jobId);
   const promptId = await queue(client, up, graph);
+  // Drama 3 keeps ~39 GB pinned while loaded: designs are rare, so it is released right after its candidates.
+  await releaseAfter(client, "AI 设计音色用完 Drama 3");
   const job = repo.createJob({
     id: jobId, comfyUrl: client.base, kind: "voice_design", targetId: jobId, promptId, status: "queued", samplerNode: graph.samplerNode,
     workflowName: label, label: `音色候选 · ${input.desc.slice(0, 12)}`, whereLabel: VOICE_DESIGN_LABEL, remoteInputs: [],

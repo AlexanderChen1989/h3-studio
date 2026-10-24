@@ -108,6 +108,12 @@ async function queueFree(client: ComfyClient, reason: string): Promise<void> {
 }
 
 /**
+ * Frees `client`'s memory as soon as the jobs queued there so far have run: after a job whose model must not stay loaded
+ * (Drama 3's ~39 GB of pinned RAM), whatever the platform remembers about that server (it may have restarted since).
+ */
+export const releaseAfter = (client: ComfyClient, reason: string): Promise<void> => queueFree(client, reason);
+
+/**
  * Models small enough to stay loaded beside any other (Ming 0.5B TTS, ~3 GB): a dialogue between two video jobs then
  * leaves the video model loaded, where a free would make both reload.
  */
