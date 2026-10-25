@@ -108,11 +108,12 @@ const fastRecipesFor = (ref: boolean): Recipe[] => [
   // OliviaRossi's merge of Singularity v2 and 10Eros-Max beta6 (8-step turbo, ~55% of it), loaded and sampled as the
   // user's MiniMax H3 Director workflow runs it (2026-10-26): sol-attn sparse attention (tau 1.3 from 20%) + comfy
   // kitchen attention, 8 steps euler / simple at shift 10/3. ~50 s sampling at 720P 5 s on video-pc; in 引用 it lost the
-  // reference's clothes as Singularity does (2026-10-26, one seed).
-  {
-    id: "fast-prism", label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler${ref ? "（实验：可能丢参考图服装）" : "（实验）"}`, short: "PRISM",
-    unet: H3.prism, sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 }, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
-  },
+  // reference's clothes on 3 of 3 seeds as Singularity does (2026-10-26). Also at 10 steps, the merge being only ~55% turbo:
+  // on the same seeds it gave nearly the same picture, sharpness, voice and clothing loss as 8, ~6 s more per 720P 5 s.
+  ...([["fast-prism", 8, "PRISM"], ["fast-prism-10", 10, "PRISM 10 步"]] as const).map(([id, steps, short]): Recipe => ({
+    id, label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · ${steps} 步 euler${ref ? "（实验：可能丢参考图服装）" : "（实验）"}`, short,
+    unet: H3.prism, sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 }, attention: kitchen, steps, sampler: "euler", shift: { video: 10, audio: 3 },
+  })),
   ...fastRecipes,
 ];
 const fastFl = fastRecipesFor(false);

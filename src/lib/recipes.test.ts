@@ -72,7 +72,7 @@ describe("recipes", () => {
   const id = (k: "vid_fast" | "vid_fast_frames" | "vid_fast_ref", rid: string) => RECIPES[k].find((r) => r.id === rid)!;
   it("H3 Fast: FastH3-Omni (default), the former Turbo 8-step LoRAs, the 4-step LoRA, Singularity, PRISM, then the merged models", () => {
     const omni = { unet: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", sparse: { keepPercent: 10, start: 0.2, end: 1 }, attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true, short: "Omni" };
-    const ids = ["fast-omni", "turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v11-vsa", "fast-lora4", "fast-singularity", "fast-singularity-w6a8", "fast-prism", "fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"];
+    const ids = ["fast-omni", "turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v11-vsa", "fast-lora4", "fast-singularity", "fast-singularity-w6a8", "fast-prism", "fast-prism-10", "fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"];
     for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
       expect(RECIPES[k].map((r) => r.id)).toEqual(ids);
       expect(RECIPES[k][0]).toMatchObject(omni);
@@ -148,7 +148,13 @@ describe("recipes", () => {
         unet: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors", sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 },
         attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
       });
+      // The same at 10 steps (the merge is only ~55% turbo), everything else alike.
+      expect(id(k, "fast-prism-10")).toEqual({
+        ...id(k, "fast-prism"), id: "fast-prism-10", steps: 10, short: "PRISM 10 步",
+        label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 10 步 euler${note}`,
+      });
     }
+    expect(segmentWorkflowName({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: "fast-prism-10" } }, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · PRISM 10 步");
   });
   it("768p models (lightx2v's 768p LoRAs) need at least 0.6 MP; the rest take any size", () => {
     const at768 = ["turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v11-vsa", "fast-lora4", "fast-singularity", "fast-singularity-w6a8"];

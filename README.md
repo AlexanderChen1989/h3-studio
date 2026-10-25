@@ -247,7 +247,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器，或 DMD2 + heretic） | 同左 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
-| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 Turbo 8 步 LoRA v1.1 768p（INT8 / W6A8 / VSA）、4 步 LoRA（极速）、Singularity v2、PRISM（实验）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
+| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 Turbo 8 步 LoRA v1.1 768p（INT8 / W6A8 / VSA）、4 步 LoRA（极速）、Singularity v2、PRISM 8 步 / 10 步（实验）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
 | TTS | Ming-3.0-tts · 0.5B（克隆音色） | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 功能开关 | 任务队列、AI 改写、MOSS 选项开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
@@ -285,7 +285,8 @@ Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 509
 「PRISM（实验）」用 OliviaRossi 的 [Minimax-h3_Singularity-x-10Eros-Max_PRISM](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM)
 （`minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8`，Singularity v2 和 10Eros-Max beta6 8 步 Turbo 的融合，Turbo 约占 55%，REF2VA 架构），
 照用户 Director 工作流里的参数：`UNETLoader → BlockSparseAttention(sol-attn, tau 1.3, 0.2–1.0) → ModelAttentionBackend(comfy kitchen attention)
-→ MiniMaxH3SigmaShift(10 / 3)`，`BasicScheduler` simple 8 步 + euler；三种方式都能选。2026-10-26 在 8288 上按上面的对比条件各跑一条：
+→ MiniMaxH3SigmaShift(10 / 3)`，`BasicScheduler` simple 8 步 + euler；三种方式都能选。「PRISM 10 步」除步数外相同（这个融合模型里 Turbo 只占约 55%）；
+同种子对比下画面、锐度、音色和丢衣服都和 8 步几乎一样，每条 720P 5 秒多约 6 秒。2026-10-26 在 8288 上按上面的对比条件各跑一条：
 采样 48 / 51 / 50 秒（和 Omni 相当），文生和首尾帧画面正常；引用和 Singularity 一样丢了参考图的红雨衣（换成白衬衫和背包），所以引用那一行标成
 「实验：可能丢参考图服装」。同一轮里新的 Turbo 8 步 v1.1 + kitchen 首尾帧 / 引用采样 65 / 62 秒，引用保住了红雨衣。
 Fast 默认 [FastH3-Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy)（`minimaxh3/fasth3_omniref_8step_pruned_int8_convrot`，
