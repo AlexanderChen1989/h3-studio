@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { customRes, dimsLabel, isPresetRes, MP_MAX, MP_MIN, mpOf, RATIOS, RES_PRESETS, SEG_MAX_SEC, SEG_MIN_SEC, videoDims, type Ratio, type Res } from "@/lib/dims";
+import { SUGGESTED_RES_768 } from "@/lib/recipes";
 import { connects, DEF_REFINE, finalDims, MOTION_CTX, MotionSchema, type MotionCfg, type RefineCfg } from "@/lib/video-settings";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -8,7 +9,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Seg } from "../ui/Seg";
 import { NumField, switchKnob, switchTrack } from "./SeedVR2Fields";
-import { staleReason } from "../vm";
+import { resFloor, staleReason } from "../vm";
 
 const clampMp = (v: number) => Math.min(MP_MAX, Math.max(MP_MIN, Math.round((Number.isFinite(v) ? v : MP_MIN) * 100) / 100));
 
@@ -28,11 +29,15 @@ function ToggleCard({ title, hint, on, onToggle, children }: { title: string; hi
   );
 }
 
-export function OutputDialog({ videoId }: { videoId: string }) {
+/** suggestRes: preselected on open; a size below what the video's 768p workflows allow opens on 720P anyway. */
+export function OutputDialog({ videoId, suggestRes }: { videoId: string; suggestRes?: Res }) {
   const { state, close, run } = useWb();
   const video = state.videos.find((v) => v.id === videoId);
+  const segs = state.segments.filter((s) => s.videoId === videoId).sort((a, b) => a.position - b.position);
+  // 768p workflows (design 2026-10-26): sizes below their floor cannot be picked.
+  const floor = resFloor(segs, state.config);
   const [ratio, setRatio] = useState<Ratio>(video?.ratio ?? "16:9");
-  const [res, setRes] = useState<Res>(video?.res ?? "720P");
+  const [res, setRes] = useState<Res>(() => suggestRes ?? (video && mpOf(video.res) < floor.mp ? SUGGESTED_RES_768 : video?.res ?? "720P"));
   const [lastCustom, setLastCustom] = useState(() => (video && !isPresetRes(video.res) ? mpOf(video.res) : 0.6));
   const [draft, setDraft] = useState<string | null>(null);
   const [motion, setMotion] = useState<MotionCfg>(() => video?.motion ?? { ctx: 22, actx: 22 });
@@ -43,7 +48,7 @@ export function OutputDialog({ videoId }: { videoId: string }) {
   const out = videoDims(ratio, res);
   const target = dimsLabel(out);
   const fin = finalDims(ratio, res, refine);
-  const segs = state.segments.filter((s) => s.videoId === videoId).sort((a, b) => a.position - b.position);
+  const lo = Math.max(MP_MIN, floor.mp);
   const next = { ...video, ratio, res, motion, refine };
   const stale = segs.filter((s, i) => staleReason(s, next, i) !== null).length;
   const motionErr = MotionSchema.safeParse(motion).error?.issues[0]?.message;
@@ -54,8 +59,8 @@ export function OutputDialog({ videoId }: { videoId: string }) {
   const card = (on: boolean): React.CSSProperties => ({ position: "relative", display: "flex", flexDirection: "column", gap: 2, padding: "8px 10px", borderRadius: 8, cursor: "pointer", border: `1px solid ${on ? "var(--color-accent)" : "var(--color-divider)"}`, background: on ? "var(--color-accent-100)" : "var(--color-surface)" });
   const setCustom = (raw: string, commit: boolean) => {
     const n = parseFloat(raw);
-    if (commit || (n >= MP_MIN && n <= MP_MAX)) {
-      const v = clampMp(n);
+    if (commit || (n >= lo && n <= MP_MAX)) {
+      const v = Math.max(lo, clampMp(n));
       setRes(customRes(v));
       setLastCustom(v);
       setDraft(commit ? null : raw);
@@ -92,22 +97,23 @@ export function OutputDialog({ videoId }: { videoId: string }) {
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: "var(--space-2)" }}>
             {RES_PRESETS.map((o) => (
-              <label key={o.v} style={card(res === o.v)}>
-                <input type="radio" checked={res === o.v} onChange={() => { setRes(o.v); setDraft(null); }} style={{ position: "absolute", opacity: 0, pointerEvents: "none" }} />
+              <label key={o.v} title={o.mp < floor.mp ? floor.line : undefined} style={{ ...card(res === o.v), ...(o.mp < floor.mp ? { opacity: 0.45, cursor: "not-allowed" } : {}) }}>
+                <input type="radio" checked={res === o.v} disabled={o.mp < floor.mp} onChange={() => { setRes(o.v); setDraft(null); }} style={{ position: "absolute", opacity: 0, pointerEvents: "none" }} />
                 <span style={{ fontSize: 13, fontWeight: 600 }}>{o.v}</span>
                 <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{o.hint} · {o.mp.toFixed(2)}MP</span>
               </label>
             ))}
             <label style={card(isCustom)}>
-              <input type="radio" checked={isCustom} onChange={() => setRes(customRes(cmp))} style={{ position: "absolute", opacity: 0, pointerEvents: "none" }} />
+              <input type="radio" checked={isCustom} onChange={() => setRes(customRes(Math.max(lo, cmp)))} style={{ position: "absolute", opacity: 0, pointerEvents: "none" }} />
               <span style={{ fontSize: 13, fontWeight: 600 }}>自定义</span>
-              <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{MP_MIN}–{MP_MAX}MP</span>
+              <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{lo}–{MP_MAX}MP</span>
             </label>
           </div>
+          {floor.mp > 0 && <span style={{ fontSize: 12, lineHeight: 1.5, color: "var(--color-accent-800)" }}>{floor.line}</span>}
           {isCustom && (
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-              <input type="range" min={MP_MIN} max={MP_MAX} step={0.01} value={cmp} onChange={(e) => setCustom(e.target.value, false)} style={{ flex: 1, accentColor: "var(--color-accent)" }} />
-              <input className="input" type="number" min={MP_MIN} max={MP_MAX} step={0.01} value={draft ?? cmp.toFixed(2)} onChange={(e) => setCustom(e.target.value, false)} onBlur={(e) => setCustom(e.target.value, true)} style={{ width: 76, textAlign: "center" }} />
+              <input type="range" min={lo} max={MP_MAX} step={0.01} value={cmp} onChange={(e) => setCustom(e.target.value, false)} style={{ flex: 1, accentColor: "var(--color-accent)" }} />
+              <input className="input" type="number" min={lo} max={MP_MAX} step={0.01} value={draft ?? cmp.toFixed(2)} onChange={(e) => setCustom(e.target.value, false)} onBlur={(e) => setCustom(e.target.value, true)} style={{ width: 76, textAlign: "center" }} />
               <span style={{ fontSize: 13, color: "var(--color-neutral-700)" }}>MP</span>
             </div>
           )}
@@ -155,7 +161,7 @@ export function OutputDialog({ videoId }: { videoId: string }) {
       {stale > 0 && <div style={{ padding: "10px 12px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.45 }}>更改后，{stale} 个已完成片段需要按新设置（分辨率 / Motion / Refine）重新生成才能导出。</div>}
       <div className="dialog-actions">
         <button className="btn btn-secondary" onClick={close}>取消</button>
-        <button className="btn btn-primary" onClick={save} disabled={!!motionErr}>保存</button>
+        <button className="btn btn-primary" onClick={save} disabled={!!motionErr || mpOf(res) < floor.mp}>保存</button>
       </div>
     </Dialog>
   );

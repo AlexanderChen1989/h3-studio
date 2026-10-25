@@ -78,7 +78,7 @@ describe("API", () => {
 
   it("deleting a running segment cancels its ComfyUI job", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     const job = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p1", status: "queued", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: "v", remoteInputs: [], meta: {} });
     repo.updateSegment(s.id, { status: "running", jobId: job.id });
     expect((await call(segment.DELETE, { method: "DELETE", params: { id: s.id } })).status).toBe(200);
@@ -95,7 +95,7 @@ describe("API", () => {
     await call(resource.DELETE, { method: "DELETE", params: { id: r.id } });
     expect(repo.getResource(r.id)).toBeUndefined();
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     const j2 = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p2", status: "running", samplerNode: "sample", workflowName: "w", label: "l", whereLabel: "v", remoteInputs: [], meta: {} });
     repo.updateSegment(s.id, { status: "running", jobId: j2.id });
     await call(cancel.POST, { body: { all: true } });

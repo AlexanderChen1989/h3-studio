@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { SEG_MAX_SEC, SEG_MIN_SEC } from "@/lib/dims";
+import { VIDEO_MODELS, type VideoModel } from "@/lib/labels";
 import { json, readJson, route } from "@/lib/http";
 import { patchSegment, removeSegment } from "@/lib/ops";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
@@ -9,7 +10,7 @@ const DUR_RANGE = `时长 ${SEG_MIN_SEC}–${SEG_MAX_SEC} 秒`;
 const Patch = z.object({
   name: z.string().trim().min(1, "名称不能为空").max(60).optional(),
   mode: z.enum(["text", "frames", "ref"]).optional(),
-  model: z.enum(["standard", "turbo", "fast"]).optional(),
+  model: z.enum(VIDEO_MODELS as [VideoModel, ...VideoModel[]]).optional(),
   durationSec: z.number().int().min(SEG_MIN_SEC, DUR_RANGE).max(SEG_MAX_SEC, DUR_RANGE).optional(),
   prompt: z.string().max(16000).optional(),
   rewrite: z.object({ text: z.string().max(24000), model: z.string(), meta: z.string(), warnings: z.array(z.string()), use: z.enum(["orig", "rw"]), inputs: z.string().optional() }).nullable().optional(),

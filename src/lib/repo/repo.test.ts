@@ -12,7 +12,7 @@ describe("repositories", () => {
     const img = repo.createResource({ packId: pack.id, type: "image", source: "upload", name: "a.png", status: "ready", file: "files/uploads/a.png" });
     const vid = repo.createResource({ packId: pack.id, type: "video", source: "upload", name: "b.mp4", status: "ready" });
     const video = repo.createVideo({ name: "未命名视频", ratio: "16:9", res: "720P" });
-    const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "turbo", durationSec: 5 });
+    const seg = repo.createSegment({ videoId: video.id, mode: "ref", model: "standard", durationSec: 5 });
     repo.updateSegment(seg.id, { refs: [img.id, vid.id], firstRes: img.id });
     repo.deleteResource(img.id);
     const after = repo.getSegment(seg.id)!;
@@ -36,7 +36,7 @@ describe("repositories", () => {
     expect(repo.getVideo(v.id)!.packIds).toEqual([p.id]);
     repo.deletePack(p.id);
     expect(repo.getVideo(v.id)!.packIds).toEqual([]);
-    repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.deleteVideo(v.id);
     expect(repo.listSegments()).toEqual([]);
   });
@@ -76,14 +76,14 @@ describe("videos — Motion / Refine", () => {
     const u = repo.updateVideo(v.id, { motion: { ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } })!;
     expect(repo.getVideo(v.id)).toMatchObject({ motion: { ctx: 39, actx: 22 }, refine: { on: true, scale: 2, steps: 6, denoise: 0.4 } });
     expect(u.refine.on).toBe(true);
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     expect(s.genSig).toBeNull();
     expect(s.motion).toBe(false);
     expect(repo.updateSegment(s.id, { genSig: "m0|r2/6/0.4" })!.genSig).toBe("m0|r2/6/0.4");
   });
   it("a new segment starts with Motion off in every mode (it is turned on per segment)", () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    for (const mode of ["text", "frames", "ref"] as const) expect(repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 }).motion).toBe(false);
+    for (const mode of ["text", "frames", "ref"] as const) expect(repo.createSegment({ videoId: v.id, mode, model: "standard", durationSec: 5 }).motion).toBe(false);
   });
 });
 

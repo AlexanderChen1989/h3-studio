@@ -13,8 +13,8 @@ describe("GET /api/segments/:id/memory-risk", () => {
   it("before 生成: warns about a segment that comparable runs on the user's ComfyUI took near the RAM limit", async () => {
     testCookie();
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const long = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 15 });
-    const short = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 3 });
+    const long = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 15 });
+    const short = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 3 });
     const genDims = dimsLabel(finalDims(v.ratio, v.res, v.refine));
     for (const minFree of [4, 6]) {
       repo.createJob({

@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 
 function segmentJob(promptId = "p1") {
   const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-  const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+  const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
   const job = repo.createJob({ kind: "segment", targetId: s.id, promptId, status: "queued", samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: v.name, remoteInputs: ["h3v_x_first.png"], meta: { genRatio: "16:9", genRes: "720P", genDims: "1280×720" } });
   repo.updateSegment(s.id, { status: "running", jobId: job.id });
   return { v, s, job };
@@ -448,7 +448,7 @@ describe("tracker — review fixes", () => {
 describe("后处理 jobs (design v24)", () => {
   function postJob(promptId = "pp1", source: Partial<Parameters<typeof repo.createTake>[0]> = {}) {
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     const t = repo.createTake({ segmentId: s.id, jobId: null, file: "files/segments/src.mp4", thumb: null, prompt: "雨夜追踪", mode: "text", model: "turbo", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 7, createdAt: 1, ...source });
     repo.updateSegment(s.id, { status: "done" });
     repo.pickTake(s.id, t.id);

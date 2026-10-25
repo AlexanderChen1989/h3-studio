@@ -1,8 +1,8 @@
 import type { Ratio, Res } from "./dims";
-import type { SegmentMode, VideoModel } from "./labels";
+import type { SegmentMode, TakeModel, VideoModel } from "./labels";
 import type { Features, Workflows } from "./recipes";
 import type { MotionCfg, RefineCfg } from "./video-settings";
-export type { SegmentMode, VideoModel };
+export type { SegmentMode, TakeModel, VideoModel };
 
 export type ResourceType = "image" | "video" | "audio" | "voice";
 /** design: AI 设计音色 (Drama 3). */
@@ -63,7 +63,7 @@ export type Subject = { id: string; videoId: string; resId: string; position: nu
 /** One successful generation of a segment (历史片段, design v11). */
 export type Take = {
   id: string; segmentId: string; jobId: string | null; file: string; thumb: string | null; prompt: string;
-  mode: SegmentMode; model: VideoModel; durationSec: number;
+  mode: SegmentMode; model: TakeModel; durationSec: number;
   genRatio: Ratio | null; genRes: Res | null; genDims: string | null; genSig: string | null; seed: number | null; createdAt: number;
   /** 后处理 (design v24): e.g. "SeedVR2 ×2", the take it was made from, and the size it was generated at (vs the video). */
   post: string | null; sourceTakeId: string | null; baseDims: string | null;
@@ -81,7 +81,7 @@ export type JobMeta = {
   /** Segment jobs: what the take is generated with (the prompt is the AI 改写 text when that is used). */
   prompt?: string; seed?: number;
   /** Segment jobs: the prompt as ComfyUI got it (实际发送). */
-  sentPrompt?: string; mode?: SegmentMode; model?: VideoModel; durationSec?: number;
+  sentPrompt?: string; mode?: SegmentMode; model?: TakeModel; durationSec?: number;
   /** 后处理 jobs: the take being upscaled and the tag its result carries. */
   sourceTakeId?: string; post?: string;
   /** 后处理 jobs: the frame rate of the take they make (48 after 插帧). */

@@ -29,7 +29,7 @@ function H3_REF(o: Partial<Record<string, string>> = {}) {
 function setup(mode: "text" | "ref" = "text") {
   setConfig({ models: [{ id: "m1", name: "DeepSeek-V3", provider: "DeepSeek", endpoint: "https://api.deepseek.com/v1", key: "sk-test" }], rwModel: "DeepSeek-V3", autoUseRw: true });
   const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-  const s = repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 });
+  const s = repo.createSegment({ videoId: v.id, mode, model: "standard", durationSec: 5 });
   repo.updateSegment(s.id, { prompt: "雨夜城市航拍，镜头缓慢下压" });
   return s;
 }
@@ -55,7 +55,7 @@ describe("rewriteSegment", () => {
 
   it("requires a configured model", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     await expect(rewriteSegment(s.id)).rejects.toThrow("模型管理");
   });
@@ -329,7 +329,7 @@ describe("rewriteSegment — 衔接前一片段 (Motion)", () => {
     const a = setup();
     const take = repo.createTake({ segmentId: a.id, jobId: "jb_a", file: "files/segments/a.mp4", thumb: null, prompt: "纸船", sentPrompt: PREV, mode: "text", model: "turbo", durationSec: 5, genRatio: null, genRes: null, genDims: null, genSig: null, seed: 1, createdAt: 1 });
     repo.pickTake(a.id, take.id);
-    const b = repo.createSegment({ videoId: a.videoId, mode, model: "turbo", durationSec: 5 });
+    const b = repo.createSegment({ videoId: a.videoId, mode, model: "standard", durationSec: 5 });
     return repo.updateSegment(b.id, { prompt: "纸船漂进水洼", motion: true })!;
   }
   const payload = (f: ReturnType<typeof vi.fn>, call = 0) => JSON.parse(JSON.parse(f.mock.calls[call][1].body).messages[1].content);

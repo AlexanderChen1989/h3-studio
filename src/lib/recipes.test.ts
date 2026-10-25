@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, normalizeFeatures, normalizeWorkflows, recipeFor, RECIPES, segmentWorkflowName, videoCap } from "./recipes";
+import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, featureOn, minMpFor, normalizeFeatures, resFloorIssue, normalizeWorkflows, recipeFor, RECIPES, segmentWorkflowName, videoCap } from "./recipes";
 
 describe("recipes", () => {
   it("every capability defaults to a real recipe", () => {
@@ -49,92 +49,123 @@ describe("recipes", () => {
     expect(recipeFor({ workflows: DEFAULT_WORKFLOWS }, "faceswap")).toMatchObject({ id: "headswap-bf16", unet: "qwenimg21/qwen_image_2.1_bf16.safetensors" });
     expect(DEFAULT_FEATURES.tools).toBe(false);
   });
-  it("every video mode has its own row per tier, 9 in all, so each workflow can be tuned on its own", () => {
+  it("every video mode has its own row per tier (标准, Fast), 6 in all, so each workflow can be tuned on its own", () => {
     expect(CAPS.filter((c) => c.g === "视频").map((c) => [c.k, c.l])).toEqual([
       ["vid_text", "H3 · 标准 · 文生视频"], ["vid_frames", "H3 · 标准 · 首尾帧"], ["vid_ref", "H3 · 标准 · 引用"],
-      ["vid_turbo_text", "H3 · Turbo · 文生视频"], ["vid_turbo_frames", "H3 · Turbo · 首尾帧"], ["vid_turbo_ref", "H3 · Turbo · 引用"],
       ["vid_fast", "H3 · Fast · 文生视频"], ["vid_fast_frames", "H3 · Fast · 首尾帧"], ["vid_fast_ref", "H3 · Fast · 引用"],
     ]);
     expect(videoCap("text", "standard")).toBe("vid_text");
-    expect(videoCap("frames", "turbo")).toBe("vid_turbo_frames");
+    expect(videoCap("frames", "standard")).toBe("vid_frames");
     expect(videoCap("text", "fast")).toBe("vid_fast");
     expect(videoCap("ref", "fast")).toBe("vid_fast_ref");
-    // 标准 picks weights; Turbo and Fast rows have their own lists per mode (the LoRAs differ between FL2V and REF2V).
+    // 标准 picks weights; Fast rows have their own lists per mode (the LoRAs differ between FL2V and REF2V).
     for (const k of ["vid_frames", "vid_ref"] as const) expect(RECIPES[k]).toBe(RECIPES.vid_text);
-    for (const k of ["vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("turbo-kitchen");
     for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("fast-omni");
     for (const k of ["vid_text", "vid_frames", "vid_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("h3-int8");
-    const wf = { ...DEFAULT_WORKFLOWS, vid_text: "h3-int8", vid_turbo_text: "h3-w6a8", vid_fast: "fast-erosmax6", vid_fast_frames: "fast-fused", vid_fast_ref: "fast-erosmax6-r2vsa" };
+    const wf = { ...DEFAULT_WORKFLOWS, vid_text: "h3-w6a8", vid_fast: "fast-erosmax6", vid_fast_frames: "fast-fused", vid_fast_ref: "fast-erosmax6-r2vsa" };
     const s = { workflows: wf };
-    expect(segmentWorkflowName(s, "text", "standard")).toBe("H3 · 文生视频 · 标准 · INT8");
-    expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(segmentWorkflowName(s, "text", "standard")).toBe("H3 · 文生视频 · 标准 · W6A8");
     expect(segmentWorkflowName(s, "text", "fast")).toBe("H3 · 文生视频 · Fast · ErosMax β6");
     expect(segmentWorkflowName(s, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · 融合");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · β6 R2V-VSA");
   });
-  it("H3 Fast: FastH3-Omni (default), the 4-step LoRA on the base model, Singularity, then the merged models", () => {
+  const id = (k: "vid_fast" | "vid_fast_frames" | "vid_fast_ref", rid: string) => RECIPES[k].find((r) => r.id === rid)!;
+  it("H3 Fast: FastH3-Omni (default), the former Turbo 8-step LoRAs, the 4-step LoRA, Singularity, PRISM, then the merged models", () => {
     const omni = { unet: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", sparse: { keepPercent: 10, start: 0.2, end: 1 }, attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true, short: "Omni" };
-    const merged = ["fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"];
-    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-omni", "fast-lora4", "fast-singularity", "fast-singularity-w6a8", ...merged]);
+    const ids = ["fast-omni", "turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v11-vsa", "fast-lora4", "fast-singularity", "fast-singularity-w6a8", "fast-prism", "fast-fused", "fast-erosmax", "fast-erosmax6", "fast-erosmax6-r2vsa"];
+    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
+      expect(RECIPES[k].map((r) => r.id)).toEqual(ids);
+      expect(RECIPES[k][0]).toMatchObject(omni);
+    }
     // The W6A8 file: same speed, 16 instead of 21 GB in GPU and RAM.
-    const { label: _int8Label, ...int8 } = RECIPES.vid_fast[2];
-    expect(RECIPES.vid_fast[3]).toEqual({ ...int8, id: "fast-singularity-w6a8", base: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors", short: "Singularity W6A8", label: RECIPES.vid_fast[3].label });
-    expect(RECIPES.vid_fast[3].label).toBe("Fast · Singularity v2 W6A8 + REF2V 4 步 LoRA · comfy kitchen attention（省显存）");
-    expect(RECIPES.vid_fast_ref[3].label).toBe("Fast · Singularity v2 W6A8 + REF2V 4 步 LoRA · comfy kitchen attention（省显存）（实验：可能丢参考图服装）");
+    const { label: _int8Label, ...int8 } = id("vid_fast", "fast-singularity");
+    expect(id("vid_fast", "fast-singularity-w6a8")).toEqual({ ...int8, id: "fast-singularity-w6a8", base: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors", short: "Singularity W6A8", label: id("vid_fast", "fast-singularity-w6a8").label });
+    expect(id("vid_fast", "fast-singularity-w6a8").label).toBe("Fast · Singularity v2 W6A8 + REF2V 4 步 LoRA 768p · comfy kitchen attention（省显存）");
+    expect(id("vid_fast_ref", "fast-singularity-w6a8").label).toBe("Fast · Singularity v2 W6A8 + REF2V 4 步 LoRA 768p · comfy kitchen attention（省显存）（实验：可能丢参考图服装）");
     // Singularity lost the reference's clothes in every 引用 test (2026-10-22): 引用 offers it as an experiment that says so.
-    expect(RECIPES.vid_fast_ref[2].label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention（实验：可能丢参考图服装）");
-    expect(RECIPES.vid_fast[2].label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA · comfy kitchen attention");
-    expect(RECIPES.vid_fast_ref[2]).toMatchObject({ base: RECIPES.vid_fast[2].base, lora: RECIPES.vid_fast[2].lora, steps: 4, short: "Singularity" });
-    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) expect(RECIPES[k][0]).toMatchObject(omni);
+    expect(id("vid_fast_ref", "fast-singularity").label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA 768p · comfy kitchen attention（实验：可能丢参考图服装）");
+    expect(id("vid_fast", "fast-singularity").label).toBe("Fast · Singularity v2 + REF2V 4 步 LoRA 768p · comfy kitchen attention");
+    expect(id("vid_fast_ref", "fast-singularity")).toMatchObject({ base: id("vid_fast", "fast-singularity").base, lora: id("vid_fast", "fast-singularity").lora, steps: 4, short: "Singularity" });
     // 极速: INT8 base + the 4-step distillation LoRA of the mode, comfy kitchen attention; FL2V trained at shift 6/3.
     const lora4 = { weights: "int8", steps: 4, sampler: "euler", attention: "comfy kitchen attention", short: "4 步 LoRA" };
-    for (const k of ["vid_fast", "vid_fast_frames"] as const) expect(RECIPES[k][1]).toMatchObject({ ...lora4, lora: "minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", shift: { video: 6, audio: 3 } });
-    expect(RECIPES.vid_fast_ref[1]).toMatchObject({ ...lora4, lora: "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors" });
-    expect(RECIPES.vid_fast_ref[1].shift).toBeUndefined();
+    for (const k of ["vid_fast", "vid_fast_frames"] as const) expect(id(k, "fast-lora4")).toMatchObject({ ...lora4, lora: "minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", shift: { video: 6, audio: 3 }, label: "Fast · INT8 + FL2V 4 步 LoRA 768p · comfy kitchen attention（极速）" });
+    expect(id("vid_fast_ref", "fast-lora4")).toMatchObject({ ...lora4, lora: "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors" });
+    expect(id("vid_fast_ref", "fast-lora4").shift).toBeUndefined();
     // Singularity v2 (REF2VA-based fine-tune) under the REF2V 4-step LoRA, euler 4, comfy kitchen attention.
-    expect(RECIPES.vid_fast[2]).toMatchObject({
+    expect(id("vid_fast", "fast-singularity")).toMatchObject({
       base: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors", lora: "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
       steps: 4, sampler: "euler", attention: "comfy kitchen attention", short: "Singularity",
     });
-    expect(RECIPES.vid_fast[2].unet).toBeUndefined();
-    const fast = RECIPES.vid_fast_ref.slice(4);
-    expect(fast[1]).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
-    expect(fast[2]).toMatchObject({
+    expect(id("vid_fast", "fast-singularity").unet).toBeUndefined();
+    expect(id("vid_fast_ref", "fast-erosmax")).toMatchObject({ unet: "minimaxh3/h3ErosMax_beta4.safetensors", attention: "pytorch attention", short: "ErosMax" });
+    expect(id("vid_fast_ref", "fast-erosmax6")).toMatchObject({
       unet: "minimaxh3/h3ErosMax_beta6.safetensors", attention: "comfy kitchen attention", sparse: { keepPercent: 10, start: 0.2, end: 1 },
       steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 }, short: "ErosMax β6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm",
     });
     // Ref2VA-VSA (Kablex/ComfyUI-Ref2VA-VSA): beta6 under its own file name (the gate transplant changes the model it
     // patches), FastH3 VSA gates at sparsity 0.90, no core sparse attention or attention backend; same sampling.
-    expect(fast[3]).toEqual({
+    expect(id("vid_fast_ref", "fast-erosmax6-r2vsa")).toEqual({
       id: "fast-erosmax6-r2vsa", label: "Fast · ErosMax beta6 · Ref2VA-VSA · 10 步 lcm（实验）", short: "β6 R2V-VSA",
       unet: "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors", vsaGate: { file: "minimaxh3/fasth3_vsa_gate.safetensors", sparsity: 0.9 },
       steps: 10, sampler: "lcm", shift: { video: 10, audio: 3 },
     });
     const s = { workflows: DEFAULT_WORKFLOWS };
-    expect(segmentWorkflowName(s, "text", "turbo")).toBe("H3 · 文生视频 · Turbo · INT8 · kitchen");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · Omni");
     expect(segmentWorkflowName({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: "fast-lora4" } }, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · 4 步 LoRA");
     expect(segmentWorkflowName({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast: "fast-singularity" } }, "text", "fast")).toBe("H3 · 文生视频 · Fast · Singularity");
     const eros = { workflows: { ...DEFAULT_WORKFLOWS, vid_fast_frames: "fast-erosmax" } };
     expect(segmentWorkflowName(eros, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · ErosMax");
   });
-  it("H3 Turbo: LoRA v1.0 with comfy kitchen attention by default; as before, W6A8, v1.1 768p, or v1.1 with VSA", () => {
-    const v10 = { vid_turbo_text: "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16", vid_turbo_frames: "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16", vid_turbo_ref: "minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16" };
-    const v11 = { vid_turbo_text: "minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16", vid_turbo_frames: "minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16", vid_turbo_ref: "minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16" };
+  it("H3 Fast · Turbo (the former Turbo tier, 2026-10-26): lightx2v's latest 8-step LoRA v1.1 768p, euler as its authors sample it", () => {
+    const v11 = { vid_fast: "fl2v", vid_fast_frames: "fl2v", vid_fast_ref: "ref2v" } as const;
     const kitchen = "comfy kitchen attention", vsa = { keepPercent: 10, start: 0.2, end: 1 };
-    for (const k of ["vid_turbo_text", "vid_turbo_frames", "vid_turbo_ref"] as const) {
-      const [def, now, w6a8, b, c] = RECIPES[k];
-      expect(RECIPES[k].map((r) => r.id)).toEqual(["turbo-kitchen", "h3-int8", "h3-w6a8", "turbo-v11-kitchen", "turbo-v11-vsa"]);
-      expect(def).toMatchObject({ weights: "int8", lora: `minimaxh3/${v10[k]}.safetensors`, steps: 8, sampler: "res_multistep", attention: kitchen, short: "INT8 · kitchen" });
-      expect(def.sparse).toBeUndefined();
-      // No LoRA field: the graph builder's own Turbo LoRA, as every config stored before these recipes expects.
-      expect(now.lora).toBeUndefined();
-      expect(w6a8).toMatchObject({ weights: "w6a8" });
-      // v1.1 768p: euler; FL2V trained at video shift 6 (REF2V keeps 12/3).
-      expect(b).toMatchObject({ weights: "int8", lora: `minimaxh3/${v11[k]}.safetensors`, steps: 8, sampler: "euler", attention: kitchen });
-      expect(c).toMatchObject({ lora: b.lora, steps: 8, sampler: "euler", attention: kitchen, sparse: vsa });
-      expect(b.shift).toEqual(k === "vid_turbo_ref" ? undefined : { video: 6, audio: 3 });
-      expect(c.shift).toEqual(b.shift);
+    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
+      const lora = `minimaxh3/minimax_h3_${v11[k]}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors`;
+      // FL2V was distilled at video shift 6; REF2V keeps the model's own 12/3 (LightX2V configs).
+      const shift = k === "vid_fast_ref" ? undefined : { video: 6, audio: 3 };
+      const tag = k === "vid_fast_ref" ? "REF2V" : "FL2V";
+      expect(id(k, "turbo-v11-kitchen")).toEqual({
+        id: "turbo-v11-kitchen", label: `Fast · Turbo · INT8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler`, short: "Turbo 8 步",
+        weights: "int8", lora, steps: 8, sampler: "euler", attention: kitchen, minMp: 0.6, ...(shift ? { shift } : {}),
+      });
+      expect(id(k, "turbo-v11-w6a8")).toEqual({
+        ...id(k, "turbo-v11-kitchen"), id: "turbo-v11-w6a8", weights: "w6a8", short: "Turbo 8 步 W6A8",
+        label: `Fast · Turbo · W6A8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler（省显存）`,
+      });
+      expect(id(k, "turbo-v11-vsa")).toEqual({
+        ...id(k, "turbo-v11-kitchen"), id: "turbo-v11-vsa", sparse: vsa, short: "Turbo 8 步 VSA",
+        label: `Fast · Turbo · INT8 + ${tag} 8 步 LoRA v1.1 768p · VSA + comfy kitchen attention · euler`,
+      });
     }
+    expect(segmentWorkflowName({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast: "turbo-v11-kitchen" } }, "text", "fast")).toBe("H3 · 文生视频 · Fast · Turbo 8 步");
+  });
+  it("H3 Fast · PRISM: Singularity × 10Eros-Max, loaded as its Director workflow does (sol-attn + kitchen, 8 steps euler, shift 10/3)", () => {
+    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
+      // Like Singularity it lost the reference's red raincoat in 引用 (2026-10-26, 8288, the 2026-10-22 benchmark inputs).
+      const note = k === "vid_fast_ref" ? "（实验：可能丢参考图服装）" : "（实验）";
+      expect(id(k, "fast-prism")).toEqual({
+        id: "fast-prism", label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler${note}`, short: "PRISM",
+        unet: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors", sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 },
+        attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
+      });
+    }
+  });
+  it("768p models (lightx2v's 768p LoRAs) need at least 0.6 MP; the rest take any size", () => {
+    const at768 = ["turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v11-vsa", "fast-lora4", "fast-singularity", "fast-singularity-w6a8"];
+    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
+      for (const r of RECIPES[k]) expect([r.id, r.minMp]).toEqual([r.id, at768.includes(r.id) ? 0.6 : undefined]);
+    }
+    for (const r of RECIPES.vid_text) expect(r.minMp).toBeUndefined();
+    const c = (vid_fast_ref: string) => ({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref } });
+    expect(minMpFor(c("turbo-v11-kitchen"), "ref", "fast")).toBe(0.6);
+    expect(minMpFor(c("turbo-v11-kitchen"), "ref", "standard")).toBe(0);
+    expect(minMpFor(c("turbo-v11-kitchen"), "text", "fast")).toBe(0);
+    expect(minMpFor(c("fast-omni"), "ref", "fast")).toBe(0);
+    // What the editor and the queue say about a size below that; nothing when it fits.
+    expect(resFloorIssue(c("turbo-v11-kitchen"), "ref", "fast", "480P")).toBe("「Turbo 8 步」是 768p 模型，分辨率需不低于 0.6MP（建议 720P）");
+    expect(resFloorIssue(c("turbo-v11-kitchen"), "ref", "fast", "0.59MP")).not.toBeNull();
+    expect(resFloorIssue(c("turbo-v11-kitchen"), "ref", "fast", "0.60MP")).toBeNull();
+    expect(resFloorIssue(c("turbo-v11-kitchen"), "ref", "fast", "720P")).toBeNull();
+    expect(resFloorIssue(c("fast-omni"), "ref", "fast", "360P")).toBeNull();
   });
 });

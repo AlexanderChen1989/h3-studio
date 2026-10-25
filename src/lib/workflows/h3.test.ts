@@ -3,16 +3,17 @@ import { RECIPES } from "../recipes";
 import { buildSegmentGraph, type FastModel, type SegmentGraphArgs } from "./h3";
 import { H3 } from "./models";
 
-const base: SegmentGraphArgs = { mode: "text", model: "turbo", prompt: "雨夜城市航拍", width: 1344, height: 768, durationSec: 5, seed: 7, outputPrefix: "h3v/jb_1" };
+const base: SegmentGraphArgs = { mode: "text", model: "standard", prompt: "雨夜城市航拍", width: 1344, height: 768, durationSec: 5, seed: 7, outputPrefix: "h3v/jb_1" };
 const classes = (wf: Record<string, { class_type: string }>) => Object.values(wf).map((n) => n.class_type);
 
 describe("buildSegmentGraph", () => {
-  it("text × turbo: FL2VA + I2V turbo LoRA, 8 steps, 124 frames, audio muxed", () => {
+  it("text × standard: FL2VA, no LoRA, 20 steps res_multistep, 124 frames, audio muxed", () => {
     const { workflow: wf, samplerNode } = buildSegmentGraph(base);
     expect(samplerNode).toBe("sample");
     expect(wf.unet.inputs.unet_name).toBe(H3.fl2va);
-    expect(wf.lora.inputs.lora_name).toBe(H3.i2vTurboLora);
-    expect(wf.sigmas.inputs).toMatchObject({ steps: 8, scheduler: "simple", model: ["lora", 0] });
+    expect(wf.lora).toBeUndefined();
+    expect(wf.sampler.inputs.sampler_name).toBe("res_multistep");
+    expect(wf.sigmas.inputs).toMatchObject({ steps: 20, scheduler: "simple", model: ["unet", 0] });
     expect(wf.condition.class_type).toBe("MiniMaxH3ImageToVideo");
     expect(wf.condition.inputs).toMatchObject({ width: 1344, height: 768, length: 124, prompt: "雨夜城市航拍" });
     expect(wf.video.inputs).toMatchObject({ images: ["decode", 0], audio: ["audio", 0], fps: 24 });
@@ -29,10 +30,10 @@ describe("buildSegmentGraph", () => {
     expect(wf.first_fit.inputs).toMatchObject({ image: ["first", 0], width: 1344, height: 768, crop: "center" });
   });
 
-  it("ref × turbo: REF2VA + R2V LoRA, tag prefix, grouped reference inputs", () => {
+  it("ref × standard: REF2VA, tag prefix, grouped reference inputs", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", prompt: "<Picture 1> 走进 <Video 1>", refs: { images: ["a.png"], videos: ["b.mp4"], audios: ["c.wav"] } });
     expect(wf.unet.inputs.unet_name).toBe(H3.ref2va);
-    expect(wf.lora.inputs.lora_name).toBe(H3.r2vTurboLora);
+    expect(wf.lora).toBeUndefined();
     expect(wf.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
     expect(String(wf.condition.inputs.prompt)).toMatch(/^使用 <Picture 1>、<Video 1>、<Audio 1> 作为引用素材/);
     expect(wf.condition.inputs["ref_images.ref_image_0"]).toEqual(["ri0", 0]);
@@ -149,7 +150,6 @@ describe("buildSegmentGraph — reference image size", () => {
     const refs = { images: ["a.png"], videos: [], audios: [] };
     for (const g of [
       buildSegmentGraph({ ...base, mode: "ref", refs, model: "standard" }),
-      buildSegmentGraph({ ...base, mode: "ref", refs, model: "turbo" }),
       buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast" }),
       buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast", fastModel: { unet: H3.erosMax, attention: "pytorch attention" } }),
     ]) expect(g.workflow.condition.inputs.ref_image_size).toBe("max");
@@ -225,10 +225,10 @@ describe("buildSegmentGraph — Refine · 精修放大", () => {
     expect(samplerNode).toBe("sample,refineSample");
     expect(wf.upParams).toMatchObject({ class_type: "MMH3LatentUpscaleWithModelParams", inputs: { model_name: H3.latentUpscaler, width: 1920, height: 1088, device: "cuda", precision: "bf16" } });
     expect(wf.refineCond).toMatchObject({ class_type: "MiniMaxH3ImageToVideo", inputs: { prompt: "雨夜城市航拍", width: 1920, height: 1088, length: 124 } });
-    expect(wf.refineSigmas).toMatchObject({ class_type: "BasicScheduler", inputs: { model: ["lora", 0], scheduler: "simple", steps: 4, denoise: 0.3 } });
+    expect(wf.refineSigmas).toMatchObject({ class_type: "BasicScheduler", inputs: { model: ["unet", 0], scheduler: "simple", steps: 4, denoise: 0.3 } });
     expect(wf.refineSample).toEqual({
       class_type: "MMH3UltimateUpscale",
-      inputs: { model: ["lora", 0], conditioning: ["refineCond", 0], latent: ["sample", 0], noise: ["noise", 0], sampler: ["sampler", 0], sigmas: ["refineSigmas", 0], cfg: 1, latent_upscale_param: ["upParams", 0] },
+      inputs: { model: ["unet", 0], conditioning: ["refineCond", 0], latent: ["sample", 0], noise: ["noise", 0], sampler: ["sampler", 0], sigmas: ["refineSigmas", 0], cfg: 1, latent_upscale_param: ["upParams", 0] },
     });
     expect(wf.decode.inputs.samples).toEqual(["refineSample", 0]);
     expect(wf.audio.inputs.samples).toEqual(["sample", 0]);
@@ -268,12 +268,12 @@ describe("buildSegmentGraph — live preview", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, preview: true, refine: { width: 1920, height: 1088, steps: 4, denoise: 0.3 }, width: 1280, height: 736 });
     expect(wf.preview).toEqual({
       class_type: "ModelPreviewOverrideKJ",
-      inputs: { model: ["lora", 0], max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 1024, preview_fps: 24, tiny_vae: "taeh3.safetensors" },
+      inputs: { model: ["unet", 0], max_resolution: 512, jpeg_quality: 80, suppress_default_preview: true, preview_frames: 1024, preview_fps: 24, tiny_vae: "taeh3.safetensors" },
     });
     expect(wf.guider.inputs.model).toEqual(["preview", 0]);
     expect(wf.sigmas.inputs.model).toEqual(["preview", 0]);
-    expect(wf.refineSample.inputs.model).toEqual(["lora", 0]);
-    expect(wf.refineSigmas.inputs.model).toEqual(["lora", 0]);
+    expect(wf.refineSample.inputs.model).toEqual(["unet", 0]);
+    expect(wf.refineSigmas.inputs.model).toEqual(["unet", 0]);
     const fast = buildSegmentGraph({ ...base, model: "fast", preview: true }).workflow;
     expect(fast.preview.inputs.model).toEqual(["shift", 0]);
     expect(fast.guider.inputs.model).toEqual(["preview", 0]);
@@ -289,7 +289,7 @@ describe("buildSegmentGraph — 人脸修复", () => {
     expect(wf.faceFix).toMatchObject({
       class_type: "H3VFaceRefine",
       inputs: {
-        images: ["decode", 0], model: ["lora", 0], clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: "雨夜城市航拍", seed: 7,
+        images: ["decode", 0], model: ["unet", 0], clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: "雨夜城市航拍", seed: 7,
         detector: "face_yolov8m.pt", denoise: 0.4, steps: 8, canvas_mode: "auto_capped_768", paste_region: "face_only", fade_head: 0,
       },
     });
@@ -328,8 +328,8 @@ describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model",
   const base_ = (mode: "text" | "frames"): SegmentGraphArgs => ({ ...base, mode, ...(mode === "frames" ? { first: "f.png" } : {}) });
   const kitchen = "comfy kitchen attention" as const;
   const lora = "minimaxh3/some_turbo_lora.safetensors";
-  it("Turbo: UNET → the LoRA → comfy kitchen attention, sampled as given; the preview wraps the patched model", () => {
-    const { workflow: wf } = buildSegmentGraph({ ...base, lora: { file: lora, steps: 8, sampler: "res_multistep", attention: kitchen }, preview: true });
+  it("Fast · Turbo: UNET → the LoRA → comfy kitchen attention, sampled as given; the preview wraps the patched model", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast", lora: { file: lora, steps: 8, sampler: "res_multistep", attention: kitchen }, preview: true });
     expect(wf.unet.inputs.unet_name).toBe(H3.fl2va);
     expect(wf.lora).toEqual({ class_type: "LoraLoaderModelOnly", inputs: { model: ["unet", 0], lora_name: lora, strength_model: 1 } });
     expect(wf.attention).toEqual({ class_type: "ModelAttentionBackend", inputs: { model: ["lora", 0], attention: kitchen } });
@@ -339,9 +339,14 @@ describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model",
     expect(wf.sampler.inputs.sampler_name).toBe("res_multistep");
     expect(wf.sigmas.inputs).toMatchObject({ model: ["preview", 0], steps: 8, scheduler: "simple" });
   });
+  it("a LoRA without its own sampling runs 8 steps euler, as lightx2v samples its distillations", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, model: "fast", lora: { file: lora } });
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+    expect(wf.sigmas.inputs.steps).toBe(8);
+  });
   it("with VSA and a shift: LoRA → VSA sparse attention → kitchen → sigma shift, like the Director loads ErosMax", () => {
     const { workflow: wf } = buildSegmentGraph({
-      ...base, mode: "frames", first: "f.png", weights: "w6a8",
+      ...base, model: "fast", mode: "frames", first: "f.png", weights: "w6a8",
       lora: { file: lora, steps: 8, sampler: "euler", attention: kitchen, sparse: { keepPercent: 10, start: 0.2, end: 1 }, shift: { video: 6, audio: 3 } },
     });
     expect(wf.unet.inputs.unet_name).toBe(H3.fl2vaW6a8);
@@ -369,6 +374,13 @@ describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model",
       expect(wf.unet.inputs.unet_name).toBe(base);
       expect(wf.lora.inputs).toMatchObject({ model: ["unet", 0], lora_name: lora });
     }
+  });
+  it("the face pass refines at the sampling's own shift (FL2V 768p LoRAs: 6), else at the model's 12/3", () => {
+    const face = (a: Partial<SegmentGraphArgs>) => buildSegmentGraph({ ...base, model: "fast", faceFix: true, ...a }).workflow.faceFix.inputs;
+    expect(face({ lora: { file: lora, attention: kitchen, shift: { video: 6, audio: 3 } } })).toMatchObject({ shift_video: 6, shift_audio: 3 });
+    expect(face({ lora: { file: lora, attention: kitchen } })).toMatchObject({ shift_video: 12, shift_audio: 3 });
+    expect(face({ fastModel: RECIPES.vid_fast.find((r) => r.id === "fast-erosmax6") as FastModel })).toMatchObject({ shift_video: 10, shift_audio: 3 });
+    expect(face({ model: "standard" })).toMatchObject({ shift_video: 12, shift_audio: 3 });
   });
   it("the Refine pass samples the patched model too", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, lora: { file: lora, steps: 8, sampler: "euler", attention: kitchen }, refine: { width: 1920, height: 1088, steps: 3, denoise: 0.3 } });
@@ -398,6 +410,23 @@ describe("buildSegmentGraph — Fast · FastH3-Omni", () => {
   });
   it("the face pass refines in Omni's 8 steps", () => {
     expect(buildSegmentGraph({ ...base, model: "fast", fastModel: omni, faceFix: true }).workflow.faceFix.inputs.steps).toBe(8);
+  });
+});
+
+describe("buildSegmentGraph — Fast · PRISM (the user's Director workflow)", () => {
+  const prism = RECIPES.vid_fast.find((r) => r.id === "fast-prism") as FastModel;
+  it("UNET → sol-attn sparse attention (tau 1.3 from 20%) → comfy kitchen attention → sigma shift 10/3, then 8 steps euler / simple", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["a.png"], videos: [], audios: [] }, model: "fast", fastModel: prism, preview: true });
+    expect(wf.model).toEqual({ class_type: "UNETLoader", inputs: { unet_name: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors", weight_dtype: "default" } });
+    expect(wf.sparse).toEqual({
+      class_type: "BlockSparseAttention",
+      inputs: { model: ["model", 0], selection: "sol-attn", "selection.tau": 1.3, start_percent: 0.2, end_percent: 1, dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: false },
+    });
+    expect(wf.attention.inputs).toEqual({ model: ["sparse", 0], attention: "comfy kitchen attention" });
+    expect(wf.shift.inputs).toEqual({ model: ["attention", 0], shift_video: 10, shift_audio: 3 });
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
+    expect(wf.sigmas.inputs).toMatchObject({ model: ["preview", 0], steps: 8, scheduler: "simple" });
+    expect(wf.condition.class_type).toBe("MiniMaxH3ReferenceToVideo");
   });
 });
 

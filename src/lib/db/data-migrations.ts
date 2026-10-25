@@ -108,7 +108,7 @@ export function recordRewriteInputs(db: Db): void {
 }
 
 /** What the Dev column held for rows that were never saved (the Prod column's factory values are today's defaults). */
-const LEGACY_DEV: { workflows: Partial<Record<CapKey, string>>; features: Partial<Record<FeatKey, boolean>> } = {
+const LEGACY_DEV: { workflows: Partial<Record<CapKey | "vid_turbo_text" | "vid_turbo_frames" | "vid_turbo_ref", string>>; features: Partial<Record<FeatKey, boolean>> } = {
   workflows: {
     img_t2i_qwen: "qwen-12", img_edit: "qwen-edit-12",
     vid_text: "h3-w6a8", vid_frames: "h3-w6a8", vid_ref: "h3-w6a8", vid_turbo_text: "h3-w6a8", vid_turbo_frames: "h3-w6a8", vid_turbo_ref: "h3-w6a8",
@@ -159,7 +159,7 @@ export function comfyPerUser(db: Db): void {
  */
 export function switchToKitchenAndOmni(db: Db): void {
   const turbo = ["h3-int8", "turbo-kitchen"], fast = ["fast-erosmax6", "fast-omni"];
-  const moves: Partial<Record<CapKey, string[]>> = {
+  const moves: Record<string, string[]> = {
     vid_turbo_text: turbo, vid_turbo_frames: turbo, vid_turbo_ref: turbo, vid_fast: fast, vid_fast_frames: fast, vid_fast_ref: fast,
   };
   for (const r of db.select().from(userConfigs).all()) {
@@ -223,6 +223,23 @@ export function voiceDescriptions(db: Db): void {
   }
 }
 
+/**
+ * Turbo left on 2026-10-26: its LoRAs are Fast options now. Turbo segments become Fast segments (generating with their
+ * config's Fast row), configs drop the Turbo rows, and a Turbo default model becomes Fast. Takes keep saying Turbo.
+ */
+export function turboIntoFast(db: Db): void {
+  db.update(segments).set({ model: "fast" }).where(eq(segments.model, "turbo" as never)).run();
+  for (const r of db.select().from(userConfigs).all()) {
+    const { defVideoModel, workflows, ...rest } = r.value as { defVideoModel?: unknown; workflows?: Record<string, unknown> } & Record<string, unknown>;
+    const value = {
+      ...rest,
+      ...(defVideoModel === undefined ? {} : { defVideoModel: defVideoModel === "turbo" ? "fast" : defVideoModel }),
+      ...(workflows ? { workflows: Object.fromEntries(Object.entries(workflows).filter(([k]) => !k.startsWith("vid_turbo_"))) } : {}),
+    };
+    db.update(userConfigs).set({ value }).where(eq(userConfigs.owner, r.owner)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -236,6 +253,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:voices-to-resources", run: voicesToResources },
   { key: "migration:subjects-into-refs", run: subjectsIntoRefs },
   { key: "migration:voice-descriptions", run: voiceDescriptions },
+  { key: "migration:turbo-into-fast", run: turboIntoFast },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

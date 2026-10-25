@@ -161,7 +161,8 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
     const admin = repo.createUser({ name: "林舟", email: "lin@x.cn", role: "admin", status: "active" });
     legacyApp({ ...legacy, runMode: "dev" });
     splitUserConfigs(getDb());
-    const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo", rwModel: "DeepSeek-V3", autoUseRw: false, models: [model] };
+    // A Turbo default reads as Fast since Turbo left (2026-10-26).
+    const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "fast", rwModel: "DeepSeek-V3", autoUseRw: false, models: [model] };
     expect(repo.templateConfig()).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-25", vid_fast_ref: "fast-erosmax6", vid_text: "h3-int8" }, features: { tools: false, wfHint: true, krea: false } });
     // Dev rows that were never saved get the Dev column's factory value (the lighter variants, experimental modules on).
     expect(repo.userConfig(admin.id)).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-12", vid_fast_ref: "fast-erosmax6-r2vsa", vid_text: "h3-w6a8" }, features: { tools: true, wfHint: false, krea: true } });
@@ -237,5 +238,39 @@ describe("data migration — Turbo and Fast move to the defaults benchmarked in 
     expect(stored("first-admin")).toEqual({ vid_fast_frames: "fast-omni" });
     expect(getDb().select().from(userConfigs).all().find((r) => r.owner === "template")?.value).toMatchObject({ comfyUrl: "http://100.64.0.16:8288" });
     expect(getDb().select().from(userConfigs).all().find((r) => r.owner === "bare")?.value).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
+  });
+});
+
+describe("data migration — Turbo becomes Fast options (2026-10-26)", () => {
+  const rerun = () => {
+    getDb().delete(settings).where(eq(settings.key, "migration:turbo-into-fast")).run();
+    runDataMigrations(getDb());
+  };
+  const stored = (owner: string) => getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as Record<string, unknown>;
+
+  it("Turbo segments become Fast segments; the takes they made still say Turbo", () => {
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
+    getDb().update(segments).set({ model: "turbo" as never }).where(eq(segments.id, t.id)).run();
+    const take = repo.createTake({ segmentId: t.id, jobId: null, file: "files/segments/t.mp4", thumb: null, prompt: "雨夜", mode: "ref", model: "turbo", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    rerun();
+    expect(repo.getSegment(t.id)?.model).toBe("fast");
+    expect(repo.getSegment(s.id)?.model).toBe("standard");
+    expect(getDb().select().from(segmentTakes).where(eq(segmentTakes.id, take.id)).get()?.model).toBe("turbo");
+  });
+
+  it("configs drop their Turbo rows and a Turbo default model becomes Fast; everything else stays", () => {
+    const turboRows = { vid_turbo_text: "turbo-kitchen", vid_turbo_frames: "h3-w6a8", vid_turbo_ref: "turbo-v11-vsa" };
+    getDb().insert(userConfigs).values([
+      { owner: "template", value: { comfyUrl: "http://100.64.0.16:8188", defVideoModel: "turbo", workflows: { ...turboRows, vid_fast: "fast-omni", vid_text: "h3-int8" } }, updatedAt: 0 },
+      { owner: "us_a", value: { comfyUrl: "http://100.64.0.16:8288", defVideoModel: "standard", workflows: { vid_turbo_ref: "turbo-kitchen", vid_fast_ref: "fast-lora4" } }, updatedAt: 0 },
+      { owner: "bare", value: { comfyUrl: "http://100.64.0.16:8188" }, updatedAt: 0 },
+    ]).run();
+    rerun();
+    expect(stored("template")).toEqual({ comfyUrl: "http://100.64.0.16:8188", defVideoModel: "fast", workflows: { vid_fast: "fast-omni", vid_text: "h3-int8" } });
+    expect(stored("us_a")).toEqual({ comfyUrl: "http://100.64.0.16:8288", defVideoModel: "standard", workflows: { vid_fast_ref: "fast-lora4" } });
+    expect(stored("bare")).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
+    expect(repo.templateConfig().defVideoModel).toBe("fast");
   });
 });

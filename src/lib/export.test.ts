@@ -43,7 +43,7 @@ describe("startExport", () => {
   it("validates segments and writes the stitched file", async () => {
     const v = repo.createVideo({ name: "雨夜 追踪", ratio: "16:9", res: "720P" });
     const mk = (name: string, genDims: string | null, status: "done" | "draft" = "done") => {
-      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
       const rel = `files/segments/${s.id}.mp4`;
       if (status === "done") makeVideo(dataPath(rel), { seconds: 1, size: "1280x720" });
       return repo.updateSegment(s.id, { name, status, outputFile: status === "done" ? rel : null, genDims })!;
@@ -67,7 +67,7 @@ describe("startExport — Motion / Refine", () => {
     const v = repo.createVideo({ name: "精修", ratio: "16:9", res: "720P" });
     repo.updateVideo(v.id, { refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });
     const mk = (name: string, genSig: string) => {
-      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
       const rel = `files/segments/${s.id}.mp4`;
       makeVideo(dataPath(rel), { seconds: 1, size: "1920x1080" });
       return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, genDims: "1920×1080", genSig })!;
@@ -84,7 +84,7 @@ describe("startExport — 后处理 takes (design v24)", () => {
   it("accepts upscaled takes and exports every segment at the largest picked size", async () => {
     const v = repo.createVideo({ name: "放大", ratio: "16:9", res: "720P" });
     const mk = (name: string, size: string, p: Partial<Parameters<typeof repo.updateSegment>[1]>) => {
-      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
       const rel = `files/segments/${s.id}.mp4`;
       makeVideo(dataPath(rel), { seconds: 1, size });
       return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, ...p })!;
@@ -109,7 +109,7 @@ describe("export — 帧率", () => {
   it("refuses segments whose picked takes run at different frame rates, naming them", async () => {
     const v = repo.createVideo({ name: "帧率", ratio: "16:9", res: "720P" });
     const mk = (name: string, genFps: number | null) => {
-      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
       const rel = `files/segments/${s.id}.mp4`;
       makeVideo(dataPath(rel), { seconds: 1, size: "1280x720" });
       return repo.updateSegment(s.id, { name, status: "done", outputFile: rel, genDims: "1280×720", genFps })!;

@@ -13,7 +13,7 @@ import { qwenRefPrompt, withRefTags } from "../prompt-tags";
 import { refTagList } from "../ref-voices";
 import { reserveQuota } from "../quota";
 import * as repo from "../repo";
-import { featureOn, recipeFor, segmentWorkflowName, videoCap } from "../recipes";
+import { featureOn, recipeFor, resFloorIssue, segmentWorkflowName, videoCap } from "../recipes";
 import type { Job, Resource, Segment } from "../types";
 import { connects, DEF_SV, finalDims, postSizeLevel, refineCanvas, scaleDims, segSig, SV_OPTS, svModelLabel, UP_MAX_SIDE, UP_SCALES, upscaleFits, type RtxPostCfg, type SeedVR2Cfg } from "../video-settings";
 import { buildSegmentGraph, type MotionArgs } from "../workflows/h3";
@@ -107,6 +107,8 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
   }
   const prompt = useRewrite ? seg.rewrite!.text : seg.prompt;
   if (seg.mode === "text" && !prompt.trim()) throw new UserError("请先填写提示词");
+  const floor = resFloorIssue(repo.currentConfig(), seg.mode, seg.model, video.res);
+  if (floor) throw new UserError(`${floor}：请在「视频输出设置」里调整分辨率`);
   // 全局主体 (design v15, v27): all of the video's subjects' images come first as Picture 1…k, then the segment's own refs.
   const subjRes = repo.segmentSubjects(seg).map((s) => ready(s.resId, `主体「${s.name}」`));
   const refRes = seg.mode === "ref" ? seg.refs.map((id, i) => ready(id, `引用素材 @${i + 1} `)) : [];

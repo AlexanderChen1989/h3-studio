@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Resource, Segment } from "@/lib/types";
 import { cantGenerate, continuesTake, effectivePrompt, pickPatch } from "./pick";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "frames", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "frames", model: "standard", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
 const res = (id: string, type: Resource["type"], status: Resource["status"] = "ready") => ({ id, type, status, name: `${id}.x` }) as Resource;
 
 describe("pickPatch", () => {

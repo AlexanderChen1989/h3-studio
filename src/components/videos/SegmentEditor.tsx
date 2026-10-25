@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { SEG_MAX_SEC, SEG_MIN_SEC } from "@/lib/dims";
-import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, VIDEO_MODELS, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { MAX_AUDIO_REFS, voiceSig } from "@/lib/ref-voices";
 import { rewriteChanges } from "@/lib/rewrite-inputs";
-import { featureOn, segmentWorkflowName } from "@/lib/recipes";
+import { featureOn, resFloorIssue, segmentWorkflowName, SUGGESTED_RES_768 } from "@/lib/recipes";
 import { connects } from "@/lib/video-settings";
 import type { MemoryRisk } from "@/lib/comfy/memory";
 import type { Segment, Video } from "@/lib/types";
@@ -96,6 +96,8 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
     pendingInsert.current = null;
   }, [rwTab]);
   const wfName = segmentWorkflowName(state.config, seg.mode, seg.model);
+  // A 768p workflow below its floor (design 2026-10-26): the video's size has to change first.
+  const resIssue = resFloorIssue(state.config, seg.mode, seg.model, video.res);
   const submit = async (orig = false) => {
     if (submitting) return;
     setSubmitting(true);
@@ -332,7 +334,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
           {seg.mode === "ref" && rv.audios.some((a) => a.kind !== "audio") && tildeInLine(seg.prompt) && (
             <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "-6px 0 0", padding: "6px 10px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12 }}>
               <Icon name="info" size={14} />
-              <span style={{ flex: 1, lineHeight: 1.5 }}>台词里有「～」。用音色时 H3 可能把字音拖长、唱走样（实测 Turbo 上「呀」变成「压」，声音也更不像音色），建议改用「。。。」或普通标点。</span>
+              <span style={{ flex: 1, lineHeight: 1.5 }}>台词里有「～」。用音色时 H3 可能把字音拖长、唱走样（实测「呀」会变成「压」，声音也更不像音色），建议改用「。。。」或普通标点。</span>
             </div>
           )}
           {vpick && <VoicePickDialog seg={seg} resId={vpick} onClose={() => setVpick(null)} />}
@@ -363,7 +365,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
             </div>
             <div className="field" style={{ flex: "1 1 160px", minWidth: 150, maxWidth: 220 }}><label>模型</label>
               <select className="input" value={seg.model} onChange={(e) => void patchRun({ model: e.target.value as VideoModel })} style={{ minHeight: 30, padding: "3px 8px", fontSize: 13 }}>
-                {(["standard", "turbo", "fast"] as const).map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}
+                {VIDEO_MODELS.map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}
               </select>
             </div>
             <label title="生成后对画面中的人脸做修复增强" style={{ display: "flex", alignItems: "center", gap: 6, alignSelf: "flex-end", minHeight: 30, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" }}>
@@ -377,8 +379,16 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
             </label>
           </div>
 
+          {resIssue && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "6px 10px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12 }}>
+              <Icon name="info" size={14} />
+              <span style={{ flex: "1 1 220px", lineHeight: 1.5 }}>{resIssue}，当前视频分辨率 {video.res}。</span>
+              <button className="btn btn-ghost" onClick={() => open({ kind: "output", videoId: video.id, suggestRes: SUGGESTED_RES_768 })}
+                style={{ fontSize: 12, padding: "2px 8px", minHeight: 24, color: "var(--color-accent-800)" }}><Icon name="slider" size={13} />调整分辨率</button>
+            </div>
+          )}
           <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", flexWrap: "wrap", paddingTop: "var(--space-2)" }}>
-            <PrimaryButton onClick={generate} disabled={submitting || cantGenerate(seg, rewriteOn, on.length, opensOnPrev)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "running" ? "加入队列" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
+            <PrimaryButton onClick={generate} disabled={submitting || !!resIssue || cantGenerate(seg, rewriteOn, on.length, opensOnPrev)}><Icon name="sparkle" />{submitting ? "提交中…" : seg.status === "running" ? "加入队列" : seg.status === "done" ? "重新生成" : "生成片段"}</PrimaryButton>
             {featureOn(state.config, "wfHint") && <span style={{ fontSize: 12, color: "var(--color-neutral-600)", display: "flex", alignItems: "center", gap: 5 }}><Icon name="workflow" size={13} />ComfyUI 工作流 · {wfName}</span>}
             <button className="btn btn-ghost" onClick={remove} style={{ marginLeft: "auto", color: "var(--color-neutral-700)" }}><Icon name="trash" />删除片段</button>
           </div>

@@ -5,8 +5,11 @@ import { addReferenceInputs, checkRefs, refPrefix, type RefInputs } from "./refe
 import type { Graph, Link, Workflow } from "./types";
 
 export type AttentionBackend = "pytorch attention" | "comfy kitchen attention";
-/** BlockSparseAttention "vsa": each query cube keeps keepPercent of the video cubes between start and end of sampling. */
-export type SparseAttention = { keepPercent: number; start: number; end: number };
+/**
+ * BlockSparseAttention between start and end of sampling. "vsa" (the default): each query cube keeps keepPercent of the
+ * video cubes. "sol-attn": a training-free threshold per head and query block, tau sigmas above the mean (higher sparser).
+ */
+export type SparseAttention = { start: number; end: number } & ({ method?: "vsa"; keepPercent: number } | { method: "sol-attn"; tau: number });
 /** Ref2VAVSAGatePatch (Kablex/ComfyUI-Ref2VA-VSA): transplanted FastH3 VSA gates; text / reference rows stay dense. */
 export type VsaGate = { file: string; sparsity: number };
 /** Model patches, applied in this order as h3director.json loads ErosMax beta6. */
@@ -16,21 +19,18 @@ type ModelPatches = { sparse?: SparseAttention; attention?: AttentionBackend; sh
  * refPrefix: 引用 prompts start with the reference tags, as for the REF2VA base model (FastH3-Omni was tested that way).
  */
 export type FastModel = ModelPatches & { unet: string; vsaGate?: VsaGate; steps?: number; sampler?: string; refPrefix?: boolean };
-/**
- * A distillation LoRA on the FL2VA / REF2VA base model (or on `base`, e.g. a REF2VA fine-tune); without one Turbo uses
- * its v1.0 LoRA at 8 steps res_multistep.
- */
+/** A distillation LoRA on the FL2VA / REF2VA base model (or on `base`, e.g. a REF2VA fine-tune); 8 steps euler unless given. */
 export type TurboLora = ModelPatches & { file: string; base?: string; steps?: number; sampler?: string };
 
 export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
   width: number; height: number; durationSec: number; seed: number; outputPrefix: string;
   first?: string; last?: string; refs?: RefInputs;
-  /** Standard/Turbo FL2VA/REF2VA quantization; Fast always uses its fused model. */
+  /** FL2VA / REF2VA quantization for 标准 and LoRA recipes; merged Fast models bring their own. */
   weights?: "int8" | "w6a8";
   /** Fast base model; defaults to the fused model. */
   fastModel?: FastModel;
-  /** Turbo's LoRA, or Fast on the base model with a few-step LoRA instead of a merged model. */
+  /** Fast on the FL2VA / REF2VA base model with a few-step LoRA (the former Turbo, 极速) instead of a merged model. */
   lora?: TurboLora;
   /** Exact delivery size (multiples of 8); the 32-aligned canvas is center-cropped to it after decode. */
   outputSize?: { width: number; height: number };
@@ -153,10 +153,11 @@ type Built = { wf: Workflow; model: Link; withRefPrefix: boolean };
 
 function patchModel(wf: Workflow, model: Link, p: ModelPatches): Link {
   if (p.sparse) {
+    const sel = p.sparse.method === "sol-attn" ? { selection: "sol-attn", "selection.tau": p.sparse.tau } : { selection: "vsa", "selection.keep_percent": p.sparse.keepPercent };
     wf.sparse = {
       class_type: "BlockSparseAttention",
       inputs: {
-        model, selection: "vsa", "selection.keep_percent": p.sparse.keepPercent, start_percent: p.sparse.start, end_percent: p.sparse.end,
+        model, ...sel, start_percent: p.sparse.start, end_percent: p.sparse.end,
         dense_blocks: "", min_tokens: 12288, extra_tokens: 256, sink_conditioning: "exact_kv_and_rows", verbose: false,
       },
     };
@@ -173,13 +174,10 @@ function patchModel(wf: Workflow, model: Link, p: ModelPatches): Link {
   return model;
 }
 
-const turboLora = (a: SegmentGraphArgs): TurboLora | undefined =>
-  a.lora ?? (a.model === "turbo" ? { file: a.mode === "ref" ? H3.r2vTurboLora : H3.i2vTurboLora } : undefined);
-
-/** FL2VA / REF2VA: 20 steps for 标准; Turbo (or a Fast LoRA recipe) adds the LoRA and its patches. */
+/** FL2VA / REF2VA: 20 steps res_multistep for 标准; a Fast LoRA recipe adds the LoRA and its patches. */
 function buildBase(a: SegmentGraphArgs): Built {
   const ref = a.mode === "ref";
-  const lora = turboLora(a);
+  const lora = a.lora;
   const wf: Workflow = {
     unet: { class_type: "UNETLoader", inputs: { unet_name: lora?.base ?? (a.weights === "w6a8" ? (ref ? H3.ref2vaW6a8 : H3.fl2vaW6a8) : ref ? H3.ref2va : H3.fl2va), weight_dtype: "default" } },
   };
@@ -189,7 +187,7 @@ function buildBase(a: SegmentGraphArgs): Built {
     model = patchModel(wf, ["lora", 0], lora);
   }
   wf.guider = { class_type: "BasicGuider", inputs: { model, conditioning: ["condition", 0] } };
-  wf.sampler = { class_type: "KSamplerSelect", inputs: { sampler_name: lora?.sampler ?? "res_multistep" } };
+  wf.sampler = { class_type: "KSamplerSelect", inputs: { sampler_name: lora ? (lora.sampler ?? "euler") : "res_multistep" } };
   wf.sigmas = { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: lora ? (lora.steps ?? 8) : 20, denoise: 1 } };
   return { wf, model, withRefPrefix: true };
 }
@@ -233,16 +231,18 @@ const FACE_SEAM_FADE = 12;
 /**
  * Director face-refine defaults (MiniMaxH3DirectorFaceRefine), applied by the H3VFaceRefine wrapper node, except two
  * speedups: the canvas follows the face (auto_capped_768: face × crop_factor on the 32 grid, 512–768) instead of a fixed
- * 768², and few-step models refine in their own step count (4 for the 4-step distilled ones, 10 for ErosMax beta6).
+ * 768², and few-step models refine in their own step count (4 for the 4-step distilled ones, 10 for ErosMax beta6) and
+ * at their own sigma shift (6 for lightx2v's FL2V 768p LoRAs), the model's 12/3 otherwise.
  */
 function addFaceFix(wf: Workflow, a: SegmentGraphArgs, images: Link, model: Link): Link {
   const refs = a.mode === "ref" ? (a.refs?.images ?? []).slice(0, 3) : [];
+  const shift = (a.lora ?? (a.model === "fast" ? a.fastModel : undefined))?.shift ?? { video: 12, audio: 3 };
   wf.faceFix = {
     class_type: "H3VFaceRefine",
     inputs: {
       images, model, clip: ["clip", 0], vae: ["vae", 0], audio_vae: ["audioVae", 0], prompt: a.prompt, seed: a.seed,
       detector: "face_yolov8m.pt", confidence: 0.35, crop_factor: 2.5, canvas_mode: "auto_capped_768", canvas_width: 768, canvas_height: 768,
-      select: "largest_face", denoise: 0.4, steps: a.lora?.steps ?? (a.model === "fast" ? (a.fastModel?.steps ?? 4) : 8), sampler: "euler", scheduler: "simple", shift_video: 12, shift_audio: 3,
+      select: "largest_face", denoise: 0.4, steps: a.lora?.steps ?? (a.model === "fast" ? (a.fastModel?.steps ?? 4) : 8), sampler: "euler", scheduler: "simple", shift_video: shift.video, shift_audio: shift.audio,
       paste_region: "face_only", mask_dilation: 16, feather: 24, colour_match: 1, blend: 1,
       fade_head: a.motion ? FACE_SEAM_FADE : 0, fade_tail: 0,
       ...Object.fromEntries(refs.map((_, i) => [`ref_image_${i + 1}`, [`ri${i}`, 0]])),

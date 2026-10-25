@@ -4,6 +4,7 @@ import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { userConfigs } from "../db/schema";
 import { DEFAULT_RES, isRes, RATIOS, SEG_MAX_SEC, SEG_MIN_SEC } from "../dims";
+import { VIDEO_MODELS, type VideoModel } from "../labels";
 import { CAPS, DEFAULT_FEATURES, DEFAULT_WORKFLOWS, FEATS, normalizeFeatures, normalizeWorkflows, RECIPES } from "../recipes";
 import type { UserConfig } from "../types";
 
@@ -26,7 +27,7 @@ export const ConfigSchema = z.object({
   defRes: z.string().refine(isRes, "默认分辨率无效"),
   defMode: z.enum(["text", "frames", "ref"]),
   defDur: z.number().int().min(SEG_MIN_SEC).max(SEG_MAX_SEC),
-  defVideoModel: z.enum(["standard", "turbo", "fast"]),
+  defVideoModel: z.enum(VIDEO_MODELS as [VideoModel, ...VideoModel[]]),
   rwModel: z.string().max(100),
   autoUseRw: z.boolean(),
   models: z.array(ModelSchema).max(20),
@@ -36,6 +37,7 @@ export const ConfigSchema = z.object({
 /** A stored config with anything missing or stale filled in from the factory config. */
 function normalize(stored: Partial<UserConfig>): UserConfig {
   const c = { ...factoryConfig(), ...stored, workflows: normalizeWorkflows(stored.workflows), features: normalizeFeatures(stored.features) };
+  if (!VIDEO_MODELS.includes(c.defVideoModel)) c.defVideoModel = "fast"; // Turbo, gone since 2026-10-26
   return isRes(c.defRes) ? c : { ...c, defRes: DEFAULT_RES }; // values from the old 768P/2K scheme
 }
 const read = (owner: string): Partial<UserConfig> | undefined =>

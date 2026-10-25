@@ -75,7 +75,7 @@ mise exec -- pnpm dev:debug 2>&1 | tee -a data/dev-debug.log  # 同时存一份�
 ```bash
 mise exec -- pnpm test        # vitest：工作流构建、任务跟踪、接口、导出、视图模型
 mise exec -- pnpm typecheck
-H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应用已启动、ComfyUI 可用，并用一个已启用的账号登录（Qwen 图片、TTS、H3 720P Fast + 导出、H3 自定义 0.40MP Turbo）
+H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应用已启动、ComfyUI 可用，并用一个已启用的账号登录（Qwen 图片、TTS、H3 720P Fast + 导出、H3 自定义 0.40MP 标准）
 ```
 
 ## 数据
@@ -93,7 +93,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 
 ## 工作流对照
 
-| 片段模式 | MiniMax H3（标准 20 步） / Turbo（8 步 LoRA） | MiniMax H3 Fast（FastH3-Omni · 8 步） |
+| 片段模式 | MiniMax H3（标准 20 步）；Fast 的 LoRA 工作流（Turbo 8 步、4 步极速、Singularity）也走这一列 | MiniMax H3 Fast（默认 FastH3-Omni · 8 步） |
 |---|---|---|
 | 文字 | FL2VA + `MiniMaxH3ImageToVideo`（仅提示词） | 同节点，fused 模型 + 4 个手动 sigma |
 | 首尾帧 | FL2VA + 首帧（必需）/尾帧（可选），`ImageScale` 居中裁剪到画幅 | 同上 |
@@ -162,7 +162,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
   两处 LIVE 画面用同一套固定深色，浅色 / 深色主题下一致（设计 v22）。
 - 人脸修复（片段勾选）：生成、Refine、Motion 剪头之后，用 video-pc 上的 `h3v_face_refine` 节点（`H3VFaceRefine`）调用
   MiniMax H3 Director 自己的人脸修复代码：`face_yolov8m.pt` 跟踪人脸 → 按脸裁剪（`auto_capped_768`：脸 × 2.5 取 32 的倍数，
-  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（按模型步数：Omni 8 步，ErosMax beta6 10 步，融合 / beta4 / 4 步 LoRA 4 步；标准 / Turbo 8 步）
+  512–768，不超过原画面高度）→ 按提示词与参考图做 r2v 条件 → 同一模型 denoise 0.4 重采样（按模型步数：Omni / Turbo / PRISM 8 步，ErosMax beta6 10 步，融合 / beta4 / 4 步 LoRA 4 步；标准 8 步；shift 跟工作流一致，FL2V 768p LoRA 是 6 / 3，否则用工作流自己的或 12 / 3）
   → 颜色匹配后贴回；有 Motion 时开头 12 帧淡回原画面；没检测到人脸时原样通过。
   节点源码在 `comfy-nodes/h3v_face_refine/`，部署到 video-pc 的 `/data/ComfyUI/custom_nodes/h3v_face_refine/` 后需重启 ComfyUI。
 - 清晰增强（片段勾选，默认关）：人脸修复和裁剪之后，用 Deno Custom Nodes 的 `DenoRTXVFXEasyUpscale`（NVIDIA RTX，同尺寸 Deblur Ultra）
@@ -182,7 +182,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 - 历史片段（设计 v11）：每次生成成功都存为一个版本（`segment_takes`，旧版本文件不再删除），新版本自动选为「拼接使用」；
   片段标题旁「历史 n · 使用 vk」打开历史列表，可查看任一版本或改选导出拼接用的版本。片段上的成片字段（`output_file` / `gen_*`）
   始终是所选版本的副本，所以导出、Motion 衔接和过期判断都用所选版本。删除片段时删除全部版本文件。
-  查看某个版本时，若实际发给 ComfyUI 的提示词和填写的不同（引用模式的 `@n` → `<Picture k>`…、Standard / Turbo 的引用前缀），
+  查看某个版本时，若实际发给 ComfyUI 的提示词和填写的不同（引用模式的 `@n` → `<Picture k>`…、标准和 LoRA 工作流的引用前缀），
   下方另列「实际发送给 ComfyUI 的提示词」，可复制；记录这一项之前生成的版本不显示。
 - 视频画幅：21:9 / 16:9 / 3:2 / 4:3 / 1:1 / 3:4 / 2:3 / 9:16（3:2「照片横版」、2:3「照片竖版」是设计之外新增的）。
 - 上传对话框支持粘贴（⌘V / Ctrl+V）：剪贴板截图命名为 `粘贴_<年月日-时分秒>.png`（同时多张加 `_2`…），从访达复制的文件保留原名；和拖拽一样，粘贴后立即上传。
@@ -247,15 +247,25 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器，或 DMD2 + heretic） | 同左 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
-| H3 · Turbo · 文生视频 / 首尾帧 / 引用（3 行） | INT8 · LoRA v1.0 · comfy kitchen attention（可换原方案 INT8 / W6A8、LoRA v1.1 768p + kitchen、LoRA v1.1 + VSA + kitchen） | W6A8 |
-| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 4 步 LoRA（极速）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
+| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | FastH3-Omni · VSA + kitchen · 8 步 euler（可换 Turbo 8 步 LoRA v1.1 768p（INT8 / W6A8 / VSA）、4 步 LoRA（极速）、Singularity v2、PRISM（实验）、融合模型 refdelta turbo8、ErosMax beta4、ErosMax beta6、ErosMax beta6 · Ref2VA-VSA（实验）） | 同左 |
 | TTS | Ming-3.0-tts · 0.5B（克隆音色） | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 功能开关 | 任务队列、AI 改写、MOSS 选项开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
 
-选项只列 video-pc 上实际存在的模型和参数。视频按「档位 × 生成方式」各一行，共 9 行（标准 / Turbo / Fast ×
-文生视频 / 首尾帧 / 引用），片段用自己档位和方式的那一行，方便分开优化各个工作流。标准的三行选项相同；Turbo 和 Fast 的 LoRA
+选项只列 video-pc 上实际存在的模型和参数。视频按「档位 × 生成方式」各一行，共 6 行（标准 / Fast ×
+文生视频 / 首尾帧 / 引用），片段用自己档位和方式的那一行，方便分开优化各个工作流。标准的三行选项相同；Fast 的 LoRA
 分 FL2V（文生视频、首尾帧）和 REF2V（引用）两种，选项名相同、文件按方式区分。
+
+2026-10-26 起取消 Turbo 档位（原来 9 行）：它的工作流并进 Fast，作为「Fast · Turbo」选项，LoRA 换成 lightx2v 当时最新的
+8 步 v1.1 768p（2026-10-20 发布），按作者的推理方式用 euler 采样（LightX2V 的 `training_euler`；FL2V shift 6 / 3，REF2V 用模型自己的 12 / 3）。
+原来的默认是 v1.0 LoRA + `res_multistep`（照 ComfyUI 官方模板）：文生 / 首尾帧用的 v1.0 是按 544p 训练的，却在 720P 下跑，采样器也和作者推荐的不同。
+一次性数据迁移 `migration:turbo-into-fast` 把 Turbo 片段改成 Fast（按各自配置的 Fast 行生成），删掉配置里的 Turbo 行，默认模型是 Turbo 的改成 Fast；
+历史片段仍记作「MiniMax H3 Turbo」。
+
+**768p 模型的分辨率下限。** 用 lightx2v 768p LoRA 的工作流（Fast 的 Turbo 8 步三项、4 步 LoRA（极速）、两个 Singularity）
+是按 1344×768 训练的，分辨率需不低于 0.6MP，建议 720P：配置管理里这些工作流下面会注明；视频输出设置里，只要有片段用到它们，
+360P / 480P 置灰、自定义下限变成 0.6MP，当前分辨率不够时打开就预选 720P；片段编辑器里提示原因并给出「调整分辨率」（预选 720P），
+「生成片段」不可点；服务端提交时也会拒绝。
 拆分时一次性数据迁移 `migration:video-rows` 让新行沿用原来的选择：Turbo 各行复制同方式的标准行，Fast 的首尾帧 / 引用复制原来的 Fast 行。
 Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 5090，alex 的 8288，720P 5 秒，同种子，ComfyUI 采样耗时）：
 
@@ -269,10 +279,15 @@ Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 509
 | FastH3-Omni · VSA + kitchen · euler 8 步 | 48 / 53 / 52 秒 | VSA 不改构图；引用保留了参考图服装 |
 | Fast 原方案：ErosMax beta6 · VSA · lcm 10 步 | 60 / 64 / 64 秒 | 引用丢了参考图服装 |
 
-所以 Turbo 默认在原来的 v1.0 LoRA 后加 `ModelAttentionBackend(comfy kitchen attention)`（INT8 量化注意力，这个组合没单独测，按 v1.1
-的结果估计快约 40%），v1.1 + kitchen、v1.1 + VSA + kitchen 和原方案 INT8 / W6A8 作为选项。
+所以 Fast · Turbo 都加 `ModelAttentionBackend(comfy kitchen attention)`（INT8 量化注意力），VSA + kitchen 作为更快、但构图会变的选项。
 `UNETLoader → LoraLoaderModelOnly → [BlockSparseAttention] → ModelAttentionBackend → [MiniMaxH3SigmaShift]`，LoRA v1.1 和 4 步 LoRA
 用 euler，FL2V 的按训练时的 shift 6 / 3，REF2V 的不加 shift。
+「PRISM（实验）」用 OliviaRossi 的 [Minimax-h3_Singularity-x-10Eros-Max_PRISM](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM)
+（`minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8`，Singularity v2 和 10Eros-Max beta6 8 步 Turbo 的融合，Turbo 约占 55%，REF2VA 架构），
+照用户 Director 工作流里的参数：`UNETLoader → BlockSparseAttention(sol-attn, tau 1.3, 0.2–1.0) → ModelAttentionBackend(comfy kitchen attention)
+→ MiniMaxH3SigmaShift(10 / 3)`，`BasicScheduler` simple 8 步 + euler；三种方式都能选。2026-10-26 在 8288 上按上面的对比条件各跑一条：
+采样 48 / 51 / 50 秒（和 Omni 相当），文生和首尾帧画面正常；引用和 Singularity 一样丢了参考图的红雨衣（换成白衬衫和背包），所以引用那一行标成
+「实验：可能丢参考图服装」。同一轮里新的 Turbo 8 步 v1.1 + kitchen 首尾帧 / 引用采样 65 / 62 秒，引用保住了红雨衣。
 Fast 默认 [FastH3-Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy)（`minimaxh3/fasth3_omniref_8step_pruned_int8_convrot`，
 REF2VA 架构、自带 VSA 门控，一个模型三种方式都能用：文生 / 首尾帧走 `MiniMaxH3ImageToVideo`，引用走 `MiniMaxH3ReferenceToVideo`，
 提示词带和 REF2VA 一样的引用前缀）：`UNETLoader → BlockSparseAttention(vsa, keep_percent 10, 0.2–1.0) → ModelAttentionBackend(comfy

@@ -1,6 +1,7 @@
 import { clock, dimsLabel } from "@/lib/dims";
 import { finalDims, segSig } from "@/lib/video-settings";
 import { MODE_LABEL, MODEL_LABEL, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels";
+import { recipeFor, SUGGESTED_RES_768, videoCap, type Workflows } from "@/lib/recipes";
 import type { ImageSizeSpec } from "@/lib/image-size";
 import { refVoices, type RefVoices } from "@/lib/ref-voices";
 import type { ActiveJob, Resource, Segment, Subject, Take, Video } from "@/lib/types";
@@ -45,6 +46,17 @@ export function staleReason(seg: Segment, video: Video, index: number): "dims" |
   return (seg.genSig ?? segSig({}, seg, index)) !== segSig(video, seg, index) ? "sig" : null;
 }
 export const isStale = (seg: Segment, video: Video, index: number): boolean => staleReason(seg, video, index) !== null;
+/**
+ * 768p workflows (design 2026-10-26): the smallest pixel budget a video's segments allow (0: any), and the line that
+ * says which segments on which workflows ask for it.
+ */
+export function resFloor(segs: Segment[], c: { workflows: Workflows }): { mp: number; line: string } {
+  const at = segs.map((s) => ({ s, r: recipeFor(c, videoCap(s.mode, s.model)) })).filter(({ r }) => r.minMp);
+  if (!at.length) return { mp: 0, line: "" };
+  const mp = Math.max(...at.map(({ r }) => r.minMp!));
+  const shorts = [...new Set(at.map(({ r }) => r.short))];
+  return { mp, line: `${at.map(({ s }) => `「${s.name}」`).join("")}用的${shorts.map((x) => `「${x}」`).join("")}是 768p 模型，分辨率需不低于 ${mp}MP（建议 ${SUGGESTED_RES_768}）` };
+}
 /** Place of a segment in its video's order. */
 export const segPosIndex = (segs: Segment[], seg: Segment): number =>
   [...segs].filter((s) => s.videoId === seg.videoId).sort((a, b) => a.position - b.position).findIndex((s) => s.id === seg.id);

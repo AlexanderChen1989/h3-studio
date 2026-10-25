@@ -15,7 +15,7 @@ python3 scripts/check-comfy.py http://100.64.0.16:8188 --all   # 再加上其他
 | 项 | video-pc 现状 | 说明 |
 |---|---|---|
 | GPU | RTX 5090 32 GB，驱动 610.43.02 | comfy kitchen 的 INT8 注意力和 sol-attn 内核、NVIDIA RTX VFX（清晰增强、RTX 快速放大）都要 RTX 40 系及以上 |
-| 内存 | 85 GB；平时只跑 8188 一台，8288 只在测试时开 | 文生和引用的两个 21 GB 底模同时留在内存里会到 73 GB；H3 720P 任务整机峰值 67–70 GB（Turbo）/ 约 50 GB（Fast）；Drama 3 加载时多占约 39 GB 锁页内存，和视频任务放不下。平台换模型时会自动释放，见 README「ComfyUI 内存」 |
+| 内存 | 85 GB；平时只跑 8188 一台，8288 只在测试时开 | 文生和引用的两个 21 GB 底模同时留在内存里会到 73 GB；H3 720P 任务整机峰值 67–70 GB（INT8 底模 + LoRA，原 Turbo）/ 约 50 GB（Fast · Omni）；Drama 3 加载时多占约 39 GB 锁页内存，和视频任务放不下。平台换模型时会自动释放，见 README「ComfyUI 内存」 |
 | 磁盘 | `/data` 1.1 TB | 出厂配方要的模型约 130 GB，其他配方再加约 187 GB |
 | Python / PyTorch | 3.12.3 / 2.13.0+cu130（CUDA 13.0） | |
 | ComfyUI | v0.42.1（`63be2f9b8`，2026-10-18） | H3、SeedVR2、Qwen Image 2.1、Model Sparse Attention 都是内置节点，版本不能太旧；dev-pod 的 0.42.0 也能跑 |
@@ -96,18 +96,16 @@ video-pc 上还装了别的节点包（MiniMax-H3-Studio、H3 Extender、VDN-H3�
 
 路径都相对于 `ComfyUI/models/`；大小是 video-pc 上的实际文件。「出厂」是新配置默认用的配方，「可选」只在「配置管理 · 工作流」里选了对应配方时才需要。
 
-### 视频片段（出厂：标准 INT8、Turbo · kitchen、Fast · Omni）
+### 视频片段（出厂：标准 INT8、Fast · Omni）
 
 | 文件 | 目录 | 大小 | 用途 |
 |---|---|---|---|
-| `minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | 文生、首尾帧底模（标准、Turbo） |
-| `minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | 引用底模（标准、Turbo） |
+| `minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | 文生、首尾帧底模（标准，以及 Fast 的 LoRA 工作流） |
+| `minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | 引用底模（标准，以及 Fast 的 LoRA 工作流） |
 | `minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors` | diffusion_models | 21 GB | Fast 默认（FastH3-Omni，HF `FastVideo/FastH3-Omni-Comfy`） |
 | `minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | text_encoders | 15 GB | H3 文本编码器 |
 | `minimaxh3/minimax_h3_video_vae_fp16.safetensors` | vae | 4.9 GB | 视频 VAE |
 | `minimaxh3/minimax_h3_audio_vae_fp32.safetensors` | vae | 578 MB | 音频 VAE |
-| `minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors` | loras | 1.9 GB | Turbo 文生、首尾帧 |
-| `minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors` | loras | 1.9 GB | Turbo 引用 |
 | `minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors` | latent_upscale_models | 659 MB | 精修放大 |
 | `taeh3.safetensors` | vae_approx | 22 MB | 实时预览 |
 | `face_yolov8m.pt` | ultralytics/bbox | 50 MB | 人脸修复的人脸检测 |
@@ -160,8 +158,9 @@ video-pc 上从 hf-mirror 直连下载最快，不要走代理（代理流量有
 
 | 文件 | 目录 | 大小 | 配方 |
 |---|---|---|---|
-| `minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors`、`…ref2va_pruned_w6a8…` | diffusion_models | 各 15 GB | 标准 / Turbo · W6A8（省显存） |
-| `minimaxh3/minimax_h3_{fl2v,ref2v}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` | loras | 各 1.9 GB | Turbo · LoRA v1.1（lightx2v） |
+| `minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors`、`…ref2va_pruned_w6a8…` | diffusion_models | 各 15 GB | 标准 W6A8、Fast · Turbo 8 步 W6A8（省显存） |
+| `minimaxh3/minimax_h3_{fl2v,ref2v}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` | loras | 各 1.9 GB | Fast · Turbo 8 步（lightx2v，2026-10-20 版） |
+| `minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors` | diffusion_models | 19 GB | Fast · PRISM（OliviaRossi，Singularity v2 × 10Eros-Max beta6） |
 | `minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_…`、`…ref2v_turbo_4step_v1.0_768p_…` | loras | 各 1.9 GB | Fast · 4 步 LoRA、Fast · Singularity（lightx2v） |
 | `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | Fast · Singularity（WarmBloodAban 的 v2，WAS 剪枝成 INT8） |
 | `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors` | diffusion_models | 16 GB | Fast · Singularity W6A8（同一模型，省显存） |
@@ -206,7 +205,7 @@ rsync -avP --relative root@video-pc:/data/ComfyUI/models/./diffusion_models/mini
 3. 按第 4 节放模型。
 4. 用 `start-comfyui.sh <新租户目录> <端口>` 启动。
 5. 跑 `python3 scripts/check-comfy.py http://<地址>:<端口>`，直到全部 ✓。
-6. 在后台配置里填地址、测试连接，再实际跑一遍：一个 Turbo 文生 5 秒片段、一张图、一次后处理。
+6. 在后台配置里填地址、测试连接，再实际跑一遍：一个 Fast 文生 5 秒片段、一张图、一次后处理。
 
 ## 6. 平台新增节点或模型时
 

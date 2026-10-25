@@ -1,10 +1,11 @@
+import { mpOf, type Res } from "./dims";
 import { MODE_WORKFLOW, MODEL_SHORT, type SegmentMode, type VideoModel } from "./labels";
 import type { AttentionBackend, SparseAttention, VsaGate } from "./workflows/h3";
 import { H3, HEADSWAP, KREA2, KREA2_FREE, MOSS, QWEN } from "./workflows/models";
 
 export type CapKey =
   | "img_t2i_qwen" | "img_t2i_krea" | "img_t2i_moss" | "img_edit" | "voice_design"
-  | "vid_text" | "vid_frames" | "vid_ref" | "vid_turbo_text" | "vid_turbo_frames" | "vid_turbo_ref" | "vid_fast" | "vid_fast_frames" | "vid_fast_ref"
+  | "vid_text" | "vid_frames" | "vid_ref" | "vid_fast" | "vid_fast_frames" | "vid_fast_ref"
   | "faceswap";
 export type FeatKey = "tools" | "queue" | "rewrite" | "krea" | "moss" | "wfHint" | "comfyStatus";
 export type Recipe = {
@@ -15,6 +16,8 @@ export type Recipe = {
   cfg?: number; clip?: string;
   /** LoRA recipes: the model the LoRA patches instead of the mode's FL2VA / REF2VA (weights then do not apply). */
   base?: string;
+  /** 768p models (lightx2v's 768p LoRAs): the smallest pixel budget they generate at (design 2026-10-26). */
+  minMp?: number;
 };
 /** A config's recipe per capability and switch per workbench module (one set per user, design v29). */
 export type Workflows = Record<CapKey, string>;
@@ -30,9 +33,6 @@ export const CAPS: { k: CapKey; g: string; l: string }[] = [
   { k: "vid_text", g: "视频", l: "H3 · 标准 · 文生视频" },
   { k: "vid_frames", g: "视频", l: "H3 · 标准 · 首尾帧" },
   { k: "vid_ref", g: "视频", l: "H3 · 标准 · 引用" },
-  { k: "vid_turbo_text", g: "视频", l: "H3 · Turbo · 文生视频" },
-  { k: "vid_turbo_frames", g: "视频", l: "H3 · Turbo · 首尾帧" },
-  { k: "vid_turbo_ref", g: "视频", l: "H3 · Turbo · 引用" },
   { k: "vid_fast", g: "视频", l: "H3 · Fast · 文生视频" },
   { k: "vid_fast_frames", g: "视频", l: "H3 · Fast · 首尾帧" },
   { k: "vid_fast_ref", g: "视频", l: "H3 · Fast · 引用" },
@@ -47,27 +47,25 @@ const kitchen: AttentionBackend = "comfy kitchen attention";
 const vsa: SparseAttention = { keepPercent: 10, start: 0.2, end: 1 };
 /** lightx2v's 768p FL2V LoRAs were distilled at video shift 6; the REF2V ones keep the model's own 12/3. */
 const fl2vShift = (ref: boolean) => (ref ? {} : { shift: { video: 6, audio: 3 } });
+/** lightx2v's 768p distillations: below 0.6 MP they leave the size they were trained at (1344×768). */
+export const MIN_MP_768 = 0.6;
 /**
- * Turbo per mode (FL2V and REF2V LoRAs differ). Benchmarked on video-pc 2026-10: comfy kitchen (INT8) attention samples
- * ~40% faster with practically the same picture; VSA on a LoRA saves more but changes the composition.
+ * The former Turbo tier, as Fast options since 2026-10-26: lightx2v's latest 8-step LoRAs (v1.1 768p, released
+ * 2026-10-20) sampled euler as their authors do (LightX2V training_euler). The earlier default, v1.0 under
+ * res_multistep from ComfyUI's template, is gone; comfy kitchen attention (2026-10-22: ~40% faster, the same picture) stays.
  */
-const turboRecipes = (ref: boolean): Recipe[] => [
-  {
-    id: "turbo-kitchen", label: "Turbo · INT8 · LoRA v1.0 · comfy kitchen attention", short: "INT8 · kitchen",
-    weights: "int8", lora: ref ? H3.r2vTurboLora : H3.i2vTurboLora, steps: 8, sampler: "res_multistep", attention: kitchen,
-  },
-  // The recipes from before, with the builder's own v1.0 LoRA and no attention patch (configs saved before keep them).
-  { ...h3Weights[0], label: "Turbo · INT8 · LoRA v1.0（原方案）" },
-  { ...h3Weights[1], label: "Turbo · W6A8 · LoRA v1.0（原方案，省显存）" },
-  {
-    id: "turbo-v11-kitchen", label: "Turbo · LoRA v1.1 768p · comfy kitchen attention · euler", short: "v1.1 · kitchen",
-    weights: "int8", lora: ref ? H3.r2vTurboLora11 : H3.i2vTurboLora11, steps: 8, sampler: "euler", attention: kitchen, ...fl2vShift(ref),
-  },
-  {
-    id: "turbo-v11-vsa", label: "Turbo · LoRA v1.1 768p · VSA + comfy kitchen attention · euler", short: "v1.1 · VSA",
-    weights: "int8", lora: ref ? H3.r2vTurboLora11 : H3.i2vTurboLora11, steps: 8, sampler: "euler", attention: kitchen, sparse: vsa, ...fl2vShift(ref),
-  },
-];
+const turboRecipes = (ref: boolean): Recipe[] => {
+  const tag = ref ? "REF2V" : "FL2V";
+  const v11: Omit<Recipe, "id" | "label" | "short"> = {
+    weights: "int8", lora: ref ? H3.r2vTurboLora11 : H3.i2vTurboLora11, steps: 8, sampler: "euler", attention: kitchen, minMp: MIN_MP_768, ...fl2vShift(ref),
+  };
+  return [
+    { id: "turbo-v11-kitchen", label: `Fast · Turbo · INT8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler`, short: "Turbo 8 步", ...v11 },
+    { id: "turbo-v11-w6a8", label: `Fast · Turbo · W6A8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler（省显存）`, short: "Turbo 8 步 W6A8", ...v11, weights: "w6a8" },
+    // VSA on a LoRA saves more time but changes the composition (2026-10-22).
+    { id: "turbo-v11-vsa", label: `Fast · Turbo · INT8 + ${tag} 8 步 LoRA v1.1 768p · VSA + comfy kitchen attention · euler`, short: "Turbo 8 步 VSA", ...v11, sparse: vsa },
+  ];
+};
 /** Real recipe variants that exist on video-pc (models / LoRAs / step counts). */
 const fastRecipes: Recipe[] = [
   { id: "fast-fused", label: "Fast · 融合模型（refdelta turbo8）", short: "融合", unet: H3.fast },
@@ -88,27 +86,36 @@ const fastRecipes: Recipe[] = [
 
 /**
  * Fast per mode: FastH3-Omni first (one checkpoint for all three modes; kept the reference clothing that ErosMax lost),
- * then 极速, the mode's 4-step LoRA on the INT8 base model, then the merged models above.
+ * the former Turbo, 极速 (the mode's 4-step LoRA on the INT8 base model), Singularity, PRISM, then the merged models above.
  */
 const fastRecipesFor = (ref: boolean): Recipe[] => [
   {
     id: "fast-omni", label: "Fast · FastH3-Omni · VSA + comfy kitchen attention · 8 步 euler", short: "Omni", unet: H3.omni,
     sparse: vsa, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true,
   },
+  ...turboRecipes(ref),
   {
-    id: "fast-lora4", label: `Fast · INT8 + ${ref ? "REF2V" : "FL2V"} 4 步 LoRA · comfy kitchen attention（极速）`, short: "4 步 LoRA",
-    weights: "int8", lora: ref ? H3.r2vTurbo4Lora : H3.i2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen, ...fl2vShift(ref),
+    id: "fast-lora4", label: `Fast · INT8 + ${ref ? "REF2V" : "FL2V"} 4 步 LoRA 768p · comfy kitchen attention（极速）`, short: "4 步 LoRA",
+    weights: "int8", lora: ref ? H3.r2vTurbo4Lora : H3.i2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen, minMp: MIN_MP_768, ...fl2vShift(ref),
   },
   // As fast as 极速 and more detailed in 文生 / 首尾帧 (2026-10-22); in 引用 it lost the reference's clothes every time, so
   // there it is an experiment that says so.
   // Its W6A8 file runs as fast and takes about 5 GB less GPU memory and RAM.
   ...([["fast-singularity", "", "", H3.singularity], ["fast-singularity-w6a8", " W6A8", "（省显存）", H3.singularityW6a8]] as const).map(([id, w, note, base]): Recipe => ({
-    id, label: `Fast · Singularity v2${w} + REF2V 4 步 LoRA · comfy kitchen attention${note}${ref ? "（实验：可能丢参考图服装）" : ""}`, short: `Singularity${w}`,
-    base, lora: H3.r2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen,
+    id, label: `Fast · Singularity v2${w} + REF2V 4 步 LoRA 768p · comfy kitchen attention${note}${ref ? "（实验：可能丢参考图服装）" : ""}`, short: `Singularity${w}`,
+    base, lora: H3.r2vTurbo4Lora, steps: 4, sampler: "euler", attention: kitchen, minMp: MIN_MP_768,
   })),
+  // OliviaRossi's merge of Singularity v2 and 10Eros-Max beta6 (8-step turbo, ~55% of it), loaded and sampled as the
+  // user's MiniMax H3 Director workflow runs it (2026-10-26): sol-attn sparse attention (tau 1.3 from 20%) + comfy
+  // kitchen attention, 8 steps euler / simple at shift 10/3. ~50 s sampling at 720P 5 s on video-pc; in 引用 it lost the
+  // reference's clothes as Singularity does (2026-10-26, one seed).
+  {
+    id: "fast-prism", label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler${ref ? "（实验：可能丢参考图服装）" : "（实验）"}`, short: "PRISM",
+    unet: H3.prism, sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 }, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
+  },
   ...fastRecipes,
 ];
-const turboFl = turboRecipes(false), fastFl = fastRecipesFor(false);
+const fastFl = fastRecipesFor(false);
 
 export const RECIPES: Record<CapKey, Recipe[]> = {
   img_t2i_qwen: [
@@ -136,9 +143,6 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   vid_text: h3Weights,
   vid_frames: h3Weights,
   vid_ref: h3Weights,
-  vid_turbo_text: turboFl,
-  vid_turbo_frames: turboFl,
-  vid_turbo_ref: turboRecipes(true),
   vid_fast: fastFl,
   vid_fast_frames: fastFl,
   vid_fast_ref: fastRecipesFor(true),
@@ -158,7 +162,7 @@ export const FEATS: { k: FeatKey; l: string; d: string }[] = [
   { k: "comfyStatus", l: "ComfyUI 连接状态", d: "顶栏服务状态与模型标签" },
 ];
 
-/** Factory recipes: what the Prod column held before per-user configs; Turbo and Fast as benchmarked on video-pc 2026-10. */
+/** Factory recipes: what the Prod column held before per-user configs; Fast as benchmarked on video-pc 2026-10. */
 export const DEFAULT_WORKFLOWS: Workflows = {
   img_t2i_qwen: "qwen-25",
   img_t2i_krea: "krea-realism",
@@ -168,9 +172,6 @@ export const DEFAULT_WORKFLOWS: Workflows = {
   vid_text: "h3-int8",
   vid_frames: "h3-int8",
   vid_ref: "h3-int8",
-  vid_turbo_text: "turbo-kitchen",
-  vid_turbo_frames: "turbo-kitchen",
-  vid_turbo_ref: "turbo-kitchen",
   vid_fast: "fast-omni",
   vid_fast_frames: "fast-omni",
   vid_fast_ref: "fast-omni",
@@ -182,10 +183,20 @@ export const DEFAULT_FEATURES: Features = { tools: false, queue: true, rewrite: 
 export function recipeFor(c: { workflows: Workflows }, cap: CapKey): Recipe {
   return RECIPES[cap].find((r) => r.id === c.workflows[cap]) ?? RECIPES[cap][0];
 }
-/** The run-mode row a segment generates with: 标准 picks weights, Turbo a LoRA, Fast a base model, each per mode. */
+/** The run-mode row a segment generates with: 标准 picks weights, Fast a base model or a LoRA, each per mode. */
 export function videoCap(mode: SegmentMode, model: VideoModel): CapKey {
   if (model === "fast") return mode === "text" ? "vid_fast" : `vid_fast_${mode}`;
-  return model === "turbo" ? `vid_turbo_${mode}` : `vid_${mode}`;
+  return `vid_${mode}`;
+}
+/** The pixel budget a segment's workflow needs (0: any), e.g. 0.6 MP for a 768p model. */
+export const minMpFor = (c: { workflows: Workflows }, mode: SegmentMode, model: VideoModel): number => recipeFor(c, videoCap(mode, model)).minMp ?? 0;
+/** The video size suggested to a 768p workflow below its floor. */
+export const SUGGESTED_RES_768 = "720P";
+/** Why a segment's workflow cannot generate at the video's size (a 768p model below 0.6 MP), or null when it can. */
+export function resFloorIssue(c: { workflows: Workflows }, mode: SegmentMode, model: VideoModel, res: Res): string | null {
+  const r = recipeFor(c, videoCap(mode, model));
+  if (!r.minMp || mpOf(res) >= r.minMp) return null;
+  return `「${r.short}」是 768p 模型，分辨率需不低于 ${r.minMp}MP（建议 ${SUGGESTED_RES_768}）`;
 }
 /** Name of the ComfyUI workflow a segment submits: mode · model tier · the config's recipe. */
 export function segmentWorkflowName(c: { workflows: Workflows }, mode: SegmentMode, model: VideoModel): string {

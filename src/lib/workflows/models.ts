@@ -6,8 +6,6 @@ export const H3 = {
   textEncoder: "minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
   videoVae: "minimaxh3/minimax_h3_video_vae_fp16.safetensors",
   audioVae: "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
-  i2vTurboLora: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors",
-  r2vTurboLora: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
   /** lightx2v Minimax-h3-Turbo 768p LoRAs (2026-10): 8-step v1.1 and 4-step, sampled euler; the FL2V ones at video shift 6. */
   i2vTurboLora11: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
   r2vTurboLora11: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
@@ -19,6 +17,8 @@ export const H3 = {
   singularity: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors",
   /** The same model in W6A8 (16 GB instead of 21): as fast on the RTX 5090 (2026-10-22), lighter on GPU and RAM. */
   singularityW6a8: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors",
+  /** OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM (int8): Singularity v2 merged with 10Eros-Max beta6 (8-step turbo). */
+  prism: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors",
   fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
   /** REF2VA-based few-step LoRA merge (same layout as the fused model); MiniMax_Extender.json runs it at 4 steps. */
   erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",

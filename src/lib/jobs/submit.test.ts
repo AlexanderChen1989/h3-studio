@@ -29,7 +29,7 @@ describe("submitSegment", () => {
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 撑伞" });
     const j1 = await submitSegment(s.id);
     expect(repo.getSegment(s.id)).toMatchObject({ status: "running", jobId: j1.id });
@@ -58,7 +58,7 @@ describe("submitSegment", () => {
     expect(fake.queued[0].workflow.condition.inputs).toMatchObject({ prompt: "改写后的提示词", width: 736, height: 1280, length: 192 });
     // 历史片段: the take records what it was generated with, even if the segment is edited before it finishes.
     expect(job.meta).toMatchObject({ prompt: "改写后的提示词", seed: repo.getSegment(s.id)!.seed, mode: "text", model: "standard", durationSec: 8 });
-    const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "standard", durationSec: 5 });
     await expect(submitSegment(f.id)).rejects.toThrow("首帧");
   });
 
@@ -66,7 +66,7 @@ describe("submitSegment", () => {
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
     fake.queuePrompt = async () => { throw new Error("ComfyUI 拒绝任务：bad"); };
     await expect(submitSegment(s.id)).rejects.toThrow("拒绝");
@@ -118,7 +118,7 @@ describe("submitSegment — 图片音色 (design 2026-10-25)", () => {
     makeAudio(dataPath("files/uploads/雨声.wav"), 3);
     const ali = voice(p.id, "阿离 · 清冷女声", "清冷女声"), phone = voice(p.id, "电话 · 沙哑男声", "沙哑男声");
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { refs: [music.id, a.id, phone.id, b.id], refVoice: { [a.id]: ali.id }, prompt: "@2 听着 @1，电话里 @3 说话，@4 在旁边" });
     const job = await submitSegment(s.id);
     const wf = fake.queued.at(-1)!.workflow;
@@ -132,7 +132,7 @@ describe("submitSegment — 图片音色 (design 2026-10-25)", () => {
     const pic = image(p.id);
     const audios = ["1", "2", "3"].map((n) => { makeAudio(dataPath(`files/uploads/${n}.wav`), 2); return repo.createResource({ packId: p.id, type: "audio", source: "upload", name: `${n}.wav`, status: "ready", file: `files/uploads/${n}.wav` }); });
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { refs: [pic.id, ...audios.map((x) => x.id)], refVoice: { [pic.id]: voice(p.id, "v", "d").id }, prompt: "@1" });
     const job = await submitSegment(s.id);
     expect(job.remoteInputs.filter((n) => n.includes("_aud"))).toHaveLength(3);
@@ -144,7 +144,7 @@ describe("submitSegment — a queue like ComfyUI's", () => {
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { firstRes: a.id, prompt: "推进" });
     const j1 = await submitSegment(s.id);
     repo.updateSegment(s.id, { prompt: "拉远" });
@@ -160,7 +160,7 @@ describe("submitSegment — a queue like ComfyUI's", () => {
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "frames", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { firstRes: a.id, prompt: "x" });
     await Promise.all([submitSegment(s.id), submitSegment(s.id)]);
     expect(fake.queued).toHaveLength(2);
@@ -277,8 +277,8 @@ describe("submit — ComfyUI memory", () => {
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
-    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 5 });
     repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
     repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
     await submitSegment(t.id);
@@ -291,7 +291,7 @@ describe("submit — ComfyUI memory", () => {
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const seg = (mode: "text" | "ref") => {
-      const s = repo.createSegment({ videoId: v.id, mode, model: "turbo", durationSec: 5 });
+      const s = repo.createSegment({ videoId: v.id, mode, model: "standard", durationSec: 5 });
       return repo.updateSegment(s.id, mode === "ref" ? { refs: [a.id], prompt: "@1 挥手", motion: false } : { prompt: "雨夜街口", motion: false })!;
     };
     const slow = fake.queuePrompt.bind(fake);
@@ -318,11 +318,11 @@ describe("submit — config recipes", () => {
     expect(fake.queued[1].workflow.sample.inputs.steps).toBe(25);
     expect(r[0].meta.workflow).toBe("Qwen Image 2.1 · 文生图 · 25 步");
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     const j = await submitSegment(s.id);
     expect(fake.queued[2].workflow.unet.inputs.unet_name).toMatch(/w6a8/);
-    expect(j.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(j.workflowName).toBe("H3 · 文生视频 · 标准 · W6A8");
   });
   it("Krea falls back to Qwen when the module is hidden in the config", async () => {
     const p = repo.createPack();
@@ -522,7 +522,7 @@ describe("submitSegment — H3 Fast base model", () => {
     expect(wf.sampler.inputs.sampler_name).toBe("euler");
     expect(wf.faceFix.inputs.steps).toBe(4);
   });
-  it("Fast segments use the Fast base-model rows (文生 / 首尾帧, and 引用's own); Standard/Turbo ignore them", async () => {
+  it("Fast segments use the Fast base-model rows (文生 / 首尾帧, and 引用's own); 标准 ignores them", async () => {
     setConfig({ workflows: { vid_fast: "fast-erosmax", vid_fast_ref: "fast-erosmax" } });
     const p = repo.createPack();
     const a = image(p.id);
@@ -537,10 +537,10 @@ describe("submitSegment — H3 Fast base model", () => {
     repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 撑伞", motion: false });
     await submitSegment(r.id);
     expect(fake.queued[1].workflow.model.inputs.unet_name).toBe("minimaxh3/h3ErosMax_beta4.safetensors");
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x", motion: false });
     const js = await submitSegment(s.id);
-    expect(js.workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect(js.workflowName).toBe("H3 · 文生视频 · 标准 · W6A8");
     expect(fake.queued[2].workflow.attention).toBeUndefined();
     setConfig({ workflows: { vid_fast: "fast-fused" } });
     const f = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
@@ -552,7 +552,7 @@ describe("submitSegment — H3 Fast base model", () => {
 
 describe("submitSegment — Motion / Refine", () => {
   function doneTake(videoId: string, name: string) {
-    const s = repo.createSegment({ videoId, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId, mode: "text", model: "standard", durationSec: 5 });
     const rel = `files/segments/${s.id}_take.mp4`;
     makeVideo(dataPath(rel), { size: "1280x720" });
     return repo.updateSegment(s.id, { status: "done", outputFile: rel, prompt: name })!;
@@ -575,15 +575,15 @@ describe("submitSegment — Motion / Refine", () => {
   });
   it("skips the context while the previous segment has no finished take, and when the segment turns Motion off", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
-    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(b.id, { prompt: "x" });
     const j = await submitSegment(b.id);
     expect(fake.queued[0].workflow.motion).toBeUndefined();
     expect(j.meta.motionFrom).toBeUndefined();
     const w = repo.createVideo({ name: "w", ratio: "16:9", res: "720P" });
     doneTake(w.id, "a");
-    const c = repo.createSegment({ videoId: w.id, mode: "text", model: "turbo", durationSec: 5 });
+    const c = repo.createSegment({ videoId: w.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(c.id, { prompt: "x", motion: false });
     const jc = await submitSegment(c.id);
     expect(fake.queued[1].workflow.motion).toBeUndefined();
@@ -592,7 +592,7 @@ describe("submitSegment — Motion / Refine", () => {
   it("refuses to continue a previous segment that is still generating (its take is not there yet); Motion off goes ahead", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const a = doneTake(v.id, "开场");
-    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(b.id, { prompt: "x", motion: true });
     await submitSegment(a.id); // 重新生成 the first: running again, its old take still there
     await expect(submitSegment(b.id)).rejects.toThrow("前一片段还在生成");
@@ -608,7 +608,7 @@ describe("submitSegment — Motion / Refine", () => {
     makeVideo(dataPath(rel48), { size: "1280x720" });
     const t48 = repo.createTake({ segmentId: a.id, jobId: null, file: rel48, thumb: null, prompt: "开场", mode: "text", model: "turbo", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 2, post: "48fps", sourceTakeId: base.id, fps: 48 });
     repo.pickTake(a.id, t48.id);
-    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const b = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(b.id, { prompt: "x", motion: true });
     await submitSegment(b.id);
     const upload = fake.calls.find((c) => c.method === "upload" && String(c.args[1]).endsWith("_prev.mp4"))!;
@@ -619,7 +619,7 @@ describe("submitSegment — Motion / Refine", () => {
     const first = image(p.id, "first.png"), last = image(p.id, "last.png");
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     doneTake(v.id, "a");
-    const b = repo.createSegment({ videoId: v.id, mode: "frames", model: "turbo", durationSec: 5 });
+    const b = repo.createSegment({ videoId: v.id, mode: "frames", model: "standard", durationSec: 5 });
     repo.updateSegment(b.id, { motion: true, firstRes: first.id, lastRes: last.id, prompt: "x" });
     const jb = await submitSegment(b.id);
     expect(jb.remoteInputs).toEqual([`h3v_${jb.id}_prev.mp4`, `h3v_${jb.id}_last.png`]);
@@ -629,15 +629,15 @@ describe("submitSegment — Motion / Refine", () => {
     await expect(submitSegment(b.id)).resolves.toMatchObject({ kind: "segment" });
     // Nothing to continue yet: the first frame is required again.
     const w = repo.createVideo({ name: "w", ratio: "16:9", res: "720P" });
-    repo.createSegment({ videoId: w.id, mode: "text", model: "turbo", durationSec: 5 });
-    const c = repo.createSegment({ videoId: w.id, mode: "frames", model: "turbo", durationSec: 5 });
+    repo.createSegment({ videoId: w.id, mode: "text", model: "standard", durationSec: 5 });
+    const c = repo.createSegment({ videoId: w.id, mode: "frames", model: "standard", durationSec: 5 });
     repo.updateSegment(c.id, { motion: true, prompt: "x" });
     await expect(submitSegment(c.id)).rejects.toThrow("首尾帧模式需要首帧图片");
   });
   it("Refine: upscales to the planned canvas and delivers output size × scale", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     repo.updateVideo(v.id, { refine: { on: true, scale: 1.5, steps: 4, denoise: 0.3 } });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     const j = await submitSegment(s.id);
     const wf = fake.queued[0].workflow;
@@ -652,7 +652,7 @@ describe("submitSegment — Motion / Refine", () => {
 describe("submitSegment — live preview / 人脸修复", () => {
   it("always attaches the live preview; face refine only when the segment asks for it", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x" });
     const j1 = await submitSegment(s.id);
     expect(fake.queued[0].workflow.preview.class_type).toBe("ModelPreviewOverrideKJ");
@@ -665,7 +665,7 @@ describe("submitSegment — live preview / 人脸修复", () => {
   });
   it("清晰增强 (RTX Deblur) only when the segment asks for it", async () => {
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(s.id, { prompt: "x", motion: false });
     await submitSegment(s.id);
     expect(fake.queued[0].workflow.sharpen).toBeUndefined();
@@ -889,32 +889,32 @@ describe("submitSegment — Fast · Singularity", () => {
   });
 });
 
-describe("submitSegment — Turbo LoRA recipes", () => {
-  it("by default Turbo adds comfy kitchen attention after its v1.0 LoRA (INT8, 8 steps res_multistep)", async () => {
-    setConfig({ workflows: { vid_turbo_ref: "turbo-kitchen" } });
+describe("submitSegment — Fast · Turbo (lightx2v 8-step LoRA v1.1 768p, 2026-10-26)", () => {
+  it("引用: the REF2V v1.1 LoRA on the INT8 base model → comfy kitchen attention, 8 steps euler at the model's own shift", async () => {
+    setConfig({ workflows: { vid_fast_ref: "turbo-v11-kitchen" } });
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 5 });
+    const r = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
     repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
     const j = await submitSegment(r.id);
     const wf = fake.queued[0].workflow;
-    expect(j.workflowName).toBe("H3 · 参考生视频 · Turbo · INT8 · kitchen");
+    expect(j.workflowName).toBe("H3 · 参考生视频 · Fast · Turbo 8 步");
     expect(wf.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors");
-    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors");
+    expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors");
     expect(wf.attention.inputs).toEqual({ model: ["lora", 0], attention: "comfy kitchen attention" });
     expect(wf.sparse).toBeUndefined();
     expect(wf.shift).toBeUndefined();
-    expect(wf.sampler.inputs.sampler_name).toBe("res_multistep");
+    expect(wf.sampler.inputs.sampler_name).toBe("euler");
     expect(wf.sigmas.inputs.steps).toBe(8);
     expect(String(j.meta.sentPrompt)).toMatch(/^使用 <Picture 1> 作为引用素材/);
   });
-  it("v1.1 · VSA: the 768p v1.1 LoRA → VSA → comfy kitchen attention → shift 6 / 3, 8 steps euler", async () => {
-    setConfig({ workflows: { vid_turbo_text: "turbo-v11-vsa" } });
+  it("文生 · VSA: the FL2V v1.1 LoRA → VSA → comfy kitchen attention → shift 6 / 3, 8 steps euler", async () => {
+    setConfig({ workflows: { vid_fast: "turbo-v11-vsa" } });
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
-    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Turbo · v1.1 · VSA");
+    expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · Turbo 8 步 VSA");
     const wf = fake.queued[0].workflow;
     expect(wf.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors");
     expect(wf.sparse.inputs).toMatchObject({ model: ["lora", 0], selection: "vsa" });
@@ -923,16 +923,46 @@ describe("submitSegment — Turbo LoRA recipes", () => {
   });
 });
 
+describe("submitSegment — 768p models need at least 0.6 MP (design 2026-10-26)", () => {
+  it("refuses a 768p workflow below 0.6 MP, suggesting 720P, before anything is uploaded or queued", async () => {
+    setConfig({ workflows: { vid_fast: "turbo-v11-kitchen" } });
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "480P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    await expect(submitSegment(t.id)).rejects.toThrow("「Turbo 8 步」是 768p 模型，分辨率需不低于 0.6MP（建议 720P）");
+    expect(fake.queued).toEqual([]);
+    expect(fake.calls.filter((c) => c.method === "upload")).toEqual([]);
+    expect(repo.getSegment(t.id)?.status).toBe("draft");
+  });
+  it("takes 0.6 MP and up; other workflows and 标准 take any size", async () => {
+    setConfig({ workflows: { vid_fast: "turbo-v11-kitchen", vid_fast_frames: "fast-prism" } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const ok = repo.createVideo({ name: "ok", ratio: "16:9", res: "0.60MP" });
+    const t = repo.createSegment({ videoId: ok.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    await submitSegment(t.id);
+    const low = repo.createVideo({ name: "low", ratio: "16:9", res: "360P" });
+    const f = repo.createSegment({ videoId: low.id, mode: "frames", model: "fast", durationSec: 5 });
+    repo.updateSegment(f.id, { firstRes: a.id, prompt: "推近", motion: false });
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · PRISM");
+    const std = repo.createSegment({ videoId: low.id, mode: "text", model: "standard", durationSec: 5 });
+    repo.updateSegment(std.id, { prompt: "雨夜街口", motion: false });
+    await submitSegment(std.id);
+    expect(fake.queued).toHaveLength(3);
+  });
+});
+
 describe("submitSegment — a workflow row per mode and tier", () => {
-  it("标准 and Turbo of the same mode follow their own rows", async () => {
-    setConfig({ workflows: { vid_text: "h3-int8", vid_turbo_text: "h3-w6a8" } });
+  it("标准 and Fast of the same mode follow their own rows", async () => {
+    setConfig({ workflows: { vid_text: "h3-int8", vid_fast: "turbo-v11-w6a8" } });
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
     const std = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
-    const tur = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec: 5 });
+    const tur = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     for (const x of [std, tur]) repo.updateSegment(x.id, { prompt: "雨夜街口", motion: false });
     expect((await submitSegment(std.id)).workflowName).toBe("H3 · 文生视频 · 标准 · INT8");
     expect(fake.queued[0].workflow.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors");
-    expect((await submitSegment(tur.id)).workflowName).toBe("H3 · 文生视频 · Turbo · W6A8");
+    expect((await submitSegment(tur.id)).workflowName).toBe("H3 · 文生视频 · Fast · Turbo 8 步 W6A8");
     expect(fake.queued[1].workflow.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors");
   });
   it("each mode uses its own Fast row", async () => {

@@ -10,7 +10,7 @@ import { beforeQueue, checkMemory, memoryRisk, memoryStatus, modelFiles, resetMe
 
 useTempDataDir();
 const GiB = 2 ** 30;
-const seg: SegmentGraphArgs = { mode: "text", model: "turbo", prompt: "雨夜", width: 1280, height: 736, durationSec: 5, seed: 1, outputPrefix: "h3v/x" };
+const seg: SegmentGraphArgs = { mode: "text", model: "fast", lora: { file: H3.i2vTurboLora11 }, prompt: "雨夜", width: 1280, height: 736, durationSec: 5, seed: 1, outputPrefix: "h3v/x" };
 const text = buildSegmentGraph(seg).workflow;
 const ref = buildSegmentGraph({ ...seg, mode: "ref", refs: { images: ["a.png"], videos: [], audios: [] } }).workflow;
 const frees = (f: FakeComfy) => f.calls.filter((c) => c.method === "free").length;
@@ -23,7 +23,7 @@ describe("model files", () => {
   it("are the weights a workflow loads: base model, text encoder, VAEs; not the LoRAs patched onto them", () => {
     const files = modelFiles(text);
     expect(files).toEqual(expect.arrayContaining([H3.fl2va, H3.textEncoder, H3.videoVae, H3.audioVae]));
-    expect(files).not.toContain(H3.i2vTurboLora);
+    expect(files).not.toContain(H3.i2vTurboLora11);
     expect(modelFiles(ref)).toContain(H3.ref2va);
   });
 });
@@ -159,7 +159,7 @@ describe("memory checks", () => {
 /** A finished segment job on `comfyUrl` whose run took the machine down to `minFree` of 85 GB. */
 function pastSegment(genDims: string, durationSec: number, minFreeGB: number | null, comfyUrl = "http://c:8188", promptId = `p${Math.random()}`) {
   const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
-  const s = repo.createSegment({ videoId: v.id, mode: "text", model: "turbo", durationSec });
+  const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec });
   const meta: JobMeta = { genDims, durationSec, ...(minFreeGB === null ? {} : { mem: { total: 85 * GiB, minFree: minFreeGB * GiB } }) };
   return repo.createJob({ kind: "segment", targetId: s.id, promptId, status: "success", samplerNode: "sample", workflowName: "H3", label: "01", whereLabel: "v", remoteInputs: [], meta, comfyUrl });
 }

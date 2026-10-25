@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
+import type { Res } from "@/lib/dims";
 import type { AppState } from "@/lib/types";
 
 export type View =
@@ -16,7 +17,8 @@ export type Modal =
   | { kind: "voiceUpload"; packId: string }
   | { kind: "voiceDesign"; packId?: string }
   | { kind: "link"; videoId: string }
-  | { kind: "output"; videoId: string }
+  /** suggestRes: preselected when the dialog opens (a 768p workflow below its floor suggests 720P). */
+  | { kind: "output"; videoId: string; suggestRes?: Res }
   | { kind: "post"; videoId: string }
   | { kind: "export"; videoId: string }
   | { kind: "faceswap" }

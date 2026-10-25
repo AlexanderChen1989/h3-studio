@@ -134,7 +134,8 @@ export const segments = sqliteTable("segments", {
   position: integer("position").notNull(),
   name: text("name").notNull(),
   mode: text("mode", { enum: ["text", "frames", "ref"] }).notNull(),
-  model: text("model", { enum: ["standard", "turbo", "fast"] }).notNull(),
+  /** "turbo" until 2026-10-26 (migration:turbo-into-fast); takes keep it. */
+  model: text("model", { enum: ["standard", "fast"] }).notNull(),
   durationSec: integer("duration_sec").notNull(),
   prompt: text("prompt").notNull().default(""),
   rewrite: text("rewrite", { mode: "json" }).$type<SegmentRewrite | null>(),

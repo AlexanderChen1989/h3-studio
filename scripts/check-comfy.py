@@ -51,7 +51,6 @@ REQUIRED = {
     ("Drama3Loader", "model_name"): ["drama3/drama3_fp8experts_bf16.safetensors"],
     ("Drama3CodecLoader", "codec_name"): ["drama3_codec.safetensors"],
     ("LoraLoaderModelOnly", "lora_name"): [
-        "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
         "moss/moss_sft_destripe_top64_bf16.safetensors",
     ],
     ("MMH3LatentUpscaleWithModelParams", "model_name"): ["minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors"],
@@ -63,6 +62,7 @@ OPTIONAL = {
         "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors", "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors",
         "minimaxh3/h3ErosMax_beta4.safetensors",
         "minimaxh3/h3ErosMax_beta6.safetensors", "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors",
+        "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors",
         "qwenimg21/qwen_image_2.1_bf16.safetensors", "krea2/krea2_turbo_int8_convrot.safetensors",
         "krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors", "seedvr2/seedvr2_7b_int8_convrot.safetensors",
         "seedvr2/seedvr2_7b_sharp_int8_convrot.safetensors", "seedvr2/seedvr2_7b_sharp_nvfp4.safetensors",

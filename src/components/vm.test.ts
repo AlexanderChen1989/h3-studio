@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
-import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
+import { DEFAULT_WORKFLOWS } from "@/lib/recipes";
+import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, resFloor, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
-const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "turbo", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
+const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "standard", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
 const job = (p: Partial<ActiveJob>): ActiveJob => ({ id: "j", ownerId: null, comfyUrl: null, kind: "segment", targetId: "s", promptId: "abcdef123456", status: "queued", progress: 0, samplerNode: "sample", workflowName: "H3 · 文生视频 · Turbo", label: "01 片段 1", whereLabel: "雨夜", remoteInputs: [], meta: {}, error: null, createdAt: 1, startedAt: null, finishedAt: null, queuePos: null, ...p });
 
@@ -329,5 +330,19 @@ describe("tildeInLine (2026-10-25 A/B: 「来呀～快活呀～」 came out as �
   });
   it("leaves a ～ outside the lines, and lines without one, be", () => {
     for (const p of ["@1 一边扭动一边唱着：“来呀。。。快活呀。。。反正有大把时光”", "@1 转身～然后说：“走吧”", "@1 在雨中奔跑～", ""]) expect(tildeInLine(p), p).toBe(false);
+  });
+});
+
+describe("768p workflows in a video (design 2026-10-26)", () => {
+  const c = { workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: "turbo-v11-kitchen", vid_fast_frames: "fast-lora4" } };
+  it("the smallest size its segments allow, and which segments on which workflows ask for it", () => {
+    const segs = [
+      seg({ id: "a", name: "开场", mode: "ref", model: "fast" }),
+      seg({ id: "b", name: "追逐", mode: "text", model: "fast" }),
+      seg({ id: "c", name: "回眸", mode: "frames", model: "fast" }),
+      seg({ id: "d", name: "落幕", mode: "ref", model: "standard" }),
+    ];
+    expect(resFloor(segs, c)).toEqual({ mp: 0.6, line: "「开场」「回眸」用的「Turbo 8 步」「4 步 LoRA」是 768p 模型，分辨率需不低于 0.6MP（建议 720P）" });
+    expect(resFloor([segs[1], segs[3]], c)).toEqual({ mp: 0, line: "" });
   });
 });

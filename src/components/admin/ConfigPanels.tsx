@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DEFAULT_RES, isPresetRes, RATIOS, RES_PRESETS, type Ratio } from "@/lib/dims";
-import { MODEL_LABEL, type SegmentMode, type VideoModel } from "@/lib/labels";
-import { CAPS, FEATS, RECIPES } from "@/lib/recipes";
+import { MODEL_LABEL, VIDEO_MODELS, type SegmentMode, type VideoModel } from "@/lib/labels";
+import { CAPS, FEATS, recipeFor, RECIPES, SUGGESTED_RES_768 } from "@/lib/recipes";
 import type { LlmModel, UserConfig } from "@/lib/types";
 import { api } from "../api";
 import { Icon } from "../ui/Icon";
@@ -41,6 +41,7 @@ export function WorkflowsPanel({ c, tpl, set }: Panel) {
                   {RECIPES[cap.k].map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                 </select>
                 {differs && <span style={{ fontSize: 10, color: "var(--color-neutral-600)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>模板：{label(cap.k, tpl.workflows[cap.k])}</span>}
+                {recipeFor(c, cap.k).minMp && <span style={{ fontSize: 10, color: "var(--color-accent-800)" }}>768p 模型：分辨率需不低于 {recipeFor(c, cap.k).minMp}MP，建议 {SUGGESTED_RES_768}</span>}
               </div>
             </div>
           );
@@ -121,7 +122,7 @@ export function ModelsPanel({ c, set, toast }: Panel) {
       <section style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <H6>生成模型（经 ComfyUI）</H6>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 13 }}>
-          {["视频 · MiniMax H3", "视频 · MiniMax H3 Turbo", "视频 · MiniMax H3 Fast", "图片 · Qwen Image 2.1", "图片 · Krea 2 Turbo", "图片 · MOSS Image", "超分 · SeedVR2", "音色设计 · Drama 3"].map((t) => <span key={t} className="tag tag-neutral">{t}</span>)}
+          {["视频 · MiniMax H3", "视频 · MiniMax H3 Fast", "图片 · Qwen Image 2.1", "图片 · Krea 2 Turbo", "图片 · MOSS Image", "超分 · SeedVR2", "音色设计 · Drama 3"].map((t) => <span key={t} className="tag tag-neutral">{t}</span>)}
         </div>
       </section>
     </>
@@ -174,7 +175,7 @@ export function DefaultsPanel({ c, set }: Panel) {
           <div className="field"><label>时长</label><Seg<number> value={c.defDur} onChange={(defDur) => set({ defDur })} options={[5, 8, 10, 15].map((v) => ({ value: v, label: `${v}s` }))} /></div>
           <div className="field"><label>视频模型</label>
             <select className="input" value={c.defVideoModel} onChange={(e) => set({ defVideoModel: e.target.value as VideoModel })} style={{ width: 190 }}>
-              {(["standard", "turbo", "fast"] as const).map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}
+              {VIDEO_MODELS.map((m) => <option key={m} value={m}>{MODEL_LABEL[m]}</option>)}
             </select>
           </div>
         </div>

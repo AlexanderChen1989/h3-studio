@@ -18,7 +18,7 @@ export function setConfig(patch: Patch): UserConfig {
 export const useDevConfig = (): UserConfig => setConfig({
   workflows: {
     ...DEFAULT_WORKFLOWS, img_t2i_qwen: "qwen-12", img_edit: "qwen-edit-12",
-    vid_text: "h3-w6a8", vid_frames: "h3-w6a8", vid_ref: "h3-w6a8", vid_turbo_text: "h3-w6a8", vid_turbo_frames: "h3-w6a8", vid_turbo_ref: "h3-w6a8",
+    vid_text: "h3-w6a8", vid_frames: "h3-w6a8", vid_ref: "h3-w6a8",
   },
   features: Object.fromEntries(FEATS.map((f) => [f.k, true])) as Features,
 });

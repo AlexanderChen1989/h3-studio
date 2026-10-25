@@ -45,7 +45,7 @@ describe("admin · ComfyUI 服务", () => {
   it("lists the latest segment jobs with the machine's peak RAM while each ran (those without a record left out)", async () => {
     const { user: su } = userCookie("su@x.cn");
     const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
-    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "turbo", durationSec: 15 });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 15 });
     const job = (promptId: string, meta: object) => repo.createJob({
       kind: "segment", targetId: s.id, promptId, status: "success", samplerNode: "sample", workflowName: "H3 · 参考生视频 · Turbo · INT8 · kitchen",
       label: "01 片段 1", whereLabel: v.name, remoteInputs: [], meta: { genDims: "1280×720", durationSec: 15, mode: "ref", model: "turbo", ...meta }, comfyUrl: `${a.base}/`,

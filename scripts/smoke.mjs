@@ -55,7 +55,7 @@ console.log(`    ok ${audio.durationSec?.toFixed(1)} s`);
 
 const cases = [
   { tag: "3/4", res: "720P", ratio: "16:9", mode: "text", model: "fast", expect: "1280×720" },
-  { tag: "4/4", res: "0.40MP", ratio: "9:16", mode: "frames", model: "turbo", expect: "472×840" },
+  { tag: "4/4", res: "0.40MP", ratio: "9:16", mode: "frames", model: "standard", expect: "472×840" },
 ];
 for (const c of cases) {
   console.log(`${c.tag} H3 ${c.mode} · ${c.model} · ${c.res} …`);
