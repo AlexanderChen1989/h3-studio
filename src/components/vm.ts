@@ -319,6 +319,12 @@ export function voiceDescThin(desc: string): string | null {
   return gaps.includes("性别") || (gaps.includes("音高") && gaps.includes("质感")) ? `音色描述太简略（缺${gaps.join("、")}），H3 可能换成别的声音` : null;
 }
 
+/**
+ * A 「～」 inside a quoted line (2026-10-25 A/B: with a 音色 on Turbo, 「来呀～快活呀～」 came out as 来压 / 来一样 and
+ * further from the voice than 「来呀。。。快活呀。。。」).
+ */
+export const tildeInLine = (prompt: string): boolean => /“[^”]*[～〜~][^”]*”|「[^」]*[～〜~][^」]*」|"[^"]*[～〜~][^"]*"|<d>(?:(?!<\/d>).)*[～〜~]/s.test(prompt);
+
 /** 图片音色 (design 2026-10-25) of a segment, from the resources the page has. */
 export const segVoices = (seg: Segment, resources: Resource[]): RefVoices =>
   refVoices(seg.mode === "ref" ? seg.refs : [], seg.refVoice, (id) => resources.find((r) => r.id === id));

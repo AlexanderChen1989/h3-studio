@@ -321,3 +321,13 @@ describe("voiceDescThin (2026-10-25 A/B: 「高冷学姐」 let H3 pick another 
     expect(voiceDescThin("  ")).toBeNull();
   });
 });
+
+describe("tildeInLine (2026-10-25 A/B: 「来呀～快活呀～」 came out as 来压 on Turbo)", async () => {
+  const { tildeInLine } = await import("./vm");
+  it("finds a ～ inside a quoted line, in any quote style", () => {
+    for (const p of ["@1 一边扭动一边唱着：“来呀～快活呀～反正有大把时光”", "@1 唱着「来呀〜快活呀」", '@1 says "hi~ there"', "@1 唱着：<d>[Chinese] 来呀～快活呀</d>"]) expect(tildeInLine(p), p).toBe(true);
+  });
+  it("leaves a ～ outside the lines, and lines without one, be", () => {
+    for (const p of ["@1 一边扭动一边唱着：“来呀。。。快活呀。。。反正有大把时光”", "@1 转身～然后说：“走吧”", "@1 在雨中奔跑～", ""]) expect(tildeInLine(p), p).toBe(false);
+  });
+});

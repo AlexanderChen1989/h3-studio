@@ -19,7 +19,7 @@ import { Seg } from "../ui/Seg";
 import { AudioChip } from "../ui/AudioChip";
 import { Thumb } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
-import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, segVoices, takeHistory, voiceShort } from "../vm";
+import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, segVoices, takeHistory, tildeInLine, voiceShort } from "../vm";
 import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
@@ -327,6 +327,12 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
               <button className="btn btn-ghost" onClick={() => { setSlot(null); void run(api.patch(`/api/segments/${seg.id}`, { mode: "ref" }), "已切换到引用模式 · 在人物图片上选择音色"); }}
                 style={{ fontSize: 12, padding: "2px 8px", minHeight: 24, color: "var(--color-accent-800)" }}><Icon name="ref" size={13} />切换到引用模式</button>
               <button className="btn btn-ghost btn-icon" onClick={() => void patchRun({ swDismiss: true })} title="本片段不再提示" style={{ width: 22, height: 22 }}><Icon name="x" size={12} /></button>
+            </div>
+          )}
+          {seg.mode === "ref" && rv.audios.some((a) => a.kind !== "audio") && tildeInLine(seg.prompt) && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "-6px 0 0", padding: "6px 10px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12 }}>
+              <Icon name="info" size={14} />
+              <span style={{ flex: 1, lineHeight: 1.5 }}>台词里有「～」。用音色时 H3 可能把字音拖长、唱走样（实测 Turbo 上「呀」变成「压」，声音也更不像音色），建议改用「。。。」或普通标点。</span>
             </div>
           )}
           {vpick && <VoicePickDialog seg={seg} resId={vpick} onClose={() => setVpick(null)} />}
