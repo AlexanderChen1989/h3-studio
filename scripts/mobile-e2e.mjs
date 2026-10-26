@@ -1,0 +1,397 @@
+#!/usr/bin/env node
+/**
+ * 员工移动端 end-to-end (2026-10-26). Starts a throwaway `next start` on 127.0.0.1:3197 with a fresh data dir — ComfyUI
+ * pointed at a closed port and the tracker off, so nothing reaches the shared GPU — seeds two accounts and content
+ * through the API (plus a running job and some history written straight into SQLite), then drives headless Chrome as
+ * a 390×844 iPhone: walks the phone flows, checks the results through the API, and screenshots the pages in light and
+ * dark.   pnpm build && node scripts/mobile-e2e.mjs <screenshot dir>
+ */
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import Database from "better-sqlite3";
+
+const OUT = path.resolve(process.argv[2] ?? "mobile-e2e-shots");
+const PORT = 3197, CDP_PORT = 9334;
+const BASE = `http://127.0.0.1:${PORT}`, INSECURE = `http://mobile.test:${PORT}`;
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "h3v-m-e2e-"));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "h3v-m-chrome-"));
+fs.mkdirSync(OUT, { recursive: true });
+const kids = [];
+const failures = [];
+const check = (name, ok) => { if (!ok) failures.push(name); console.log(`${ok ? "✓" : "✗"} ${name}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ff = (...args) => execFileSync("ffmpeg", ["-y", "-v", "error", ...args]);
+process.on("exit", () => {
+  for (const k of kids) { try { k.kill("SIGKILL"); } catch { /* gone */ } }
+  fs.rmSync(data, { recursive: true, force: true });
+  fs.rmSync(profile, { recursive: true, force: true });
+});
+process.on("SIGINT", () => process.exit(130));
+
+// ── the instance ──
+kids.push(spawn("./node_modules/.bin/next", ["start", "-H", "127.0.0.1", "-p", String(PORT)], {
+  env: { ...process.env, H3V_DATA_DIR: data, COMFY_URL: "http://127.0.0.1:9", H3V_DISABLE_TRACKER: "1", LLM_API_KEY: "", LLM_BASE_URL: "", LLM_MODEL: "" },
+  stdio: ["ignore", "ignore", "inherit"],
+}));
+for (let i = 0; ; i++) {
+  try { if ((await fetch(`${BASE}/api/auth/me`)).status < 500) break; } catch { /* starting */ }
+  if (i > 120) throw new Error("server did not start");
+  await sleep(500);
+}
+async function api(method, url, body, cookie) {
+  const res = await fetch(BASE + url, { method, headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(cookie ? { cookie } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+  return { status: res.status, body: await res.json().catch(() => null), cookie: res.headers.get("set-cookie")?.split(";")[0] ?? null };
+}
+const upload = async (file, filename, cookie) => (await fetch(`${BASE}/api/uploads?filename=${encodeURIComponent(filename)}`, { method: "POST", body: fs.readFileSync(file), headers: { cookie } })).json();
+
+// ── accounts: the first admin, and 苏晴 (an ordinary user, temporary password changed) ──
+const A = (await api("POST", "/api/auth/setup", { name: "管理员", email: "admin@e2e.local", password: "admin-pass-123" })).cookie;
+const made = await api("POST", "/api/admin/users", { name: "苏晴", email: "su@e2e.local", role: "user", quotaVideoSec: 300, quotaImages: 200, method: "pwd" }, A);
+const suId = made.body.user.id;
+const U = (await api("POST", "/api/auth/login", { email: "su@e2e.local", password: made.body.tempPassword })).cookie;
+check("accounts: admin and 苏晴", !!A && !!U && (await api("POST", "/api/auth/password", { next: "su-pass-12345" }, U)).status === 200);
+
+// ── content, through the API as 苏晴 ──
+const media = path.join(data, "e2e-media");
+fs.mkdirSync(media);
+ff("-f", "lavfi", "-i", "testsrc=size=640x360:duration=1", "-frames:v", "1", path.join(media, "a.png"));
+ff("-f", "lavfi", "-i", "smptebars=size=360x640:duration=1", "-frames:v", "1", path.join(media, "b.png"));
+ff("-f", "lavfi", "-i", "sine=frequency=330:duration=6", path.join(media, "v.wav"));
+ff("-f", "lavfi", "-i", "testsrc=size=1280x720:rate=24:duration=5", "-f", "lavfi", "-i", "sine=frequency=440:duration=5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(media, "take.mp4"));
+const pack = (await api("POST", "/api/packs", { name: "角色 · 阿离" }, U)).body.pack;
+await api("PATCH", `/api/packs/${pack.id}`, { description: "主角形象与配音" }, U);
+const ups = [await upload(path.join(media, "a.png"), "阿离_正面立绘.png", U), await upload(path.join(media, "b.png"), "黑伞.png", U)];
+const [imgA, imgB] = (await api("POST", `/api/packs/${pack.id}/resources`, { uploads: ups }, U)).body.resources;
+const vo = (await api("POST", `/api/packs/${pack.id}/voices`, { ...(await upload(path.join(media, "v.wav"), "v.wav", U)), name: "阿离 · 清冷女声", desc: "二十出头的女性，声音清冷偏低，带一点气声" }, U)).body.resource;
+const { video, segment: s1 } = (await api("POST", "/api/videos", undefined, U)).body;
+await api("PATCH", `/api/videos/${video.id}`, { name: "雨夜追踪 · 预告片", packIds: [pack.id] }, U);
+await api("PATCH", `/api/segments/${s1.id}`, { name: "城市俯瞰", mode: "text", prompt: "雨夜城市航拍，镜头缓慢下压穿过霓虹招牌" }, U);
+const newSeg = async () => (await api("POST", `/api/videos/${video.id}/segments`, undefined, U)).body.segment;
+const s2 = await newSeg(), s3 = await newSeg(), s4 = await newSeg();
+const prompt2 = "@1 撑着 @2 回头，压低声音说：“别回头。”";
+await api("PATCH", `/api/segments/${s2.id}`, { name: "回头特写", mode: "ref", refs: [imgA.id, imgB.id], refVoice: { [imgA.id]: vo.id }, prompt: prompt2 }, U);
+await api("PATCH", `/api/segments/${s2.id}`, { rewriteText: "subject_definitions:\n<Subject 1>: the woman from <Picture 1>.\n\ndetailed_description:\n[Shot 1] <Subject 1> turns back and whispers: “别回头。”" }, U);
+await api("PATCH", `/api/segments/${s2.id}`, { rewriteUse: "rw" }, U);
+await api("PATCH", `/api/segments/${s3.id}`, { name: "巷口追逐", mode: "frames", firstRes: imgA.id, prompt: "阿离奔入巷口" }, U);
+await api("PATCH", `/api/segments/${s4.id}`, { name: "片尾标题", mode: "text", prompt: "黑底，雨滴汇成片名", durationSec: 10 }, U);
+
+// ── what only ComfyUI could make, written straight into SQLite: a take, a running job, history, usage ──
+const now = Date.now();
+fs.mkdirSync(path.join(data, "files/e2e"), { recursive: true });
+fs.copyFileSync(path.join(media, "take.mp4"), path.join(data, "files/e2e/take.mp4"));
+ff("-ss", "1", "-i", path.join(media, "take.mp4"), "-frames:v", "1", "-vf", "scale=480:-2", path.join(data, "files/e2e/take.jpg"));
+const db = new Database(path.join(data, "app.sqlite"));
+// 720P at 16:9 is 1280×720 (src/lib/dims.ts); "m0|r0": no Motion, no Refine (segSig).
+db.prepare("UPDATE segments SET status='done', output_file='files/e2e/take.mp4', thumb='files/e2e/take.jpg', gen_dims='1280×720', gen_sig='m0|r0', gen_fps=24 WHERE id=?").run(s1.id);
+const job = db.prepare("INSERT INTO jobs (id, kind, target_id, prompt_id, status, progress, sampler_node, workflow_name, label, where_label, remote_inputs, meta, error, created_at, started_at, finished_at, owner_id, comfy_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+job.run("jb_e2e_run", "segment", s3.id, "p-run", "running", 40, null, "H3 · 首尾帧生视频", "巷口追逐", "雨夜追踪", "[]", JSON.stringify({ durationSec: 5, mode: "frames" }), null, now - 60_000, now - 50_000, null, suId, null);
+job.run("jb_e2e_err", "segment", s4.id, "p-err", "error", 0, null, "H3 · 文生视频", "片尾标题", "雨夜追踪", "[]", "{}", "ComfyUI 节点超时", now - 3_600_000, now - 3_500_000, now - 1_800_000, suId, null);
+job.run("jb_e2e_ok", "segment", s1.id, "p-ok", "success", 100, null, "H3 · 文生视频", "城市俯瞰", "雨夜追踪", "[]", JSON.stringify({ durationSec: 5 }), null, now - 7_300_000, now - 7_250_000, now - 7_200_000, suId, null);
+db.prepare("UPDATE segments SET status='running', job_id='jb_e2e_run' WHERE id=?").run(s3.id);
+db.prepare("UPDATE segments SET status='failed', error='ComfyUI 节点超时' WHERE id=?").run(s4.id);
+// 286 s used + 5 s held by the running job: 9 s left, so the 10 s segment is over quota.
+db.prepare("INSERT INTO usage (id, user_id, job_id, kind, amount, created_at) VALUES (?,?,?,?,?,?)").run("ug_e2e", suId, "jb_e2e_ok", "video", 286, now - 60_000);
+db.close();
+
+// ── headless Chrome over CDP ──
+kids.push(spawn(CHROME, ["--headless=new", `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check",
+  "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP mobile.test 127.0.0.1",
+  // Never the system proxy: it would get mobile.test (and its traffic is limited).
+  "--no-proxy-server", "about:blank"], { stdio: "ignore" }));
+let wsUrl = null;
+for (let i = 0; !wsUrl; i++) {
+  try { wsUrl = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === "page")?.webSocketDebuggerUrl ?? null; } catch { /* starting */ }
+  if (!wsUrl) { if (i > 80) throw new Error("chrome did not start"); await sleep(250); }
+}
+const ws = new WebSocket(wsUrl);
+await new Promise((r) => ws.addEventListener("open", r, { once: true }));
+let seq = 0;
+const waiting = new Map();
+/** The page's last console errors and toasts, printed when a step cannot go on. */
+const logs = [];
+ws.addEventListener("message", (ev) => {
+  const msg = JSON.parse(ev.data);
+  if (msg.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(msg.params.type)) logs.push(`console.${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ")}`);
+  if (msg.method === "Runtime.exceptionThrown") logs.push(`exception: ${msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text}`);
+  if (logs.length > 30) logs.shift();
+  const w = msg.id && waiting.get(msg.id);
+  if (!w) return;
+  waiting.delete(msg.id);
+  if (msg.error) w.reject(new Error(msg.error.message));
+  else w.resolve(msg.result);
+});
+const cdp = (method, params = {}) => new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params })); });
+await cdp("Page.enable");
+await cdp("Runtime.enable");
+await cdp("Network.enable");
+// On macOS, headless Chrome's getUserMedia waits on the system microphone permission even with the fake-device flags.
+// The microphone is a 220 Hz tone from WebAudio instead; MediaRecorder, the waveform, the upload and the WAV
+// conversion are the real ones. Plain HTTP has no mediaDevices at all, so the fallback check is unaffected.
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(); const o = c.createOscillator(); o.frequency.value = 220; const d = c.createMediaStreamDestination(); o.connect(d); o.start(); return d.stream; };` });
+await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `new MutationObserver(() => { const t = document.querySelector("[role=status]")?.textContent; if (t && t !== window.__lastToast) { window.__lastToast = t; (window.__toasts ??= []).push(t); } }).observe(document, { subtree: true, childList: true, characterData: true });` });
+const phone = async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await cdp("Network.setUserAgentOverride", { userAgent: IPHONE });
+};
+const desktop = async () => {
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp("Network.setUserAgentOverride", { userAgent: MAC });
+};
+const signIn = async (cookie, url = BASE) => {
+  await cdp("Network.clearBrowserCookies");
+  const [name, ...rest] = cookie.split("=");
+  await cdp("Network.setCookie", { name, value: rest.join("="), url });
+};
+const js = async (expr) => {
+  const r = await cdp("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+};
+const until = async (expr, ms = 10_000) => {
+  for (const t = Date.now(); Date.now() - t < ms; await sleep(150)) if (await js(`!!(${expr})`).catch(() => false)) return true;
+  return false;
+};
+const open = async (url) => {
+  await cdp("Page.navigate", { url });
+  await until(`document.readyState === "complete" && !document.body.innerText.includes("正在连接")`, 20_000);
+  await sleep(700);
+};
+const has = (text) => js(`document.body.innerText.includes(${JSON.stringify(text)})`);
+const cardHas = (text) => js(`[...document.querySelectorAll(".m-card")].some((e) => e.textContent.includes(${JSON.stringify(text)}))`);
+const sheetOpen = () => js(`!!document.querySelector("[role=dialog]")`);
+/** A real (trusted) tap on the first visible control whose aria-label or text is `label` (else contains it). */
+async function tap(label, exact = false) {
+  const at = await js(`(() => {
+    const want = ${JSON.stringify(label)};
+    const els = [...document.querySelectorAll("button,[role=button],[role=switch],[role=checkbox],a,input,textarea")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height; });
+    const name = (e) => e.getAttribute("aria-label") ?? e.textContent.trim();
+    const el = els.findLast((e) => name(e) === want || e.textContent.trim() === want) ?? (${exact} ? null : els.findLast((e) => name(e).includes(want)));
+    if (!el) return null;
+    el.scrollIntoView({ block: "center" });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!at) {
+    const page = await js(`location.href + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 300)`).catch((e) => String(e));
+    throw new Error(`nothing to tap: 「${label}」\n  page: ${page}\n  toasts: ${JSON.stringify(await js("window.__toasts ?? []").catch(() => []))}\n  ${logs.slice(-8).join("\n  ")}`);
+  }
+  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
+  await sleep(450);
+}
+/** Replaces the text of the field labelled `label`, typing it (trusted input events). */
+async function type(label, text) {
+  await tap(label, true);
+  await js("document.activeElement.select?.()");
+  await cdp("Input.insertText", { text });
+  await sleep(250);
+}
+const shot = async (name) => fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64"));
+const state = async (cookie = U) => (await api("GET", "/api/state", undefined, cookie)).body;
+const seg = async (id) => (await state()).segments.find((s) => s.id === id);
+
+// ── 视频 ──
+await phone();
+await signIn(U);
+await open(`${BASE}/`);
+check("a phone opening / lands on /mobile", (await js("location.pathname")) === "/mobile");
+await shot("light-01-videos");
+const videosBefore = (await state()).videos.length;
+await tap("新建视频");
+await until(`/^\\/mobile\\/v\\/[^/]+$/.test(location.pathname)`);
+check("「+」 makes a video and opens it", (await state()).videos.length === videosBefore + 1);
+await shot("light-02-new-video");
+
+await open(`${BASE}/mobile/v/${video.id}`);
+await shot("light-03-video");
+await tap("导出");
+await shot("light-04-export-sheet");
+check("导出拼接 lists the finished take and skips the rest", (await has("开始导出 · 0:05")) && (await has("未完成 · 跳过")) && (await has("生成中 · 跳过")));
+await tap("开始导出");
+for (let i = 0; i < 60 && !(await state()).exports.some((e) => e.status === "done"); i++) await sleep(500);
+check("导出 runs and finishes", (await state()).exports.some((e) => e.videoId === video.id && e.status === "done"));
+await tap("视频操作");
+await shot("light-05-video-more");
+await tap("关联资源包", true);
+await shot("light-06-link");
+await js("history.back()");
+await sleep(600);
+check("the back gesture closes a sheet and stays on the page", (await js("location.pathname")) === `/mobile/v/${video.id}` && !(await sheetOpen()));
+
+// ── 片段 ──
+await open(`${BASE}/mobile/v/${video.id}/s/${s1.id}`);
+await shot("light-07-seg-done");
+await open(`${BASE}/mobile/v/${video.id}/s/${s3.id}`);
+await shot("light-08-seg-running");
+check("a generating segment is locked, with 终止", (await has("参数已锁定")) && (await has("终止")));
+await open(`${BASE}/mobile/v/${video.id}/s/${s4.id}`);
+await shot("light-09-seg-failed-over-quota");
+check("over quota: 申请额度 replaces 生成", (await has("额度不足 · 本月剩余 9 秒")) && (await has("申请额度")));
+
+await open(`${BASE}/mobile/v/${video.id}/s/${s2.id}`);
+await shot("light-10-seg-ref");
+check("引用: materials, the 音色 bar and the binding summary", (await has("引用素材")) && (await has("清冷女声")) && (await has("音色绑定")));
+await type("提示词原文", "@1 撑着 @2 慢慢回头，压低声音说：“别回头。”");
+await js("document.activeElement.blur()");
+await sleep(1500);
+check("editing the 原文 marks the 改写稿 stale", await has("原文已修改"));
+await tap("生成", true);
+await until(`document.body.innerText.includes("直接生成会用旧的改写稿")`, 6000);
+await shot("light-11-stale-sheet");
+const jobsBefore = (await state()).jobs.length;
+await tap("改用原文生成");
+await sleep(3000);
+check("生成 with ComfyUI unreachable fails cleanly and queues nothing", (await state()).jobs.length === jobsBefore);
+await shot("light-12-generate-error");
+
+// Polling must not overwrite a field being typed in (Review Focus 4).
+await tap("提示词原文", true);
+await js("document.activeElement.select()");
+await cdp("Input.insertText", { text: "本地正在输入" });
+await api("PATCH", `/api/segments/${s2.id}`, { prompt: "服务器改的" }, U);
+await sleep(6000);
+check("a field being typed in survives the polls", (await js(`document.querySelector('[aria-label="提示词原文"]').value`)) === "本地正在输入");
+await js("document.activeElement.blur()");
+await sleep(1200);
+check("…and is saved when typing stops", (await seg(s2.id)).prompt === "本地正在输入");
+await api("PATCH", `/api/segments/${s2.id}`, { prompt: prompt2 }, U);
+
+// Closures 01 and 06: remove a material, then 撤销.
+await open(`${BASE}/mobile/v/${video.id}/s/${s2.id}`);
+await tap("移除 @2");
+await sleep(900);
+const cut = await seg(s2.id);
+check("移除 @2 drops it and its @2 from the prompt", JSON.stringify(cut.refs) === JSON.stringify([imgA.id]) && !cut.prompt.includes("@2"));
+await shot("light-13-removed-undo-toast");
+await tap("撤销");
+await sleep(1200);
+const restored = await seg(s2.id);
+check("撤销 puts the material, the prompt and the 音色 back", JSON.stringify(restored.refs) === JSON.stringify([imgA.id, imgB.id]) && restored.prompt === prompt2 && restored.refVoice[imgA.id] === vo.id);
+
+// Closure 04: 选择音色 → 录制新音色 (secure context, fake microphone) → saved as WAV and bound.
+await tap("清冷女声", true);
+await until(`document.body.innerText.includes("本片段的音频引用")`);
+await shot("light-14-voice-sheet");
+await tap("录制新音色");
+await until(`document.body.innerText.includes("用自然的语气朗读这句话")`);
+await shot("light-15-record-idle");
+await tap("开始录制");
+await sleep(4200);
+await shot("light-16-recording");
+await tap("停止");
+await until(`document.body.innerText.includes("已录")`);
+await js("history.back()");
+await sleep(700);
+check("the back gesture with an unsaved recording asks first", await has("这段录音还没保存"));
+await shot("light-17-record-ask");
+await tap("继续编辑");
+await type("音色名称", "阿离 · 录音测试");
+await type("音色描述", "二十出头的女性，声音清冷偏低，带一点气声");
+await tap("保存并使用");
+for (let i = 0; i < 40 && !(await state()).resources.some((r) => r.name === "阿离 · 录音测试"); i++) await sleep(300);
+await sleep(800);
+const recVoice = (await state()).resources.find((r) => r.name === "阿离 · 录音测试");
+check("a recording becomes a WAV 音色 with the line as its words, bound to the picture",
+  !!recVoice && recVoice.file.endsWith(".wav") && recVoice.meta.text === "夜色压低了整座城市，雨声把所有脚步都藏了起来。" && (await seg(s2.id)).refVoice[imgA.id] === recVoice.id);
+
+// Closure 06 / Review Focus 3: 删除 hides at once; 撤销 keeps it; leaving within 4.5 s still deletes.
+await open(`${BASE}/mobile/v/${video.id}/s/${s4.id}`);
+await tap("片段操作");
+await tap("删除片段");
+await tap("再点一次确认删除");
+await until(`location.pathname === "/mobile/v/${video.id}"`);
+await sleep(500);
+check("删除 hides the segment at once", !(await cardHas("片尾标题")));
+await shot("light-18-deleted-undo");
+await tap("撤销");
+await sleep(5500);
+check("撤销 keeps the segment", !!(await seg(s4.id)) && (await cardHas("片尾标题")));
+await open(`${BASE}/mobile/v/${video.id}/s/${s4.id}`);
+await tap("片段操作");
+await tap("删除片段");
+await tap("再点一次确认删除");
+await sleep(300);
+await open(`${BASE}/mobile/me`); // a full page load: pagehide sends the waiting DELETE
+await sleep(1000);
+check("leaving the page within 4.5 s still deletes it", !(await seg(s4.id)));
+
+// ── 我的 · 申请额度 → 后台 approves ──
+await shot("light-19-me");
+await tap("申请增加额度");
+await type("申请说明", "预告片还差 2 个片段");
+await shot("light-20-quota-sheet");
+await tap("提交申请");
+await sleep(1000);
+check("申请额度 is recorded and shown as pending", (await state()).quotaRequest?.status === "pending" && (await has("已申请 · 等待管理员处理")));
+await desktop();
+await signIn(A);
+await open(`${BASE}/admin/users`);
+check("后台 · 用户管理 lists the pending request", await has("额度申请 · 待处理 1"));
+await shot("desktop-admin-quota");
+await tap("批准", true);
+await sleep(1200);
+check("批准 sets the quota to current + 60 s", (await api("GET", "/api/admin/users", undefined, A)).body.users.find((x) => x.user.id === suId).user.quotaVideoSec === 360);
+await open(`${BASE}/`);
+await shot("desktop-workbench");
+check("a computer stays on the desktop workbench", (await js("location.pathname")) === "/");
+await phone();
+await signIn(U);
+await open(`${BASE}/mobile/me`);
+check("我的 shows the approval", await has("管理员已批准 · 视频额度调整为 360 秒"));
+
+// ── 任务, 资源包 ──
+await open(`${BASE}/mobile/tasks`);
+await shot("light-21-tasks");
+check("任务: the running segment, then 最近 with the export and the failure", (await has("巷口追逐")) && (await has("导出完成")) && (await has("ComfyUI 节点超时")));
+await open(`${BASE}/mobile/packs`);
+await shot("light-22-packs");
+await open(`${BASE}/mobile/packs/${pack.id}`);
+await shot("light-23-pack");
+await tap("上传");
+await shot("light-24-upload-sheet");
+await js("history.back()");
+await sleep(500);
+await tap("阿离_正面立绘");
+await shot("light-25-preview");
+check("素材预览 shows where it is used", (await has("被引用于")) && (await has("引用 @1")));
+await type("素材名称", "阿离_正面");
+await js("document.activeElement.blur()");
+await sleep(1200);
+check("rename from 素材预览", (await state()).resources.find((r) => r.id === imgA.id).name === "阿离_正面");
+
+// Review Focus 1: over plain HTTP (not a secure context) 录制音色 offers the system recorder instead.
+await signIn(U, INSECURE);
+await open(`${INSECURE}/mobile/packs/${pack.id}`);
+await tap("上传");
+await tap("录制音色");
+check("over plain HTTP 录制音色 offers the system recorder", (await has("当前连接不是 HTTPS")) && (await has("用系统录音 / 选择录音文件")) && !(await js(`!!document.querySelector('[aria-label="开始录制"]')`)));
+await shot("light-26-record-http-fallback");
+
+// ── 电脑版 ──
+await signIn(U);
+await open(`${BASE}/mobile/me`);
+await tap("电脑版");
+await until(`location.pathname === "/"`, 10_000);
+await sleep(1500);
+await open(`${BASE}/`);
+check("电脑版: this device stays on the desktop", (await js("location.pathname")) === "/");
+await cdp("Network.deleteCookies", { name: "h3v-ui", url: BASE });
+
+// ── dark ──
+await open(`${BASE}/mobile`);
+await js(`localStorage.setItem("h3m-dark", "1")`);
+for (const [name, url] of [["videos", "/mobile"], ["video", `/mobile/v/${video.id}`], ["seg-ref", `/mobile/v/${video.id}/s/${s2.id}`], ["seg-running", `/mobile/v/${video.id}/s/${s3.id}`], ["packs", "/mobile/packs"], ["pack", `/mobile/packs/${pack.id}`], ["tasks", "/mobile/tasks"], ["me", "/mobile/me"]]) {
+  await open(BASE + url);
+  await shot(`dark-${name}`);
+}
+check("深色模式 is on", (await js(`document.querySelector("[data-mtheme]").dataset.mtheme`)) === "dark");
+await open(`${BASE}/mobile/v/${video.id}/s/${s2.id}`);
+await tap("录音测试", true);
+await shot("dark-voice-sheet");
+
+console.log(`\n${failures.length ? `${failures.length} failed: ${failures.join("；")}` : "all checks passed"} · screenshots in ${OUT}`);
+process.exit(failures.length ? 1 : 0);
