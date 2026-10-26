@@ -17,6 +17,7 @@ export function getAppState(): AppState {
   return {
     me,
     usage: me ? monthUsage(me.id) : { videoSec: 0, images: 0 },
+    quotaRequest: me ? repo.latestQuotaRequest(me.id) ?? null : null,
     scope: repo.viewScope(),
     owners: me?.role === "admin" ? Object.fromEntries(repo.listUsers().map((u) => [u.id, u.name])) : {},
     comfy: { url: config.comfyUrl, ...trackerStatus(config.comfyUrl) },

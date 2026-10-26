@@ -53,6 +53,20 @@ export const auditLog = sqliteTable("audit_log", {
   action: text("action").notNull(),
   detail: text("detail").notNull(),
 }, (t) => [index("audit_log_at").on(t.at)]);
+/**
+ * 申请额度 (员工移动端 2026-10-26): a user asks for more video seconds; an admin approves, setting the new monthly quota
+ * (`granted`), or rejects. One pending request per user.
+ */
+export const quotaRequests = sqliteTable("quota_requests", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  note: text("note").notNull().default(""),
+  status: text("status", { enum: ["pending", "approved", "rejected"] }).notNull(),
+  createdAt: integer("created_at").notNull(),
+  decidedAt: integer("decided_at"),
+  decidedBy: text("decided_by"),
+  granted: integer("granted"),
+}, (t) => [index("quota_requests_user").on(t.userId, t.createdAt)]);
 export const sessions = sqliteTable("sessions", {
   id: text("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

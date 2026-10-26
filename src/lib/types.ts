@@ -114,11 +114,18 @@ export type UserConfig = {
 /** Metadata of the latest live preview; the bytes are served by /api/jobs/[id]/preview. */
 export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };
 export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo | null };
+export type QuotaRequestStatus = "pending" | "approved" | "rejected";
+/** 申请额度 (员工移动端 2026-10-26): `granted` is the monthly video quota (seconds) an approval set. */
+export type QuotaRequest = { id: string; userId: string; note: string; status: QuotaRequestStatus; createdAt: number; decidedAt: number | null; decidedBy: string | null; granted: number | null };
+/** 后台 · 额度申请: a request with its user's quota and this month's video use. */
+export type AdminQuotaRequest = QuotaRequest & { user: { id: string; name: string; email: string; quotaVideoSec: number } | null; usedVideoSec: number; decidedByName: string | null };
 export type AppState = {
   /** The signed-in user (design v29). */
   me: User | null;
   /** What the signed-in user's successful work used this month (design v29 额度). */
   usage: { videoSec: number; images: number };
+  /** The signed-in user's latest 申请额度, whatever its status. */
+  quotaRequest: QuotaRequest | null;
   /** 查看范围: "me", or for an admin "all" or a user id; `owners` names the owners for an admin's list tags. */
   scope: string; owners: Record<string, string>;
   comfy: { url: string; connected: boolean; error?: string };
