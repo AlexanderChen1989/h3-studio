@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { User } from "@/lib/types";
+import { switchUi } from "@/lib/ui-mode";
 import { Icon } from "./ui/Icon";
 
 const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
@@ -62,6 +63,7 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
                 <a href="/admin" className="hov-tint" style={{ ...item, fontWeight: 600, borderBottom: "1px solid var(--color-divider)" }}><Icon name="gear" size={15} />后台管理</a>
               </>
             )}
+            <button onClick={() => switchUi("mobile")} className="hov-tint" style={{ ...item, borderBottom: "1px solid var(--color-divider)" }}>手机版</button>
             <a href="/password" className="hov-tint" style={{ ...item, borderBottom: "1px solid var(--color-divider)" }}>修改密码</a>
             <button onClick={() => void logout()} className="hov-tint" style={item}>退出登录</button>
           </div>
