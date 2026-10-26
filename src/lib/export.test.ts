@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { useTempDataDir } from "@/test/env";
 import { makeVideo } from "@/test/media-fixtures";
-import { exportPlan, startExport } from "./export";
+import { cancelExport, exportPlan, startExport } from "./export";
 import { dataPath } from "./files";
 import { probe } from "./media";
 import * as repo from "./repo";
@@ -130,5 +131,37 @@ describe("export — review fixes", () => {
     repo.createExport({ id: "ex_stuck", videoId: v.id, status: "running", progress: 40, file: "exports/x.mp4" });
     recoverInterruptedExports();
     expect(repo.getExport("ex_stuck")).toMatchObject({ status: "failed", error: "服务重启，导出中断" });
+  });
+});
+
+describe("cancelExport (mobile round 3)", () => {
+  const seed = (name: string, seconds: number, n: number) => {
+    const v = repo.createVideo({ name, ratio: "16:9", res: "720P" });
+    const segs = Array.from({ length: n }, (_, i) => {
+      const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
+      const rel = `files/segments/${s.id}.mp4`;
+      makeVideo(dataPath(rel), { seconds, size: "1280x720" });
+      return repo.updateSegment(s.id, { name: `片段${i + 1}`, status: "done", outputFile: rel, genDims: "1280×720" })!;
+    });
+    return { v, ids: segs.map((s) => s.id) };
+  };
+
+  it("stops a running export: failed 已取消, the partial file removed", async () => {
+    const { v, ids } = seed("长导出", 6, 3);
+    const run = await startExport(v.id, ids, "fade");
+    cancelExport(run.id);
+    expect(repo.getExport(run.id)).toMatchObject({ status: "failed", error: "已取消" });
+    await vi.waitFor(() => expect(fs.existsSync(dataPath(run.file!))).toBe(false), { timeout: 5000, interval: 100 });
+    // The killed ffmpeg's close must not turn it into another failure (or done).
+    await new Promise((r) => setTimeout(r, 300));
+    expect(repo.getExport(run.id)).toMatchObject({ status: "failed", error: "已取消" });
+  });
+
+  it("refuses an export that already ended (409) and an unknown one (404)", async () => {
+    const { v, ids } = seed("短导出", 1, 1);
+    const run = await startExport(v.id, ids, "none");
+    await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });
+    expect(() => cancelExport(run.id)).toThrow(expect.objectContaining({ status: 409 }));
+    expect(() => cancelExport("ex_nope")).toThrow(expect.objectContaining({ status: 404 }));
   });
 });

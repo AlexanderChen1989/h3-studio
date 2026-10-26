@@ -96,7 +96,12 @@ export async function startExport(videoId: string, segmentIds: string[], transit
   return run;
 }
 
+/** The ffmpeg of each running export, so it can be cancelled; kept on globalThis like the tracker's state (dev reloads). */
+const g = globalThis as unknown as { __h3vExportChildren?: Map<string, ChildProcessWithoutNullStreams> };
+const children = (g.__h3vExportChildren ??= new Map());
+
 function follow(runId: string, rel: string, totalSec: number, child: ChildProcessWithoutNullStreams): void {
+  children.set(runId, child);
   let stderr = "";
   let last = 0;
   child.stderr.on("data", (d: Buffer) => { stderr = (stderr + d.toString()).slice(-4000); });
@@ -107,10 +112,12 @@ function follow(runId: string, rel: string, totalSec: number, child: ChildProces
     repo.updateExport(runId, { progress: Math.min(99, Math.round((us / 1e6 / totalSec) * 100)) });
   });
   child.on("error", (e) => {
+    children.delete(runId);
     repo.updateExport(runId, { status: "failed", error: `无法启动 ffmpeg：${e.message}` });
     removeFiles([rel]);
   });
   child.on("close", (code) => {
+    children.delete(runId);
     if (code === null && repo.getExport(runId)?.status !== "running") return;
     if (code === 0) repo.updateExport(runId, { status: "done", progress: 100 });
     else {
@@ -118,6 +125,17 @@ function follow(runId: string, rel: string, totalSec: number, child: ChildProces
       removeFiles([rel]);
     }
   });
+}
+
+/** 取消导出 (mobile round 3): marks the run cancelled first (so ffmpeg's close leaves it), then stops ffmpeg and drops the partial file. */
+export function cancelExport(id: string): void {
+  const run = repo.getExport(id);
+  if (!run || !repo.getVideo(run.videoId)) throw new UserError("导出不存在", 404); // someone else's video reads as gone
+  if (run.status !== "running") throw new UserError("导出已结束", 409);
+  repo.updateExport(id, { status: "failed", error: "已取消" });
+  children.get(id)?.kill("SIGKILL");
+  children.delete(id);
+  if (run.file) removeFiles([run.file]);
 }
 
 /** Called at server start: an export that was running when the process died can never finish. */
