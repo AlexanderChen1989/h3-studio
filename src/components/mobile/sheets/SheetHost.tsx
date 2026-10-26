@@ -1,7 +1,7 @@
 "use client";
 import { useM } from "../shell";
 import { HistSheet } from "./HistSheet";
-import { PreviewSheet, UploadSheet } from "./PackSheets";
+import { NewPackSheet, PackMoreSheet, PreviewSheet, UploadSheet } from "./PackSheets";
 import { PickSheet } from "./PickSheet";
 import { PostSheet } from "./PostSheet";
 import { QuotaSheet } from "./QuotaSheet";
@@ -34,6 +34,8 @@ export function SheetHost() {
         {sheet.k === "voice" && <VoiceSheet segId={sheet.segId} resId={sheet.resId} />}
         {sheet.k === "record" && <RecordSheet key={`${sheet.packId}:${sheet.bind?.resId ?? ""}`} packId={sheet.packId} bind={sheet.bind} back={sheet.back} />}
         {sheet.k === "upload" && <UploadSheet packId={sheet.packId} />}
+        {sheet.k === "newPack" && <NewPackSheet />}
+        {sheet.k === "packMore" && <PackMoreSheet packId={sheet.packId} />}
         {sheet.k === "preview" && <PreviewSheet key={sheet.resId} resId={sheet.resId} back={sheet.back} />}
         {sheet.k === "quota" && <QuotaSheet />}
       </div>

@@ -88,6 +88,9 @@ export type M = {
   /** The 改写模型 picked in 改写选项 while the app is open (round 3); null: the config's default. */
   rwModel: string | null;
   setRwModel: (name: string | null) => void;
+  /** The pack in 选择多个 mode (资源包 「…」); leaving the page ends it (closure 09). */
+  packSelect: string | null;
+  setPackSelect: (packId: string | null) => void;
 };
 
 const Ctx = createContext<M | null>(null);
@@ -317,10 +320,12 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   const [returnTo, setReturnTo] = useState<ReturnTo | null>(null);
   const [rwBusy, setRwBusy] = useState<string | null>(null);
   const [rwModel, setRwModel] = useState<string | null>(null);
+  const [packSelect, setPackSelect] = useState<string | null>(null);
+  useEffect(() => setPackSelect(null), [path]);
   const quota = useMemo(() => (state?.me ? videoQuota(state.me, state.usage.videoSec, state.jobs) : { quota: 0, used: 0, reserved: 0, remaining: 0 }), [state]);
   const m: M | null = state && {
     state, latest: () => stateRef.current ?? state, refresh, run, toast, sheet, openSheet, closeSheet, setGuard, go, hidden, deferDelete,
-    uploads, addUploads, doneUploads, arm, armOr, dark, setDark, returnTo, setReturnTo, quota, player, rwBusy, setRwBusy, rwModel, setRwModel,
+    uploads, addUploads, doneUploads, arm, armOr, dark, setDark, returnTo, setReturnTo, quota, player, rwBusy, setRwBusy, rwModel, setRwModel, packSelect, setPackSelect,
   };
   const seg = isSegPath(path);
   const badge = state?.me ? myBadge(state, state.me.id) : 0;
