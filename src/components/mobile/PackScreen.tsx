@@ -1,5 +1,4 @@
 "use client";
-import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { clock } from "@/lib/dims";
 import { SOURCE_LABEL } from "@/lib/labels";
@@ -18,8 +17,7 @@ const baseName = (n: string) => n.replace(/\.[^.]+$/, "");
  * 资源包 (design isPack): name and description, the videos using it, type and source filters (round 3) and the grid
  * (上传中 tiles first); 添加 and 「…」; 选择多个 to delete several (撤销 for 4.5 s); the banner back to a segment.
  */
-export function PackScreen() {
-  const { id } = useParams<{ id: string }>();
+export function PackScreen({ id }: { id: string }) {
   const m = useM();
   const { state } = m;
   const pack = m.hidden.has(id) ? undefined : state.packs.find((p) => p.id === id);

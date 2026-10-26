@@ -1,5 +1,4 @@
 "use client";
-import { useParams } from "next/navigation";
 import { clock, isPresetRes } from "@/lib/dims";
 import { MODE_LABEL } from "@/lib/labels";
 import { featureOn } from "@/lib/recipes";
@@ -13,8 +12,7 @@ import { useM } from "./shell";
 import { chipStyle, Empty, Missing, SEG_VIS, TopBar, useDraft, useOnce } from "./ui";
 
 /** 视频详情 (design isVideo): name, output (opens 输出设置), linked packs, progress, the segment cards and 新片段. */
-export function VideoScreen() {
-  const { id } = useParams<{ id: string }>();
+export function VideoScreen({ id }: { id: string }) {
   const m = useM();
   const { state } = m;
   const video = m.hidden.has(id) ? undefined : state.videos.find((v) => v.id === id);

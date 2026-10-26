@@ -1,5 +1,5 @@
 "use client";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { MemoryRisk } from "@/lib/comfy/memory";
 import type { AppState } from "@/lib/types";
@@ -118,7 +118,6 @@ export const isSegPath = (path: string): boolean => /^\/mobile\/v\/[^/]+\/s\/[^/
  */
 export function MobileShell({ children }: { children: React.ReactNode }) {
   const { state, error, load } = useAppState();
-  const router = useRouter();
   const path = usePathname();
   const player = useAudio();
   const stateRef = useRef<AppState | null>(state);
@@ -207,15 +206,17 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     if (back) return openSheet(back);
     closeAll();
   }, [openSheet, closeAll]);
+  // Pages change on the client only (MobileRouter): Next follows history.pushState / replaceState into usePathname,
+  // so a tap needs no request to the server (2026-10-27).
   const go = useCallback((href: string) => {
     if (popping.current) return void (queued.current = { href });
     guard.current = null;
     setSheet(null);
     if (pushed.current) {
       pushed.current = false;
-      router.replace(href); // over the sheet's entry: back returns to this page
-    } else router.push(href);
-  }, [router, setSheet]);
+      window.history.replaceState(null, "", href); // over the sheet's entry: back returns to this page
+    } else window.history.pushState(null, "", href);
+  }, [setSheet]);
   useEffect(() => {
     const onPop = () => {
       if (popping.current) {
@@ -223,7 +224,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
         const q = queued.current;
         queued.current = null;
         if (q?.sheet) openSheet(q.sheet);
-        else if (q?.href) router.push(q.href);
+        else if (q?.href) window.history.pushState(null, "", q.href);
         return;
       }
       if (!pushed.current) return; // a page navigation
@@ -244,7 +245,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [openSheet, router, setSheet]);
+  }, [openSheet, setSheet]);
   const setGuard = useCallback((g: (() => boolean) | null) => { guard.current = g; }, []);
 
   // 撤销 (closure 06): the item disappears now; the DELETE goes when the toast ends, or at once if the page goes away.

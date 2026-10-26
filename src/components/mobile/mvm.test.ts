@@ -6,7 +6,7 @@ import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
 import { outputLabel } from "../vm";
 import {
   addRefBlock, danglingRef, exportNotices, genNote, historyRows, myBadge, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
-  regenSummary, rwModelName, staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
+  parseRoute, regenSummary, rwModelName, staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
 } from "./mvm";
 
 const V: Video = { id: "v1", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: "u1", createdAt: 1, packIds: ["p1"], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -311,5 +311,21 @@ describe("mvm — 取消导出 (final review)", () => {
     expect(exportNotices(prev, { exports: [cancelled], videos: [V] }, "u1")).toEqual([]);
     const rows = historyRows({ history: [], exports: [{ ...cancelled, createdAt: 5 }], segments: [], videos: [V], resources: [], packs: [P], jobs: [] }, 10);
     expect(rows[0]).toMatchObject({ sub: "已取消导出", failed: false, act: null });
+  });
+});
+
+describe("mvm — 前端路由 (2026-10-27)", () => {
+  it("reads which screen a /mobile path shows, ids decoded", () => {
+    expect(parseRoute("/mobile")).toEqual({ k: "videos" });
+    expect(parseRoute("/mobile/")).toEqual({ k: "videos" });
+    expect(parseRoute("/mobile/v/vd_1")).toEqual({ k: "video", id: "vd_1" });
+    expect(parseRoute("/mobile/v/vd_1/s/sg_2")).toEqual({ k: "seg", id: "vd_1", seg: "sg_2" });
+    expect(parseRoute("/mobile/packs")).toEqual({ k: "packs" });
+    expect(parseRoute("/mobile/packs/pk_3")).toEqual({ k: "pack", id: "pk_3" });
+    expect(parseRoute("/mobile/tasks")).toEqual({ k: "tasks" });
+    expect(parseRoute("/mobile/me")).toEqual({ k: "me" });
+    expect(parseRoute("/mobile/v/a%20b")).toEqual({ k: "video", id: "a b" });
+    expect(parseRoute("/mobile/nope")).toEqual({ k: "missing" });
+    expect(parseRoute("/mobile/v/vd_1/x")).toEqual({ k: "missing" });
   });
 });

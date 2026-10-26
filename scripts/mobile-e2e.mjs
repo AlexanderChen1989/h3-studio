@@ -140,8 +140,11 @@ let genPosts = 0;
 /** Requests the page sent (method, path, JSON body): what a tap asked the server for. */
 const reqs = [];
 const lastReq = (method, re) => reqs.findLast((r) => r.method === method && re.test(r.path));
+/** Page-data requests (Next's ?_rsc=): a tap inside the phone app must not need one (2026-10-27). */
+let rscFetches = 0;
 ws.addEventListener("message", (ev) => {
   const msg = JSON.parse(ev.data);
+  if (msg.method === "Network.requestWillBeSent" && /[?&]_rsc=/.test(msg.params.request.url)) rscFetches++;
   if (msg.method === "Network.requestWillBeSent" && msg.params.request.url.includes("/api/")) {
     const rq = msg.params.request;
     let body = null;
@@ -257,6 +260,23 @@ await until(`/^\\/mobile\\/v\\/[^/]+$/.test(location.pathname)`);
 check("「+」 makes a video and opens it", (await state()).videos.length === videosBefore + 1);
 await shot("light-02-new-video");
 
+// Moving around the app is instant: no page data from the server for a tap (2026-10-27).
+await open(`${BASE}/mobile`);
+rscFetches = 0;
+await tap("雨夜追踪 · 预告片");
+await until(`location.pathname === "/mobile/v/${video.id}"`);
+await tap("城市俯瞰");
+await until(`location.pathname === "/mobile/v/${video.id}/s/${s1.id}"`);
+await js("history.back()");
+await until(`location.pathname === "/mobile/v/${video.id}"`);
+await tap("视频", true);
+await until(`location.pathname === "/mobile"`);
+await tap("资源包", true);
+await until(`location.pathname === "/mobile/packs"`);
+await tap("任务"); // its badge is part of the label
+await until(`location.pathname === "/mobile/tasks"`);
+await sleep(500);
+check(`taps between pages fetch no page data from the server (${rscFetches})`, rscFetches === 0);
 await open(`${BASE}/mobile/v/${video.id}`);
 await shot("light-03-video");
 await tap("导出");

@@ -347,3 +347,18 @@ export function regenSummary(outcomes: RegenOutcome[]): string {
   ].filter((x): x is string => !!x);
   return [...(ok ? [`已按当前设置重新排队 ${ok} 个片段`] : []), ...rest].join(" · ");
 }
+
+/** A /mobile page: which screen, and its ids (the phone app switches screens itself, 2026-10-27). */
+export type Route =
+  | { k: "videos" } | { k: "video"; id: string } | { k: "seg"; id: string; seg: string }
+  | { k: "packs" } | { k: "pack"; id: string } | { k: "tasks" } | { k: "me" } | { k: "missing" };
+export function parseRoute(pathname: string): Route {
+  const p = pathname.replace(/^\/mobile\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  if (!p.length) return { k: "videos" };
+  if (p[0] === "v" && p.length === 2) return { k: "video", id: p[1] };
+  if (p[0] === "v" && p.length === 4 && p[2] === "s") return { k: "seg", id: p[1], seg: p[3] };
+  if (p[0] === "packs" && p.length === 1) return { k: "packs" };
+  if (p[0] === "packs" && p.length === 2) return { k: "pack", id: p[1] };
+  if (p.length === 1 && (p[0] === "tasks" || p[0] === "me")) return { k: p[0] };
+  return { k: "missing" };
+}

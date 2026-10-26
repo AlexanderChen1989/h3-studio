@@ -1,5 +1,4 @@
 "use client";
-import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { clock } from "@/lib/dims";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, VIDEO_MODELS, type SegmentMode } from "@/lib/labels";
@@ -70,8 +69,7 @@ function Preview({ seg, view, job }: { seg: Segment; view: SegView; job: ActiveJ
  * the bottom bar (cost and what is left; 生成 / 终止 / 申请额度). While it generates everything above the bar is locked
  * (closure 03).
  */
-export function SegmentScreen() {
-  const { id: videoId, seg: segId } = useParams<{ id: string; seg: string }>();
+export function SegmentScreen({ videoId, segId }: { videoId: string; segId: string }) {
   const m = useM();
   const { state } = m;
   const gen = useGenerate();
