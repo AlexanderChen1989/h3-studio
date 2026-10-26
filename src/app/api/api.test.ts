@@ -136,6 +136,15 @@ describe("API", () => {
     expect(bad.status).toBe(400);
     expect(bad.body.error).toBe("参考语音须为纯音频（不能带画面）");
   });
+  it("renames a resource (素材预览); an empty name is refused", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    const up = await uploadFixture(makeImage(path.join(dir(), "n.png")), "IMG_2041.png");
+    const r = (await call(packRes.POST, { params: { id: p.id }, body: { uploads: [up] } })).body.resources[0];
+    const ok = await call(resourceId.PATCH, { method: "PATCH", params: { id: r.id }, body: { name: " 阿离_雨中 " } });
+    expect(ok.body.resource).toMatchObject({ name: "阿离_雨中", description: "" });
+    expect((await call(resourceId.PATCH, { method: "PATCH", params: { id: r.id }, body: { name: " " } })).status).toBe(400);
+    expect((await call(resourceId.PATCH, { method: "PATCH", params: { id: r.id }, body: { description: "竖幅实拍" } })).body.resource).toMatchObject({ name: "阿离_雨中", description: "竖幅实拍" });
+  });
   it("an MP3 with cover art is still a 音色 (the art is not a picture track)", async () => {
     const p = (await call(packs.POST, { body: {} })).body.pack;
     const tone = makeAudio(path.join(dir(), "t.wav"), 3), cover = makeImage(path.join(dir(), "cover.jpg"));
