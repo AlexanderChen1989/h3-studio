@@ -3,7 +3,7 @@ import type { Pack } from "@/lib/types";
 import { api } from "../api";
 import { MIcon } from "./MIcon";
 import { useM } from "./shell";
-import { Empty, PageTitle, ResThumb } from "./ui";
+import { Empty, PageTitle, ResThumb, useOnce } from "./ui";
 
 const TYPES = [["image", "图片"], ["video", "视频"], ["audio", "音频"], ["voice", "音色"]] as const;
 
@@ -11,6 +11,7 @@ const TYPES = [["image", "图片"], ["video", "视频"], ["audio", "音频"], ["
 export function PacksScreen() {
   const m = useM();
   const { state } = m;
+  const creating = useOnce();
   const newPack = async () => {
     const out = await m.run(api.post<{ pack: Pack }>("/api/packs"));
     if (out) m.go(`/mobile/packs/${out.pack.id}`);
@@ -18,7 +19,7 @@ export function PacksScreen() {
   return (
     <>
       <PageTitle title="资源包" sub="图片、视频、音频与音色素材 · 可拍照上传、录制音色"
-        right={<button className="btn btn-primary" onClick={() => void newPack()} aria-label="新建资源包" style={{ width: 44, height: 44, padding: 0, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center" }}><MIcon name="plus" size={20} /></button>} />
+        right={<button className="btn btn-primary" onClick={() => void creating.once(newPack)} disabled={creating.busy} aria-label="新建资源包" style={{ width: 44, height: 44, padding: 0, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center" }}><MIcon name="plus" size={20} /></button>} />
       <div className="m-scroll" style={{ padding: "4px 16px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
         {state.packs.map((p) => {
           const res = state.resources.filter((r) => r.packId === p.id && !m.hidden.has(r.id));

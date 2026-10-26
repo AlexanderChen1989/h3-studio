@@ -10,9 +10,21 @@ import { useM } from "./shell";
  * 生成 on the phone, in the desktop's order: an outdated 改写稿 asks first (closure 02), then the memory check, then
  * the queue. A 409 for an outdated rewrite (the 原文 saved just before 生成) opens the same question.
  */
+/** 生成 under way on this page, per segment: a second tap (or 重试 in 任务) is dropped instead of queuing twice. */
+const inflight = new Set<string>();
+async function alone<T>(key: string, fn: () => Promise<T>, busy: T): Promise<T> {
+  if (inflight.has(key)) return busy;
+  inflight.add(key);
+  try {
+    return await fn();
+  } finally {
+    inflight.delete(key);
+  }
+}
+
 export function useGenerate() {
   const m = useM();
-  const submit = async (segId: string, orig = false): Promise<boolean> => {
+  const submit = (segId: string, orig = false): Promise<boolean> => alone(`submit:${segId}`, async () => {
     try {
       await api.post(`/api/segments/${segId}/generate`, orig ? { prompt: "orig" } : {});
       const seg = ((await m.refresh()) ?? m.latest()).segments.find((x) => x.id === segId);
@@ -25,7 +37,7 @@ export function useGenerate() {
       else m.toast(msg);
       return false;
     }
-  };
+  }, false);
   // 内存风险: comparable segments took the machine near its RAM limit — the user decides (no answer: just go).
   const checked = async (segId: string, orig = false): Promise<boolean> => {
     const { risk } = await api.get<{ risk: MemoryRisk | null }>(`/api/segments/${segId}/memory-risk`).catch(() => ({ risk: null }));
@@ -33,13 +45,13 @@ export function useGenerate() {
     m.openSheet({ k: "memory", segId, risk, orig });
     return false;
   };
-  const generate = async (segId: string): Promise<void> => {
+  const generate = (segId: string): Promise<void> => alone(`gen:${segId}`, async () => {
     const s = (await m.refresh()) ?? m.latest();
     const seg = s.segments.find((x) => x.id === segId);
     if (!seg) return;
     if (featureOn(s.config, "rewrite") && seg.rewrite?.use === "rw" && segStale(seg, s).length) return m.openSheet({ k: "stale", segId });
     await checked(segId);
-  };
+  }, undefined);
   const rewrite = async (segId: string): Promise<Segment | null> => {
     const c = m.latest().config;
     const model = c.rwModel || c.models[0]?.name;

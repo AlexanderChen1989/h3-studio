@@ -16,7 +16,7 @@ import { useGenerate } from "./generate";
 import { MIcon, Spin } from "./MIcon";
 import { genNote, segBlocker, segStale, segView, staleText, videoSegs, videoShort, voiceBindRows, voiceFull, type SegView } from "./mvm";
 import { useM } from "./shell";
-import { chipStyle, DANGER, Missing, MSeg, ResThumb, SEG_VIS, Switch, TopBar, TYPE_VIS, useDraft } from "./ui";
+import { chipStyle, DANGER, Missing, MSeg, ResThumb, SEG_VIS, Switch, TopBar, TYPE_VIS, useDraft, useOnce } from "./ui";
 
 const DURS = [5, 8, 10, 15];
 const MODES: SegmentMode[] = ["text", "frames", "ref"];
@@ -79,6 +79,11 @@ export function SegmentScreen() {
   const name = useDraft(seg?.name ?? "", (v) => patch({ name: v.trim() || `片段 ${index + 1}` }), null);
   const prompt = useDraft(seg?.prompt ?? "", (v) => patch({ prompt: v }));
   const rwText = useDraft(seg?.rewrite?.text ?? "", (v) => patch({ rewriteText: v }));
+  const submitting = useOnce();
+  // References changed (移除, the picker, 撤销): the server renumbered the prompt's @n. Take its text even while the
+  // field has focus — iOS keeps it when a button is tapped — so the next keystroke does not save the old numbers.
+  const refsKey = seg?.refs.join(",");
+  useEffect(() => { if (seg) prompt.sync(seg.prompt); }, [refsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState<"orig" | "rw">("orig");
   const caret = useRef<{ a: number; b: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -128,14 +133,15 @@ export function SegmentScreen() {
   };
   // Closure 01: the server drops the removed material's @n and renumbers the rest; 撤销 puts refs, prompt and 音色 back.
   const removeRef = async (rid: string) => {
-    const old = { refs: seg.refs, prompt: seg.prompt, refVoice: seg.refVoice };
-    const i = seg.refs.indexOf(rid);
+    await prompt.settled(); // 撤销 restores the prompt as saved, last keystrokes included
+    const cur = m.latest().segments.find((s) => s.id === seg.id) ?? seg;
+    const old = { refs: cur.refs, prompt: cur.prompt, refVoice: cur.refVoice };
+    const i = cur.refs.indexOf(rid);
     const r = res(rid);
-    await prompt.settled();
-    const out = await patch({ refs: seg.refs.filter((x) => x !== rid) });
+    const out = await patch({ refs: cur.refs.filter((x) => x !== rid) });
     if (!out) return;
     const synced = out.segment.prompt !== old.prompt ? " · 提示词编号已同步" : "";
-    m.toast(`已移除 @${i + 1} ${r ? shortName(r.name) : "素材"}${seg.refVoice[rid] ? "及其音色" : ""}${synced}`, { label: "撤销", fn: () => void patch(old) });
+    m.toast(`已移除 @${i + 1} ${r ? shortName(r.name) : "素材"}${cur.refVoice[rid] ? "及其音色" : ""}${synced}`, { label: "撤销", fn: () => void patch(old) });
   };
   const clearRw = async () => {
     const old = seg.rewrite;
@@ -376,8 +382,8 @@ export function SegmentScreen() {
         {locked && <button className="btn btn-secondary" onClick={cancel} style={{ minHeight: 48, padding: "0 18px", fontSize: 15, gap: 6, color: armed ? DANGER : "var(--color-neutral-800)" }}><MIcon name="stop" size={13} />{armed ? "确认终止" : "终止"}</button>}
         {!locked && note.over && <button className="btn btn-secondary" onClick={() => m.openSheet({ k: "quota" })} disabled={requested} style={{ minHeight: 48, padding: "0 18px", fontSize: 15 }}>{requested ? "已申请额度" : "申请额度"}</button>}
         {!locked && !note.over && (
-          <button className="btn btn-primary" onClick={() => void generate()} disabled={!!blocker || !!m.rwBusy} style={{ minHeight: 48, padding: "0 22px", fontSize: 15, gap: 6 }}>
-            <MIcon name="sparkle" size={17} />{seg.status === "done" ? "重新生成" : seg.status === "failed" ? "重试" : "生成"}
+          <button className="btn btn-primary" onClick={() => void submitting.once(generate)} disabled={!!blocker || !!m.rwBusy || submitting.busy} style={{ minHeight: 48, padding: "0 22px", fontSize: 15, gap: 6 }}>
+            {submitting.busy ? <Spin size={17} /> : <MIcon name="sparkle" size={17} />}{submitting.busy ? "提交中…" : seg.status === "done" ? "重新生成" : seg.status === "failed" ? "重试" : "生成"}
           </button>
         )}
       </div>

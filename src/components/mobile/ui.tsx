@@ -117,10 +117,35 @@ export function Badge({ text }: { text: string }) {
   return <span style={{ position: "absolute", right: 4, bottom: 4, fontSize: 10, fontWeight: 700, padding: "0 5px", borderRadius: 4, background: "color-mix(in srgb,var(--color-neutral-900) 70%,transparent)", color: "var(--color-bg)" }}>{text}</span>;
 }
 
+/** One run at a time (a double tap on 生成 or 「+」): `busy` while it runs; taps in the meantime are dropped. */
+export function useOnce() {
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
+  const once = useCallback(async (fn: () => Promise<unknown>) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  }, []);
+  return { busy, once };
+}
+
+/** Runs taps one after another, so each reads the state the previous one left (m.latest), not the last render's. */
+export function useQueue() {
+  const tail = useRef<Promise<unknown>>(Promise.resolve());
+  return useCallback((fn: () => Promise<unknown>) => { tail.current = tail.current.then(fn, fn); }, []);
+}
+
 /**
  * A field edited against a polled value: while focused or saving it keeps what is typed (the 1 s / 5 s poll must not
  * overwrite it); saves `delay` ms after typing stops (or only on blur when null), on blur, and when the page goes.
- * `settled()` resolves when the latest save has landed (生成 waits for the prompt).
+ * `settled()` resolves when the latest save has landed (生成 waits for the prompt). `sync(v)` takes a value the
+ * client itself caused (the server renumbering @n) even while focused, unless keystrokes are still unsaved.
  */
 export function useDraft(incoming: string, save: (v: string) => Promise<unknown>, delay: number | null = 800) {
   const [draft, setDraft] = useState(incoming);
@@ -154,5 +179,6 @@ export function useDraft(incoming: string, save: (v: string) => Promise<unknown>
     onFocus: () => setFocused(true),
     onBlur: () => { setFocused(false); void flush(); },
     settled: () => flush(),
+    sync: (v: string) => { if (pending.current === null) setDraft(v); },
   };
 }

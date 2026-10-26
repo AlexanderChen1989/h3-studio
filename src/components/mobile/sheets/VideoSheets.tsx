@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { MIcon } from "../MIcon";
 import { exportRows, segView, videoSegs } from "../mvm";
 import { useM } from "../shell";
-import { DANGER, SheetHead } from "../ui";
+import { DANGER, SheetHead, useQueue } from "../ui";
 
 /** An action list (design mo): title, a line, and rows; a disabled row is dimmed. */
 export function ActionList({ title, sub, items }: { title: string; sub: string; items: { label: string; icon: string; on: () => void; danger?: boolean; disabled?: boolean }[] }) {
@@ -50,9 +50,14 @@ export function VideoMoreSheet({ videoId }: { videoId: string }) {
 /** 关联资源包 (design lk): linked packs come first in the material picker; any pack's materials can still be used. */
 export function LinkSheet({ videoId }: { videoId: string }) {
   const m = useM();
+  const queue = useQueue();
   const video = m.state.videos.find((v) => v.id === videoId);
   if (!video) return null;
-  const toggle = (packId: string) => void m.run(api.patch(`/api/videos/${videoId}`, { packIds: video.packIds.includes(packId) ? video.packIds.filter((x) => x !== packId) : [...video.packIds, packId] }));
+  // Quick taps queue up against the newest packIds (m.latest), so a second tap does not undo the first.
+  const toggle = (packId: string) => queue(async () => {
+    const ids = m.latest().videos.find((v) => v.id === videoId)?.packIds;
+    if (ids) await m.run(api.patch(`/api/videos/${videoId}`, { packIds: ids.includes(packId) ? ids.filter((x) => x !== packId) : [...ids, packId] }));
+  });
   return (
     <>
       <SheetHead title="关联资源包" sub="关联的资源包排在素材面板前面；未关联的素材也能直接引用" onClose={m.closeSheet} done />

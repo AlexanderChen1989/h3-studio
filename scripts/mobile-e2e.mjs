@@ -28,8 +28,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ff = (...args) => execFileSync("ffmpeg", ["-y", "-v", "error", ...args]);
 process.on("exit", () => {
   for (const k of kids) { try { k.kill("SIGKILL"); } catch { /* gone */ } }
-  fs.rmSync(data, { recursive: true, force: true });
-  fs.rmSync(profile, { recursive: true, force: true });
+  // Killed processes may still be writing (Chrome's cache): retry instead of throwing on the way out.
+  for (const dir of [data, profile]) {
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) { console.error(`left behind: ${dir} (${e.code})`); }
+  }
 });
 process.on("SIGINT", () => process.exit(130));
 
@@ -114,8 +116,10 @@ let seq = 0;
 const waiting = new Map();
 /** The page's last console errors and toasts, printed when a step cannot go on. */
 const logs = [];
+let genPosts = 0;
 ws.addEventListener("message", (ev) => {
   const msg = JSON.parse(ev.data);
+  if (msg.method === "Network.requestWillBeSent" && msg.params.request.method === "POST" && /\/api\/segments\/[^/]+\/generate$/.test(new URL(msg.params.request.url).pathname)) genPosts++;
   if (msg.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(msg.params.type)) logs.push(`console.${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ")}`);
   if (msg.method === "Runtime.exceptionThrown") logs.push(`exception: ${msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text}`);
   if (logs.length > 30) logs.shift();
@@ -164,9 +168,9 @@ const open = async (url) => {
 const has = (text) => js(`document.body.innerText.includes(${JSON.stringify(text)})`);
 const cardHas = (text) => js(`[...document.querySelectorAll(".m-card")].some((e) => e.textContent.includes(${JSON.stringify(text)}))`);
 const sheetOpen = () => js(`!!document.querySelector("[role=dialog]")`);
-/** A real (trusted) tap on the first visible control whose aria-label or text is `label` (else contains it). */
-async function tap(label, exact = false) {
-  const at = await js(`(() => {
+/** Where the last visible control whose aria-label or text is `label` (else contains it) is, scrolled into view. */
+async function locate(label, exact = false) {
+  return js(`(() => {
     const want = ${JSON.stringify(label)};
     const els = [...document.querySelectorAll("button,[role=button],[role=switch],[role=checkbox],a,input,textarea")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height; });
     const name = (e) => e.getAttribute("aria-label") ?? e.textContent.trim();
@@ -176,11 +180,23 @@ async function tap(label, exact = false) {
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`);
+}
+const click = async (at) => { for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 }); };
+/** Quick taps, `gap` ms apart, on the controls labelled `labels` (the same one twice for a double tap). */
+async function taps(labels, gap = 30) {
+  const at = [];
+  for (const l of labels) at.push(await locate(l));
+  for (const a of at) { await click(a); await sleep(gap); }
+  await sleep(450);
+}
+/** A real (trusted) tap on the last visible control whose aria-label or text is `label` (else contains it). */
+async function tap(label, exact = false) {
+  const at = await locate(label, exact);
   if (!at) {
     const page = await js(`location.href + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 300)`).catch((e) => String(e));
     throw new Error(`nothing to tap: 「${label}」\n  page: ${page}\n  toasts: ${JSON.stringify(await js("window.__toasts ?? []").catch(() => []))}\n  ${logs.slice(-8).join("\n  ")}`);
   }
-  for (const type of ["mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
+  await click(at);
   await sleep(450);
 }
 /** Replaces the text of the field labelled `label`, typing it (trusted input events). */
@@ -370,6 +386,38 @@ await tap("上传");
 await tap("录制音色");
 check("over plain HTTP 录制音色 offers the system recorder", (await has("当前连接不是 HTTPS")) && (await has("用系统录音 / 选择录音文件")) && !(await js(`!!document.querySelector('[aria-label="开始录制"]')`)));
 await shot("light-26-record-http-fallback");
+
+// ── final review: double taps, fast taps, removing a material while the prompt keeps focus ──
+await signIn(U);
+await open(`${BASE}/mobile`);
+const vBefore = (await state()).videos.length;
+await taps(["新建视频", "新建视频"], 0);
+await until(`/^\\/mobile\\/v\\/[^/]+$/.test(location.pathname)`);
+await sleep(1500);
+check("a double tap on 「+」 makes one video", (await state()).videos.length === vBefore + 1);
+await open(`${BASE}/mobile/v/${video.id}/s/${s1.id}`);
+genPosts = 0;
+await taps(["重新生成", "重新生成"], 0);
+await sleep(2500);
+check(`a double tap on 生成 submits once (${genPosts})`, genPosts === 1);
+const s5 = await newSeg();
+await api("PATCH", `/api/segments/${s5.id}`, { name: "快速选择", mode: "ref" }, U);
+await open(`${BASE}/mobile/v/${video.id}/s/${s5.id}`);
+await tap("添加素材");
+await taps(["阿离_正面", "黑伞"], 0); // 阿离_正面立绘 was renamed in 素材预览 above
+await sleep(1500);
+check("two fast taps in the picker add both materials", JSON.stringify((await seg(s5.id)).refs) === JSON.stringify([imgA.id, imgB.id]));
+await js("history.back()");
+await api("PATCH", `/api/segments/${s5.id}`, { prompt: "@1 看向 @2" }, U);
+await open(`${BASE}/mobile/v/${video.id}/s/${s5.id}`);
+// iOS keeps the keyboard up when a button is tapped: focus stays in the prompt while 移除 @1 runs.
+await tap("提示词原文", true);
+await js(`(() => { const t = document.querySelector('[aria-label="提示词原文"]'); t.setSelectionRange(t.value.length, t.value.length); document.querySelector('[aria-label="移除 @1"]').click(); })()`);
+await sleep(1500);
+await cdp("Input.insertText", { text: "，雨夜" });
+await sleep(2000);
+const kept = (await seg(s5.id)).prompt;
+check("removing @1 while typing keeps the renumbered prompt", kept === "看向 @1，雨夜");
 
 // ── 电脑版 ──
 await signIn(U);

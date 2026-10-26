@@ -9,7 +9,7 @@ import { outputLabel, segIndex } from "../vm";
 import { MIcon } from "./MIcon";
 import { segView, videoCard, videoSegs } from "./mvm";
 import { useM } from "./shell";
-import { chipStyle, Empty, Missing, SEG_VIS, TopBar, useDraft } from "./ui";
+import { chipStyle, Empty, Missing, SEG_VIS, TopBar, useDraft, useOnce } from "./ui";
 
 /** 视频详情 (design isVideo): name, output (read-only), linked packs, progress, the segment cards and 新片段. */
 export function VideoScreen() {
@@ -18,6 +18,7 @@ export function VideoScreen() {
   const { state } = m;
   const video = m.hidden.has(id) ? undefined : state.videos.find((v) => v.id === id);
   // Closure 10: a name cleared to nothing comes back as 未命名视频.
+  const adding = useOnce();
   const name = useDraft(video?.name ?? "", (v) => m.run(api.patch(`/api/videos/${id}`, { name: v.trim() || "未命名视频" })), null);
   if (!video) return <Missing back="视频" onBack={() => m.go("/mobile")} text="视频不存在或已删除" />;
   const segs = videoSegs(state.segments, video.id).filter((s) => !m.hidden.has(s.id));
@@ -81,7 +82,7 @@ export function VideoScreen() {
             );
           })}
           {!segs.length && <Empty text="还没有片段" />}
-          <button onClick={() => void addSeg()} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 52, borderRadius: 12, border: "1.5px dashed var(--color-neutral-400)", background: "none", font: "inherit", fontSize: 15, fontWeight: 700, color: "var(--color-accent-700)", cursor: "pointer" }}><MIcon name="plus" size={16} />新片段</button>
+          <button onClick={() => void adding.once(addSeg)} disabled={adding.busy} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 52, borderRadius: 12, border: "1.5px dashed var(--color-neutral-400)", background: "none", font: "inherit", fontSize: 15, fontWeight: 700, color: "var(--color-accent-700)", cursor: "pointer" }}><MIcon name="plus" size={16} />新片段</button>
         </div>
       </div>
     </>

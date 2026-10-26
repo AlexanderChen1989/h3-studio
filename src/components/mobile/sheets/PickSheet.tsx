@@ -8,7 +8,7 @@ import { segSubjects, segVoices } from "../../vm";
 import { MIcon, Spin } from "../MIcon";
 import { addRefBlock, packOrder } from "../mvm";
 import { useM } from "../shell";
-import { Badge, DANGER, ResThumb, SheetHead, TYPE_VIS } from "../ui";
+import { Badge, DANGER, ResThumb, SheetHead, TYPE_VIS, useQueue } from "../ui";
 
 const baseName = (n: string) => n.replace(/\.[^.]+$/, "");
 const ellipsis: React.CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
@@ -24,6 +24,7 @@ export function PickSheet({ segId, slot }: { segId: string; slot: "ref" | "first
   const [packId, setPackId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const cam = useRef<HTMLInputElement>(null);
+  const queue = useQueue();
   const seg = state.segments.find((s) => s.id === segId);
   const video = seg && state.videos.find((v) => v.id === seg.videoId);
   if (!seg || !video) return null;
@@ -37,13 +38,17 @@ export function PickSheet({ segId, slot }: { segId: string; slot: "ref" | "first
     m.closeSheet();
     await m.run(api.patch(`/api/segments/${segId}`, slot === "first" ? { firstRes: id } : { lastRes: id }));
   };
-  const pick = async (r: Resource) => {
+  // Quick taps queue up, each against the refs the previous one left: a second tap must not drop the first.
+  const pick = (r: Resource) => queue(async () => {
     if (!isRef) return setFrame(r.id);
-    if (seg.refs.includes(r.id)) return void (await m.run(api.patch(`/api/segments/${segId}`, { refs: seg.refs.filter((x) => x !== r.id) })));
-    const why = addRefBlock(seg, r, state.resources, subjects);
+    const s = m.latest();
+    const now = s.segments.find((x) => x.id === segId);
+    if (!now) return;
+    if (now.refs.includes(r.id)) return void (await m.run(api.patch(`/api/segments/${segId}`, { refs: now.refs.filter((x) => x !== r.id) })));
+    const why = addRefBlock(now, r, s.resources, segSubjects(now, s.subjects).length);
     if (why) return m.toast(why);
-    await m.run(api.patch(`/api/segments/${segId}`, { refs: [...seg.refs, r.id] }));
-  };
+    await m.run(api.patch(`/api/segments/${segId}`, { refs: [...now.refs, r.id] }));
+  });
   const shoot = async (file: File) => {
     if (!cur) return;
     setBusy(true);
@@ -90,7 +95,7 @@ export function PickSheet({ segId, slot }: { segId: string; slot: "ref" | "first
             const added = isRef ? ai >= 0 : (slot === "first" ? seg.firstRes : seg.lastRes) === r.id;
             const blocked = isRef && !added && !!addRefBlock(seg, r, state.resources, subjects);
             return (
-              <button key={r.id} onClick={() => void pick(r)} style={{ ...tile, opacity: blocked ? 0.4 : 1 }}>
+              <button key={r.id} onClick={() => pick(r)} style={{ ...tile, opacity: blocked ? 0.4 : 1 }}>
                 <ResThumb r={r} icon={22} style={{ width: "100%", aspectRatio: "1", borderRadius: 10, outline: added ? "2.5px solid var(--color-accent)" : "none", outlineOffset: 2 }}>
                   <Badge text={TYPE_VIS[r.type].label} />
                   {added && <span style={{ position: "absolute", left: 5, top: 5, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 6, background: "var(--color-accent)", color: "var(--color-surface)", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{isRef ? `@${ai + 1}` : "已选"}</span>}

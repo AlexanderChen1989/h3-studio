@@ -4,7 +4,7 @@ import { api } from "../api";
 import { MIcon, Spin } from "./MIcon";
 import { videoCard } from "./mvm";
 import { useM } from "./shell";
-import { Empty, PageTitle, SEG_VIS } from "./ui";
+import { Empty, PageTitle, SEG_VIS, useOnce } from "./ui";
 
 /** 视频 (design 视频列表): a card per video — its segments' states as a strip, totals, linked packs, what is generating. */
 export function VideosScreen() {
@@ -12,6 +12,7 @@ export function VideosScreen() {
   const { state } = m;
   const videos = state.videos.filter((v) => !m.hidden.has(v.id)).sort((a, b) => b.createdAt - a.createdAt);
   const segs = state.segments.filter((s) => !m.hidden.has(s.id));
+  const creating = useOnce();
   const newVideo = async () => {
     const out = await m.run(api.post<{ video: Video }>("/api/videos"));
     if (out) m.go(`/mobile/v/${out.video.id}`);
@@ -19,7 +20,7 @@ export function VideosScreen() {
   return (
     <>
       <PageTitle title="视频" sub={`${state.me?.name ?? ""} · 本月视频剩余 ${m.quota.remaining} 秒`}
-        right={<button className="btn btn-primary" onClick={() => void newVideo()} aria-label="新建视频" style={{ width: 44, height: 44, padding: 0, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center" }}><MIcon name="plus" size={20} /></button>} />
+        right={<button className="btn btn-primary" onClick={() => void creating.once(newVideo)} disabled={creating.busy} aria-label="新建视频" style={{ width: 44, height: 44, padding: 0, borderRadius: 22, display: "flex", alignItems: "center", justifyContent: "center" }}><MIcon name="plus" size={20} /></button>} />
       <div className="m-scroll" style={{ padding: "4px 16px 20px", display: "flex", flexDirection: "column", gap: 12 }}>
         {videos.map((v) => {
           const c = videoCard(v, segs, state.jobs, state.packs);
