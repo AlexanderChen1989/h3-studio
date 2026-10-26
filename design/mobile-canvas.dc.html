@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<meta name="design_doc_mode" content="canvas">
+<link rel="stylesheet" href="_ds/industry-49aba74a-564c-4bbe-a268-2b77436cf266/styles.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&amp;display=swap">
+<script src="_ds/industry-49aba74a-564c-4bbe-a268-2b77436cf266/_ds_bundle.js"></script>
+<style>
+html,body{margin:0}
+body{font-family:"Nunito","PingFang SC","Noto Sans SC",system-ui,sans-serif}
+a{color:#2a659f}a:hover{color:#235480}
+</style>
+</helmet>
+<div style="min-height:100vh;box-sizing:border-box;padding:56px 64px 96px;background:#e6ecf2;color:#24303c;font-family:'Nunito','PingFang SC','Noto Sans SC',system-ui,sans-serif;display:flex;flex-direction:column;gap:56px">
+  <div style="display:flex;flex-direction:column;gap:8px;max-width:900px">
+    <span style="font-size:13px;font-weight:800;letter-spacing:.04em;color:#2a659f">H3 视频工坊 · 员工移动端</span>
+    <h1 style="margin:0;font-family:'Nunito','PingFang SC',sans-serif;font-weight:800;font-size:40px;line-height:1.15;letter-spacing:0;text-transform:none">手机上看进度、改片段、配音色</h1>
+    <p style="margin:0;font-size:16px;line-height:1.6;color:#5a6470;text-wrap:pretty">以普通用户（苏晴，本月视频 276/300 秒）身份。与电脑端共用同一套逻辑：片段三种模式、图片逐个选音色、音频位 3 段 / 引用 9 个上限、改写稿随音色过期、额度按秒预占。功能与电脑端对齐：输出设置、历史版本、全局主体、SeedVR2 超分、AI 生图与设计音色、FaceSwap、默认设置与管理员配置。每台手机都可以直接操作。</p>
+  </div>
+
+  <section data-screen-label="第 3 轮 · 补齐电脑端功能" style="display:flex;flex-direction:column;gap:24px;padding:28px;border-radius:16px;background:#f2f6fa;max-width:1880px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <span style="font-size:13px;font-weight:800;color:#2a659f">第 3 轮</span>
+      <h2 style="margin:0;font-family:'Nunito','PingFang SC',sans-serif;font-weight:800;font-size:26px;letter-spacing:0;text-transform:none">补齐电脑端功能</h2>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#5a6470;max-width:860px;text-wrap:pretty">对照「H3音色引用版」补上 12 项。参数多的功能用底部面板：常用参数直接显示，其余收进「高级设置」。输出规格的判定与电脑端一致——拼接版本的画幅、分辨率、Motion / Refine 任一与视频当前设置不同，就不能拼接。</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:15px;font-weight:800">新功能的闭环审查 · 9 处断点已补上</span>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px">
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">01</span><span style="font-weight:800;font-size:15px">主体图片被删</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：片段提示「先移除」，但全局主体在片段里删不掉，员工无路可走。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：提示改为指向「全局主体」；引用卡片上的「全局主体 ›」直接打开主体面板。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">02</span><span style="font-weight:800;font-size:15px">改设置之后</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：只告诉你 N 个片段不能拼接，要逐个打开片段重新生成。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：输出设置与导出面板都能一键「按当前设置重新生成」，先算总秒数，额度不够直接说明；导出里也可一键取消勾选。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">03</span><span style="font-weight:800;font-size:15px">生成中改设置</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：正在跑的片段会按旧设置完成，完成后才发现不一致。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：输出设置里提前提示有几个片段会按旧设置完成。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">04</span><span style="font-weight:800;font-size:15px">不一致的原因</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：片段页只写「不一致」，看不出该改什么。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：写明是分辨率（旧 → 新），还是 Motion / Refine 或片段顺序影响了衔接。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">05</span><span style="font-weight:800;font-size:15px">超分期间换版本</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：超分完成时取「当前拼接版本」，中途切换会放大错的版本。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：入队时记住源版本；片段页的版本入口显示「超分排队中」。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">06</span><span style="font-weight:800;font-size:15px">AI 生图存入位置</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：存入资源包藏在高级设置里；排队时资源包被删，结果丢失。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：存入位置移到主区域；目标资源包不在了就存入第一个资源包，提示里写明位置。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">07</span><span style="font-weight:800;font-size:15px">随机种子</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：开着随机种子仍能输入种子，输入无效。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：随机时隐藏种子输入（AI 生图与 SeedVR2 一致）。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">08</span><span style="font-weight:800;font-size:15px">音色候选过期</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：生成候选后再改描述或试听文本，候选与描述对不上。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：提示候选已过期，建议重新生成；直接保存会使用新描述。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">09</span><span style="font-weight:800;font-size:15px">多选残留</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：资源包多选时切换底部标签，回来仍在多选状态。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：切换标签即退出多选。</span></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start;padding-top:8px">
+      <div data-screen-label="15 输出设置" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">15</span><span style="font-weight:800;font-size:18px">输出设置</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">6 种画幅、360P–720P 与自定义像素数；高级里调 Motion 衔接与 Refine。改后与新设置不一致的片段不能拼接。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="spec" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="16 导出拼接" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">16</span><span style="font-weight:800;font-size:18px">导出拼接</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">勾选片段、上下调整顺序、选转场。规格不一致的片段会被拦下，完成后在「任务」下载。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="export" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="17 历史版本" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">17</span><span style="font-weight:800;font-size:18px">历史版本</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">每次生成或超分新增一个版本，自动设为拼接使用；旧版本保留，可切回。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="hist" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="18 全局主体" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">18</span><span style="font-weight:800;font-size:18px">全局主体</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">主角设为主体后，每个引用片段自动带上并排在 @1；编号随增删同步，描述可按本视频单独改。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="subj" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="19 后处理 · SeedVR2" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">19</span><span style="font-weight:800;font-size:18px">后处理 · SeedVR2</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">选片段与放大倍数；采样、种子、调色、模型收进高级。结果作为新版本进入队列。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="post" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="20 AI 生成图片" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">20</span><span style="font-weight:800;font-size:18px">AI 生成图片</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">文生图或引用编辑（最多 3 张参考图），数量与比例直接选；存入位置在主区域，像素数与种子收进高级。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="ai" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="21 AI 设计音色" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">21</span><span style="font-weight:800;font-size:18px">AI 设计音色</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">写描述 → 生成 3 个候选 → 试听选一个 → 命名存入资源包；从片段进入时保存即绑定。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="vdesign" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="22 上传音色文件" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">22</span><span style="font-weight:800;font-size:18px">上传音色文件</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">选参考音频，音色描述必填，逐字文本可选。与录制、AI 设计并列在选音色面板里。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="vupload" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="23 资源包 · 工具入口" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">23</span><span style="font-weight:800;font-size:18px">资源包 · 工具入口</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">新建资源包；AI 生成图片、AI 设计音色、FaceSwap 放在列表顶部。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="packs" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="24 批量删除 · 来源筛选" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">24</span><span style="font-weight:800;font-size:18px">批量删除 · 来源筛选</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">「…」里进入多选，一次删除多个并可撤销；来源筛选区分上传、ComfyUI、拍摄等。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="batch" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="25 FaceSwap" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">25</span><span style="font-weight:800;font-size:18px">FaceSwap</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">点 Face / Body 槽位再选图，可交换；结果默认存回 Body 所在资源包。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="fs" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="26 改写模型 · 复制指令" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">26</span><span style="font-weight:800;font-size:18px">改写模型 · 复制指令</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">选用已配置 Key 的改写模型，或复制改写指令到任意大模型。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="rwopt" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="27 默认设置" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">27</span><span style="font-weight:800;font-size:18px">默认设置</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">新建视频的画幅与分辨率、片段默认模式与时长、改写模型与是否自动使用改写稿。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="defs" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="28 管理员配置" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">28</span><span style="font-weight:800;font-size:18px">管理员配置</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">运行模式与 ComfyUI 地址、8 个能力的工作流映射、功能开关、改写模型 Key。演示开关打开后可见。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="admin" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+    </div>
+  </section>
+
+  <section data-screen-label="第 2 轮 · 闭环审查" style="display:flex;flex-direction:column;gap:24px;padding:28px;border-radius:16px;background:#f2f6fa;max-width:1880px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <span style="font-size:13px;font-weight:800;color:#2a659f">第 2 轮</span>
+      <h2 style="margin:0;font-family:'Nunito','PingFang SC',sans-serif;font-weight:800;font-size:26px;letter-spacing:0;text-transform:none">交互闭环审查</h2>
+      <p style="margin:0;font-size:14px;line-height:1.6;color:#5a6470;max-width:860px;text-wrap:pretty">每条链路按「入口 → 即时反馈 → 结果可见 → 可撤销 / 可恢复 → 回到原处」检查。共发现 10 处断点，全部已在下方手机里补上。</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px">
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">01</span><span style="font-weight:800;font-size:15px">引用素材 ↔ 提示词编号</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：移除 @1 后其余素材前移，提示词还写着旧编号，@2 实际指向了别的素材。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：移除时同步改号，被删的编号换成素材名；悬空的 @n 会阻止生成；可撤销。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">02</span><span style="font-weight:800;font-size:15px">改写稿 ↔ 原文</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：只在音色变化时判过期；改了原文、素材或模式，生成仍悄悄用旧改写稿。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：四种变化都判过期并写明原因；用过期稿生成前确认（重新改写 / 改用原文 / 仍用旧稿）；可清除改写稿。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">03</span><span style="font-weight:800;font-size:15px">生成 ↔ 参数</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：生成中还能改参数；完成后再改，界面与成片不一致且无提示，导出时也看不出来。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：生成 / 排队时锁定参数；完成后改动标「已修改 · 未重新生成」，导出面板列出用旧成片的片段。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">04</span><span style="font-weight:800;font-size:15px">选音色 ↔ 新音色</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：没有合适音色只能跳去资源包，录完找不回原片段，要从头导航再选一次。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：选择面板里直接「录制新音色」，存入该人物所在资源包并自动绑定；从资源包进入时有横幅一键返回。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">05</span><span style="font-weight:800;font-size:15px">缺描述的音色</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：三处都在警告「缺音色描述」，却没有一个修复入口。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：警告旁「补写描述」，写完返回选择面板；改描述时提示会让多少个改写稿过期。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">06</span><span style="font-weight:800;font-size:15px">误操作恢复</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：点 × 移除素材会连带丢掉音色绑定；删片段、删素材、解绑音色都不可恢复；录到一半点遮罩直接丢失。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：这些操作的提示条都带「撤销」；未保存的录音关闭前先确认。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">07</span><span style="font-weight:800;font-size:15px">素材生命周期</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：手机上传的素材叫 IMG_xxxx、不能改名、不能删、没有图片描述；素材面板里也不能现拍。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：预览里改名、AI 生成描述、删除（提示被几个片段引用）；片段里被删素材显示「已删除」并阻止生成；面板内可直接拍照添加。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">08</span><span style="font-weight:800;font-size:15px">额度不足</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：额度不够时按钮只是置灰，员工没有下一步。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：提示可缩短时长；一键「申请额度」，对接后台的额度调整；「我的」页显示申请状态。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">09</span><span style="font-weight:800;font-size:15px">任务与通知</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：完成提示不能跳转；「重试」其实只是打开片段；「终止」一点就丢掉进度。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：完成提示带「查看」直达片段 / 素材 / 任务；重试直接重新排队；终止需再点一次确认。</span></div>
+      <div style="display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:12px;background:#fff;box-shadow:0 1px 2px rgba(30,60,100,.05),0 2px 8px rgba(30,60,100,.05)"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;color:#2a659f">10</span><span style="font-weight:800;font-size:15px">视频本身</span></div><span style="font-size:13px;line-height:1.55;color:#b4443c">断点：新建的视频删不掉，也没法关联资源包；名称清空后变成空标题。</span><span style="font-size:13px;line-height:1.55;color:#3f4752">补上：视频「…」菜单里可关联资源包、删除视频（生成中的片段一并终止，可撤销）；名称清空自动回填。</span></div>
+    </div>
+    <div style="display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start;padding-top:8px">
+      <div data-screen-label="11 过期改写稿确认" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">11</span><span style="font-weight:800;font-size:18px">过期改写稿 · 生成前确认</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">对应 02。点「生成」时改写稿已过期，必须选一种处理方式。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="staleGen" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="12 片段内录制音色" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">12</span><span style="font-weight:800;font-size:18px">音色已删除 → 现场录一个</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">对应 04。03 阿离的音色被删，在片段里录新音色，保存即存入「角色 · 阿离」并绑定。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="recVoice" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="13 生成中锁定" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">13</span><span style="font-weight:800;font-size:18px">生成中 · 参数锁定</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">对应 03 / 09。参数不可改，底栏「终止」需再点一次确认。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="seg" seg="s4" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="14 额度不足" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">14</span><span style="font-weight:800;font-size:18px">额度不足 · 申请额度</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">对应 08。剩余 2 秒不够 5 秒的片段：可缩短时长，或直接向管理员申请。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="seg" seg="s5" quota="low" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+    </div>
+  </section>
+
+  <section data-screen-label="核心流程" style="display:flex;flex-direction:column;gap:20px">
+    <h2 style="margin:0;font-family:'Nunito','PingFang SC',sans-serif;font-weight:800;font-size:22px;letter-spacing:0;text-transform:none">核心流程</h2>
+    <div style="display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start">
+      <div data-screen-label="01 视频列表" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">01</span><span style="font-weight:800;font-size:18px">视频列表</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">色条即片段状态；生成中的片段实时推进。标题下直接显示本月剩余秒数。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="videos" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="02 视频详情" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">02</span><span style="font-weight:800;font-size:18px">视频详情</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">片段按顺序排列，显示模式、时长与音色数。右上「导出」只拼接已完成、且与当前输出设置一致的片段。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="video" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="03 片段编辑 · 引用" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">03</span><span style="font-weight:800;font-size:18px">片段编辑 · 引用</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">每张图片下面直接选音色。改写稿因音色描述更新已过期，底栏显示本次消耗秒数。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="seg" seg="s5" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="04 选择音色" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">04</span><span style="font-weight:800;font-size:18px">选择音色</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">只列资源包里的音色，按资源包分组，可试听。没有合适的可直接录制、上传或 AI 设计。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="voice" seg="s5" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+    </div>
+  </section>
+
+  <section data-screen-label="状态与素材" style="display:flex;flex-direction:column;gap:20px">
+    <h2 style="margin:0;font-family:'Nunito','PingFang SC',sans-serif;font-weight:800;font-size:22px;letter-spacing:0;text-transform:none">边界状态、素材与账户</h2>
+    <div style="display:flex;gap:56px;flex-wrap:wrap;align-items:flex-start">
+      <div data-screen-label="05 音色已删除" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">05</span><span style="font-weight:800;font-size:18px">音色已删除</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">绑定的音色被删后显示「重选」，音色绑定里标明该人物改由 H3 自动配音。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="seg" seg="s3" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="06 音频位已满" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">06</span><span style="font-weight:800;font-size:18px">音频位已满</span></div><span style="font-weight:400;font-size:13px;line-height:1.55;color:#5a6470">一个片段最多 3 段音频。音频素材优先，超出的图片音色标「音频已满」，不会生效。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="seg" seg="s7" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="07 资源包" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">07</span><span style="font-weight:800;font-size:18px">资源包</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">拍照或从相册上传；点开素材可看描述和被哪些片段引用，并跳到该片段。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="pack" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="08 录制音色" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">08</span><span style="font-weight:800;font-size:18px">录制音色</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">手机直接录参考音频（至少 3 秒）。音色描述必填，标签可一键补全。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="record" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="09 任务" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">09</span><span style="font-weight:800;font-size:18px">任务</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">ComfyUI 队列里自己的任务，按顺序执行，可随时终止；失败的片段可从这里重试。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="tasks" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+      <div data-screen-label="10 我的" style="flex:none;width:402px;display:flex;flex-direction:column;gap:16px">
+        <sc-if value="{{ captions }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:4px;min-height:66px"><div style="display:flex;gap:8px;align-items:baseline"><span style="font-weight:800;font-size:15px;color:#2a659f">10</span><span style="font-weight:800;font-size:18px">我的</span></div><span style="font-size:13px;line-height:1.55;color:#5a6470">本月额度：已用、生成中预占与剩余分开显示；默认设置在这里，管理员身份另有「管理员配置」。</span></div></sc-if>
+        <x-import component-from-global-scope="IOSDevice" from="./ios-frame.jsx" hint-size="402px,874px"><dc-import name="EmployeeMobileApp" start="me" in-frame="{{ true }}" theme="{{ theme }}" style="display:block;width:100%;height:100%" hint-size="100%,100%"></dc-import></x-import>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;theme&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;light&quot;,&quot;dark&quot;],&quot;default&quot;:&quot;light&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;captions&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  renderVals(){const p=this.props||{};return {theme:p.theme||'light',captions:p.captions!==false};}
+}
+</script>
+</body>
+</html>
