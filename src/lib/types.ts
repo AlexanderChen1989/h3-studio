@@ -114,6 +114,8 @@ export type UserConfig = {
 /** Metadata of the latest live preview; the bytes are served by /api/jobs/[id]/preview. */
 export type PreviewInfo = { mime: string; w: number; h: number; step: number; total: number; at: number };
 export type ActiveJob = Job & { queuePos: number | null; preview?: PreviewInfo | null };
+/** 任务 · 最近 (员工移动端 2026-10-26): a job that ended lately; `ownerId` lets a client tell its own from others'. */
+export type HistoryJob = Pick<Job, "id" | "kind" | "label" | "whereLabel" | "targetId" | "status" | "error" | "finishedAt" | "ownerId">;
 export type QuotaRequestStatus = "pending" | "approved" | "rejected";
 /** 申请额度 (员工移动端 2026-10-26): `granted` is the monthly video quota (seconds) an approval set. */
 export type QuotaRequest = { id: string; userId: string; note: string; status: QuotaRequestStatus; createdAt: number; decidedAt: number | null; decidedBy: string | null; granted: number | null };
@@ -132,4 +134,6 @@ export type AppState = {
   /** The signed-in user's config, API keys masked. */
   config: UserConfig; packs: Pack[]; resources: Resource[];
   videos: Video[]; segments: Segment[]; takes: Take[]; subjects: Subject[]; jobs: ActiveJob[]; exports: ExportRun[];
+  /** Jobs in the 查看范围 that ended in the last 3 days, latest first, at most 30. */
+  history: HistoryJob[];
 };

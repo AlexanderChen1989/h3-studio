@@ -4,6 +4,8 @@ import { monthUsage } from "./quota";
 import * as repo from "./repo";
 import type { AppState } from "./types";
 
+const HISTORY_DAYS = 3, HISTORY_MAX = 30;
+
 /** The workbench state: the content in the current 查看范围 (one's own; an admin's choice of everyone or one user). */
 export function getAppState(): AppState {
   const me = maybeUser();
@@ -28,6 +30,9 @@ export function getAppState(): AppState {
       const p = livePreview(j.id);
       return { ...j, queuePos: queuePosition(j.id), preview: p && { mime: p.mime, w: p.w, h: p.h, step: p.step, total: p.total, at: p.at } };
     }),
+    // Enough rows that a 查看范围 holding only some of them still fills the list.
+    history: repo.listFinishedJobs(Date.now() - HISTORY_DAYS * 86_400_000, 500).filter((j) => repo.inScope(j.ownerId)).slice(0, HISTORY_MAX)
+      .map(({ id, kind, label, whereLabel, targetId, status, error, finishedAt, ownerId }) => ({ id, kind, label, whereLabel, targetId, status, error, finishedAt, ownerId })),
     exports: repo.listRecentExports().filter((e) => videoIds.has(e.videoId)),
   };
 }

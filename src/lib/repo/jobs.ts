@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { maybeUser } from "../auth/context";
 import { getDb } from "../db";
 import { jobs } from "../db/schema";
@@ -9,6 +9,9 @@ import { visible } from "./access";
 
 export type NewJob = Omit<Job, "id" | "progress" | "error" | "ownerId" | "comfyUrl" | "createdAt" | "startedAt" | "finishedAt"> & { id?: string; comfyUrl?: string | null };
 export const isActive = (j: Pick<Job, "status">): boolean => j.status === "queued" || j.status === "running";
+/** Jobs that ended (成功 / 失败 / 已终止) at `since` or later, latest first. */
+export const listFinishedJobs = (since: number, limit: number): Job[] =>
+  getDb().select().from(jobs).where(and(inArray(jobs.status, ["success", "error", "cancelled"]), gte(jobs.finishedAt, since))).orderBy(desc(jobs.finishedAt), desc(sql`rowid`)).limit(limit).all();
 export function createJob(input: NewJob): Job {
   // ownerId is the submitter: their config, quota and usage (design v29).
   const row: Job = { progress: 0, error: null, ownerId: maybeUser()?.id ?? null, createdAt: Date.now(), startedAt: null, finishedAt: null, ...input, comfyUrl: input.comfyUrl ?? null, id: input.id ?? newId("jb") };
