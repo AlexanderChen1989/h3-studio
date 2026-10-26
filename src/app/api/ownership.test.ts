@@ -13,6 +13,7 @@ import * as preview from "./jobs/[id]/preview/route";
 import * as packRes from "./packs/[id]/resources/route";
 import * as pack from "./packs/[id]/route";
 import * as packs from "./packs/route";
+import * as exportCancel from "./exports/[id]/cancel/route";
 import * as cancel from "./queue/cancel/route";
 import * as resDelete from "./resources/delete/route";
 import * as resource from "./resources/[id]/route";
@@ -137,5 +138,23 @@ describe("content ownership", () => {
     expect((await call(cancel.POST, { body: { jobId: a.id }, cookie: chen.cookie })).status).toBe(404);
     expect((await call(preview.GET, { method: "GET", params: { id: a.id }, cookie: chen.cookie })).body).toEqual({ error: "任务不存在" });
     expect((await call(state.GET, { method: "GET", cookie: su.cookie })).body.jobs.map((j: { id: string }) => j.id)).toEqual([a.id]);
+  });
+
+  it("全部终止 · mine stops only the caller's own jobs, even for an admin viewing 全部 (mobile round 3)", async () => {
+    const su = userCookie("su@x.cn"), admin = userCookie("boss@x.cn", "admin");
+    const job = (u: typeof su) => withAuth({ user: u.user, token: "t" }, () => repo.createJob({ kind: "image", targetId: "rs_x", promptId: `p_${u.user.id}`, status: "queued", samplerNode: null, workflowName: "w", label: "l", whereLabel: "w", remoteInputs: [], meta: {} }));
+    const a = job(su), b = job(admin);
+    expect((await call(cancel.POST, { body: { all: true, mine: true }, cookie: `${admin.cookie}; h3v_scope=all` })).status).toBe(200);
+    expect(repo.getJob(b.id)!.status).toBe("cancelled");
+    expect(repo.getJob(a.id)!.status).toBe("queued");
+  });
+
+  it("someone else's export cannot be cancelled (404); its owner can (mobile round 3)", async () => {
+    const c = await suContent(), chen = userCookie("chen@x.cn");
+    const run = withAuth({ user: c.su.user, token: "t" }, () => repo.createExport({ id: "ex_su", videoId: c.video.id, status: "running", progress: 10, file: "exports/x.mp4" }));
+    expect((await call(exportCancel.POST, { params: { id: run.id }, cookie: chen.cookie })).status).toBe(404);
+    expect(repo.getExport(run.id)!.status).toBe("running");
+    expect((await call(exportCancel.POST, { params: { id: run.id }, cookie: c.su.cookie })).status).toBe(200);
+    expect(repo.getExport(run.id)).toMatchObject({ status: "failed", error: "已取消" });
   });
 });

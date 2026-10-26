@@ -366,9 +366,10 @@ export async function cancelJob(jobId: string, given?: ComfyClient): Promise<voi
   await cancelTargets(job, client);
 }
 
-/** 终止全部: the active jobs in the current 查看范围 (an ordinary user's own), on each server they were sent to. */
-export async function cancelAll(client?: ComfyClient): Promise<void> {
-  for (const [c, jobs] of byServer(repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId)), client)) await cancelOn(c, jobs);
+/** 终止全部: the active jobs in the current 查看范围 (an ordinary user's own), or only `ownerId`'s, on each server they were sent to. */
+export async function cancelAll(client?: ComfyClient, ownerId?: string): Promise<void> {
+  const mine = repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId) && (!ownerId || j.ownerId === ownerId));
+  for (const [c, jobs] of byServer(mine, client)) await cancelOn(c, jobs);
 }
 async function cancelOn(client: ComfyClient, active: Job[]): Promise<void> {
   let running = active.filter((j) => j.status === "running").map((j) => j.promptId);
