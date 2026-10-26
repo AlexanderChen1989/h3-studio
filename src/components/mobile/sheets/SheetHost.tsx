@@ -1,5 +1,6 @@
 "use client";
 import { useM } from "../shell";
+import { MemorySheet, SegMoreSheet, StaleSheet } from "./SegSheets";
 import { ExportSheet, LinkSheet, VideoMoreSheet } from "./VideoSheets";
 
 /** The bottom sheet frame (design sheetOn): dimmed backdrop, grabber, at most 90 % high; tapping outside closes it. */
@@ -13,6 +14,9 @@ export function SheetHost() {
         {sheet.k === "videoMore" && <VideoMoreSheet videoId={sheet.videoId} />}
         {sheet.k === "link" && <LinkSheet videoId={sheet.videoId} />}
         {sheet.k === "export" && <ExportSheet videoId={sheet.videoId} />}
+        {sheet.k === "segMore" && <SegMoreSheet segId={sheet.segId} />}
+        {sheet.k === "stale" && <StaleSheet segId={sheet.segId} />}
+        {sheet.k === "memory" && <MemorySheet segId={sheet.segId} risk={sheet.risk} orig={sheet.orig} />}
         {/* sheets */}
       </div>
     </div>

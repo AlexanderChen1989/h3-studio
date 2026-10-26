@@ -1,3 +1,5 @@
+import { SegmentScreen } from "@/components/mobile/SegmentScreen";
+
 export default function Page() {
-  return null;
+  return <SegmentScreen />;
 }
