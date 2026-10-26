@@ -1,11 +1,19 @@
 "use client";
-import { clock } from "@/lib/dims";
+import { useState } from "react";
+import { clock, isPresetRes } from "@/lib/dims";
+import type { Transition } from "@/lib/export";
+import { featureOn } from "@/lib/recipes";
 import type { ExportRun } from "@/lib/types";
 import { api } from "../../api";
+import { outputLabel } from "../../vm";
 import { MIcon } from "../MIcon";
-import { exportRows, segView, videoSegs } from "../mvm";
+import { useGenerate } from "../generate";
+import { segView, videoSegs } from "../mvm";
+import { CheckBox, Note } from "../rows";
+import { toggleAll } from "../tools-vm";
+import { exportDefaults, exportView } from "../video-vm";
 import { useM } from "../shell";
-import { DANGER, SheetHead, useQueue } from "../ui";
+import { DANGER, MSeg, SheetHead, useOnce, useQueue } from "../ui";
 
 /** An action list (design mo): title, a line, and rows; a disabled row is dimmed. */
 export function ActionList({ title, sub, items }: { title: string; sub: string; items: { label: string; icon: string; on: () => void; danger?: boolean; disabled?: boolean }[] }) {
@@ -82,47 +90,89 @@ export function LinkSheet({ videoId }: { videoId: string }) {
   );
 }
 
-/** 导出拼接 (design ex): every finished take that still matches the video, in order; the rest are listed as skipped. */
+const TRANSITIONS: { value: Transition; label: string }[] = [{ value: "none", label: "无" }, { value: "fade", label: "淡入淡出" }, { value: "fadewhite", label: "闪白" }];
+const mini: React.CSSProperties = { flex: "none", width: 40, height: 44, padding: 0, border: 0, background: "none", color: "var(--color-neutral-700)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
+
+/**
+ * 导出拼接 (design 16, ex): check segments and put them in order (↑ ↓), pick a transition; segments that no longer
+ * match the video are stopped here with 取消勾选 / 重新生成 (closure 02); 已修改 ones export their earlier take.
+ */
 export function ExportSheet({ videoId }: { videoId: string }) {
   const m = useM();
-  const video = m.state.videos.find((v) => v.id === videoId);
+  const gen = useGenerate();
+  const { state } = m;
+  const video = state.videos.find((v) => v.id === videoId);
+  const segs = video ? videoSegs(state.segments, videoId) : [];
+  const [sel, setSel] = useState<Record<string, boolean>>(() => (video ? exportDefaults(video, segs) : {}));
+  const [order, setOrder] = useState<string[]>(() => segs.map((s) => s.id));
+  const [transition, setTransition] = useState<Transition>("none");
+  const starting = useOnce();
   if (!video) return null;
-  const x = exportRows(video, m.state.segments);
-  const running = m.state.exports.some((e) => e.videoId === videoId && e.status === "running");
-  const start = async () => {
-    m.closeSheet();
-    const out = await m.run(api.post<{ export: ExportRun }>(`/api/videos/${videoId}/export`, { segmentIds: x.chosen.map((s) => s.id), transition: "none" }));
-    if (out) m.toast("导出已开始", { label: "查看", fn: () => m.go("/mobile/tasks") });
+  const x = exportView({ video, segs, takes: state.takes, order, sel, transition, rewriteOn: featureOn(state.config, "rewrite") });
+  const running = state.exports.some((e) => e.videoId === videoId && e.status === "running");
+  const move = (id: string, by: -1 | 1) => {
+    const o = [...x.order];
+    const i = o.indexOf(id), j = i + by;
+    if (j < 0 || j >= o.length) return;
+    [o[i], o[j]] = [o[j], o[i]];
+    setOrder(o);
   };
-  const box: React.CSSProperties = { display: "flex", gap: 6, padding: "9px 12px", borderRadius: 10, fontSize: 12, lineHeight: 1.5 };
+  const start = async () => {
+    const out = await m.run(api.post<{ export: ExportRun }>(`/api/videos/${videoId}/export`, { segmentIds: x.chosen, transition }));
+    if (!out) return;
+    m.closeSheet();
+    m.toast(`导出已开始 · ${x.chosen.length} 个片段`, { label: "查看", fn: () => m.go("/mobile/tasks") });
+  };
+  const chosenSegs = x.chosen.map((id) => segs.find((s) => s.id === id)!);
   return (
     <>
-      <SheetHead title="导出拼接" sub={`${video.ratio} · ${video.res} · 共 ${x.chosen.length} 个片段`} onClose={m.closeSheet} />
-      <div style={{ flex: "none", margin: "0 16px 10px", display: "flex", gap: 2, height: 8, borderRadius: 4, overflow: "hidden", background: x.chosen.length ? "transparent" : "var(--color-neutral-200)" }}>
-        {x.chosen.map((s) => <span key={s.id} style={{ flex: s.durationSec, background: "var(--color-accent)" }} />)}
+      <SheetHead title="导出拼接" sub={`${video.ratio} · ${isPresetRes(video.res) ? video.res : `自定义 ${video.res}`} · ${outputLabel(video)} · 已选 ${x.chosen.length} 个`} onClose={m.closeSheet} />
+      <div style={{ flex: "none", margin: "0 16px 8px", display: "flex", gap: 2, height: 8, borderRadius: 4, overflow: "hidden", background: "var(--color-neutral-200)" }}>
+        {chosenSegs.map((s) => <span key={s.id} style={{ flex: s.durationSec, background: "var(--color-accent)" }} />)}
       </div>
-      <div className="m-scroll" style={{ margin: "0 16px", display: "flex", flexDirection: "column", borderRadius: 12, background: "var(--color-surface)" }}>
-        {x.rows.map((r, i) => (
-          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 46, padding: "0 14px", borderTop: i ? "1px solid var(--color-divider)" : 0, opacity: r.ok ? 1 : 0.55 }}>
-            <span style={{ flex: "none", display: "flex", color: r.warn ? DANGER : r.ok ? "var(--color-accent)" : "var(--color-neutral-500)" }}><MIcon name={r.warn ? "warn" : r.ok ? "check" : "x"} size={16} w={2} /></span>
-            <span style={{ fontWeight: 800, fontSize: 13, color: "var(--color-accent-700)" }}>{r.idx}</span>
-            <span style={{ flex: 1, minWidth: 0, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
-            <span style={{ flex: "none", fontSize: 12, color: "var(--color-neutral-600)" }}>{r.note}</span>
-          </div>
-        ))}
+      <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 8, padding: "0 10px 4px 16px" }}>
+        <span style={{ flex: 1, fontSize: 12, color: "var(--color-neutral-600)" }}>勾选并调整顺序 · 未完成的片段不可导出</span>
+        <button className="m-link" onClick={() => setSel(toggleAll(x.okIds, sel))} style={{ flex: "none", height: 36, padding: "0 6px", fontSize: 13, fontWeight: 800 }}>{x.allOn ? "全不选" : "全选可导出"}</button>
       </div>
-      <div style={{ flex: "none", padding: "12px 16px 6px", display: "flex", flexDirection: "column", gap: 8 }}>
-        {x.skippedStale > 0 && (
-          <div style={{ ...box, background: `color-mix(in srgb,${DANGER} 9%,transparent)`, color: DANGER }}>
-            <span style={{ flex: "none", marginTop: 2, display: "flex" }}><MIcon name="warn" size={13} /></span>
-            {x.skippedStale} 个片段在生成后改过设置（Motion 衔接或分辨率），旧成片不能拼接，重新生成后再导出。
-          </div>
+      <div className="m-scroll" style={{ margin: "0 16px" }}>
+        <div className="m-rows">
+          {x.rows.map((r, i) => (
+            <div key={r.id} style={{ display: "flex", alignItems: "center", background: r.bad && r.on ? `color-mix(in srgb,${DANGER} 8%,transparent)` : "transparent", opacity: r.done ? 1 : 0.5 }}>
+              <button role="checkbox" aria-checked={r.on} disabled={!r.done} onClick={() => setSel({ ...sel, [r.id]: !r.on })}
+                style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, minHeight: 56, padding: "6px 4px 6px 14px", border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: r.done ? "pointer" : "default" }}>
+                <CheckBox on={r.on} />
+                <span style={{ flex: "none", fontWeight: 800, fontSize: 13, color: "var(--color-accent-700)" }}>{r.idx}</span>
+                <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+                  <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.name}</span>
+                  <span style={{ fontSize: 11, color: r.danger ? DANGER : "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.note}</span>
+                </span>
+              </button>
+              <button onClick={() => move(r.id, -1)} aria-label="前移" style={{ ...mini, opacity: i === 0 ? 0.3 : 1 }}><MIcon name="up" size={18} /></button>
+              <button onClick={() => move(r.id, 1)} aria-label="后移" style={{ ...mini, marginRight: 4, opacity: i === x.rows.length - 1 ? 0.3 : 1 }}><MIcon name="down" size={18} /></button>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 6, padding: "10px 16px 6px", borderTop: "1px solid var(--color-divider)", marginTop: 8 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ flex: "none", fontSize: 13, fontWeight: 700, color: "var(--color-neutral-700)" }}>片段转场</span>
+          <MSeg value={transition} onChange={setTransition} options={TRANSITIONS} style={{ flex: 1 }} />
+        </div>
+        {x.badIds.length > 0 && (
+          <>
+            <Note tone="danger">{x.badIds.length} 个勾选的片段与视频当前设置不一致，无法拼接。取消勾选，或按当前设置重新生成。</Note>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn btn-secondary" onClick={() => setSel({ ...sel, ...Object.fromEntries(x.badIds.map((id) => [id, false])) })} style={{ flex: 1, minHeight: 42, justifyContent: "center", fontSize: 13, padding: "0 8px" }}>取消勾选这些片段</button>
+              <button className="btn btn-secondary" onClick={() => { m.closeSheet(); void gen.regen(x.badIds); }} style={{ flex: 1, minHeight: 42, justifyContent: "center", fontSize: 13, gap: 5, padding: "0 8px" }}><MIcon name="sparkle" size={14} />重新生成 {x.badIds.length} 个</button>
+            </div>
+          </>
         )}
-        {x.blocked && <div style={{ ...box, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)" }}>{x.blocked}</div>}
-        <button className="btn btn-primary" onClick={() => void start()} disabled={!!x.blocked || running} style={{ minHeight: 50, justifyContent: "center", fontSize: 16, gap: 6 }}>
+        {x.modN > 0 && <Note>{x.modN} 个片段在生成后改过参数，导出用的是改动前的成片。</Note>}
+        {x.blocked && !x.badIds.length && <span style={{ fontSize: 12, textAlign: "center", color: "var(--color-neutral-700)" }}>{x.blocked}</span>}
+        <button className="btn btn-primary" onClick={() => void starting.once(start)} disabled={!!x.blocked || running || starting.busy} style={{ minHeight: 50, justifyContent: "center", fontSize: 16, gap: 6 }}>
           <MIcon name="download" size={18} />{running ? "正在导出…" : `开始导出 · ${clock(x.totalSec)}`}
         </button>
-        <span style={{ fontSize: 12, textAlign: "center", color: "var(--color-neutral-600)" }}>不加转场；需要淡入淡出或闪白，请在电脑端导出</span>
+        <span style={{ fontSize: 11, textAlign: "center", color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{video.name}.mp4 · 完成后可在「任务」下载</span>
       </div>
     </>
   );

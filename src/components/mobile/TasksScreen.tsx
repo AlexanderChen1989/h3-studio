@@ -17,6 +17,8 @@ export function TasksScreen() {
   const tasks = taskRows(m.state);
   const hist = historyRows(m.state);
   const cancel = (jobId: string) => m.armOr(`cx:${jobId}`, () => void m.run(api.post("/api/queue/cancel", { jobId }), "已终止 · 预占的额度已释放"));
+  // 取消导出 (round 3): two taps, like 终止.
+  const cancelExport = (id: string) => m.armOr(`cx:exp:${id}`, () => void m.run(api.post(`/api/exports/${id}/cancel`), "已取消导出"));
   const act = (h: HistRow) => {
     const a = h.act;
     if (!a) return;
@@ -30,7 +32,7 @@ export function TasksScreen() {
       <div className="m-scroll" style={{ padding: "4px 16px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={group}>进行中 · {tasks.length}</span>
         {tasks.map((t) => {
-          const armed = m.arm === `cx:${t.jobId}`;
+          const armed = m.arm === (t.exportId ? `cx:exp:${t.exportId}` : `cx:${t.jobId}`);
           return (
             <div key={t.key} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 12px 12px 14px", borderRadius: 12, background: "var(--color-surface)", boxShadow: "var(--shadow-sm)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -39,9 +41,9 @@ export function TasksScreen() {
                   <span style={{ fontSize: 15, fontWeight: 700, ...ellipsis }}>{t.title}</span>
                   <span style={{ fontSize: 12, color: "var(--color-neutral-600)", ...ellipsis }}>{t.sub}</span>
                 </button>
-                {t.jobId && (
-                  <button onClick={() => cancel(t.jobId!)} style={{ flex: "none", height: 40, padding: "0 12px", borderRadius: 9, border: "1px solid var(--color-divider)", background: "var(--color-surface)", font: "inherit", fontSize: 13, fontWeight: 700, color: armed ? DANGER : "var(--color-neutral-800)", display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
-                    <MIcon name="stop" size={13} />{armed ? "确认终止" : "终止"}
+                {(t.jobId || t.exportId) && (
+                  <button onClick={() => (t.exportId ? cancelExport(t.exportId) : cancel(t.jobId!))} style={{ flex: "none", height: 40, padding: "0 12px", borderRadius: 9, border: "1px solid var(--color-divider)", background: "var(--color-surface)", font: "inherit", fontSize: 13, fontWeight: 700, color: armed ? DANGER : "var(--color-neutral-800)", display: "flex", alignItems: "center", gap: 5, cursor: "pointer" }}>
+                    <MIcon name="stop" size={13} />{t.exportId ? (armed ? "确认取消" : "取消") : armed ? "确认终止" : "终止"}
                   </button>
                 )}
               </div>

@@ -303,29 +303,6 @@ export function exportNotices(prev: ReadonlyMap<string, string> | null, s: Pick<
   });
 }
 
-export type ExportRow = { id: string; idx: string; name: string; ok: boolean; warn: boolean; note: string };
-/**
- * 导出拼接 on the phone: every finished take that still matches the video, in order. The server refuses takes whose
- * size or Motion / Refine signature changed (startExport), so those are listed as skipped; mixed frame rates (插帧)
- * are left to the desktop, where takes can be picked.
- */
-export function exportRows(video: Video, segs: Segment[]) {
-  const chosen: Segment[] = [];
-  let skippedStale = 0;
-  const rows: ExportRow[] = videoSegs(segs, video.id).map((s, i) => {
-    const base = { id: s.id, idx: segIndex(i), name: s.name };
-    if (s.status !== "done" || !s.outputFile) return { ...base, ok: false, warn: false, note: s.status === "running" ? "生成中 · 跳过" : "未完成 · 跳过" };
-    if (staleReason(s, video, i)) {
-      skippedStale++;
-      return { ...base, ok: false, warn: true, note: "设置已改 · 跳过" };
-    }
-    chosen.push(s);
-    return { ...base, ok: true, warn: false, note: `${s.durationSec} 秒` };
-  });
-  const blocked = !chosen.length ? "还没有可导出的片段" : new Set(chosen.map((s) => s.genFps ?? 24)).size > 1 ? "片段帧率不一致（部分做过插帧），请在电脑端选择片段导出" : null;
-  return { rows, chosen, totalSec: chosen.reduce((a, s) => a + s.durationSec, 0), blocked, skippedStale };
-}
-
 /** The 任务 tab's badge: my jobs and my running exports (an admin's 全部 shows others' in the list, not the count). */
 export function myBadge(s: Pick<AppState, "jobs" | "exports" | "videos">, meId: string): number {
   const mine = new Set(s.videos.filter((v) => v.ownerId === meId).map((v) => v.id));

@@ -5,7 +5,7 @@ import type { ActiveJob, ExportRun, HistoryJob, Pack, Resource, Segment, Video }
 import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
 import { outputLabel } from "../vm";
 import {
-  addRefBlock, danglingRef, exportNotices, exportRows, genNote, historyRows, myBadge, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
+  addRefBlock, danglingRef, exportNotices, genNote, historyRows, myBadge, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
   staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
 } from "./mvm";
 
@@ -259,16 +259,6 @@ describe("mvm — 导出与导航", () => {
       { text: "「雨夜追踪 · 预告片」导出失败", download: null },
     ]);
     expect(exportNotices(null, { exports, videos }, "u1")).toEqual([]); // the first poll only learns what is there
-  });
-
-  it("导出拼接: finished takes that match the video; changed, unfinished and running ones are skipped", () => {
-    const a = done(0, { id: "a", name: "城市俯瞰" }), b = { ...done(1, { id: "b", name: "街口推进", durationSec: 8 }), motion: true };
-    const x = exportRows(V, [a, b, seg({ id: "c", position: 2, name: "巷口追逐", status: "running" }), seg({ id: "d", position: 3, name: "片尾" })]);
-    expect(x.rows.map((r) => [r.idx, r.name, r.ok, r.note])).toEqual([["01", "城市俯瞰", true, "5 秒"], ["02", "街口推进", false, "设置已改 · 跳过"], ["03", "巷口追逐", false, "生成中 · 跳过"], ["04", "片尾", false, "未完成 · 跳过"]]);
-    expect(x).toMatchObject({ totalSec: 5, blocked: null, skippedStale: 1 });
-    expect(x.chosen.map((s) => s.id)).toEqual(["a"]);
-    expect(exportRows(V, [a, { ...done(1, { id: "e" }), genFps: 48 }]).blocked).toBe("片段帧率不一致（部分做过插帧），请在电脑端选择片段导出");
-    expect(exportRows(V, []).blocked).toBe("还没有可导出的片段");
   });
 
   it("links and pack order", () => {
