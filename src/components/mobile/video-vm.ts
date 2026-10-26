@@ -21,10 +21,15 @@ export function pickedTake(seg: Segment, takes: Take[]): { take: Take; label: st
   return row ? { take: row.take, label: row.label } : null;
 }
 
-/** 已完成 · 已修改 (design GSIG): the picked take was generated from other parameters than the segment has now. */
-export function segModified(seg: Segment, takes: Take[], rewriteOn: boolean): boolean {
+/**
+ * 已完成 · 已修改 (design GSIG): the picked take was generated from other parameters than the segment has now.
+ * `rwStale`: the 改写稿 in use is outdated — 生成 would ask, and 改用原文生成 makes a take from the 原文, which is
+ * then just as current.
+ */
+export function segModified(seg: Segment, takes: Take[], rewriteOn: boolean, rwStale = false): boolean {
   const sig = seg.status === "done" ? pickedTake(seg, takes)?.take.paramSig : null;
-  return !!sig && sig !== paramSig(seg, effectivePrompt(seg, rewriteOn));
+  if (!sig || sig === paramSig(seg, effectivePrompt(seg, rewriteOn))) return false;
+  return !(rwStale && sig === paramSig(seg, seg.prompt));
 }
 
 /** 闭环 04: why the take cannot be stitched — another size (old → new), or other Motion / Refine (or a moved segment). */
@@ -57,13 +62,13 @@ export type ExportRow = { id: string; idx: string; name: string; done: boolean; 
  * 导出拼接 (design ex): the segments in the chosen order (new ones at the end) with a checkbox and a note; what will
  * be stitched; what stops it. Lengths are the takes' (a 时长 edited since does not change the take).
  */
-export function exportView(o: { video: Video; segs: Segment[]; takes: Take[]; order: string[]; sel: Record<string, boolean>; transition: Transition; rewriteOn: boolean }) {
+export function exportView(o: { video: Video; segs: Segment[]; takes: Take[]; order: string[]; sel: Record<string, boolean>; transition: Transition; rewriteOn: boolean; rwStale?: (s: Segment) => boolean }) {
   const { video, segs, takes, sel } = o;
   const order = [...o.order.filter((id) => segs.some((s) => s.id === id)), ...segs.filter((s) => !o.order.includes(s.id)).map((s) => s.id)];
   const info = new Map(segs.map((s, i) => {
     const pk = pickedTake(s, takes);
     const ok = finished(s);
-    return [s.id, { s, i, ok, bad: ok && !!staleReason(s, video, i), mod: ok && segModified(s, takes, o.rewriteOn), pk, sec: pk?.take.durationSec ?? s.durationSec }];
+    return [s.id, { s, i, ok, bad: ok && !!staleReason(s, video, i), mod: ok && segModified(s, takes, o.rewriteOn, o.rwStale?.(s)), pk, sec: pk?.take.durationSec ?? s.durationSec }];
   }));
   const rows: ExportRow[] = order.map((id) => {
     const x = info.get(id)!;

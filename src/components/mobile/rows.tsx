@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MIcon } from "./MIcon";
 import { DANGER, Switch } from "./ui";
 
@@ -42,15 +42,22 @@ export function SwitchRow({ label, sub, on, onChange, disabled }: { label: strin
   return <Row label={label} sub={sub} disabled={disabled}><Switch on={on} onClick={() => onChange(!on)} disabled={disabled} label={label} /></Row>;
 }
 
-/** A − value + stepper (design NUM): clamped to [min, max] on the `step` grid. */
+/**
+ * A − value + stepper (design NUM): clamped to [min, max] on the `step` grid. Each tap counts from the last tap,
+ * not from the last poll, so quick taps add up (the owner queues the saves).
+ */
 export function NumRow({ label, sub, value, min, max, step: st = 1, unit = "", onChange, disabled }: { label: string; sub?: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (v: number) => void; disabled?: boolean }) {
   const clamp = (v: number) => Number((Math.round(Math.min(max, Math.max(min, v)) / st) * st).toFixed(st < 1 ? 2 : 0));
+  const cur = useRef(value);
+  const [shown, setShown] = useState(value);
+  useEffect(() => { cur.current = value; setShown(value); }, [value]);
+  const by = (d: number) => { const v = clamp(cur.current + d); if (v === cur.current) return; cur.current = v; setShown(v); onChange(v); };
   return (
     <Row label={label} sub={sub} disabled={disabled}>
       <div style={{ flex: "none", display: "flex", alignItems: "center", gap: 2 }}>
-        <button style={step} aria-label={`减少${label}`} disabled={disabled || value <= min} onClick={() => onChange(clamp(value - st))}><MIcon name="minus" size={18} /></button>
-        <span style={{ minWidth: 50, textAlign: "center", fontWeight: 800, fontSize: 15 }}>{value}{unit}</span>
-        <button style={step} aria-label={`增加${label}`} disabled={disabled || value >= max} onClick={() => onChange(clamp(value + st))}><MIcon name="plus" size={16} /></button>
+        <button style={step} aria-label={`减少${label}`} disabled={disabled || shown <= min} onClick={() => by(-st)}><MIcon name="minus" size={18} /></button>
+        <span style={{ minWidth: 50, textAlign: "center", fontWeight: 800, fontSize: 15 }}>{shown}{unit}</span>
+        <button style={step} aria-label={`增加${label}`} disabled={disabled || shown >= max} onClick={() => by(st)}><MIcon name="plus" size={16} /></button>
       </div>
     </Row>
   );
@@ -68,16 +75,21 @@ export function SelectRow<T extends string>({ label, sub, value, options, onChan
 
 /**
  * A text field kept as typed while focused (the poll must not overwrite it) and handed to `onSave` on blur or Enter
- * — not on every keystroke (a ComfyUI address or a key). `live` instead reports every change (a form being filled).
+ * — not on every keystroke (a ComfyUI address or a key) — and when it goes away unsaved (iOS keeps focus in the
+ * field when ✕ or the back gesture closes the sheet). `live` instead reports every change (a form being filled);
+ * `onDraft` reports what is typed so far (测试连接 tries the address as typed).
  */
-export function TextRow({ label, sub, value, placeholder, onSave, live, disabled, inputMode }: { label: string; sub?: React.ReactNode; value: string; placeholder?: string; onSave: (v: string) => void; live?: boolean; disabled?: boolean; inputMode?: "numeric" | "url" | "text" }) {
+export function TextRow({ label, sub, value, placeholder, onSave, onDraft, live, disabled, inputMode }: { label: string; sub?: React.ReactNode; value: string; placeholder?: string; onSave: (v: string) => void; onDraft?: (v: string) => void; live?: boolean; disabled?: boolean; inputMode?: "numeric" | "url" | "text" }) {
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   useEffect(() => { if (!focused) setDraft(value); }, [value, focused]);
+  const latest = useRef({ draft, value, onSave, live });
+  latest.current = { draft, value, onSave, live };
+  useEffect(() => () => { const l = latest.current; if (!l.live && l.draft !== l.value) l.onSave(l.draft); }, []);
   return (
     <Row label={label} sub={sub} disabled={disabled}>
       <input aria-label={label} value={draft} placeholder={placeholder} disabled={disabled} inputMode={inputMode}
-        onChange={(e) => { setDraft(e.target.value); if (live) onSave(e.target.value); }}
+        onChange={(e) => { setDraft(e.target.value); onDraft?.(e.target.value); if (live) onSave(e.target.value); }}
         onFocus={() => setFocused(true)}
         onBlur={() => { setFocused(false); if (!live && draft !== value) onSave(draft); }}
         onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}

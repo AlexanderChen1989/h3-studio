@@ -31,7 +31,10 @@ export function VoiceUploadSheet({ packId, bind }: { packId: string; bind?: Bind
   const [playing, setPlaying] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const saving = useOnce();
-  useEffect(() => () => { audio.current?.pause(); if (file) URL.revokeObjectURL(file.url); }, [file]);
+  // The clip's URL lives until another clip replaces it or the sheet goes (its length arriving keeps the same URL).
+  const url = file?.url;
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  useEffect(() => () => audio.current?.pause(), []);
   const packs = state.packs.filter((p) => !m.hidden.has(p.id));
   const target = packs.find((p) => p.id === pack) ?? packs[0];
   const choose = (f: File) => {

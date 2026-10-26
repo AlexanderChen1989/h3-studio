@@ -10,7 +10,7 @@ import { MIcon } from "../MIcon";
 import { videoSegs } from "../mvm";
 import { AdvToggle, Note, NumRow, Rows, Section, SelectRow, SwitchRow } from "../rows";
 import { useM } from "../shell";
-import { SheetHead } from "../ui";
+import { SheetHead, useQueue } from "../ui";
 import { specView } from "../video-vm";
 
 /** The ratio's outline in a 28-pixel box (design SHP). */
@@ -31,6 +31,7 @@ export function SpecSheet({ videoId }: { videoId: string }) {
   const gen = useGenerate();
   const { state } = m;
   const [adv, setAdv] = useState(false);
+  const queue = useQueue();
   const video = state.videos.find((v) => v.id === videoId);
   const [mp, setMp] = useState(() => (video && !isPresetRes(video.res) ? mpOf(video.res) : 0.6));
   if (!video) return null;
@@ -40,11 +41,13 @@ export function SpecSheet({ videoId }: { videoId: string }) {
   const v = specView(video, segs, state.jobs);
   const motion = vMotion(video), refine = vRefine(video);
   const patch = (p: Partial<Pick<Video, "ratio" | "res">> & { motion?: MotionCfg; refine?: RefineCfg }) => m.run(api.patch(`/api/videos/${video.id}`, p));
-  const setMotion = (x: Partial<MotionCfg>) => {
-    const next = { ...motion, ...x };
-    void patch({ motion: { ctx: next.ctx, actx: Math.min(next.actx, next.ctx) } });
-  };
-  const setRefine = (x: Partial<RefineCfg>) => void patch({ refine: { ...refine, ...x } });
+  // Quick taps queue up, each on the newest settings (m.latest), so one does not undo the last.
+  const now = () => m.latest().videos.find((v) => v.id === videoId) ?? video;
+  const setMotion = (x: Partial<MotionCfg>) => queue(async () => {
+    const next = { ...vMotion(now()), ...x };
+    await patch({ motion: { ctx: next.ctx, actx: Math.min(next.actx, next.ctx) } });
+  });
+  const setRefine = (x: Partial<RefineCfg>) => queue(() => patch({ refine: { ...vRefine(now()), ...x } }));
   const lowest = Math.max(MP_MIN, floor.mp);
   const commitMp = () => { if (custom && customRes(mp) !== video.res) void patch({ res: customRes(mp) }); };
   const gen0 = dimsLabel(videoDims(video.ratio, video.res));

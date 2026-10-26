@@ -34,7 +34,7 @@ export type SegView = { k: SegKind; label: string; progress: number; queuePos: n
  * longer matches the video's size or the Motion / Refine settings (staleReason, export refuses it), or — given the
  * takes (round 3) — the segment's parameters changed since it was generated (paramSig).
  */
-export function segView(seg: Segment, video: Video, index: number, jobs: ActiveJob[], gen?: { takes: Take[]; rewriteOn: boolean }): SegView {
+export function segView(seg: Segment, video: Video, index: number, jobs: ActiveJob[], gen?: { takes: Take[]; rewriteOn: boolean; rwStale?: boolean }): SegView {
   const [job] = segmentJobs(jobs, seg.id);
   const base = { progress: 0, queuePos: null, modified: false, jobId: job?.id ?? null };
   if (job && job.status !== "running" && job.queuePos !== 0) return { ...base, k: "queued", label: job.queuePos ? `排队 · 第 ${job.queuePos} 位` : "排队中", queuePos: job.queuePos };
@@ -43,7 +43,7 @@ export function segView(seg: Segment, video: Video, index: number, jobs: ActiveJ
     return { ...base, k: "running", label: `生成中 ${progress}%`, progress, queuePos: 0 };
   }
   if (seg.status === "done") {
-    const modified = staleReason(seg, video, index) !== null || (!!gen && segModified(seg, gen.takes, gen.rewriteOn));
+    const modified = staleReason(seg, video, index) !== null || (!!gen && segModified(seg, gen.takes, gen.rewriteOn, gen.rwStale));
     return { ...base, k: "done", label: modified ? "已完成 · 已修改" : "已完成", progress: 100, modified };
   }
   if (seg.status === "failed") return { ...base, k: "failed", label: "失败" };
@@ -260,7 +260,8 @@ export function historyRows(s: Pick<AppState, "history" | "exports" | "segments"
     const v = s.videos.find((x) => x.id === e.videoId);
     const name = `${v?.name ?? "视频"}.mp4`;
     const ok = e.status === "done" && !!e.file;
-    rows.push({ key: e.id, title: name, sub: e.status === "done" ? "导出完成" : `导出失败 · ${e.error ?? "未知错误"}`, failed: e.status === "failed", at: e.createdAt, time: timeLabel(e.createdAt, now), act: ok ? { k: "download", file: e.file!, name } : null, actLabel: ok ? "下载" : "" });
+    const cancelled = e.error === CANCELLED;
+    rows.push({ key: e.id, title: name, sub: e.status === "done" ? "导出完成" : cancelled ? "已取消导出" : `导出失败 · ${e.error ?? "未知错误"}`, failed: e.status === "failed" && !cancelled, at: e.createdAt, time: timeLabel(e.createdAt, now), act: ok ? { k: "download", file: e.file!, name } : null, actLabel: ok ? "下载" : "" });
   }
   return rows.sort((a, b) => b.at - a.at);
 }
@@ -291,13 +292,16 @@ export function newNotices(seen: ReadonlySet<string>, s: Pick<AppState, "history
   return out;
 }
 
+/** What a cancelled export's error reads (lib/export cancelExport). */
+const CANCELLED = "已取消";
 /** 导出完成 / 失败 toasts: my exports that ended since the last poll (`prev`: id → status then; null on the first poll). */
 export type ExportNotice = { text: string; download: { file: string; name: string } | null };
 export function exportNotices(prev: ReadonlyMap<string, string> | null, s: Pick<AppState, "exports" | "videos">, meId: string): ExportNotice[] {
   if (!prev) return [];
   return s.exports.flatMap((e): ExportNotice[] => {
     const v = s.videos.find((x) => x.id === e.videoId);
-    if (prev.get(e.id) !== "running" || e.status === "running" || v?.ownerId !== meId) return [];
+    // 取消导出 already said 已取消导出 (round 3).
+    if (prev.get(e.id) !== "running" || e.status === "running" || e.error === CANCELLED || v?.ownerId !== meId) return [];
     const name = v.name;
     return e.status === "done" && e.file ? [{ text: `「${name}」导出完成`, download: { file: e.file, name: `${name}.mp4` } }] : [{ text: `「${name}」导出失败`, download: null }];
   });
@@ -326,4 +330,20 @@ export function rwModelName(picked: string | null, c: { rwModel: string; models:
   const keyed = c.models.filter((x) => x.key).map((x) => x.name);
   const want = picked ?? c.rwModel;
   return keyed.includes(want) ? want : keyed[0] ?? null;
+}
+
+/** How one segment of 按当前设置重新生成 went: queued, needs fixing first, waits for the previous one (Motion), or refused. */
+export type RegenOutcome = "ok" | "blocked" | "motion" | { error: string };
+/** The toast after 按当前设置重新生成 (closure 02): what was queued and why the rest was not. */
+export function regenSummary(outcomes: RegenOutcome[]): string {
+  const n = (k: RegenOutcome) => outcomes.filter((o) => o === k).length;
+  const errors = outcomes.filter((o): o is { error: string } => typeof o === "object");
+  const ok = n("ok"), blocked = n("blocked"), motion = n("motion");
+  if (!ok && !motion && !errors.length) return "这些片段需要先修正才能生成";
+  if (!ok && !motion && !blocked) return `未能提交：${errors[0].error}`;
+  const rest = [
+    motion && `${motion} 个要等前一片段生成完（Motion 衔接）`, blocked && `${blocked} 个需先修正`,
+    errors.length && `${errors.length} 个未能提交：${errors[0].error}`,
+  ].filter((x): x is string => !!x);
+  return [...(ok ? [`已按当前设置重新排队 ${ok} 个片段`] : []), ...rest].join(" · ");
 }

@@ -5,7 +5,7 @@ import type { UserConfig } from "@/lib/types";
 import { api } from "../../api";
 import { Note, Rows, Section, SelectRow, SwitchRow } from "../rows";
 import { useM } from "../shell";
-import { MSeg, SheetHead } from "../ui";
+import { MSeg, SheetHead, useQueue } from "../ui";
 
 const DURS = [5, 8, 10, 15];
 
@@ -19,9 +19,12 @@ export function DefaultsSheet() {
   const { state } = m;
   const c = state.config;
   const admin = state.me?.role === "admin";
+  const queue = useQueue();
+  // Each change builds on the newest config (m.latest), in order, so a quick second change keeps the first.
   const set = (p: Partial<UserConfig>) => {
-    if (!admin || !state.me) return;
-    void m.run(api.put(`/api/admin/configs/${state.me.id}`, { ...c, ...p }));
+    const me = state.me;
+    if (!admin || !me) return;
+    queue(() => m.run(api.put(`/api/admin/configs/${me.id}`, { ...m.latest().config, ...p })));
   };
   const keyed = c.models.filter((x) => x.key);
   const durs = DURS.includes(c.defDur) ? DURS : [...DURS, c.defDur].sort((a, b) => a - b);

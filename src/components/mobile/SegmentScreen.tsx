@@ -103,7 +103,7 @@ export function SegmentScreen() {
   if (!seg || !video) return <Missing back={video ? videoShort(video.name) : "视频"} onBack={() => m.go(video ? `/mobile/v/${videoId}` : "/mobile")} text="片段不存在或已删除" />;
 
   const rewriteOn = featureOn(state.config, "rewrite");
-  const view = segView(seg, video, index, state.jobs, { takes: state.takes, rewriteOn });
+  const view = segView(seg, video, index, state.jobs, { takes: state.takes, rewriteOn, rwStale: segStale(seg, state).length > 0 });
   const vis = SEG_VIS[view.k];
   const jobs = segmentJobs(state.jobs, seg.id);
   const locked = view.k === "running" || view.k === "queued";

@@ -22,6 +22,16 @@ describe("已修改 · 不一致 (round 3)", () => {
     expect(segModified(rw, [{ ...t, paramSig: paramSig(s, "改写稿") }], false)).toBe(true);
   });
 
+  it("改用原文生成 on an outdated 改写稿: the take from the 原文 is not 已修改 while the 改写稿 stays outdated (final review)", () => {
+    const s = done(0, { prompt: "雨夜", rewrite: { text: "改写稿", model: "m", meta: "m", warnings: [], use: "rw" as const } });
+    const t = take(s, { paramSig: paramSig(s, "雨夜") });
+    const s1 = { ...s, takeId: t.id };
+    expect(segModified(s1, [t], true, true)).toBe(false);
+    // Once the 改写稿 is current again, generating would use it: the 原文 take is behind.
+    expect(segModified(s1, [t], true, false)).toBe(true);
+    expect(segModified({ ...s1, prompt: "雨夜，回头" }, [t], true, true)).toBe(true);
+  });
+
   it("names why a take no longer matches the video (闭环 04)", () => {
     const s = done(0);
     expect(badText(s, V, 0)).toBeNull();

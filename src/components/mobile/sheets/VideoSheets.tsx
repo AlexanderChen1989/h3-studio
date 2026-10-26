@@ -8,7 +8,7 @@ import { api } from "../../api";
 import { outputLabel } from "../../vm";
 import { MIcon } from "../MIcon";
 import { useGenerate } from "../generate";
-import { segView, videoSegs } from "../mvm";
+import { segStale, segView, videoSegs } from "../mvm";
 import { CheckBox, Note } from "../rows";
 import { toggleAll } from "../tools-vm";
 import { exportDefaults, exportView } from "../video-vm";
@@ -111,7 +111,7 @@ export function ExportSheet({ videoId }: { videoId: string }) {
   const setTransition = (t: Transition) => { lastTransition = t; setTransitionState(t); };
   const starting = useOnce();
   if (!video) return null;
-  const x = exportView({ video, segs, takes: state.takes, order, sel, transition, rewriteOn: featureOn(state.config, "rewrite") });
+  const x = exportView({ video, segs, takes: state.takes, order, sel, transition, rewriteOn: featureOn(state.config, "rewrite"), rwStale: (s) => segStale(s, state).length > 0 });
   const running = state.exports.some((e) => e.videoId === videoId && e.status === "running");
   const move = (id: string, by: -1 | 1) => {
     const o = [...x.order];

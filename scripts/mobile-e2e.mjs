@@ -472,6 +472,14 @@ await shot("light-31b-spec-advanced");
 await tap("16:9");
 await sleep(1200);
 check("…and back", (await state()).videos.find((v) => v.id === video2.id).ratio === "16:9");
+// Final review: quick taps on a stepper each count (each one builds on the last, not on the last poll).
+await tap("Refine 精修放大");
+await sleep(1200);
+await taps(["增加精修步数", "增加精修步数", "增加精修步数"], 0);
+await sleep(2000);
+check("three quick taps on 精修步数 + add three", (await state()).videos.find((v) => v.id === video2.id).refine.steps === 7);
+await tap("Refine 精修放大");
+await sleep(1200);
 await js("history.back()");
 await sleep(500);
 
@@ -590,7 +598,12 @@ await tap("添加", true);
 await tap("上传音色文件");
 check("上传音色 starts from a clip", await has("选择一段参考音频"));
 await setFile('input[type=file][accept^="audio"]', path.join(media, "v.wav"));
-await sleep(500);
+await sleep(800);
+// Final review: 试听 still plays once the clip's length is known (its blob URL must outlive that update).
+await tap("试听", true);
+await sleep(800);
+check("上传音色: the chosen clip plays", (await js(`document.querySelector('[aria-label="试听"] path')?.getAttribute("d")`)) === "M8 5v14");
+await tap("试听", true);
 await type("音色名称", "老陈 · 沙哑中年");
 await type("音色描述", "中年男性，声音沙哑低沉");
 await tap("粤语");
@@ -617,6 +630,13 @@ await sleep(400);
 await tap("管理员配置");
 await until(`document.body.innerText.includes("模板")`);
 await shot("light-45-admin");
+// Final review: an address typed and the sheet closed without leaving the field (iOS keeps focus) is still saved.
+await type("ComfyUI 地址", "http://127.0.0.1:19");
+await js("history.back()");
+await sleep(1500);
+check("管理员配置: a typed address is saved when the sheet closes", (await api("GET", "/api/admin/configs", undefined, A)).body.template.comfyUrl === "http://127.0.0.1:19");
+await tap("管理员配置");
+await until(`document.body.innerText.includes("模板")`);
 await tap("苏晴");
 await tap("功能", true);
 await tap("功能分页");

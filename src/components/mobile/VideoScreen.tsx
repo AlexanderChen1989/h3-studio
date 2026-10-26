@@ -8,7 +8,7 @@ import { fileUrl } from "@/lib/urls";
 import { api } from "../api";
 import { outputLabel, segIndex } from "../vm";
 import { MIcon } from "./MIcon";
-import { segView, videoCard, videoSegs } from "./mvm";
+import { segStale, segView, videoCard, videoSegs } from "./mvm";
 import { useM } from "./shell";
 import { chipStyle, Empty, Missing, SEG_VIS, TopBar, useDraft, useOnce } from "./ui";
 
@@ -60,7 +60,7 @@ export function VideoScreen() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {segs.map((s, i) => {
-            const v = segView(s, video, i, state.jobs, { takes: state.takes, rewriteOn: featureOn(state.config, "rewrite") });
+            const v = segView(s, video, i, state.jobs, { takes: state.takes, rewriteOn: featureOn(state.config, "rewrite"), rwStale: segStale(s, state).length > 0 });
             const vis = SEG_VIS[v.k];
             const thumb = fileUrl(s.thumb);
             const voices = s.mode === "ref" ? Object.keys(s.refVoice).length : 0;

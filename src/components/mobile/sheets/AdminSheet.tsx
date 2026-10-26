@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CAPS, FEATS, recipeFor, RECIPES, type CapKey, type FeatKey } from "@/lib/recipes";
 import type { LlmModel, User, UserConfig } from "@/lib/types";
 import { api } from "../../api";
@@ -26,6 +26,7 @@ export function AdminSheet() {
   const [tab, setTab] = useState<Tab>("svc");
   const [nm, setNm] = useState(EMPTY);
   const [testing, setTesting] = useState(false);
+  const urlDraft = useRef<string | null>(null);
   const load = () => api.get<Data>("/api/admin/configs").then(setData, (e: Error) => m.toast(e.message));
   useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const head = <SheetHead title="管理员配置" sub="模板用于新成员；每位成员的配置只对本人生效" onClose={m.closeSheet} done />;
@@ -48,8 +49,9 @@ export function AdminSheet() {
   const test = async () => {
     setTesting(true);
     try {
-      const r = await api.post<{ ok: true; latencyMs: number } | { ok: false; error: string }>("/api/admin/test-comfy", { url: c.comfyUrl });
-      m.toast(r.ok ? `连接成功 · ${c.comfyUrl.replace(/^https?:\/\//, "")} · 延迟 ${r.latencyMs}ms` : `连接失败：${r.error}`);
+      const url = (urlDraft.current ?? c.comfyUrl).trim();
+      const r = await api.post<{ ok: true; latencyMs: number } | { ok: false; error: string }>("/api/admin/test-comfy", { url });
+      m.toast(r.ok ? `连接成功 · ${url.replace(/^https?:\/\//, "")} · 延迟 ${r.latencyMs}ms` : `连接失败：${r.error}`);
     } catch (e) {
       m.toast((e as Error).message);
     }
@@ -74,8 +76,8 @@ export function AdminSheet() {
     <>
       {head}
       <div className="m-hscroll" style={{ flex: "none", margin: 0, paddingBottom: 8 }}>
-        <button className="m-chip" aria-pressed={owner === "template"} onClick={() => setOwner("template")}>模板</button>
-        {data.users.map(({ user }) => <button key={user.id} className="m-chip" aria-pressed={owner === user.id} onClick={() => setOwner(user.id)}>{user.name}</button>)}
+        <button className="m-chip" aria-pressed={owner === "template"} onClick={() => { urlDraft.current = null; setOwner("template"); }}>模板</button>
+        {data.users.map(({ user }) => <button key={user.id} className="m-chip" aria-pressed={owner === user.id} onClick={() => { urlDraft.current = null; setOwner(user.id); }}>{user.name}</button>)}
       </div>
       <div style={{ flex: "none", padding: "0 16px 10px" }}>
         <MSeg value={tab} onChange={setTab} options={[{ value: "svc", label: "服务" }, { value: "wf", label: "工作流" }, { value: "feat", label: "功能" }, { value: "model", label: "模型" }]} />
@@ -83,7 +85,7 @@ export function AdminSheet() {
       <div key={owner} className="m-scroll" style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 12 }}>
         {tab === "svc" && (
           <>
-            <Rows><TextRow label="ComfyUI 地址" sub={differs(c.comfyUrl, tpl?.comfyUrl) ? `模板：${tpl!.comfyUrl}` : undefined} value={c.comfyUrl} inputMode="url" onSave={(comfyUrl) => void set({ comfyUrl: comfyUrl.trim() })} /></Rows>
+            <Rows><TextRow label="ComfyUI 地址" sub={differs(c.comfyUrl, tpl?.comfyUrl) ? `模板：${tpl!.comfyUrl}` : undefined} value={c.comfyUrl} inputMode="url" onDraft={(v) => { urlDraft.current = v; }} onSave={(comfyUrl) => void set({ comfyUrl: comfyUrl.trim() })} /></Rows>
             <button className="btn btn-secondary" onClick={() => void test()} disabled={testing} style={{ minHeight: 46, justifyContent: "center", fontSize: 15, gap: 6 }}>{testing && <Spin size={16} />}测试连接</button>
           </>
         )}

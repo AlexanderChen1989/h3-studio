@@ -6,7 +6,7 @@ import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
 import { outputLabel } from "../vm";
 import {
   addRefBlock, danglingRef, exportNotices, genNote, historyRows, myBadge, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
-  rwModelName, staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
+  regenSummary, rwModelName, staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
 } from "./mvm";
 
 const V: Video = { id: "v1", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: "u1", createdAt: 1, packIds: ["p1"], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -289,5 +289,27 @@ describe("mvm — 改写模型 (round 3)", () => {
     expect(rwModelName("Kimi", c)).toBe("Kimi");
     expect(rwModelName(null, { ...c, rwModel: "Kimi" })).toBe("Kimi");
     expect(rwModelName(null, { ...c, models: [{ name: "Qwen3-Max", key: "" }] })).toBeNull();
+  });
+});
+
+describe("mvm — 按当前设置重新生成 (final review)", () => {
+  it("says what was queued, what needs fixing, what waits for the previous segment (Motion) and what the server refused", () => {
+    expect(regenSummary(["ok", "ok"])).toBe("已按当前设置重新排队 2 个片段");
+    expect(regenSummary(["ok", "motion", "motion"])).toBe("已按当前设置重新排队 1 个片段 · 2 个要等前一片段生成完（Motion 衔接）");
+    expect(regenSummary(["ok", "blocked"])).toBe("已按当前设置重新排队 1 个片段 · 1 个需先修正");
+    expect(regenSummary(["blocked", "blocked"])).toBe("这些片段需要先修正才能生成");
+    expect(regenSummary([{ error: "无法连接 ComfyUI" }, { error: "无法连接 ComfyUI" }])).toBe("未能提交：无法连接 ComfyUI");
+    expect(regenSummary(["motion", "blocked"])).toBe("1 个要等前一片段生成完（Motion 衔接） · 1 个需先修正");
+    expect(regenSummary(["ok", { error: "额度不足" }])).toBe("已按当前设置重新排队 1 个片段 · 1 个未能提交：额度不足");
+  });
+});
+
+describe("mvm — 取消导出 (final review)", () => {
+  it("a cancelled export says nothing as a toast and reads 已取消 in 最近", () => {
+    const prev = new Map([["e1", "running"]]);
+    const cancelled = exp({ id: "e1", status: "failed", file: null, error: "已取消" });
+    expect(exportNotices(prev, { exports: [cancelled], videos: [V] }, "u1")).toEqual([]);
+    const rows = historyRows({ history: [], exports: [{ ...cancelled, createdAt: 5 }], segments: [], videos: [V], resources: [], packs: [P], jobs: [] }, 10);
+    expect(rows[0]).toMatchObject({ sub: "已取消导出", failed: false, act: null });
   });
 });
