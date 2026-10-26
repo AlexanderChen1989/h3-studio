@@ -48,7 +48,7 @@
 .m-chip { flex: none; display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 13px; border-radius: 18px; border: 1px solid var(--color-divider); background: var(--color-surface); color: var(--color-neutral-800); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
 .m-chip[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-100); color: var(--color-accent-800); }
 /* A card of setting rows (round 3): rows divided by hairlines. */
-.m-rows { display: flex; flex-direction: column; border-radius: 12px; background: var(--color-surface); box-shadow: var(--shadow-sm); overflow: hidden; }
+.m-rows { flex: none; display: flex; flex-direction: column; border-radius: 12px; background: var(--color-surface); box-shadow: var(--shadow-sm); overflow: hidden; }
 .m-rows > * + * { border-top: 1px solid var(--color-divider); }
 .m-hscroll { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
 @keyframes m-spin { to { transform: rotate(360deg); } }

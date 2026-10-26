@@ -4,7 +4,8 @@
  * pointed at a closed port and the tracker off, so nothing reaches the shared GPU — seeds two accounts and content
  * through the API (plus a running job and some history written straight into SQLite), then drives headless Chrome as
  * a 390×844 iPhone: walks the phone flows, checks the results through the API, and screenshots the pages in light and
- * dark.   pnpm build && node scripts/mobile-e2e.mjs <screenshot dir>
+ * dark. Round 3 (2026-10-27) adds 输出设置, 导出 (order, transition, cancel), 历史版本, 后处理, the 资源包 tools, multi-select,
+ * 默认设置 and 管理员配置.   pnpm build && node scripts/mobile-e2e.mjs <screenshot dir>
  */
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
@@ -65,6 +66,8 @@ ff("-f", "lavfi", "-i", "testsrc=size=640x360:duration=1", "-frames:v", "1", pat
 ff("-f", "lavfi", "-i", "smptebars=size=360x640:duration=1", "-frames:v", "1", path.join(media, "b.png"));
 ff("-f", "lavfi", "-i", "sine=frequency=330:duration=6", path.join(media, "v.wav"));
 ff("-f", "lavfi", "-i", "testsrc=size=1280x720:rate=24:duration=5", "-f", "lavfi", "-i", "sine=frequency=440:duration=5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(media, "take.mp4"));
+// A long take keeps an export running long enough to be cancelled from 任务.
+ff("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=24:duration=300", "-f", "lavfi", "-i", "sine=frequency=550:duration=300", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path.join(media, "long.mp4"));
 const pack = (await api("POST", "/api/packs", { name: "角色 · 阿离" }, U)).body.pack;
 await api("PATCH", `/api/packs/${pack.id}`, { description: "主角形象与配音" }, U);
 const ups = [await upload(path.join(media, "a.png"), "阿离_正面立绘.png", U), await upload(path.join(media, "b.png"), "黑伞.png", U)];
@@ -81,6 +84,12 @@ await api("PATCH", `/api/segments/${s2.id}`, { rewriteText: "subject_definitions
 await api("PATCH", `/api/segments/${s2.id}`, { rewriteUse: "rw" }, U);
 await api("PATCH", `/api/segments/${s3.id}`, { name: "巷口追逐", mode: "frames", firstRes: imgA.id, prompt: "阿离奔入巷口" }, U);
 await api("PATCH", `/api/segments/${s4.id}`, { name: "片尾标题", mode: "text", prompt: "黑底，雨滴汇成片名", durationSec: 10 }, U);
+// Round 3: a second video with two finished segments (清晨街道 has two takes) for 输出设置 / 导出 / 历史版本 / 后处理.
+const { video: video2, segment: t1 } = (await api("POST", "/api/videos", undefined, U)).body;
+await api("PATCH", `/api/videos/${video2.id}`, { name: "城市漫游 · 短片" }, U);
+await api("PATCH", `/api/segments/${t1.id}`, { name: "清晨街道", mode: "text", prompt: "清晨空旷街道，薄雾" }, U);
+const t2 = (await api("POST", `/api/videos/${video2.id}/segments`, undefined, U)).body.segment;
+await api("PATCH", `/api/segments/${t2.id}`, { name: "车流", mode: "text", prompt: "白天车流延时" }, U);
 
 // ── what only ComfyUI could make, written straight into SQLite: a take, a running job, history, usage ──
 const now = Date.now();
@@ -98,6 +107,17 @@ db.prepare("UPDATE segments SET status='running', job_id='jb_e2e_run' WHERE id=?
 db.prepare("UPDATE segments SET status='failed', error='ComfyUI 节点超时' WHERE id=?").run(s4.id);
 // 286 s used + 5 s held by the running job: 9 s left, so the 10 s segment is over quota.
 db.prepare("INSERT INTO usage (id, user_id, job_id, kind, amount, created_at) VALUES (?,?,?,?,?,?)").run("ug_e2e", suId, "jb_e2e_ok", "video", 286, now - 60_000);
+// Round 3: 清晨街道 has v1 (no signature) and v2 (picked; its signature differs from the segment now → 已修改); 车流 one take.
+fs.copyFileSync(path.join(media, "long.mp4"), path.join(data, "files/e2e/long.mp4"));
+const take = db.prepare("INSERT INTO segment_takes (id, segment_id, job_id, file, thumb, prompt, mode, model, duration_sec, gen_ratio, gen_res, gen_dims, gen_sig, seed, created_at, post, source_take_id, base_dims, fps, sent_prompt, param_sig) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
+take.run("tk_e2e_v1", t1.id, null, "files/e2e/long.mp4", "files/e2e/take.jpg", "清晨空旷街道", "text", "fast", 5, "16:9", "720P", "1280×720", "m0|r0", 1, now - 86_400_000, null, null, null, 24, null, null);
+take.run("tk_e2e_v2", t1.id, null, "files/e2e/long.mp4", "files/e2e/take.jpg", "清晨空旷街道，薄雾", "text", "fast", 5, "16:9", "720P", "1280×720", "m0|r0", 2, now - 3_600_000, null, null, null, 24, null, "[\"an older prompt\"]");
+take.run("tk_e2e_c1", t2.id, null, "files/e2e/take.mp4", "files/e2e/take.jpg", "白天车流延时", "text", "fast", 5, "16:9", "720P", "1280×720", "m0|r0", 3, now - 3_600_000, null, null, null, 24, null, null);
+const pick = db.prepare("UPDATE segments SET status='done', take_id=?, output_file=?, thumb='files/e2e/take.jpg', gen_dims='1280×720', gen_sig='m0|r0', gen_fps=24 WHERE id=?");
+pick.run("tk_e2e_v2", "files/e2e/long.mp4", t1.id);
+pick.run("tk_e2e_c1", "files/e2e/take.mp4", t2.id);
+// A second job of 苏晴's, so 全部终止 shows (it needs two); an image, so it holds no video seconds.
+job.run("jb_e2e_q2", "image", "rs_e2e_none", "p-q2", "queued", 0, null, "Qwen Image 2.1 · 文生图", "雨夜街口.png", "角色 · 阿离", "[]", "{}", null, now - 30_000, null, null, suId, null);
 db.close();
 
 // ── headless Chrome over CDP ──
@@ -117,8 +137,17 @@ const waiting = new Map();
 /** The page's last console errors and toasts, printed when a step cannot go on. */
 const logs = [];
 let genPosts = 0;
+/** Requests the page sent (method, path, JSON body): what a tap asked the server for. */
+const reqs = [];
+const lastReq = (method, re) => reqs.findLast((r) => r.method === method && re.test(r.path));
 ws.addEventListener("message", (ev) => {
   const msg = JSON.parse(ev.data);
+  if (msg.method === "Network.requestWillBeSent" && msg.params.request.url.includes("/api/")) {
+    const rq = msg.params.request;
+    let body = null;
+    try { body = rq.postData ? JSON.parse(rq.postData) : null; } catch { /* not JSON */ }
+    reqs.push({ method: rq.method, path: new URL(rq.url).pathname, body });
+  }
   if (msg.method === "Network.requestWillBeSent" && msg.params.request.method === "POST" && /\/api\/segments\/[^/]+\/generate$/.test(new URL(msg.params.request.url).pathname)) genPosts++;
   if (msg.method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(msg.params.type)) logs.push(`console.${msg.params.type}: ${msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ")}`);
   if (msg.method === "Runtime.exceptionThrown") logs.push(`exception: ${msg.params.exceptionDetails.exception?.description ?? msg.params.exceptionDetails.text}`);
@@ -206,6 +235,12 @@ async function type(label, text) {
   await cdp("Input.insertText", { text });
   await sleep(250);
 }
+/** Gives the file input matching `selector` a file, as picking one would (fires change). */
+async function setFile(selector, file) {
+  const { root } = await cdp("DOM.getDocument", { depth: -1 });
+  const { nodeId } = await cdp("DOM.querySelector", { nodeId: root.nodeId, selector });
+  await cdp("DOM.setFileInputFiles", { nodeId, files: [file] });
+}
 const shot = async (name) => fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from((await cdp("Page.captureScreenshot", { format: "png" })).data, "base64"));
 const state = async (cookie = U) => (await api("GET", "/api/state", undefined, cookie)).body;
 const seg = async (id) => (await state()).segments.find((s) => s.id === id);
@@ -226,7 +261,7 @@ await open(`${BASE}/mobile/v/${video.id}`);
 await shot("light-03-video");
 await tap("导出");
 await shot("light-04-export-sheet");
-check("导出拼接 lists the finished take and skips the rest", (await has("开始导出 · 0:05")) && (await has("未完成 · 跳过")) && (await has("生成中 · 跳过")));
+check("导出拼接 checks the finished take; the rest cannot be exported", (await has("开始导出 · 0:05")) && (await has("未完成 · 不可导出")) && (await has("生成中 · 不可导出")));
 await tap("开始导出");
 for (let i = 0; i < 60 && !(await state()).exports.some((e) => e.status === "done"); i++) await sleep(500);
 check("导出 runs and finishes", (await state()).exports.some((e) => e.videoId === video.id && e.status === "done"));
@@ -292,7 +327,7 @@ check("撤销 puts the material, the prompt and the 音色 back", JSON.stringify
 await tap("清冷女声", true);
 await until(`document.body.innerText.includes("本片段的音频引用")`);
 await shot("light-14-voice-sheet");
-await tap("录制新音色");
+await tap("录制", true);
 await until(`document.body.innerText.includes("用自然的语气朗读这句话")`);
 await shot("light-15-record-idle");
 await tap("开始录制");
@@ -367,7 +402,7 @@ await open(`${BASE}/mobile/packs`);
 await shot("light-22-packs");
 await open(`${BASE}/mobile/packs/${pack.id}`);
 await shot("light-23-pack");
-await tap("上传");
+await tap("添加", true);
 await shot("light-24-upload-sheet");
 await js("history.back()");
 await sleep(500);
@@ -382,7 +417,7 @@ check("rename from 素材预览", (await state()).resources.find((r) => r.id ===
 // Review Focus 1: over plain HTTP (not a secure context) 录制音色 offers the system recorder instead.
 await signIn(U, INSECURE);
 await open(`${INSECURE}/mobile/packs/${pack.id}`);
-await tap("上传");
+await tap("添加", true);
 await tap("录制音色");
 check("over plain HTTP 录制音色 offers the system recorder", (await has("当前连接不是 HTTPS")) && (await has("用系统录音 / 选择录音文件")) && !(await js(`!!document.querySelector('[aria-label="开始录制"]')`)));
 await shot("light-26-record-http-fallback");
@@ -419,6 +454,198 @@ await sleep(2000);
 const kept = (await seg(s5.id)).prompt;
 check("removing @1 while typing keeps the renumbered prompt", kept === "看向 @1，雨夜");
 
+// ── round 3 (2026-10-27) ──
+await signIn(U);
+// 输出设置 (closures 02 / 04) and 已修改 by the take's parameters.
+await open(`${BASE}/mobile/v/${video2.id}`);
+await shot("light-30-video2");
+check("已修改: a take generated from other parameters is marked", await cardHas("已完成 · 已修改"));
+await tap("16:9 · 720P");
+await until(`document.body.innerText.includes("输出设置")`);
+await tap("21:9");
+await sleep(1200);
+check("输出设置: a ratio is saved at once", (await state()).videos.find((v) => v.id === video2.id).ratio === "21:9");
+check("…and the finished segments that no longer match are counted with their seconds", (await has("2 个已完成片段与当前设置不一致")) && (await has("按当前设置重新生成 2 个 · 需 10 秒")));
+await shot("light-31-spec");
+await tap("高级设置 · Motion / Refine");
+await shot("light-31b-spec-advanced");
+await tap("16:9");
+await sleep(1200);
+check("…and back", (await state()).videos.find((v) => v.id === video2.id).ratio === "16:9");
+await js("history.back()");
+await sleep(500);
+
+// 历史版本 (design 17).
+await open(`${BASE}/mobile/v/${video2.id}/s/${t1.id}`);
+check("the segment shows 历史版本 with the take in use and 已修改", (await has("历史版本 · 2 个")) && (await has("拼接用 v2")) && (await has("已修改 · 未重新生成")));
+await tap("历史版本 · 2 个");
+await shot("light-32-hist");
+await tap("用于拼接");
+await sleep(1200);
+check("用于拼接 picks v1", (await seg(t1.id)).takeId === "tk_e2e_v1" && lastReq("POST", /\/take$/)?.body?.takeId === "tk_e2e_v1");
+await js("history.back()");
+await sleep(500);
+await tap("改写模型与指令");
+await shot("light-33-rwopt");
+check("改写选项: models and 复制改写指令", (await has("改写模型")) && (await has("复制改写指令")));
+await js("history.back()");
+await sleep(500);
+
+// 导出 (design 16): order and transition reach the server; a running export can be cancelled from 任务.
+await open(`${BASE}/mobile/v/${video2.id}`);
+await tap("导出");
+await until(`document.body.innerText.includes("片段转场")`);
+await js(`[...document.querySelectorAll('[role=dialog] [role=checkbox]')].find((e) => e.textContent.includes("车流")).parentElement.querySelector('[aria-label="前移"]').click()`);
+await sleep(300);
+await tap("淡入淡出");
+await shot("light-34-export-order");
+await tap("开始导出");
+await sleep(1500);
+const ex = lastReq("POST", /\/export$/)?.body;
+check("导出 sends the chosen order and transition", JSON.stringify(ex?.segmentIds) === JSON.stringify([t2.id, t1.id]) && ex?.transition === "fade");
+await open(`${BASE}/mobile/tasks`);
+await shot("light-35-tasks-export");
+if ((await state()).exports.some((e) => e.videoId === video2.id && e.status === "running")) {
+  await tap("取消", true);
+  await tap("确认取消");
+  await sleep(1500);
+  const exAfter = (await state()).exports.filter((e) => e.videoId === video2.id);
+  const ok = exAfter.some((e) => e.error === "已取消");
+  if (!ok) console.log("  export cancel:", JSON.stringify(exAfter), JSON.stringify(reqs.filter((r) => r.path.includes("/exports/"))), JSON.stringify(await js("window.__toasts ?? []")));
+  check("取消 stops the export", ok);
+} else check("取消 stops the export (it finished before it could be cancelled)", false);
+
+// 后处理 · SeedVR2 (design 19).
+await open(`${BASE}/mobile/v/${video2.id}`);
+await tap("视频操作");
+await tap("后处理 · SeedVR2 超分");
+await tap("全选");
+await shot("light-36-post");
+await tap("放大 2 个片段");
+await sleep(1500);
+const po = lastReq("POST", /\/post$/)?.body;
+check("后处理 sends both segments, SeedVR2 at the default scale, no 插帧", po?.segmentIds?.length === 2 && po?.interp === false && po?.sv?.scale === 1.5);
+await js("history.back()");
+await sleep(500);
+
+// 资源包: tools, 新建资源包, sources, 选择多个.
+await open(`${BASE}/mobile/packs`);
+check("资源包: the tools, without FaceSwap while 功能 is off", (await has("AI 生成图片")) && (await has("AI 设计音色")) && !(await has("FaceSwap")));
+await shot("light-37-packs-tools");
+await tap("新建资源包");
+await type("资源包名称", "角色 · 阿离");
+check("新建资源包 refuses a name already used", await has("已有同名资源包"));
+await type("资源包名称", "道具");
+await tap("创建资源包");
+await until(`/^\\/mobile\\/packs\\/[^/]+$/.test(location.pathname)`);
+await until(`document.body.innerText.includes("上传音色文件")`);
+check("…a new pack opens 添加 with six ways in", (await has("从相册选择")) && (await has("AI 设计音色")) && (await has("AI 生成图片")));
+await shot("light-38-add-sheet");
+await js("history.back()");
+await sleep(400);
+const props = (await state()).packs.find((p) => p.name === "道具");
+const upTo = async (name, source) => api("POST", `/api/packs/${props.id}/resources`, { uploads: [{ ...(await upload(path.join(media, "a.png"), name, U)), ...(source ? { source } : {}) }] }, U);
+await upTo("道具_一.png"); await upTo("道具_二.png"); await upTo("道具_三.png", "camera");
+await open(`${BASE}/mobile/packs/${props.id}`);
+check("来源 chips when a pack holds more than one source", (await has("全部来源")) && (await has("手机拍摄")));
+await shot("light-39-sources");
+const pickTwo = async () => { await tap("资源包操作"); await tap("选择多个"); await tap("道具_一"); await tap("道具_二"); };
+await pickTwo();
+await shot("light-40-multiselect");
+await tap("删除");
+await tap("确认删除 2 个");
+await sleep(400);
+check("选择多个 → 删除 hides both at once", !(await has("道具_一")) && !(await has("道具_二")));
+await tap("撤销");
+await sleep(5500);
+check("…撤销 keeps them", (await state()).resources.filter((r) => r.packId === props.id).length === 3);
+await pickTwo();
+await tap("删除");
+await tap("确认删除 2 个");
+await sleep(5500);
+check("…and without 撤销 they are deleted together", (await state()).resources.filter((r) => r.packId === props.id).length === 1 && lastReq("POST", /\/resources\/delete$/)?.body?.ids?.length === 2);
+
+// AI 生成图片 (design 20), AI 设计音色 (21), 上传音色 (22).
+await open(`${BASE}/mobile/packs`);
+await tap("AI 生成图片");
+check("AI 生成图片 says what is missing", await has("先写提示词"));
+await type("提示词", "雨夜霓虹街口，湿润路面反光");
+await tap("2 张");
+// A setting card straight in a scrolling sheet must keep its height (it shrank to nothing before flex: none).
+check("AI 生成图片 shows 存入资源包", (await js(`document.querySelector('[aria-label="存入资源包"]')?.closest(".m-rows")?.getBoundingClientRect().height ?? 0`)) > 40);
+await shot("light-41-ai");
+await tap("生成", true);
+await sleep(1500);
+const ai = lastReq("POST", /\/generate\/image$/)?.body;
+check("AI 生成图片 sends the count, the pack and the size", ai?.count === 2 && !!ai?.packId && ai?.workflow === "t2i" && ai?.size?.ratio === "16:9");
+await js("history.back()");
+await sleep(500);
+await tap("AI 设计音色");
+check("AI 设计音色 needs a description first", await has("音色描述不能为空"));
+await shot("light-42-vdesign");
+await js("history.back()");
+await sleep(500);
+await open(`${BASE}/mobile/packs/${props.id}`);
+await tap("添加", true);
+await tap("上传音色文件");
+check("上传音色 starts from a clip", await has("选择一段参考音频"));
+await setFile('input[type=file][accept^="audio"]', path.join(media, "v.wav"));
+await sleep(500);
+await type("音色名称", "老陈 · 沙哑中年");
+await type("音色描述", "中年男性，声音沙哑低沉");
+await tap("粤语");
+await shot("light-43-vupload");
+await tap("保存音色");
+for (let i = 0; i < 30 && !(await state()).resources.some((r) => r.name === "老陈 · 沙哑中年"); i++) await sleep(300);
+const up = (await state()).resources.find((r) => r.name === "老陈 · 沙哑中年");
+check("上传音色 saves the clip with its language and description", up?.type === "voice" && up?.meta.lang === "粤语" && up?.description === "中年男性，声音沙哑低沉");
+
+// 默认设置 (design 27) and 管理员配置 (28).
+await open(`${BASE}/mobile/me`);
+await tap("默认设置");
+check("默认设置: an ordinary user only sees them", await has("默认设置由管理员配置"));
+await shot("light-44-defaults-user");
+await js("history.back()");
+await signIn(A);
+await open(`${BASE}/mobile/me`);
+await tap("默认设置");
+await tap("8s");
+await sleep(1200);
+check("默认设置: an admin changes their own", (await state(A)).config.defDur === 8);
+await js("history.back()");
+await sleep(400);
+await tap("管理员配置");
+await until(`document.body.innerText.includes("模板")`);
+await shot("light-45-admin");
+await tap("苏晴");
+await tap("功能", true);
+await tap("功能分页");
+await sleep(1500);
+const cfgs = (await api("GET", "/api/admin/configs", undefined, A)).body;
+check("管理员配置: a switch changes that person's config only", (await state(U)).config.features.tools === true && cfgs.template.features.tools === false);
+await shot("light-46-admin-features");
+await signIn(U);
+await open(`${BASE}/mobile/packs`);
+check("…and FaceSwap appears for them", await has("FaceSwap"));
+await tap("FaceSwap");
+await shot("light-47-faceswap");
+await js("history.back()");
+await sleep(400);
+
+// Tabs remember their page; 全部终止 stops my jobs.
+await open(`${BASE}/mobile/v/${video2.id}`);
+await tap("资源包", true);
+await until(`location.pathname === "/mobile/packs"`);
+await tap("视频", true);
+await until(`location.pathname === "/mobile/v/${video2.id}"`, 4000);
+check("a tab returns to the page it was left on", (await js("location.pathname")) === `/mobile/v/${video2.id}`);
+await open(`${BASE}/mobile/tasks`);
+check("全部终止 shows with two of my jobs", await has("全部终止"));
+await tap("全部终止");
+await tap("再点一次全部终止");
+await sleep(2000);
+check("全部终止 stops my jobs", !(await state()).jobs.some((j) => j.ownerId === suId) && JSON.stringify(lastReq("POST", /\/queue\/cancel$/)?.body) === JSON.stringify({ all: true, mine: true }));
+
 // ── 电脑版 ──
 await signIn(U);
 await open(`${BASE}/mobile/me`);
@@ -440,6 +667,15 @@ check("深色模式 is on", (await js(`document.querySelector("[data-mtheme]").d
 await open(`${BASE}/mobile/v/${video.id}/s/${s2.id}`);
 await tap("录音测试", true);
 await shot("dark-voice-sheet");
+await open(`${BASE}/mobile/v/${video2.id}`);
+await tap("16:9 · 720P");
+await shot("dark-spec");
+await open(`${BASE}/mobile/v/${video2.id}`);
+await tap("导出");
+await shot("dark-export");
+await open(`${BASE}/mobile/packs`);
+await tap("AI 生成图片");
+await shot("dark-ai");
 
 console.log(`\n${failures.length ? `${failures.length} failed: ${failures.join("；")}` : "all checks passed"} · screenshots in ${OUT}`);
 process.exit(failures.length ? 1 : 0);

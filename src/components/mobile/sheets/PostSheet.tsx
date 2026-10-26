@@ -9,7 +9,7 @@ import { AdvToggle, CheckBox, NumRow, Rows, Section, SelectRow, SheetFoot, Switc
 import { useM } from "../shell";
 import { toggleAll } from "../tools-vm";
 import { MSeg, SheetHead, useOnce } from "../ui";
-import { postDefaultScale, postView, POST_SCALES } from "../video-vm";
+import { postDefaultScale, postView } from "../video-vm";
 
 /** The SeedVR2 parameters stay in this browser under the desktop's key, so both share them. */
 const KEY = "h3studio-post-sv";
@@ -41,7 +41,8 @@ export function PostSheet({ videoId }: { videoId: string }) {
   const submitting = useOnce();
   if (!video) return null;
   const base = postView({ video, segs, takes: state.takes, jobs: state.jobs, sel, scale: 2 });
-  const want = scale ?? ((POST_SCALES as readonly number[]).includes(sv.scale) ? sv.scale : postDefaultScale(base.rows));
+  // As the desktop: the scale starts from the takes (≤ ×2 and 1080p), not from the stored parameters.
+  const want = scale ?? postDefaultScale(base.rows);
   const v = postView({ video, segs, takes: state.takes, jobs: state.jobs, sel, scale: want });
   const ok = v.scales.find((x) => x.k === want)?.ok !== false;
   const setSv = (p: Partial<SeedVR2Cfg>) => setSvState((cur) => { const next = { ...cur, ...p }; saveSv(next); return next; });
@@ -64,8 +65,8 @@ export function PostSheet({ videoId }: { videoId: string }) {
           <>
             <Section title="片段" right={<button className="m-link" onClick={() => setSel(toggleAll(free, sel))} style={{ flex: "none", height: 36, padding: "0 6px", fontSize: 13, fontWeight: 800 }}>{v.allOn ? "全不选" : "全选"}</button>}>
               <Rows>
-                {v.rows.map((r) => (
-                  <button key={r.id} role="checkbox" aria-checked={r.on} onClick={() => toggle(r)} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 58, padding: "8px 14px", border: 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", opacity: r.queued ? 0.55 : 1 }}>
+                {v.rows.map((r, i) => (
+                  <button key={r.id} role="checkbox" aria-checked={r.on} onClick={() => toggle(r)} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 58, padding: "8px 14px", border: 0, borderTop: i ? "1px solid var(--color-divider)" : 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer", opacity: r.queued ? 0.55 : 1 }}>
                     <CheckBox on={r.on} />
                     <span style={{ flex: "none", fontWeight: 800, fontSize: 13, color: "var(--color-accent-700)" }}>{r.idx}</span>
                     <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
