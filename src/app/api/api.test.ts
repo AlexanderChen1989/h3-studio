@@ -386,7 +386,7 @@ describe("API — AI 改写 dialog (design v21)", () => {
     const empty = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "  " } });
     expect(empty.body.segment.rewrite).toBeNull();
     const pasted = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "pasted" } });
-    expect(pasted.body.segment.rewrite).toEqual({ text: "pasted", model: "手动", meta: "手动粘贴", warnings: [], use: "orig", inputs: '{"mode":"text"}' });
+    expect(pasted.body.segment.rewrite).toEqual({ text: "pasted", model: "手动", meta: "手动粘贴", warnings: [], use: "orig", inputs: '{"mode":"text","prompt":""}' });
     repo.updateSegment(s.id, { rewrite: { text: "ai", model: "m", meta: "m · 3s", warnings: ["w"], use: "orig" } });
     const adopt = await call(segment.PATCH, { method: "PATCH", params: { id: s.id }, body: { rewriteText: "edited", rewriteUse: "rw" } });
     expect(adopt.body.segment.rewrite).toEqual({ text: "edited", model: "m", meta: "m · 3s", warnings: ["w"], use: "rw" });

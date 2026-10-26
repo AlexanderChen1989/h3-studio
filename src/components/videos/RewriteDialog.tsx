@@ -155,9 +155,10 @@ export function RewriteNotes({ notes }: { notes: string[] }) {
 
 /** 改写稿已过期: the rewrite spells out pictures the segment no longer has. */
 export function StaleNote({ changed, style }: { changed: string[]; style?: React.CSSProperties }) {
+  const what = changed.every((c) => c === "衔接") ? "衔接方式" : changed.every((c) => c === "原文") ? "原文" : "素材";
   return (
     <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: "var(--color-accent-800)", ...style }}>
-      <Icon name="warn" size={13} />{changed.join("、")}已变更，改写稿是按之前的{changed.every((c) => c === "衔接") ? "衔接方式" : "素材"}写的
+      <Icon name="warn" size={13} />{changed.join("、")}已变更，改写稿是按之前的{what}写的
     </span>
   );
 }

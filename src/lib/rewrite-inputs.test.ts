@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Segment, SegmentRewrite } from "./types";
 import { rewriteChanges, rewriteInputs } from "./rewrite-inputs";
 
-type S = Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "rewrite">;
-const seg = (o: Partial<S> = {}): S => ({ mode: "ref", refs: ["r1", "r2"], firstRes: null, lastRes: null, rewrite: null, ...o });
+type S = Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "prompt" | "rewrite">;
+const seg = (o: Partial<S> = {}): S => ({ mode: "ref", refs: ["r1", "r2"], firstRes: null, lastRes: null, prompt: "", rewrite: null, ...o });
 const rw = (inputs?: string): SegmentRewrite => ({ text: "t", model: "m", meta: "m", warnings: [], use: "rw", ...(inputs ? { inputs } : {}) });
 
 describe("rewriteInputs — what an AI 改写 was written for", () => {
@@ -46,9 +46,19 @@ describe("rewriteChanges — 改写稿已过期", () => {
     expect(rewriteChanges(seg({ rewrite: rw(at) }), [], false, voices)).toEqual([]);
     expect(rewriteChanges(seg({ rewrite: rw(at) }), [], false, ["r1:vo1:清冷女声，偏低"])).toEqual(["音色"]);
     expect(rewriteChanges(seg({ rewrite: rw(at) }), [], false, [])).toEqual(["音色"]);
-    expect(rewriteInputs(seg(), [])).toBe(JSON.stringify({ mode: "ref", subjects: [], refs: ["r1", "r2"] })); // none: keys as before
+    expect(rewriteInputs(seg(), [])).toBe(JSON.stringify({ mode: "ref", subjects: [], refs: ["r1", "r2"], prompt: "" })); // no 音色 key without 音色
     // keys a rewrite of before 2026-10-25 might hold (its 对白) are not a change
     expect(rewriteChanges(seg({ mode: "text", rewrite: rw(JSON.stringify({ mode: "text", dlg: ["阿离：走。"] })) }), [])).toEqual([]);
+  });
+
+  it("原文 (design 02, 2026-10-26): editing the prompt after the rewrite makes it stale; records from before do not", () => {
+    const at = rewriteInputs(seg({ prompt: "@1 回头" }), []);
+    expect(rewriteChanges(seg({ prompt: " @1 回头\n", rewrite: rw(at) }), [])).toEqual([]); // surrounding blanks are no edit
+    expect(rewriteChanges(seg({ prompt: "@1 回头看", rewrite: rw(at) }), [])).toEqual(["原文"]);
+    expect(rewriteChanges(seg({ prompt: "@1 回头看", refs: ["r1"], rewrite: rw(at) }), [])).toEqual(["片段素材", "原文"]);
+    const before = JSON.stringify({ mode: "ref", subjects: [], refs: ["r1", "r2"] }); // recorded before 2026-10-26
+    expect(rewriteChanges(seg({ prompt: "anything", rewrite: rw(before) }), [])).toEqual([]);
+    expect(rewriteChanges(seg({ mode: "text", prompt: "新的", rewrite: rw(rewriteInputs(seg({ mode: "text", prompt: "旧的" }), [])) }), [])).toEqual(["原文"]);
   });
 
   it("finds nothing without a rewrite, or for one made before its inputs were recorded", () => {

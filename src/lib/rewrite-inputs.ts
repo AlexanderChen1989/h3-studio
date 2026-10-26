@@ -1,7 +1,7 @@
 import type { Segment, SegmentMode } from "./types";
 
 /** `voices`: 引用's audio references that are 音色 (a picture's or one of its own), each with its 音色 and description. */
-type Inputs = { mode: SegmentMode; subjects?: string[]; refs?: string[]; first?: string | null; last?: string | null; cont?: true; voices?: string[] };
+type Inputs = { mode: SegmentMode; subjects?: string[]; refs?: string[]; first?: string | null; last?: string | null; cont?: true; voices?: string[]; prompt?: string };
 
 /**
  * What an AI 改写 was written for: the mode and the media its text describes — the 全局主体 images and the segment's
@@ -11,20 +11,25 @@ type Inputs = { mode: SegmentMode; subjects?: string[]; refs?: string[]; first?:
 /**
  * `continues`: the segment pins the previous take (Motion), so the rewrite opens on that take's closing shot (衔接).
  * `voices`: the 音色 it writes into the prompt, as `<reference id>:<音色 id>:<音色描述>` (refVoices); a 音色 or its
- * description changing makes the rewrite stale (design 2026-10-25).
+ * description changing makes the rewrite stale (design 2026-10-25). `prompt`: the 原文 it was written from (mobile
+ * design 02, 2026-10-26), so editing the 原文 makes it stale too.
  */
-export function rewriteInputs(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes">, subjectResIds: string[], continues = false, voices: string[] = []): string {
+export function rewriteInputs(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "prompt">, subjectResIds: string[], continues = false, voices: string[] = []): string {
   const k: Inputs =
     seg.mode === "ref" ? { mode: "ref", subjects: subjectResIds, refs: seg.refs }
     : seg.mode === "frames" ? { mode: "frames", first: seg.firstRes, last: seg.lastRes }
     : { mode: "text" };
   if (continues) k.cont = true;
   if (seg.mode === "ref" && voices.length) k.voices = voices;
+  k.prompt = seg.prompt.trim();
   return JSON.stringify(k);
 }
 
-/** 改写稿已过期: what changed since the rewrite was written; none for a rewrite made before its inputs were recorded. */
-export function rewriteChanges(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "rewrite">, subjectResIds: string[], continues = false, voices: string[] = []): string[] {
+/**
+ * 改写稿已过期: what changed since the rewrite was written; none for a rewrite made before its inputs were recorded.
+ * 原文 counts only for rewrites that recorded it (from 2026-10-26), so older ones do not all go stale at once.
+ */
+export function rewriteChanges(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "prompt" | "rewrite">, subjectResIds: string[], continues = false, voices: string[] = []): string[] {
   const was = seg.rewrite?.inputs;
   const now = rewriteInputs(seg, subjectResIds, continues, voices);
   if (!was || was === now) return [];
@@ -33,6 +38,6 @@ export function rewriteChanges(seg: Pick<Segment, "mode" | "refs" | "firstRes" |
   const differ = (x: unknown, y: unknown) => JSON.stringify(x ?? null) !== JSON.stringify(y ?? null);
   return [
     differ(a.subjects, b.subjects) && "全局主体", differ(a.refs, b.refs) && "片段素材", differ(a.first, b.first) && "首帧", differ(a.last, b.last) && "尾帧",
-    differ(a.cont, b.cont) && "衔接", differ(a.voices, b.voices) && "音色",
+    differ(a.cont, b.cont) && "衔接", differ(a.voices, b.voices) && "音色", a.prompt !== undefined && a.prompt !== b.prompt && "原文",
   ].filter((x): x is string => !!x);
 }
