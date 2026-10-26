@@ -1,5 +1,6 @@
 "use client";
 import { useM } from "../shell";
+import { ExportSheet, LinkSheet, VideoMoreSheet } from "./VideoSheets";
 
 /** The bottom sheet frame (design sheetOn): dimmed backdrop, grabber, at most 90 % high; tapping outside closes it. */
 export function SheetHost() {
@@ -9,6 +10,9 @@ export function SheetHost() {
     <div onClick={closeSheet} style={{ position: "absolute", inset: 0, zIndex: 80, background: "color-mix(in srgb,#0b1118 42%,transparent)", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
       <div role="dialog" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "90%", display: "flex", flexDirection: "column", background: "var(--color-bg)", borderRadius: "18px 18px 0 0", boxShadow: "var(--shadow-lg)", paddingBottom: "max(env(safe-area-inset-bottom), 8px)", overflow: "hidden" }}>
         <div style={{ flex: "none", display: "flex", justifyContent: "center", padding: "8px 0 4px" }}><span style={{ width: 38, height: 5, borderRadius: 3, background: "var(--color-neutral-300)" }} /></div>
+        {sheet.k === "videoMore" && <VideoMoreSheet videoId={sheet.videoId} />}
+        {sheet.k === "link" && <LinkSheet videoId={sheet.videoId} />}
+        {sheet.k === "export" && <ExportSheet videoId={sheet.videoId} />}
         {/* sheets */}
       </div>
     </div>
