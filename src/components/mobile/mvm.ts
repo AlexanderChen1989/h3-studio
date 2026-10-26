@@ -2,11 +2,12 @@ import { clock } from "@/lib/dims";
 import { MODE_LABEL } from "@/lib/labels";
 import { MAX_AUDIO_REFS, voiceSig } from "@/lib/ref-voices";
 import { pictureDescs, rewriteChanges } from "@/lib/rewrite-inputs";
-import type { ActiveJob, AppState, HistoryJob, Pack, Resource, Segment, User, Video } from "@/lib/types";
+import type { ActiveJob, AppState, HistoryJob, Pack, Resource, Segment, Take, User, Video } from "@/lib/types";
 import { connects } from "@/lib/video-settings";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 import { effectivePrompt } from "../videos/pick";
 import { segIndex, segmentJobs, segSubjects, segVoices, staleReason, voiceShort } from "../vm";
+import { segModified } from "./video-vm";
 
 /**
  * What the phone screens (员工移动端, design EmployeeMobileApp 2026-10-26) derive from AppState. Server rules are the
@@ -30,9 +31,10 @@ export type SegKind = "draft" | "queued" | "running" | "done" | "failed";
 export type SegView = { k: SegKind; label: string; progress: number; queuePos: number | null; modified: boolean; jobId: string | null };
 /**
  * A segment's state (design stView): 草稿 / 排队 · 第 n 位 / 生成中 n% / 已完成 (· 已修改) / 失败. 已修改: the take no
- * longer matches the video's size or the Motion / Refine settings (staleReason), so export skips it.
+ * longer matches the video's size or the Motion / Refine settings (staleReason, export refuses it), or — given the
+ * takes (round 3) — the segment's parameters changed since it was generated (paramSig).
  */
-export function segView(seg: Segment, video: Video, index: number, jobs: ActiveJob[]): SegView {
+export function segView(seg: Segment, video: Video, index: number, jobs: ActiveJob[], gen?: { takes: Take[]; rewriteOn: boolean }): SegView {
   const [job] = segmentJobs(jobs, seg.id);
   const base = { progress: 0, queuePos: null, modified: false, jobId: job?.id ?? null };
   if (job && job.status !== "running" && job.queuePos !== 0) return { ...base, k: "queued", label: job.queuePos ? `排队 · 第 ${job.queuePos} 位` : "排队中", queuePos: job.queuePos };
@@ -41,7 +43,7 @@ export function segView(seg: Segment, video: Video, index: number, jobs: ActiveJ
     return { ...base, k: "running", label: `生成中 ${progress}%`, progress, queuePos: 0 };
   }
   if (seg.status === "done") {
-    const modified = staleReason(seg, video, index) !== null;
+    const modified = staleReason(seg, video, index) !== null || (!!gen && segModified(seg, gen.takes, gen.rewriteOn));
     return { ...base, k: "done", label: modified ? "已完成 · 已修改" : "已完成", progress: 100, modified };
   }
   if (seg.status === "failed") return { ...base, k: "failed", label: "失败" };

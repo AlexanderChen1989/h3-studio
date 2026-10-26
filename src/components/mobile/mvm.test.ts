@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { paramSig } from "@/lib/param-sig";
 import { rewriteInputs } from "@/lib/rewrite-inputs";
 import type { ActiveJob, ExportRun, HistoryJob, Pack, Resource, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
@@ -47,6 +48,11 @@ describe("mvm — 额度与片段状态", () => {
     const d = done(1, { id: "s1" });
     expect(segView(d, V, 1, [])).toMatchObject({ k: "done", label: "已完成", modified: false });
     expect(segView({ ...d, motion: true }, V, 1, [])).toMatchObject({ k: "done", label: "已完成 · 已修改", modified: true });
+    // Round 3: a take generated from other parameters (paramSig) is 已修改 too; without a signature it is not.
+    const t = { id: "tk1", segmentId: d.id, jobId: null, file: "f", thumb: null, prompt: "", mode: d.mode, model: d.model, durationSec: 5, genRatio: null, genRes: null, genDims: d.genDims, genSig: d.genSig, seed: 1, createdAt: 1, post: null, sourceTakeId: null, baseDims: null, fps: 24, sentPrompt: null, paramSig: paramSig(d, d.prompt) };
+    expect(segView(d, V, 1, [], { takes: [t], rewriteOn: true })).toMatchObject({ label: "已完成", modified: false });
+    expect(segView({ ...d, prompt: "回头" }, V, 1, [], { takes: [t], rewriteOn: true })).toMatchObject({ label: "已完成 · 已修改", modified: true });
+    expect(segView({ ...d, prompt: "回头" }, V, 1, [], { takes: [{ ...t, paramSig: null }], rewriteOn: true })).toMatchObject({ modified: false });
     expect(segView(seg({ status: "failed" }), V, 0, []).label).toBe("失败");
     expect(segView(seg(), V, 0, []).label).toBe("草稿");
     expect(segView(seg({ stopped: true }), V, 0, []).label).toBe("已终止");
