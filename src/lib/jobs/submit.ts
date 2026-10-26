@@ -9,6 +9,7 @@ import { UserError } from "../http";
 import { newId, randomSeed } from "../ids";
 import { imageSize, ImageSizeSpecSchema, size } from "../image-size";
 import { imageWorkflowLabel, VOICE_DESIGN_LABEL } from "../labels";
+import { paramSig } from "../param-sig";
 import { qwenRefPrompt, withRefTags } from "../prompt-tags";
 import { refTagList } from "../ref-voices";
 import { reserveQuota } from "../quota";
@@ -184,6 +185,7 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
       meta: {
         genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
         prompt, sentPrompt: String(graph.workflow.condition.inputs.prompt), seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
+        paramSig: paramSig(seg, prompt),
       },
     });
     repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });

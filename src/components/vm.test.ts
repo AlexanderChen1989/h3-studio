@@ -187,7 +187,7 @@ import type { Take } from "@/lib/types";
 describe("历史片段 helpers (design v11)", () => {
   const tk = (id: string, createdAt: number, p: Partial<Take> = {}): Take => ({
     id, segmentId: "s", jobId: null, file: `files/segments/${id}.mp4`, thumb: null, prompt: "雨夜", mode: "text", model: "turbo",
-    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, fps: 24, ...p,
+    durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt, post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, fps: 24, paramSig: null, ...p,
   });
   it("numbers takes v1…vn oldest first, lists them newest first, and marks the latest and the one used for export", () => {
     const h = takeHistory([tk("c", 3), tk("a", 1), tk("b", 2)], seg({ takeId: "a" }));

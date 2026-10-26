@@ -228,6 +228,8 @@ export const segmentTakes = sqliteTable("segment_takes", {
   fps: integer("fps").notNull().default(24),
   /** 实际发送: the prompt ComfyUI got (@n as <Picture n>…, plus any reference preamble); null before it was recorded. */
   sentPrompt: text("sent_prompt"),
+  /** paramSig() of the segment it was generated from (已修改, mobile round 3); null before it was recorded. */
+  paramSig: text("param_sig"),
 });
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),

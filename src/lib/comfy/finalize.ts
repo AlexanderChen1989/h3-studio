@@ -75,7 +75,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
           prompt: m.prompt ?? now.prompt, sentPrompt: m.sentPrompt ?? null, mode: m.mode ?? now.mode, model: m.model ?? now.model, durationSec: m.durationSec ?? now.durationSec,
           genRatio: m.genRatio ?? null, genRes: m.genRes ?? null,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : m.genDims ?? null, genSig: m.genSig ?? null,
-          seed: m.seed ?? now.seed, createdAt: Date.now(),
+          seed: m.seed ?? now.seed, createdAt: Date.now(), paramSig: m.paramSig ?? null,
         });
         repo.pickTake(now.id, take.id);
         repo.updateSegment(now.id, { status: othersRunning(job) ? "running" : "done", stopped: false, error: null });
@@ -111,6 +111,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
           prompt: source.prompt, sentPrompt: source.sentPrompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: source.genSig, seed: source.seed,
           createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims, fps: job.meta.fps ?? source.fps,
+          paramSig: source.paramSig,
         });
         if (now.takeId === source.id) repo.pickTake(now.id, take.id);
         return true;

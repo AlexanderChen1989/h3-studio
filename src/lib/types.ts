@@ -72,6 +72,8 @@ export type Take = {
   fps: number;
   /** 实际发送: the prompt ComfyUI got; null for takes made before it was recorded. */
   sentPrompt: string | null;
+  /** paramSig() of what it was generated from (已修改, mobile round 3); null for takes made before it was recorded. */
+  paramSig: string | null;
 };
 /** voice_design: AI 设计音色, whose candidates wait on the job until one is saved as a 音色. */
 export type JobKind = "segment" | "image" | "tts" | "post" | "voice_design";
@@ -83,6 +85,8 @@ export type JobMeta = {
   prompt?: string; seed?: number;
   /** Segment jobs: the prompt as ComfyUI got it (实际发送). */
   sentPrompt?: string; mode?: SegmentMode; model?: TakeModel; durationSec?: number;
+  /** Segment jobs: paramSig() of what was generated (已修改, mobile round 3); the take keeps it. */
+  paramSig?: string;
   /** 后处理 jobs: the take being upscaled and the tag its result carries. */
   sourceTakeId?: string; post?: string;
   /** 后处理 jobs: the frame rate of the take they make (48 after 插帧). */

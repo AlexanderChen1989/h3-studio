@@ -81,6 +81,14 @@ describe("tracker", () => {
     expect(repo.getSegment(s.id)).toMatchObject({ status: "done", genDims: "1920×1080", genSig: "m0|r1.5/4/0.3" });
   });
 
+  it("stamps the finished take with the generation-parameter signature (已修改, mobile round 3)", async () => {
+    const { s, job } = segmentJob();
+    repo.updateJob(job.id, { meta: { ...job.meta, paramSig: "sig-1" } });
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "ps.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    expect(repo.listTakesForSegment(s.id)[0].paramSig).toBe("sig-1");
+  });
+
   it("keeps the latest live preview (KJ preview override) of the prompt that is executing", async () => {
     const { job } = segmentJob();
     const img = Buffer.from("fake-mp4").toString("base64");
@@ -466,6 +474,12 @@ describe("后处理 jobs (design v24)", () => {
       prompt: "雨夜追踪", sentPrompt: "<Picture 1> 雨夜追踪", seed: 7, durationSec: 5,
     });
     expect(repo.getSegment(s.id)).toMatchObject({ status: "done", takeId: takes[1].id, genPost: "SeedVR2 ×2", genBaseDims: "1280×720" });
+  });
+  it("an upscaled take keeps its source's generation-parameter signature", async () => {
+    const { s, job } = postJob("pp9", { paramSig: "sig-src" });
+    fake.finish("pp9", "up9.mp4", makeVideo(path.join(dir(), "up9.mp4"), { size: "640x360" }));
+    await settle(job.id);
+    expect(repo.listTakesForSegment(s.id)[1].paramSig).toBe("sig-src");
   });
   it("upscaling an upscaled take keeps the size it was generated at", async () => {
     const { s, job } = postJob("pp1", { genDims: "2560×1440", post: "SeedVR2 ×2", baseDims: "1280×720" });

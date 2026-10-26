@@ -9,6 +9,7 @@ import { resetTrackerForTests } from "../comfy/tracker";
 import { dataPath } from "../files";
 import { patchSegment } from "../ops";
 import * as repo from "../repo";
+import { paramSig } from "../param-sig";
 import { DEF_SV, SV_OPTS } from "../video-settings";
 
 const SV_UNET0 = SV_OPTS.unet[0];
@@ -563,7 +564,7 @@ describe("submitSegment — Motion / Refine", () => {
     repo.updateSegment(a.id, { status: "draft", motion: true });
     const ja = await submitSegment(a.id);
     expect(fake.queued[0].workflow.motion).toBeUndefined();
-    expect(ja.meta).toMatchObject({ genSig: "m0|r0" });
+    expect(ja.meta).toMatchObject({ genSig: "m0|r0", paramSig: paramSig(repo.getSegment(a.id)!, "开场") });
     const b0 = doneTake(v.id, "x");
     repo.updateSegment(a.id, { status: "done", jobId: null });
     repo.updateSegment(b0.id, { status: "draft", outputFile: null, motion: true });
