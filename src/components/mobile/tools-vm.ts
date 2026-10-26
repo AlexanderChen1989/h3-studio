@@ -1,5 +1,5 @@
 import { dimsLabel } from "@/lib/dims";
-import { imageSize, size, type ImageSizeSpec } from "@/lib/image-size";
+import { IMAGE_MP_LEVELS, IMAGE_PRESET_RATIOS, imageSize, size, type ImageSizeSpec } from "@/lib/image-size";
 import { IMAGE_MODELS, SOURCE_LABEL, type ImageModel } from "@/lib/labels";
 import { featureOn, type Features } from "@/lib/recipes";
 import type { ActiveJob, Pack, Resource, ResourceSource, User } from "@/lib/types";
@@ -15,24 +15,39 @@ export function imageLeft(me: Pick<User, "id" | "quotaImages">, usedImages: numb
   return Math.max(0, me.quotaImages - usedImages - held);
 }
 
+/** 尺寸 (像素数): the desktop MP levels plus 0.5 and 1.5 MP, 自定义像素数 (`cmp`) or 自定义宽 × 高 (`wh`, typed). */
+export const AI_PX = [
+  { v: "0.5", l: "0.5 MP · 快速" }, { v: "1", l: "1 MP · 标准" }, { v: "1.5", l: "1.5 MP" }, { v: "2", l: "2 MP · 高清" },
+  { v: "2.4", l: "2.4 MP · 最高" }, { v: "cmp", l: "自定义像素数" }, { v: "wh", l: "自定义宽 × 高" },
+] as const;
+export type AiPx = (typeof AI_PX)[number]["v"];
 export type AiDraft = {
-  wf: "t2i" | "edit"; model: ImageModel; prompt: string; count: 1 | 2 | 4; ratio: string; mp: 0.5 | 1 | 2;
+  wf: "t2i" | "edit"; model: ImageModel; prompt: string; count: 1 | 2 | 4; ratio: string; px: AiPx; cmp: number; cw: string; ch: string;
   rand: boolean; seed: string; refs: string[]; packId: string;
 };
-export const AI_RATIOS = { t2i: ["16:9", "9:16", "4:3", "1:1"], edit: ["跟随原图", "16:9", "9:16", "1:1"] } as const;
+/** The desktop's preset 比例; `src` (跟随原图) only when editing references. */
+export const aiRatios = (wf: AiDraft["wf"]): readonly string[] => IMAGE_PRESET_RATIOS.filter((r) => wf === "edit" || r !== "src");
 
-/** 比例 and 像素数 as the server's size spec: 跟随原图 follows reference @1; 0.5 MP is a custom pixel count. */
+/** 比例 and 尺寸 as the server's size spec: `src` follows reference @1 (unless 自定义宽 × 高); 0.5 / 1.5 MP are pixel counts. */
 export function aiSize(d: AiDraft): ImageSizeSpec {
-  const ratio = d.ratio === "跟随原图" ? "src" : d.ratio;
-  return d.mp === 0.5 ? size({ sm: "cmp", ratio, cmp: 0.5 }) : size({ sm: "mp", ratio, mp: d.mp });
+  if (d.px === "wh") return size({ sm: "wh", ratio: d.ratio, cw: Number(d.cw), ch: Number(d.ch) });
+  if (d.px === "cmp") return size({ sm: "cmp", ratio: d.ratio, cmp: d.cmp });
+  const mp = Number(d.px);
+  return (IMAGE_MP_LEVELS as readonly number[]).includes(mp) ? size({ sm: "mp", ratio: d.ratio, mp }) : size({ sm: "cmp", ratio: d.ratio, cmp: mp });
 }
-export const aiSizeLabel = (d: AiDraft): string => (d.ratio === "跟随原图" ? "跟随第 1 张参考图" : dimsLabel(imageSize(aiSize(d))));
+const follows = (d: AiDraft) => d.ratio === "src" && d.px !== "wh";
+/** Why the chosen size cannot be made (a typed 宽 × 高 out of range); following reference @1 is sized by the server. */
+export function aiSizeError(d: AiDraft): string | null {
+  if (follows(d)) return null;
+  try { imageSize(aiSize(d)); return null; } catch (e) { return (e as Error).message; }
+}
+export const aiSizeLabel = (d: AiDraft): string => (follows(d) ? "跟随第 1 张参考图" : aiSizeError(d) ? "—" : dimsLabel(imageSize(aiSize(d))));
 
 /** Why 生成 is not possible yet (design ai.inv). */
 export function aiIssue(d: AiDraft, left: number): string | null {
   if (!d.prompt.trim()) return d.wf === "edit" ? "先写编辑指令" : "先写提示词";
   if (d.wf === "edit" && !d.refs.length) return "引用编辑需要至少 1 张参考图";
-  return d.count > left ? "本月图片额度不足" : null;
+  return aiSizeError(d) ?? (d.count > left ? "本月图片额度不足" : null);
 }
 
 /** The text-to-image models this person may use (功能开关 krea / moss). */

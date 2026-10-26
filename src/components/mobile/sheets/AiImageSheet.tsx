@@ -4,27 +4,27 @@ import { featureOn, recipeFor } from "@/lib/recipes";
 import type { Resource } from "@/lib/types";
 import { api } from "../../api";
 import { MIcon } from "../MIcon";
-import { AdvToggle, Rows, Section, SelectRow, SheetFoot, SwitchRow, TextRow } from "../rows";
+import { AdvToggle, NumRow, Rows, Section, SelectRow, SheetFoot, SwitchRow, TextRow } from "../rows";
 import { useM } from "../shell";
-import { aiBody, aiIssue, aiModels, aiSizeLabel, AI_RATIOS, imageLeft, type AiDraft } from "../tools-vm";
-import { MSeg, ResThumb, SheetHead, useOnce } from "../ui";
+import { aiBody, aiIssue, aiModels, aiRatios, aiSizeError, aiSizeLabel, AI_PX, imageLeft, type AiDraft, type AiPx } from "../tools-vm";
+import { DANGER, MSeg, ResThumb, SheetHead, useOnce } from "../ui";
 
 const baseName = (n: string) => n.replace(/\.[^.]+$/, "");
 const shortName = (n: string) => baseName(n).replace(/_.*$/, "");
-const MPS = [{ v: "0.5", l: "0.5 MP · 快速" }, { v: "1", l: "1 MP · 标准" }, { v: "2", l: "2 MP · 高清" }];
 const area: React.CSSProperties = { width: "100%", boxSizing: "border-box", minHeight: 84, padding: "10px 12px", font: "inherit", fontSize: 15, lineHeight: 1.5, resize: "vertical" };
 
 /**
  * AI 生成图片 (design 20, ai): 文生图 or 引用编辑 (up to 3 references, picked pack by pack), the prompt, how many and
- * the ratio; where it is saved sits in the main area (closure 06); pixel count and seed (hidden while random, closure
- * 07) under 高级设置. The cost and what is left this month are under the button.
+ * the ratio (every desktop preset); where it is saved sits in the main area (closure 06); 尺寸 (MP levels, 自定义像素数,
+ * 自定义宽 × 高) and seed (hidden while random, closure 07) under 高级设置. The cost and what is left this month are
+ * under the button.
  */
 export function AiImageSheet({ packId }: { packId?: string }) {
   const m = useM();
   const { state } = m;
   const packs = state.packs.filter((p) => !m.hidden.has(p.id));
   const models = aiModels(state.config);
-  const [d, setD] = useState<AiDraft>(() => ({ wf: "t2i", model: "qwen", prompt: "", count: 1, ratio: "16:9", mp: 1, rand: true, seed: "", refs: [], packId: packId ?? packs[0]?.id ?? "" }));
+  const [d, setD] = useState<AiDraft>(() => ({ wf: "t2i", model: "qwen", prompt: "", count: 1, ratio: "16:9", px: "1", cmp: 2, cw: "1280", ch: "720", rand: true, seed: "", refs: [], packId: packId ?? packs[0]?.id ?? "" }));
   const [picking, setPicking] = useState(false);
   const [poolPack, setPoolPack] = useState<string | null>(null);
   const [adv, setAdv] = useState(false);
@@ -36,6 +36,10 @@ export function AiImageSheet({ packId }: { packId?: string }) {
   const left = state.me ? imageLeft(state.me, state.usage.images, state.jobs) : 0;
   const issue = !pack ? "先新建一个资源包" : aiIssue(draft, left);
   const isEdit = draft.wf === "edit";
+  const wh = draft.px === "wh", follow = !wh && draft.ratio === "src";
+  const sizeErr = aiSizeError(draft);
+  /** Choosing a 尺寸 while following reference @1 switches to 16:9 (as the desktop does); 自定义宽 × 高 ignores 比例. */
+  const pickPx = (px: AiPx | "src") => { if (px !== "src") set({ px, ratio: px !== "wh" && d.ratio === "src" ? "16:9" : d.ratio }); };
   const submit = async () => {
     const out = await m.run(api.post<{ resources: Resource[] }>("/api/generate/image", aiBody(draft)));
     if (!out) return;
@@ -85,7 +89,7 @@ export function AiImageSheet({ packId }: { packId?: string }) {
       <SheetHead title="AI 生成图片" sub={`存入「${pack?.name ?? "—"}」 · ComfyUI 生成`} onClose={m.closeSheet} />
       <div className="m-scroll" style={{ padding: "0 16px 12px", display: "flex", flexDirection: "column", gap: 16 }}>
         <Section title={isEdit ? "参考图 + 指令 → 编辑 / 融合，最多 3 张参考图" : "提示词 → 图片"}>
-          <MSeg value={draft.wf} onChange={(wf) => set({ wf, ratio: wf === "edit" ? "跟随原图" : "16:9" })} options={[{ value: "t2i", label: "文生图" }, { value: "edit", label: "引用编辑" }]} />
+          <MSeg value={draft.wf} onChange={(wf) => set({ wf, ratio: wf === "edit" ? "src" : d.ratio === "src" ? "16:9" : d.ratio })} options={[{ value: "t2i", label: "文生图" }, { value: "edit", label: "引用编辑" }]} />
         </Section>
         {!isEdit && models.length > 1 && (
           <Section title="生图模型">
@@ -123,16 +127,26 @@ export function AiImageSheet({ packId }: { packId?: string }) {
           <MSeg value={draft.count} onChange={(count) => set({ count })} options={([1, 2, 4] as const).map((n) => ({ value: n, label: `${n} 张` }))} />
         </Section>
         <Section title="比例">
-          <MSeg value={draft.ratio} onChange={(ratio) => set({ ratio })} options={AI_RATIOS[draft.wf].map((r) => ({ value: r, label: r }))} />
-          <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>输出尺寸 {aiSizeLabel(draft)}</span>
+          <RatioGrid ratios={aiRatios(draft.wf)} value={wh ? null : draft.ratio} dim={wh} onPick={(ratio) => set({ ratio, px: wh ? "1" : d.px })} />
+          {sizeErr
+            ? <span style={{ fontSize: 12, fontWeight: 700, color: DANGER }}>{sizeErr}</span>
+            : <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>输出尺寸 {aiSizeLabel(draft)}{wh ? " · 自定义宽高，不按比例" : ""}</span>}
         </Section>
         <Rows>
           <SelectRow label="存入资源包" value={pack?.id ?? ""} options={packs.map((p) => ({ v: p.id, l: p.name }))} onChange={(packId) => set({ packId })} />
         </Rows>
-        <AdvToggle open={adv} onToggle={() => setAdv(!adv)} label="高级设置 · 像素数 / 种子" />
+        <AdvToggle open={adv} onToggle={() => setAdv(!adv)} label="高级设置 · 尺寸 / 种子" />
         {adv && (
           <Rows>
-            <SelectRow label="像素数" value={String(draft.mp)} options={MPS} onChange={(x) => set({ mp: Number(x) as AiDraft["mp"] })} />
+            <SelectRow<AiPx | "src"> label="尺寸" sub={follow ? "跟随原图时与参考图 @1 一致；选择尺寸会切换到 16:9" : undefined} value={follow ? "src" : draft.px}
+              options={[...(follow ? [{ v: "src" as const, l: "跟随参考图 @1" }] : []), ...AI_PX]} onChange={pickPx} />
+            {draft.px === "cmp" && !follow && <NumRow label="像素数" sub="0.5–2.4 MP，按所选比例" value={draft.cmp} min={0.5} max={2.4} step={0.1} unit=" MP" onChange={(cmp) => set({ cmp })} />}
+            {wh && (
+              <>
+                <TextRow label="宽" sub="按 32 像素对齐 · 256–4096" value={d.cw} placeholder="1280" inputMode="numeric" live onSave={(x) => set({ cw: x.replace(/\D/g, "") })} />
+                <TextRow label="高" sub="宽 × 高最多 2.4 MP" value={d.ch} placeholder="720" inputMode="numeric" live onSave={(x) => set({ ch: x.replace(/\D/g, "") })} />
+              </>
+            )}
             <SwitchRow label="随机种子" on={draft.rand} onChange={(rand) => set({ rand })} />
             {!draft.rand && <TextRow label="种子" value={d.seed} placeholder="例如 42" inputMode="numeric" live onSave={(x) => set({ seed: x.replace(/\D/g, "") })} />}
           </Rows>
@@ -143,5 +157,31 @@ export function AiImageSheet({ packId }: { packId?: string }) {
         <button className="btn btn-primary" onClick={() => void submitting.once(submit)} disabled={!!issue || submitting.busy} style={{ minHeight: 50, justifyContent: "center", fontSize: 16, gap: 6 }}><MIcon name="sparkle" size={17} />生成</button>
       </SheetFoot>
     </>
+  );
+}
+
+const shape = (a: number, b: number, m: number) => ({ w: Math.round(a >= b ? m : (m * a) / b), h: Math.round(a >= b ? (m * b) / a : m) });
+
+/**
+ * 比例 as the desktop draws them (a shape over each ratio), four to a row; 跟随原图 takes a row of its own. Dimmed and
+ * unselected while 自定义宽 × 高 is on (tapping one goes back to an MP level).
+ */
+function RatioGrid({ ratios, value, dim, onPick }: { ratios: readonly string[]; value: string | null; dim: boolean; onPick: (r: string) => void }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8, opacity: dim ? 0.5 : 1 }}>
+      {ratios.map((r) => {
+        const on = r === value, src = r === "src";
+        const sh = src ? { w: 16, h: 16 } : shape(...(r.split(":").map(Number) as [number, number]), 22);
+        return (
+          <button key={r} aria-pressed={on} aria-label={src ? "跟随原图" : r} onClick={() => onPick(r)}
+            style={{ gridColumn: src ? "1 / -1" : undefined, display: "flex", flexDirection: src ? "row" : "column", alignItems: "center", justifyContent: "center", gap: src ? 8 : 4, minHeight: src ? 44 : 60, padding: "6px 4px", borderRadius: 10, border: `1.5px solid ${on ? "var(--color-accent)" : "var(--color-divider)"}`, background: on ? "var(--color-accent-100)" : "var(--color-surface)", color: on ? "var(--color-accent-800)" : "var(--color-neutral-800)", font: "inherit", cursor: "pointer" }}>
+            <span style={{ height: src ? 16 : 24, display: "flex", alignItems: "center" }}>
+              <span style={{ width: sh.w, height: sh.h, borderRadius: 3, border: `1.5px ${src ? "dashed" : "solid"} ${on ? "var(--color-accent)" : "var(--color-neutral-500)"}`, background: on ? "var(--color-accent-200)" : "transparent" }} />
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>{src ? "跟随原图 · 按参考图 @1 比例" : r}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }

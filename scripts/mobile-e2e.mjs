@@ -238,6 +238,15 @@ async function type(label, text) {
   await cdp("Input.insertText", { text });
   await sleep(250);
 }
+/** Picks `value` in the select labelled `label`, as choosing it from the native list does (a change event). */
+async function choose(label, value) {
+  await js(`(() => {
+    const s = document.querySelector(${JSON.stringify(`select[aria-label="${label}"]`)});
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, ${JSON.stringify(value)});
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await sleep(300);
+}
 /** Gives the file input matching `selector` a file, as picking one would (fires change). */
 async function setFile(selector, file) {
   const { root } = await cdp("DOM.getDocument", { depth: -1 });
@@ -602,10 +611,28 @@ await tap("2 张");
 // A setting card straight in a scrolling sheet must keep its height (it shrank to nothing before flex: none).
 check("AI 生成图片 shows 存入资源包", (await js(`document.querySelector('[aria-label="存入资源包"]')?.closest(".m-rows")?.getBoundingClientRect().height ?? 0`)) > 40);
 await shot("light-41-ai");
+// Every desktop 比例 and 尺寸: 1.5 MP, 自定义像素数, 自定义宽 × 高 (snapped to 32, checked before 生成).
+const ratioChips = () => js(`[...document.querySelectorAll("[role=dialog] button[aria-pressed]")].filter((b) => /^\\d+:\\d+$/.test(b.getAttribute("aria-label") ?? "")).length`);
+check("AI 生成图片 offers every desktop 比例 (跟随原图 only when editing)", (await ratioChips()) === 8 && !(await has("跟随原图")));
+await tap("21:9", true);
+await tap("高级设置 · 尺寸 / 种子");
+await choose("尺寸", "1.5");
+check("…1.5 MP at 21:9", await has("输出尺寸 1856×800"));
+await choose("尺寸", "cmp");
+await tap("增加像素数", true);
+check("…自定义像素数 steps by 0.1 MP", await has("2.1 MP"));
+await choose("尺寸", "wh");
+await type("宽", "1000");
+await type("高", "1500");
+check("…自定义宽 × 高 snaps to 32 and ignores 比例", (await has("输出尺寸 992×1504")) && !(await js(`!!document.querySelector('[role=dialog] button[aria-pressed="true"][aria-label="21:9"]')`)));
+await shot("light-41b-ai-size");
+await type("宽", "100");
+check("…a size out of range blocks 生成", (await has("宽高范围 256–4096 像素")) && (await js(`[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent.trim() === "生成")?.disabled`)));
+await choose("尺寸", "1.5");
 await tap("生成", true);
 await sleep(1500);
 const ai = lastReq("POST", /\/generate\/image$/)?.body;
-check("AI 生成图片 sends the count, the pack and the size", ai?.count === 2 && !!ai?.packId && ai?.workflow === "t2i" && ai?.size?.ratio === "16:9");
+check("AI 生成图片 sends the count, the pack and the size", ai?.count === 2 && !!ai?.packId && ai?.workflow === "t2i" && ai?.size?.sm === "cmp" && ai?.size?.ratio === "21:9" && ai?.size?.cmp === 1.5);
 await js("history.back()");
 await sleep(500);
 await tap("AI 设计音色");

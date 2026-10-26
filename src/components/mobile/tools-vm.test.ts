@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FEATURES } from "@/lib/recipes";
 import { job } from "./fixtures";
-import { aiBody, aiIssue, aiModels, aiSize, aiSizeLabel, designKey, fsNext, imageLeft, newPackIssue, packSources, toggleAll, voiceIssue, type AiDraft } from "./tools-vm";
+import { aiBody, aiIssue, aiModels, aiRatios, aiSize, aiSizeLabel, AI_PX, designKey, fsNext, imageLeft, newPackIssue, packSources, toggleAll, voiceIssue, type AiDraft } from "./tools-vm";
 
-const draft = (o: Partial<AiDraft> = {}): AiDraft => ({ wf: "t2i", model: "qwen", prompt: "雨夜霓虹", count: 1, ratio: "16:9", mp: 1, rand: true, seed: "", refs: [], packId: "p1", ...o });
+const draft = (o: Partial<AiDraft> = {}): AiDraft => ({ wf: "t2i", model: "qwen", prompt: "雨夜霓虹", count: 1, ratio: "16:9", px: "1", cmp: 2, cw: "1280", ch: "720", rand: true, seed: "", refs: [], packId: "p1", ...o });
 
 describe("AI 生成图片 (round 3)", () => {
   it("what is left this month: my generating images are held", () => {
@@ -11,12 +11,31 @@ describe("AI 生成图片 (round 3)", () => {
     expect(imageLeft({ id: "u1", quotaImages: 200 }, 171, jobs)).toBe(28);
     expect(imageLeft({ id: "u1", quotaImages: 10 }, 12, [])).toBe(0);
   });
-  it("sizes: 跟随原图 follows the first reference; 0.5 MP is a custom pixel count", () => {
+  it("比例: every desktop preset; 跟随原图 only for 引用编辑", () => {
+    expect(aiRatios("t2i")).toEqual(["1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]);
+    expect(aiRatios("edit")).toEqual(["src", "1:1", "16:9", "9:16", "4:3", "3:4", "3:2", "2:3", "21:9"]);
+  });
+  it("尺寸: the desktop MP levels, 0.5 and 1.5 MP as pixel counts, 自定义像素数 and 自定义宽 × 高", () => {
+    expect(AI_PX.map((o) => o.v)).toEqual(["0.5", "1", "1.5", "2", "2.4", "cmp", "wh"]);
     expect(aiSize(draft())).toMatchObject({ sm: "mp", ratio: "16:9", mp: 1 });
-    expect(aiSize(draft({ mp: 0.5, ratio: "9:16" }))).toMatchObject({ sm: "cmp", ratio: "9:16", cmp: 0.5 });
-    expect(aiSize(draft({ wf: "edit", ratio: "跟随原图", mp: 2 }))).toMatchObject({ sm: "mp", ratio: "src", mp: 2 });
-    expect(aiSizeLabel(draft({ wf: "edit", ratio: "跟随原图" }))).toBe("跟随第 1 张参考图");
-    expect(aiSizeLabel(draft())).toMatch(/^\d+×\d+$/);
+    expect(aiSize(draft({ px: "2.4", ratio: "21:9" }))).toMatchObject({ sm: "mp", ratio: "21:9", mp: 2.4 });
+    expect(aiSize(draft({ px: "0.5", ratio: "9:16" }))).toMatchObject({ sm: "cmp", ratio: "9:16", cmp: 0.5 });
+    expect(aiSize(draft({ px: "1.5", ratio: "3:2" }))).toMatchObject({ sm: "cmp", ratio: "3:2", cmp: 1.5 });
+    expect(aiSize(draft({ px: "cmp", cmp: 1.8 }))).toMatchObject({ sm: "cmp", ratio: "16:9", cmp: 1.8 });
+    expect(aiSize(draft({ px: "wh", cw: "1000", ch: "1500" }))).toMatchObject({ sm: "wh", cw: 1000, ch: 1500 });
+    expect(aiSizeLabel(draft({ px: "1.5", ratio: "1:1" }))).toBe("1216×1216");
+    expect(aiSizeLabel(draft({ px: "wh", cw: "1000", ch: "1500" }))).toBe("992×1504");
+  });
+  it("跟随原图 follows the first reference, except with 自定义宽 × 高", () => {
+    expect(aiSize(draft({ wf: "edit", ratio: "src", px: "2" }))).toMatchObject({ sm: "mp", ratio: "src", mp: 2 });
+    expect(aiSizeLabel(draft({ wf: "edit", ratio: "src" }))).toBe("跟随第 1 张参考图");
+    expect(aiSizeLabel(draft({ wf: "edit", ratio: "src", px: "wh", cw: "768", ch: "1024" }))).toBe("768×1024");
+  });
+  it("a custom size out of range blocks 生成", () => {
+    expect(aiIssue(draft({ px: "wh", cw: "100", ch: "720" }), 5)).toBe("宽高范围 256–4096 像素");
+    expect(aiIssue(draft({ px: "wh", cw: "", ch: "720" }), 5)).toBe("宽高范围 256–4096 像素");
+    expect(aiIssue(draft({ px: "wh", cw: "2048", ch: "2048" }), 5)).toBe("宽 × 高不能超过 2.4 MP");
+    expect(aiSizeLabel(draft({ px: "wh", cw: "100", ch: "720" }))).toBe("—");
   });
   it("why it cannot be submitted yet, in the design's order", () => {
     expect(aiIssue(draft({ prompt: " " }), 5)).toBe("先写提示词");
@@ -31,7 +50,7 @@ describe("AI 生成图片 (round 3)", () => {
     expect(aiModels({ features: { ...c.features, krea: true, moss: false } }).map((m) => m.v)).toEqual(["qwen", "krea"]);
   });
   it("the request body: edit forces Qwen and sends its references; a seed only when not random", () => {
-    expect(aiBody(draft({ wf: "edit", model: "krea", refs: ["r1", "r2"], ratio: "跟随原图" }))).toMatchObject({ workflow: "edit", model: "qwen", refIds: ["r1", "r2"], count: 1, packId: "p1", size: { ratio: "src" } });
+    expect(aiBody(draft({ wf: "edit", model: "krea", refs: ["r1", "r2"], ratio: "src" }))).toMatchObject({ workflow: "edit", model: "qwen", refIds: ["r1", "r2"], count: 1, packId: "p1", size: { ratio: "src" } });
     expect(aiBody(draft())).not.toHaveProperty("seed");
     expect(aiBody(draft({ rand: false, seed: "42" }))).toMatchObject({ seed: 42, refIds: [] });
     expect(aiBody(draft({ rand: false, seed: "" }))).not.toHaveProperty("seed");
