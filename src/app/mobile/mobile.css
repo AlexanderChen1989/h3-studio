@@ -1,0 +1,52 @@
+/* 员工移动端 (design EmployeeMobileApp, 2026-10-26): its own palette, Nunito and its own dark mode, only under the
+   mobile root, so the desktop keeps its look. */
+[data-mtheme] {
+  color-scheme: light;
+  --font-heading: "Nunito", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-body: "Nunito", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-heading-weight: 700;
+  --color-bg: #f2f6fa; --color-surface: #ffffff; --color-text: #24303c; --color-accent: #3d86ca; --color-accent-2: #3d86ca; --color-danger: #b4443c;
+  --color-divider: color-mix(in srgb, #24303c 9%, transparent);
+  --color-neutral-100: #f5f8fb; --color-neutral-200: #eaeff5; --color-neutral-300: #dbe2ea; --color-neutral-400: #bcc6d2; --color-neutral-500: #98a3b1;
+  --color-neutral-600: #77828f; --color-neutral-700: #5a6470; --color-neutral-800: #3f4752; --color-neutral-900: #27303a;
+  --color-accent-100: #eef6fd; --color-accent-200: #dcecfa; --color-accent-300: #bfdcf5; --color-accent-400: #94c3ec; --color-accent-500: #69a8e0;
+  --color-accent-600: #3276b8; --color-accent-700: #2a659f; --color-accent-800: #235480; --color-accent-900: #1b3f63;
+  --shadow-sm: 0 1px 2px rgba(30,60,100,.05), 0 2px 8px rgba(30,60,100,.05);
+  --shadow-md: 0 2px 6px rgba(30,60,100,.06), 0 8px 24px rgba(30,60,100,.08);
+  --shadow-lg: 0 8px 20px rgba(30,60,100,.08), 0 24px 60px rgba(30,60,100,.14);
+}
+[data-mtheme="dark"] {
+  color-scheme: dark;
+  --color-bg: #121820; --color-surface: #1a222c; --color-text: #e6edf4; --color-accent: #69a8e0; --color-accent-2: #69a8e0;
+  --color-divider: color-mix(in srgb, #e6edf4 10%, transparent);
+  --color-neutral-100: #1d252f; --color-neutral-200: #252e39; --color-neutral-300: #333d4a; --color-neutral-400: #4b5664; --color-neutral-500: #6b7685;
+  --color-neutral-600: #909ba8; --color-neutral-700: #b2bcc7; --color-neutral-800: #d2d9e1; --color-neutral-900: #ecf0f4;
+  --color-accent-100: #14273a; --color-accent-200: #1a3450; --color-accent-300: #224468; --color-accent-400: #2f72b3; --color-accent-500: #3d86ca;
+  --color-accent-600: #69a8e0; --color-accent-700: #94c3ec; --color-accent-800: #bfdcf5; --color-accent-900: #dcecfa;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,.35); --shadow-md: 0 6px 20px rgba(0,0,0,.4); --shadow-lg: 0 20px 50px rgba(0,0,0,.5);
+}
+[data-mtheme="dark"] .btn-primary { color: #11131f; }
+[data-mtheme], [data-mtheme] * { scrollbar-width: none; -webkit-tap-highlight-color: transparent; }
+[data-mtheme] ::-webkit-scrollbar { display: none; }
+[data-mtheme] .btn { border-radius: 8px; font-weight: 700; transition: background .15s, box-shadow .15s; }
+[data-mtheme] .btn-primary { box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent) 30%, transparent); }
+[data-mtheme] .btn-secondary { background: var(--color-surface); border-color: var(--color-divider); }
+[data-mtheme] .input { border-radius: 8px; background: var(--color-surface); border-color: var(--color-divider); }
+/* 16 px keeps iOS from zooming into a focused field. */
+[data-mtheme] input, [data-mtheme] textarea, [data-mtheme] select { font-size: 16px; }
+
+.m-root { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); font-size: 15px; overflow: hidden; overscroll-behavior: none; }
+.m-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.m-link { border: 0; background: none; font: inherit; color: var(--color-accent-700); cursor: pointer; }
+.m-card { border: 0; border-radius: 14px; background: var(--color-surface); box-shadow: var(--shadow-sm); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.m-card:active, .m-press:active { transform: scale(.985); }
+.m-field { box-sizing: border-box; border: 1px solid var(--color-divider); border-radius: 10px; background: var(--color-surface); color: var(--color-text); font: inherit; }
+.m-field:focus { border-color: var(--color-accent); outline: none; }
+.m-seg { display: flex; border-radius: 9px; background: var(--color-neutral-200); padding: 3px; gap: 2px; }
+.m-seg > button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; border: 0; border-radius: 7px; padding: 6px 12px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--color-neutral-700); white-space: nowrap; cursor: pointer; }
+.m-seg > button[aria-pressed="true"] { background: var(--color-surface); color: var(--color-accent-800); box-shadow: var(--shadow-sm); }
+.m-chip { flex: none; display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 13px; border-radius: 18px; border: 1px solid var(--color-divider); background: var(--color-surface); color: var(--color-neutral-800); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.m-chip[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-100); color: var(--color-accent-800); }
+.m-hscroll { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
+@keyframes m-spin { to { transform: rotate(360deg); } }
+.m-spin { display: inline-flex; animation: m-spin 1s linear infinite; }

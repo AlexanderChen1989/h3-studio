@@ -41,5 +41,5 @@ export function useAppState() {
   const refresh = useCallback(async () => {
     await load();
   }, [load]);
-  return { state, error, refresh };
+  return { state, error, refresh, load };
 }
