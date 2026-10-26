@@ -317,3 +317,13 @@ export function tabMemory(mem: readonly (string | undefined)[], path: string): (
   next[tabOf(path)] = path;
   return next;
 }
+
+/**
+ * The 改写模型 AI 改写 uses (round 3): the one picked in 改写选项 while the app is open, else the config's default — if
+ * it has an API key; else the first model that has one (null: none can be used).
+ */
+export function rwModelName(picked: string | null, c: { rwModel: string; models: { name: string; key: string }[] }): string | null {
+  const keyed = c.models.filter((x) => x.key).map((x) => x.name);
+  const want = picked ?? c.rwModel;
+  return keyed.includes(want) ? want : keyed[0] ?? null;
+}

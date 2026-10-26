@@ -15,9 +15,11 @@ import { LiveClip } from "../videos/SegmentPreview";
 import { outputLabel, segIndex, segmentJobs, segSubjects, segVoices, voiceShort } from "../vm";
 import { useGenerate } from "./generate";
 import { MIcon, Spin } from "./MIcon";
-import { genNote, segBlocker, segStale, segView, staleText, videoSegs, videoShort, voiceBindRows, voiceFull, type SegView } from "./mvm";
+import { genNote, rwModelName, segBlocker, segStale, segView, staleText, videoSegs, videoShort, voiceBindRows, voiceFull, type SegView } from "./mvm";
 import { useM } from "./shell";
+import { Note } from "./rows";
 import { chipStyle, DANGER, Missing, MSeg, ResThumb, SEG_VIS, Switch, TopBar, TYPE_VIS, useDraft, useOnce } from "./ui";
+import { badText, pickedTake } from "./video-vm";
 
 const DURS = [5, 8, 10, 15];
 const MODES: SegmentMode[] = ["text", "frames", "ref"];
@@ -89,29 +91,35 @@ export function SegmentScreen() {
   const [tab, setTab] = useState<"orig" | "rw">("orig");
   const caret = useRef<{ a: number; b: number } | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  // 返回片段 from the pack page (design rt.back): ?voice=<picture> reopens 选择音色 for it.
+  // 返回片段 from the pack page (design rt.back): ?voice=<picture> reopens 选择音色 for it; ?sheet=hist (an upscale's
+  // toast or task, round 3) opens 历史版本.
   useEffect(() => {
-    const pic = new URLSearchParams(window.location.search).get("voice");
-    if (!pic) return;
+    const q = new URLSearchParams(window.location.search);
+    const pic = q.get("voice");
+    if (!pic && q.get("sheet") !== "hist") return;
     window.history.replaceState(window.history.state, "", window.location.pathname);
-    m.openSheet({ k: "voice", segId, resId: pic });
+    m.openSheet(pic ? { k: "voice", segId, resId: pic } : { k: "hist", segId });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!seg || !video) return <Missing back={video ? videoShort(video.name) : "视频"} onBack={() => m.go(video ? `/mobile/v/${videoId}` : "/mobile")} text="片段不存在或已删除" />;
 
-  const view = segView(seg, video, index, state.jobs);
+  const rewriteOn = featureOn(state.config, "rewrite");
+  const view = segView(seg, video, index, state.jobs, { takes: state.takes, rewriteOn });
   const vis = SEG_VIS[view.k];
   const jobs = segmentJobs(state.jobs, seg.id);
   const locked = view.k === "running" || view.k === "queued";
   const subjects = segSubjects(seg, state.subjects);
   const rv = segVoices(seg, state.resources);
   const res = (rid: string | null) => (rid ? state.resources.find((r) => r.id === rid) : undefined);
-  const rewriteOn = featureOn(state.config, "rewrite");
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
   const stale = rw ? segStale(seg, state) : [];
   const ptab = rw ? tab : "orig";
   const rwBusy = m.rwBusy === seg.id;
-  const rwModel = state.config.rwModel || state.config.models[0]?.name || "AI";
+  const rwModel = rwModelName(m.rwModel, state.config) ?? "AI";
+  const bad = badText(seg, video, index);
+  const takeCount = state.takes.filter((t) => t.segmentId === seg.id).length;
+  const picked = pickedTake(seg, state.takes);
+  const upscaling = state.jobs.some((j) => j.kind === "post" && j.targetId === seg.id);
   const opensOnPrev = continuesTake(seg, index, siblings[index - 1]);
   const blocker = segBlocker(seg, { resources: state.resources, subjects: subjects.length, opensOnPrev, rewriteOn, resIssue: resFloorIssue(state.config, seg.mode, seg.model, video.res) });
   const requested = state.quotaRequest?.status === "pending";
@@ -259,6 +267,15 @@ export function SegmentScreen() {
             <span style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{outputLabel(video)} · {seg.durationSec} 秒 · {MODEL_LABEL[seg.model]}</span>
           </div>
           {locked && <div style={{ ...infoBox, background: "var(--color-neutral-200)", color: "var(--color-neutral-800)" }}><MIcon name="info" size={14} /><span style={{ flex: 1 }}>生成中，参数已锁定，保证成片与设置一致。终止后可修改。</span></div>}
+          {bad && <Note tone="danger">{bad}</Note>}
+          {takeCount > 0 && (
+            <button onClick={() => m.openSheet({ k: "hist", segId: seg.id })} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 48, padding: "0 12px", border: 0, borderRadius: 10, background: "var(--color-surface)", boxShadow: "var(--shadow-sm)", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
+              <span style={{ flex: "none", display: "flex", color: "var(--color-accent-700)" }}><MIcon name="layers" size={18} /></span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 700 }}>历史版本 · {takeCount} 个</span>
+              <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{upscaling ? "超分排队中 · " : ""}{picked ? `拼接用 ${picked.label}` : ""}</span>
+              <span style={{ color: "var(--color-neutral-500)" }}><MIcon name="fwd" size={18} /></span>
+            </button>
+          )}
         </div>
 
         <div aria-disabled={locked} style={{ display: "flex", flexDirection: "column", gap: 18, pointerEvents: locked ? "none" : "auto", opacity: locked ? 0.5 : 1 }}>
@@ -311,6 +328,7 @@ export function SegmentScreen() {
               {rw && <MSeg small value={ptab} onChange={setTab} options={[{ value: "orig", label: "原文", dot: !useRw }, { value: "rw", label: "改写稿", dot: useRw }]} />}
               <span style={{ flex: 1 }} />
               {rewriteOn && <button className="btn btn-secondary" onClick={() => void rewrite()} disabled={!!m.rwBusy || !prompt.value.trim()} title="基于原文、素材和音色改写" style={{ minHeight: 36, fontSize: 13, padding: "6px 12px", gap: 5 }}><MIcon name="sparkle" size={14} />AI 改写</button>}
+              {rewriteOn && <button onClick={() => m.openSheet({ k: "rwopt", segId: seg.id })} aria-label="改写模型与指令" style={{ flex: "none", width: 36, height: 36, padding: 0, borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)", color: "var(--color-neutral-700)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><MIcon name="sliders" size={16} /></button>}
             </div>
             {chips.length > 0 && (
               <div className="m-hscroll" style={{ alignItems: "center", paddingBottom: 2 }}>

@@ -6,7 +6,7 @@ import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
 import { outputLabel } from "../vm";
 import {
   addRefBlock, danglingRef, exportNotices, genNote, historyRows, myBadge, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
-  staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
+  rwModelName, staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
 } from "./mvm";
 
 const V: Video = { id: "v1", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: "u1", createdAt: 1, packIds: ["p1"], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -279,5 +279,15 @@ describe("mvm — 标签页 (round 3)", () => {
     mem = tabMemory(mem, "/mobile/v/v1");
     expect(mem[0]).toBe("/mobile/v/v1");
     expect(tabMemory(mem, "/mobile/me")[3]).toBe("/mobile/me");
+  });
+});
+
+describe("mvm — 改写模型 (round 3)", () => {
+  const c = { rwModel: "Qwen3-Max", models: [{ name: "Qwen3-Max", key: "" }, { name: "DeepSeek-V3", key: "••••91c0" }, { name: "Kimi", key: "••••aa00" }] };
+  it("the one picked while the app is open, else the default, if it has a key; else the first keyed one", () => {
+    expect(rwModelName(null, c)).toBe("DeepSeek-V3");
+    expect(rwModelName("Kimi", c)).toBe("Kimi");
+    expect(rwModelName(null, { ...c, rwModel: "Kimi" })).toBe("Kimi");
+    expect(rwModelName(null, { ...c, models: [{ name: "Qwen3-Max", key: "" }] })).toBeNull();
   });
 });

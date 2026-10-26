@@ -1,9 +1,11 @@
 "use client";
 import { useM } from "../shell";
+import { HistSheet } from "./HistSheet";
 import { PreviewSheet, UploadSheet } from "./PackSheets";
 import { PickSheet } from "./PickSheet";
 import { QuotaSheet } from "./QuotaSheet";
 import { RecordSheet } from "./RecordSheet";
+import { RwOptSheet } from "./RwOptSheet";
 import { SpecSheet } from "./SpecSheet";
 import { MemorySheet, SegMoreSheet, StaleSheet } from "./SegSheets";
 import { ExportSheet, LinkSheet, VideoMoreSheet } from "./VideoSheets";
@@ -23,6 +25,8 @@ export function SheetHost() {
         {sheet.k === "spec" && <SpecSheet videoId={sheet.videoId} />}
         {sheet.k === "segMore" && <SegMoreSheet segId={sheet.segId} />}
         {sheet.k === "stale" && <StaleSheet segId={sheet.segId} />}
+        {sheet.k === "hist" && <HistSheet segId={sheet.segId} />}
+        {sheet.k === "rwopt" && <RwOptSheet segId={sheet.segId} />}
         {sheet.k === "memory" && <MemorySheet segId={sheet.segId} risk={sheet.risk} orig={sheet.orig} />}
         {sheet.k === "pick" && <PickSheet segId={sheet.segId} slot={sheet.slot} />}
         {sheet.k === "voice" && <VoiceSheet segId={sheet.segId} resId={sheet.resId} />}

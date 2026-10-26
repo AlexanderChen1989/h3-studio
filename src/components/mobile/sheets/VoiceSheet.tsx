@@ -14,8 +14,9 @@ const shortName = (n: string) => baseName(n).replace(/_.*$/, "");
 const banner: React.CSSProperties = { flex: "none", margin: "0 16px 10px", display: "flex", gap: 6, padding: "9px 12px", borderRadius: 10, fontSize: 12, lineHeight: 1.5 };
 
 /**
- * 选择音色 (design vs, closures 04 / 05): every 音色 grouped by pack, with 试听 and 补写描述; 录制新音色 binds the new
- * voice to this picture; 移除音色 can be undone. 音色 only come from packs.
+ * 选择音色 (design vs, closures 04 / 05): every 音色 grouped by pack, with 试听 and 补写描述; 录制 / 上传 / AI 设计
+ * (round 3) make a new one in the picture's pack and bind it to this picture, and closing them comes back here;
+ * 移除音色 can be undone. 音色 only come from packs.
  */
 export function VoiceSheet({ segId, resId }: { segId: string; resId: string }) {
   const m = useM();
@@ -88,12 +89,17 @@ export function VoiceSheet({ segId, resId }: { segId: string; resId: string }) {
         {!groups.length && <div style={{ padding: "18px 0", textAlign: "center", fontSize: 14, color: "var(--color-neutral-600)" }}>还没有音色，录一段吧</div>}
       </div>
       <div style={{ flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "12px 16px 6px", borderTop: "1px solid var(--color-divider)" }}>
-        <div style={{ display: "flex", gap: 8 }}>
-          {!full && <button className="btn btn-secondary" onClick={() => m.openSheet({ k: "record", packId: pic.packId, bind: { segId, resId, at, label }, back: { k: "voice", segId, resId } })} style={{ flex: 1, minHeight: 46, justifyContent: "center", fontSize: 15, gap: 6 }}><MIcon name="mic" size={14} />录制新音色</button>}
-          {cur && <button className="btn btn-secondary" onClick={() => void unbind()} style={{ flex: 1, minHeight: 46, justifyContent: "center", fontSize: 15 }}>移除音色</button>}
-        </div>
+        {!full && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8 }}>
+            {([["record", "录制", "mic"], ["vupload", "上传", "upload"], ["vdesign", "AI 设计", "sparkle"]] as const).map(([k, l, icon]) => (
+              <button key={k} className="btn btn-secondary" onClick={() => m.openSheet({ k, packId: pic.packId, bind: { segId, resId, at, label }, back: { k: "voice", segId, resId } })}
+                style={{ minHeight: 46, justifyContent: "center", fontSize: 14, gap: 5, padding: "0 6px" }}><MIcon name={icon} size={16} />{l}</button>
+            ))}
+          </div>
+        )}
+        {cur && <button className="btn btn-secondary" onClick={() => void unbind()} style={{ minHeight: 44, justifyContent: "center", fontSize: 15 }}>移除音色</button>}
         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 2, fontSize: 12, lineHeight: 1.5, color: "var(--color-neutral-600)" }}>
-          <span>音色只来自资源包；新录的存入「{pack?.name ?? ""}」。管理全部音色去</span>
+          <span>音色只来自资源包；新建的存入「{pack?.name ?? ""}」。管理全部音色去</span>
           <button onClick={goPacks} className="m-link" style={{ height: 32, padding: "0 2px", fontSize: 12, fontWeight: 800 }}>「资源包」</button>
         </div>
       </div>

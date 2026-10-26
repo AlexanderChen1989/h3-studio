@@ -3,7 +3,7 @@ import type { MemoryRisk } from "@/lib/comfy/memory";
 import { featureOn } from "@/lib/recipes";
 import type { Segment } from "@/lib/types";
 import { api } from "../api";
-import { segStale } from "./mvm";
+import { rwModelName, segStale } from "./mvm";
 import { useM } from "./shell";
 
 /**
@@ -57,8 +57,7 @@ export function useGenerate() {
     await checked(segId);
   }, undefined);
   const rewrite = async (segId: string): Promise<Segment | null> => {
-    const c = m.latest().config;
-    const model = c.rwModel || c.models[0]?.name;
+    const model = rwModelName(m.rwModel, m.latest().config);
     if (!model) {
       m.toast("还没有可用的改写模型，请联系管理员");
       return null;
