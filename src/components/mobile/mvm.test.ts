@@ -4,7 +4,7 @@ import type { ActiveJob, ExportRun, HistoryJob, Pack, Resource, Segment, Video }
 import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
 import { outputLabel } from "../vm";
 import {
-  addRefBlock, danglingRef, exportRows, genNote, historyRows, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
+  addRefBlock, danglingRef, exportNotices, exportRows, genNote, historyRows, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
   staleText, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
 } from "./mvm";
 
@@ -168,7 +168,7 @@ describe("mvm — 任务", () => {
     const at = (h: number, m: number, day = 26) => new Date(2026, 9, day, h, m).getTime();
     const hj = (o: Partial<HistoryJob>): HistoryJob => ({ id: "h", kind: "segment", label: "片段", whereLabel: "雨夜追踪", targetId: "s6", status: "success", error: null, finishedAt: at(9, 0), ownerId: "u1", ...o });
     const rows = historyRows({
-      segments: [seg({ id: "s3", position: 2, name: "阿离登场" }), seg({ id: "s6", position: 5, name: "片尾标题" })], videos: [V], packs: [P],
+      segments: [seg({ id: "s3", position: 2, name: "阿离登场" }), seg({ id: "s6", position: 5, name: "片尾标题", status: "failed" })], videos: [V], packs: [P], jobs: [],
       resources: [res("r9", "image", { name: "阿离_奔跑.png" })],
       history: [
         hj({ id: "h1", status: "error", error: "ComfyUI 节点超时", finishedAt: at(9, 12) }), hj({ id: "h2", targetId: "s3", finishedAt: at(8, 47) }),
@@ -188,6 +188,16 @@ describe("mvm — 任务", () => {
     expect(rows[4].act).toEqual({ k: "open", to: { k: "res", packId: "p1", resId: "r9" } });
   });
 
+  it("最近 · 重试 only while the segment is still failed and not generating (final review)", () => {
+    const hj = (o: Partial<HistoryJob>): HistoryJob => ({ id: "h", kind: "segment", label: "片段", whereLabel: "", targetId: "f", status: "error", error: "超时", finishedAt: 3, ownerId: "u1", ...o });
+    const rows = historyRows({
+      segments: [seg({ id: "f", position: 0, name: "仍失败", status: "failed" }), seg({ id: "r", position: 1, name: "已重做", status: "done" }), seg({ id: "b", position: 2, name: "又在生成", status: "failed" })],
+      jobs: [job({ targetId: "b" })], videos: [V], packs: [P], resources: [], exports: [],
+      history: [hj({ id: "h1" }), hj({ id: "h2", targetId: "r", finishedAt: 2 }), hj({ id: "h3", targetId: "b", finishedAt: 1 })],
+    }, 10);
+    expect(rows.map((x) => [x.title, x.actLabel, x.act?.k])).toEqual([["01 仍失败", "重试", "retry"], ["02 已重做", "查看", "open"], ["03 又在生成", "查看", "open"]]);
+  });
+
   it("completion toasts: only my jobs that ended since the last poll; stopped ones and others' say nothing", () => {
     const hj = (o: Partial<HistoryJob>): HistoryJob => ({ id: "h", kind: "segment", label: "片段", whereLabel: "", targetId: "s3", status: "success", error: null, finishedAt: 1, ownerId: "u1", ...o });
     const s = {
@@ -203,6 +213,17 @@ describe("mvm — 任务", () => {
 });
 
 describe("mvm — 导出与导航", () => {
+  it("export toasts: my exports that finished since the last poll; others' (an admin's 全部) say nothing (final review)", () => {
+    const videos = [V, { ...V, id: "v2", name: "别人的视频", ownerId: "u2" }];
+    const prev = new Map([["e1", "running"], ["e2", "running"], ["e3", "running"], ["e4", "done"]]);
+    const exports = [exp({ id: "e1" }), exp({ id: "e2", videoId: "v2" }), exp({ id: "e3", status: "failed", file: null, error: "x" }), exp({ id: "e4" }), exp({ id: "e5", status: "running", file: null })];
+    expect(exportNotices(prev, { exports, videos }, "u1")).toEqual([
+      { text: "「雨夜追踪 · 预告片」导出完成", download: { file: "exports/x.mp4", name: "雨夜追踪 · 预告片.mp4" } },
+      { text: "「雨夜追踪 · 预告片」导出失败", download: null },
+    ]);
+    expect(exportNotices(null, { exports, videos }, "u1")).toEqual([]); // the first poll only learns what is there
+  });
+
   it("导出拼接: finished takes that match the video; changed, unfinished and running ones are skipped", () => {
     const a = done(0, { id: "a", name: "城市俯瞰" }), b = { ...done(1, { id: "b", name: "街口推进", durationSec: 8 }), motion: true };
     const x = exportRows(V, [a, b, seg({ id: "c", position: 2, name: "巷口追逐", status: "running" }), seg({ id: "d", position: 3, name: "片尾" })]);

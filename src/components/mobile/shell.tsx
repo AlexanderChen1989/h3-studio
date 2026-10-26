@@ -8,7 +8,7 @@ import { api } from "../api";
 import { useAudio } from "../ui/useAudio";
 import { useAppState } from "../useAppState";
 import { MIcon, Spin } from "./MIcon";
-import { newNotices, targetHref, videoQuota, type Quota } from "./mvm";
+import { exportNotices, newNotices, targetHref, videoQuota, type Quota } from "./mvm";
 import { SheetHost } from "./sheets/SheetHost";
 
 /** A picture in a segment whose 音色 is being chosen: what 录制新音色 binds the new voice to. */
@@ -250,11 +250,9 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     }
     const prev = exportsSeen.current;
     exportsSeen.current = new Map(state.exports.map((e) => [e.id, e.status]));
-    for (const e of prev ? state.exports : []) {
-      if (prev!.get(e.id) !== "running" || e.status === "running") continue;
-      const name = state.videos.find((v) => v.id === e.videoId)?.name ?? "视频";
-      if (e.status === "done" && e.file) toast(`「${name}」导出完成`, { label: "下载", fn: () => { window.location.href = downloadUrl(e.file!, `${name}.mp4`); } });
-      else toast(`「${name}」导出失败`);
+    for (const n of exportNotices(prev, state, state.me.id)) {
+      const d = n.download;
+      toast(n.text, d ? { label: "下载", fn: () => { window.location.href = downloadUrl(d.file, d.name); } } : undefined);
     }
   }, [state, toast, go]);
 

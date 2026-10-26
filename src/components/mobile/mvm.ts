@@ -230,7 +230,7 @@ export function timeLabel(at: number, now = Date.now()): string {
 export type HistAction = { k: "retry"; segId: string; to: Target } | { k: "open"; to: Target } | { k: "download"; file: string; name: string };
 export type HistRow = { key: string; title: string; sub: string; failed: boolean; at: number; time: string; act: HistAction | null; actLabel: string };
 /** 任务 · 最近 (design hist): ended jobs and exports of the last 3 days, latest first, each with what its button does. */
-export function historyRows(s: Pick<AppState, "history" | "exports" | "segments" | "videos" | "resources" | "packs">, now = Date.now()): HistRow[] {
+export function historyRows(s: Pick<AppState, "history" | "exports" | "segments" | "videos" | "resources" | "packs" | "jobs">, now = Date.now()): HistRow[] {
   const rows: HistRow[] = s.history.map((h): HistRow => {
     const at = h.finishedAt ?? 0;
     const failed = h.status === "error";
@@ -239,7 +239,8 @@ export function historyRows(s: Pick<AppState, "history" | "exports" | "segments"
     const p = h.kind === "segment" || h.kind === "post" ? segAt(s, h.targetId) : null;
     if (p) {
       const to: Target = { k: "seg", videoId: p.video.id, segId: p.seg.id };
-      const retry = failed && h.kind === "segment";
+      // Only while that failure still stands: not once the segment was regenerated, nor while it generates again.
+      const retry = failed && h.kind === "segment" && p.seg.status === "failed" && !segmentJobs(s.jobs, p.seg.id).length;
       return { ...base, title: `${segIndex(p.index)} ${p.seg.name}`, sub: why ?? `${h.kind === "post" ? "后处理" : "片段"} · ${p.video.name}`, act: retry ? { k: "retry", segId: p.seg.id, to } : { k: "open", to }, actLabel: retry ? "重试" : "查看" };
     }
     const r = h.kind === "image" && h.status === "success" ? s.resources.find((x) => x.id === h.targetId) : undefined;
@@ -277,6 +278,18 @@ export function newNotices(seen: ReadonlySet<string>, s: Pick<AppState, "history
     }
   }
   return out;
+}
+
+/** 导出完成 / 失败 toasts: my exports that ended since the last poll (`prev`: id → status then; null on the first poll). */
+export type ExportNotice = { text: string; download: { file: string; name: string } | null };
+export function exportNotices(prev: ReadonlyMap<string, string> | null, s: Pick<AppState, "exports" | "videos">, meId: string): ExportNotice[] {
+  if (!prev) return [];
+  return s.exports.flatMap((e): ExportNotice[] => {
+    const v = s.videos.find((x) => x.id === e.videoId);
+    if (prev.get(e.id) !== "running" || e.status === "running" || v?.ownerId !== meId) return [];
+    const name = v.name;
+    return e.status === "done" && e.file ? [{ text: `「${name}」导出完成`, download: { file: e.file, name: `${name}.mp4` } }] : [{ text: `「${name}」导出失败`, download: null }];
+  });
 }
 
 export type ExportRow = { id: string; idx: string; name: string; ok: boolean; warn: boolean; note: string };
