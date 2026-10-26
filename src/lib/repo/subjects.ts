@@ -4,7 +4,7 @@ import { segments, subjects } from "../db/schema";
 import { newId } from "../ids";
 import { refKeys, renumberRefs } from "../prompt-tags";
 import { refVoices, voiceSig, type RefVoices } from "../ref-voices";
-import { rewriteChanges, rewriteInputs } from "../rewrite-inputs";
+import { pictureDescs, rewriteChanges, rewriteInputs } from "../rewrite-inputs";
 import { connects } from "../video-settings";
 import { getResource } from "./resources";
 import { listSegmentsForVideo } from "./segments";
@@ -59,9 +59,9 @@ export function continuedSegment(seg: Segment): Segment | undefined {
 }
 /** 图片音色 (design 2026-10-25): the segment's audio references, pictures' 音色 among them. */
 export const segmentRefVoices = (seg: Segment): RefVoices => refVoices(seg.mode === "ref" ? seg.refs : [], seg.refVoice, getResource);
-export const segmentRewriteInputs = (seg: Segment): string => rewriteInputs(seg, segmentSubjects(seg).map((s) => s.resId), !!continuedSegment(seg), voiceSig(segmentRefVoices(seg)));
+export const segmentRewriteInputs = (seg: Segment): string => rewriteInputs(seg, segmentSubjects(seg).map((s) => s.resId), !!continuedSegment(seg), voiceSig(segmentRefVoices(seg)), pictureDescs(seg, getResource));
 /** 改写稿已过期: what changed since the segment's rewrite was written (see rewriteChanges). */
-export const segmentRewriteChanges = (seg: Segment): string[] => rewriteChanges(seg, segmentSubjects(seg).map((s) => s.resId), !!continuedSegment(seg), voiceSig(segmentRefVoices(seg)));
+export const segmentRewriteChanges = (seg: Segment): string[] => rewriteChanges(seg, segmentSubjects(seg).map((s) => s.resId), !!continuedSegment(seg), voiceSig(segmentRefVoices(seg)), pictureDescs(seg, getResource));
 
 /** Removes the subject, renumbering the @N of every 引用 prompt in its video (design v27). */
 export function deleteSubject(id: string): void {

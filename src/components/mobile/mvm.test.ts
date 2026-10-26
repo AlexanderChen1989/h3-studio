@@ -73,6 +73,14 @@ describe("mvm — 片段编辑", () => {
     expect(segStale(s, { segments: [s], subjects: [], resources })).toEqual([]);
     expect(staleText(["模式", "原文", "片段素材", "音色"])).toBe("模式已切换、原文已修改、引用素材已变化、音色已变化");
   });
+  it("改写稿已过期 when a referenced picture's description changed (round 3)", () => {
+    const s = seg({ mode: "ref", refs: ["r1"], prompt: "@1 回头" });
+    const desc = (d: string) => [res("r1", "image", { description: d })];
+    const withRw = { ...s, rewrite: { text: "t", model: "m", meta: "m", warnings: [], use: "rw" as const, inputs: rewriteInputs(s, [], false, [], ["r1:短发"]) } };
+    expect(segStale(withRw, { segments: [withRw], subjects: [], resources: desc("短发") })).toEqual([]);
+    expect(segStale(withRw, { segments: [withRw], subjects: [], resources: desc("长发") })).toEqual(["图片描述"]);
+    expect(staleText(["图片描述"])).toBe("图片描述已修改");
+  });
 
   it("generation blockers: missing materials, a dangling @n, the 768p floor, an empty prompt", () => {
     const o = { resources: [res("r1", "image"), res("r2", "image", { status: "generating" })], subjects: 0, opensOnPrev: false, rewriteOn: true, resIssue: null };

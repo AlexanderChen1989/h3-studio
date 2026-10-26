@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { SEG_MAX_SEC, SEG_MIN_SEC } from "@/lib/dims";
 import { MODE_LABEL, MODE_WORKFLOW, MODEL_LABEL, VIDEO_MODELS, type SegmentMode, type VideoModel } from "@/lib/labels";
 import { MAX_AUDIO_REFS, voiceSig } from "@/lib/ref-voices";
-import { rewriteChanges } from "@/lib/rewrite-inputs";
+import { pictureDescs, rewriteChanges } from "@/lib/rewrite-inputs";
 import { featureOn, resFloorIssue, segmentWorkflowName, SUGGESTED_RES_768 } from "@/lib/recipes";
 import { connects } from "@/lib/video-settings";
 import type { MemoryRisk } from "@/lib/comfy/memory";
@@ -80,7 +80,7 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
   // 改写稿已过期: the materials changed since the rewrite, which still describes the old ones.
-  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId), connects(seg, index), voiceSig(rv)) : [];
+  const stale = rw ? rewriteChanges(seg, on.map((s) => s.resId), connects(seg, index), voiceSig(rv), pictureDescs(seg, (id) => state.resources.find((r) => r.id === id))) : [];
   // 原始 / 改写 tabs (design v21) appear once there is a rewrite (or one is running).
   const rwTab = rewriteOn && (rw || busy) ? tab : "orig";
   // 输入顺序 · 点击插入 (design v28) writes into the original prompt; from 改写 it switches over and inserts once the box is back.

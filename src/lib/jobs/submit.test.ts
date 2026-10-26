@@ -194,6 +194,17 @@ describe("submitSegment — 改写稿已过期", () => {
     const job = await submitSegment(s.id);
     expect(job.meta.prompt).toBe("<Subject 1> is the man in <Picture 1>, with a grey coat.");
   });
+  it("an edited 图片描述 makes the rewrite stale too (mobile round 3)", async () => {
+    const p = repo.createPack();
+    const a = image(p.id, "阿离.png");
+    repo.updateResource(a.id, { description: "黑色短发" });
+    const v = repo.createVideo({ name: "雨夜", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 回头" });
+    patchSegment(s.id, {}, { rewriteText: "<Subject 1> is the woman in <Picture 1>.", rewriteUse: "rw" });
+    repo.updateResource(a.id, { description: "黑色长发" });
+    await expect(submitSegment(s.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining("改写稿已过期") });
+  });
 });
 
 describe("submitSegment — 全局主体 (design v15)", () => {

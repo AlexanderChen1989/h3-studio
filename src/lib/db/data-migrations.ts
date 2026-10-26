@@ -208,7 +208,8 @@ export function subjectsIntoRefs(db: Db): void {
       let rewrite = s.rewrite;
       if (rewrite?.inputs) {
         const k = JSON.parse(rewrite.inputs) as { mode?: string; subjects?: string[]; refs?: string[] };
-        if (k.mode === "ref" && same(k.subjects, subj) && same(k.refs, s.refs)) rewrite = { ...rewrite, inputs: JSON.stringify({ ...k, subjects: [], refs }) };
+        // The subjects' descriptions were their per-video ones: picture descriptions count as unrecorded (round 3).
+        if (k.mode === "ref" && same(k.subjects, subj) && same(k.refs, s.refs)) rewrite = { ...rewrite, inputs: JSON.stringify({ ...k, subjects: [], refs, descs: undefined }) };
       }
       db.update(segments).set({ refs, rewrite }).where(eq(segments.id, s.id)).run();
     }

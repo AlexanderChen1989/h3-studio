@@ -1,7 +1,7 @@
 import { clock } from "@/lib/dims";
 import { MODE_LABEL } from "@/lib/labels";
 import { MAX_AUDIO_REFS, voiceSig } from "@/lib/ref-voices";
-import { rewriteChanges } from "@/lib/rewrite-inputs";
+import { pictureDescs, rewriteChanges } from "@/lib/rewrite-inputs";
 import type { ActiveJob, AppState, HistoryJob, Pack, Resource, Segment, User, Video } from "@/lib/types";
 import { connects } from "@/lib/video-settings";
 import { MAX_REFS } from "@/lib/workflows/reference-inputs";
@@ -68,9 +68,9 @@ export function videoCard(video: Video, segs: Segment[], jobs: ActiveJob[], pack
 export function segStale(seg: Segment, s: Pick<AppState, "segments" | "subjects" | "resources">): string[] {
   if (!seg.rewrite) return [];
   const index = videoSegs(s.segments, seg.videoId).findIndex((x) => x.id === seg.id);
-  return rewriteChanges(seg, segSubjects(seg, s.subjects).map((j) => j.resId), connects(seg, index), voiceSig(segVoices(seg, s.resources)));
+  return rewriteChanges(seg, segSubjects(seg, s.subjects).map((j) => j.resId), connects(seg, index), voiceSig(segVoices(seg, s.resources)), pictureDescs(seg, (id) => s.resources.find((r) => r.id === id)));
 }
-const STALE: Record<string, string> = { 模式: "模式已切换", 原文: "原文已修改", 片段素材: "引用素材已变化", 全局主体: "全局主体已变化", 首帧: "首帧已更换", 尾帧: "尾帧已更换", 衔接: "Motion 衔接已变化", 音色: "音色已变化" };
+const STALE: Record<string, string> = { 模式: "模式已切换", 原文: "原文已修改", 图片描述: "图片描述已修改", 片段素材: "引用素材已变化", 全局主体: "全局主体已变化", 首帧: "首帧已更换", 尾帧: "尾帧已更换", 衔接: "Motion 衔接已变化", 音色: "音色已变化" };
 export const staleText = (changes: string[]): string => changes.map((c) => STALE[c] ?? `${c}已变化`).join("、");
 
 const REF = /[@＠]([0-9０-９]+)/g;

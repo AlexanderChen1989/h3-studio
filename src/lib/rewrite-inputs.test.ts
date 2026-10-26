@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Segment, SegmentRewrite } from "./types";
-import { rewriteChanges, rewriteInputs } from "./rewrite-inputs";
+import { pictureDescs, rewriteChanges, rewriteInputs } from "./rewrite-inputs";
 
 type S = Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes" | "prompt" | "rewrite">;
 const seg = (o: Partial<S> = {}): S => ({ mode: "ref", refs: ["r1", "r2"], firstRes: null, lastRes: null, prompt: "", rewrite: null, ...o });
@@ -64,5 +64,24 @@ describe("rewriteChanges — 改写稿已过期", () => {
   it("finds nothing without a rewrite, or for one made before its inputs were recorded", () => {
     expect(rewriteChanges(seg(), ["a"])).toEqual([]);
     expect(rewriteChanges(seg({ rewrite: rw() }), ["a"])).toEqual([]);
+  });
+});
+
+describe("图片描述 (mobile round 3)", () => {
+  const res = (d: string) => (id: string) =>
+    (({ r1: { type: "image", description: d }, r2: { type: "audio", description: "x" }, f1: { type: "image", description: ` ${d} ` } }) as Record<string, { type: "image" | "audio"; description: string }>)[id];
+  it("lists the pictures the rewrite describes: 引用's images in order, 首尾帧's frames", () => {
+    expect(pictureDescs(seg(), res("短发"))).toEqual(["r1:短发"]);
+    expect(pictureDescs(seg({ mode: "frames", firstRes: "f1", lastRes: "gone" }), res("短发"))).toEqual(["f1:短发"]);
+    expect(pictureDescs(seg({ mode: "text" }), res("短发"))).toEqual([]);
+  });
+  it("a changed picture description makes the rewrite stale", () => {
+    const at = rewriteInputs(seg(), [], false, [], pictureDescs(seg(), res("短发")));
+    expect(rewriteChanges(seg({ rewrite: rw(at) }), [], false, [], pictureDescs(seg(), res("短发")))).toEqual([]);
+    expect(rewriteChanges(seg({ rewrite: rw(at) }), [], false, [], pictureDescs(seg(), res("长发")))).toEqual(["图片描述"]);
+  });
+  it("rewrites that did not record descriptions are left alone", () => {
+    const old = rewriteInputs(seg(), []);
+    expect(rewriteChanges(seg({ rewrite: rw(old) }), [], false, [], pictureDescs(seg(), res("长发")))).toEqual([]);
   });
 });
