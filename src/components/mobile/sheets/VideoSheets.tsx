@@ -91,6 +91,8 @@ export function LinkSheet({ videoId }: { videoId: string }) {
 }
 
 const TRANSITIONS: { value: Transition; label: string }[] = [{ value: "none", label: "无" }, { value: "fade", label: "淡入淡出" }, { value: "fadewhite", label: "闪白" }];
+/** The transition picked last, kept while the app is open (design exp.trans). */
+let lastTransition: Transition = "none";
 const mini: React.CSSProperties = { flex: "none", width: 40, height: 44, padding: 0, border: 0, background: "none", color: "var(--color-neutral-700)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
 
 /**
@@ -105,7 +107,8 @@ export function ExportSheet({ videoId }: { videoId: string }) {
   const segs = video ? videoSegs(state.segments, videoId) : [];
   const [sel, setSel] = useState<Record<string, boolean>>(() => (video ? exportDefaults(video, segs) : {}));
   const [order, setOrder] = useState<string[]>(() => segs.map((s) => s.id));
-  const [transition, setTransition] = useState<Transition>("none");
+  const [transition, setTransitionState] = useState<Transition>(() => lastTransition);
+  const setTransition = (t: Transition) => { lastTransition = t; setTransitionState(t); };
   const starting = useOnce();
   if (!video) return null;
   const x = exportView({ video, segs, takes: state.takes, order, sel, transition, rewriteOn: featureOn(state.config, "rewrite") });
