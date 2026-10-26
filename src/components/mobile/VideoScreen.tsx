@@ -1,7 +1,8 @@
 "use client";
 import { useParams } from "next/navigation";
-import { clock } from "@/lib/dims";
+import { clock, isPresetRes } from "@/lib/dims";
 import { MODE_LABEL } from "@/lib/labels";
+import { featureOn } from "@/lib/recipes";
 import type { Segment } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { api } from "../api";
@@ -11,7 +12,7 @@ import { segView, videoCard, videoSegs } from "./mvm";
 import { useM } from "./shell";
 import { chipStyle, Empty, Missing, SEG_VIS, TopBar, useDraft, useOnce } from "./ui";
 
-/** 视频详情 (design isVideo): name, output (read-only), linked packs, progress, the segment cards and 新片段. */
+/** 视频详情 (design isVideo): name, output (opens 输出设置), linked packs, progress, the segment cards and 新片段. */
 export function VideoScreen() {
   const { id } = useParams<{ id: string }>();
   const m = useM();
@@ -39,7 +40,11 @@ export function VideoScreen() {
           <input className="m-field" aria-label="视频名称" placeholder="视频名称" value={name.value} onChange={(e) => name.set(e.target.value)} onFocus={name.onFocus} onBlur={name.onBlur}
             style={{ width: "100%", marginLeft: -8, padding: "2px 8px", fontFamily: "var(--font-heading)", fontWeight: 800, fontSize: 24, lineHeight: 1.25, background: "transparent", borderColor: "transparent", borderRadius: 8 }} />
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <span style={{ display: "flex", alignItems: "center", height: 28, padding: "0 10px", borderRadius: 7, background: "var(--color-neutral-200)", fontSize: 12, fontWeight: 600, color: "var(--color-neutral-800)" }}>{video.ratio} · {video.res} · {outputLabel(video)}</span>
+            <button onClick={() => m.openSheet({ k: "spec", videoId: video.id })} title="修改输出规格"
+              style={{ display: "flex", alignItems: "center", gap: 4, height: 28, padding: "0 8px 0 10px", borderRadius: 7, border: 0, background: "var(--color-neutral-200)", font: "inherit", fontSize: 12, fontWeight: 600, color: "var(--color-neutral-800)", cursor: "pointer" }}>
+              {video.ratio} · {isPresetRes(video.res) ? video.res : `自定义 ${video.res}`} · {outputLabel(video)}{video.refine.on ? " · Refine" : ""}
+              <span style={{ display: "flex", color: "var(--color-neutral-600)" }}><MIcon name="fwd" size={12} /></span>
+            </button>
             <button onClick={() => m.openSheet({ k: "link", videoId: video.id })} title="管理关联资源包"
               style={{ display: "flex", alignItems: "center", gap: 5, height: 28, padding: "0 10px", borderRadius: 7, border: 0, background: "var(--color-accent-100)", font: "inherit", fontSize: 12, fontWeight: 700, color: "var(--color-accent-800)", maxWidth: "100%", minWidth: 0, overflow: "hidden", cursor: "pointer" }}>
               <MIcon name="pkg" size={12} /><span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{linked.length ? `资源包 ${linked.length} · ${linked.join("、")}` : "关联资源包"}</span>
@@ -55,7 +60,7 @@ export function VideoScreen() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {segs.map((s, i) => {
-            const v = segView(s, video, i, state.jobs);
+            const v = segView(s, video, i, state.jobs, { takes: state.takes, rewriteOn: featureOn(state.config, "rewrite") });
             const vis = SEG_VIS[v.k];
             const thumb = fileUrl(s.thumb);
             const voices = s.mode === "ref" ? Object.keys(s.refVoice).length : 0;

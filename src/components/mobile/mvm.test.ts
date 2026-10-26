@@ -105,7 +105,7 @@ describe("mvm — 片段编辑", () => {
     expect(segBlocker(seg({ mode: "frames", firstRes: "gone" }), o)).toEqual({ text: "首帧图片已删除，请重选", danger: true });
     expect(segBlocker(seg({ mode: "text", prompt: " " }), o)?.text).toBe("先写提示词");
     const floor = "「Fast · 引用」是 768p 模型，分辨率需不低于 0.6MP";
-    expect(segBlocker(seg({ mode: "text", prompt: "雨夜" }), { ...o, resIssue: floor })).toEqual({ text: "分辨率不够 · 去电脑端调整分辨率", detail: floor, danger: true });
+    expect(segBlocker(seg({ mode: "text", prompt: "雨夜" }), { ...o, resIssue: floor })).toEqual({ text: "分辨率不够 · 在「输出设置」里调高", detail: floor, danger: true });
   });
 
   it("the bottom bar: cost and what is left, over quota, generating, blocked", () => {

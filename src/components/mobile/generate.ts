@@ -68,5 +68,22 @@ export function useGenerate() {
     m.setRwBusy(null);
     return out?.segment ?? null;
   };
-  return { generate, checked, submit, rewrite };
+  /**
+   * 按当前设置重新生成 (closure 02): the total first — more than is left stops it all; then each one is queued as is
+   * (no questions per segment); those the server refuses (an outdated 改写稿, a missing material…) are counted.
+   */
+  const regen = async (ids: string[]): Promise<void> => {
+    const s = m.latest();
+    const segs = ids.map((id) => s.segments.find((x) => x.id === id)).filter((x): x is Segment => !!x);
+    const need = segs.reduce((a, x) => a + x.durationSec, 0);
+    if (need > m.quota.remaining) return m.toast(`额度不足：需要 ${need} 秒，本月剩余 ${m.quota.remaining} 秒`);
+    let n = 0;
+    for (const x of segs) {
+      const ok = await alone(`submit:${x.id}`, () => api.post(`/api/segments/${x.id}/generate`, {}).then(() => true, () => false), false);
+      if (ok) n++;
+    }
+    await m.refresh();
+    m.toast(n ? `已按当前设置重新排队 ${n} 个片段${n < segs.length ? ` · ${segs.length - n} 个需先修正` : ""}` : "这些片段需要先修正才能生成");
+  };
+  return { generate, checked, submit, rewrite, regen };
 }

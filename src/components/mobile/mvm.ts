@@ -91,7 +91,7 @@ export type Blocker = { text: string; detail?: string; danger: boolean };
  * a dangling @n, which only the phone stops (it would reach H3 as a literal "@3").
  */
 export function segBlocker(seg: Segment, o: { resources: Resource[]; subjects: number; opensOnPrev: boolean; rewriteOn: boolean; resIssue: string | null }): Blocker | null {
-  if (o.resIssue) return { text: "分辨率不够 · 去电脑端调整分辨率", detail: o.resIssue, danger: true };
+  if (o.resIssue) return { text: "分辨率不够 · 在「输出设置」里调高", detail: o.resIssue, danger: true };
   const res = (id: string | null) => (id ? o.resources.find((r) => r.id === id) : undefined);
   if (seg.mode === "ref") {
     if (!seg.refs.length && !o.subjects) return { text: "先添加引用素材", danger: false };

@@ -27,7 +27,7 @@ export function ActionList({ title, sub, items }: { title: string; sub: string; 
   );
 }
 
-/** 视频操作 (design vmore): 导出拼接, 关联资源包, 删除视频 (two taps; 撤销 for 4.5 s, closure 10). */
+/** 视频操作 (design vmore): 导出拼接, 后处理, 输出设置, 关联资源包, 删除视频 (two taps; 撤销 for 4.5 s, closure 10). */
 export function VideoMoreSheet({ videoId }: { videoId: string }) {
   const m = useM();
   const video = m.state.videos.find((v) => v.id === videoId);
@@ -41,6 +41,8 @@ export function VideoMoreSheet({ videoId }: { videoId: string }) {
   return (
     <ActionList title={video.name} sub={`${segs.length} 个片段`} items={[
       { label: "导出拼接", icon: "download", on: () => m.openSheet({ k: "export", videoId }) },
+      { label: "后处理 · SeedVR2 超分", icon: "sparkle", on: () => m.openSheet({ k: "post", videoId }) },
+      { label: "输出设置", icon: "sliders", on: () => m.openSheet({ k: "spec", videoId }) },
       { label: "关联资源包", icon: "pkg", on: () => m.openSheet({ k: "link", videoId }) },
       { label: m.arm === "delvid" ? (running ? `${running} 个片段生成中 · 再点一次全部终止并删除` : "再点一次确认删除") : "删除视频", icon: "trash", danger: true, on: del },
     ]} />

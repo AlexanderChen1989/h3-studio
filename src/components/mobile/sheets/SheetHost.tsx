@@ -4,6 +4,7 @@ import { PreviewSheet, UploadSheet } from "./PackSheets";
 import { PickSheet } from "./PickSheet";
 import { QuotaSheet } from "./QuotaSheet";
 import { RecordSheet } from "./RecordSheet";
+import { SpecSheet } from "./SpecSheet";
 import { MemorySheet, SegMoreSheet, StaleSheet } from "./SegSheets";
 import { ExportSheet, LinkSheet, VideoMoreSheet } from "./VideoSheets";
 import { VoiceSheet } from "./VoiceSheet";
@@ -19,6 +20,7 @@ export function SheetHost() {
         {sheet.k === "videoMore" && <VideoMoreSheet videoId={sheet.videoId} />}
         {sheet.k === "link" && <LinkSheet videoId={sheet.videoId} />}
         {sheet.k === "export" && <ExportSheet videoId={sheet.videoId} />}
+        {sheet.k === "spec" && <SpecSheet videoId={sheet.videoId} />}
         {sheet.k === "segMore" && <SegMoreSheet segId={sheet.segId} />}
         {sheet.k === "stale" && <StaleSheet segId={sheet.segId} />}
         {sheet.k === "memory" && <MemorySheet segId={sheet.segId} risk={sheet.risk} orig={sheet.orig} />}
