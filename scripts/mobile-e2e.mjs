@@ -697,5 +697,21 @@ await open(`${BASE}/mobile/packs`);
 await tap("AI 生成图片");
 await shot("dark-ai");
 
+// Nothing in a scrolling page or sheet is squeezed: a card taller than the screen scrolls, it is not cut (after the
+// user's 我的 page cut 管理员配置 and 退出登录, 2026-10-27).
+const clipped = () => js(`[...document.querySelectorAll(".m-scroll > *")].filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.textContent.trim().slice(0, 16))`);
+await js(`localStorage.setItem("h3m-dark", "0")`);
+for (const [who, cookie, pages] of [
+  ["admin", A, ["/mobile/me"]],
+  ["苏晴", U, ["/mobile", `/mobile/v/${video.id}`, `/mobile/v/${video.id}/s/${s2.id}`, "/mobile/packs", `/mobile/packs/${pack.id}`, "/mobile/tasks", "/mobile/me"]],
+]) {
+  await signIn(cookie);
+  for (const url of pages) {
+    await open(BASE + url);
+    const cut = await clipped();
+    check(`${who} ${url}: nothing squeezed${cut.length ? ` (${cut.join(" | ")})` : ""}`, !cut.length);
+  }
+}
+
 console.log(`\n${failures.length ? `${failures.length} failed: ${failures.join("；")}` : "all checks passed"} · screenshots in ${OUT}`);
 process.exit(failures.length ? 1 : 0);
