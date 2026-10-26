@@ -19,7 +19,7 @@ export const ADMIN_PAGES: { href: string; group: "成员" | "平台"; label: str
   { href: "/admin/comfy", group: "平台", label: "ComfyUI 服务", icon: "server", desc: "各台 ComfyUI 的内存、显存和队列，每 5 秒刷新；可手动释放内存，平台也会按下方规则自动释放。" },
 ];
 
-type Admin = { me: User; toast: (msg: string) => void };
+type Admin = { me: User; toast: (msg: string) => void; pendingQuota: number; refreshPending: () => void };
 const AdminCtx = createContext<Admin | null>(null);
 export function useAdmin(): Admin {
   const c = useContext(AdminCtx);
@@ -48,6 +48,14 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
       setUsage(usage);
     });
   }, []);
+  // 额度申请 waiting for an admin: a count on 用户管理 (员工移动端 2026-10-26).
+  const [pendingQuota, setPendingQuota] = useState(0);
+  const refreshPending = useCallback(() => {
+    void fetch("/api/admin/quota-requests", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d: { requests: { status: string }[] } | null) => { if (d) setPendingQuota(d.requests.filter((r) => r.status === "pending").length); })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => { if (me?.role === "admin") refreshPending(); }, [me, refreshPending]);
   const page = ADMIN_PAGES.find((p) => path.startsWith(p.href)) ?? ADMIN_PAGES[0];
   const groups = (["成员", "平台"] as const).map((g) => ({ g, items: ADMIN_PAGES.filter((p) => p.group === g) })).filter((x) => x.items.length);
   return (
@@ -78,7 +86,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
       )}
 
       {me?.role === "admin" && (
-        <AdminCtx.Provider value={{ me, toast }}>
+        <AdminCtx.Provider value={{ me, toast, pendingQuota, refreshPending }}>
           <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
             <aside style={{ flex: "0 0 212px", borderRight: "1px solid var(--color-divider)", padding: "18px 12px", display: "flex", flexDirection: "column", gap: 18, overflow: "auto" }}>
               {groups.map(({ g, items }) => (
@@ -89,6 +97,9 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
                     return (
                       <a key={p.href} href={p.href} className="hov-tint" style={{ display: "flex", alignItems: "center", gap: 9, padding: "8px 10px", borderRadius: 6, background: on ? "var(--color-accent-100)" : "transparent", color: on ? "var(--color-accent-800)" : "var(--color-neutral-700)", fontSize: 13, fontWeight: on ? 700 : 500, textDecoration: "none" }}>
                         <Icon name={p.icon} />{p.label}
+                        {p.href === "/admin/users" && pendingQuota > 0 && (
+                          <span title="待处理的额度申请" style={{ marginLeft: "auto", minWidth: 18, height: 18, padding: "0 5px", boxSizing: "border-box", borderRadius: 9, background: "var(--color-accent)", color: "#fff", fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{pendingQuota}</span>
+                        )}
                       </a>
                     );
                   })}

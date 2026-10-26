@@ -9,6 +9,7 @@ import { Icon, Spinner } from "../ui/Icon";
 import { QuotaBar } from "../UserMenu";
 import { takeTime } from "../vm";
 import { useAdmin } from "./AdminFrame";
+import { QuotaRequests } from "./QuotaRequests";
 
 type Row = { user: User; usage: { videoSec: number; images: number }; configDiff: number };
 /** What a dialog shows: the 邀请 / 新建 form, a link or temporary password shown once, 重置密码, 调整额度 or 删除. */
@@ -52,6 +53,7 @@ export function UsersAdmin() {
   const iconBtn: React.CSSProperties = { width: 30, height: 30 };
   return (
     <>
+      <QuotaRequests onDecided={() => void load().catch(() => undefined)} />
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <div style={{ position: "relative", flex: "0 1 260px", minWidth: 180 }}>
           <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--color-neutral-500)" }}><Icon name="search" size={15} /></span>
