@@ -93,7 +93,7 @@ export function PickSheet({ segId, slot }: { segId: string; slot: "ref" | "first
               <button key={r.id} onClick={() => void pick(r)} style={{ ...tile, opacity: blocked ? 0.4 : 1 }}>
                 <ResThumb r={r} icon={22} style={{ width: "100%", aspectRatio: "1", borderRadius: 10, outline: added ? "2.5px solid var(--color-accent)" : "none", outlineOffset: 2 }}>
                   <Badge text={TYPE_VIS[r.type].label} />
-                  {added && <span style={{ position: "absolute", left: 5, top: 5, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 6, background: "var(--color-accent)", color: "#fff", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{isRef ? `@${ai + 1}` : "已选"}</span>}
+                  {added && <span style={{ position: "absolute", left: 5, top: 5, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 6, background: "var(--color-accent)", color: "var(--color-surface)", fontSize: 12, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{isRef ? `@${ai + 1}` : "已选"}</span>}
                 </ResThumb>
                 <span style={{ fontSize: 12, ...ellipsis }}>{baseName(r.name)}</span>
               </button>

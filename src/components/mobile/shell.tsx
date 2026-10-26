@@ -283,7 +283,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
                 <button key={t.href} onClick={() => go(t.href)} style={{ position: "relative", flex: 1, height: 54, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, border: 0, background: "none", font: "inherit", fontSize: 11, fontWeight: 700, color: tabOf(path) === i ? "var(--color-accent-700)" : "var(--color-neutral-600)", cursor: "pointer" }}>
                   <MIcon name={t.icon} size={24} /><span>{t.label}</span>
                   {i === 2 && badge > 0 && (
-                    <span style={{ position: "absolute", top: 4, left: "calc(50% + 6px)", minWidth: 18, height: 18, padding: "0 5px", boxSizing: "border-box", borderRadius: 9, background: "var(--color-accent)", color: "#fff", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{badge}</span>
+                    <span style={{ position: "absolute", top: 4, left: "calc(50% + 6px)", minWidth: 18, height: 18, padding: "0 5px", boxSizing: "border-box", borderRadius: 9, background: "var(--color-accent)", color: "var(--color-surface)", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{badge}</span>
                   )}
                 </button>
               ))}

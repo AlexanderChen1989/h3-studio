@@ -200,7 +200,7 @@ export function SegmentScreen() {
               <MIcon name={playing === rid ? "pause" : "play"} size={16} />
             </button>
           )}
-          <span style={{ position: "absolute", left: 6, top: 6, fontWeight: 800, fontSize: 12, padding: "1px 6px", borderRadius: 5, background: "var(--color-accent)", color: "#fff" }}>@{i + 1}</span>
+          <span style={{ position: "absolute", left: 6, top: 6, fontWeight: 800, fontSize: 12, padding: "1px 6px", borderRadius: 5, background: "var(--color-accent)", color: "var(--color-surface)" }}>@{i + 1}</span>
           <button onClick={() => void removeRef(rid)} aria-label={`移除 @${i + 1}`} style={xBtn}><span style={xDot}><MIcon name="x" size={13} w={2} /></span></button>
         </ResThumb>
         <div style={{ padding: "7px 9px 0", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r ? baseName(r.name) : "素材已删除"}</div>

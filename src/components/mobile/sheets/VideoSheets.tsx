@@ -62,7 +62,7 @@ export function LinkSheet({ videoId }: { videoId: string }) {
           const n = m.state.resources.filter((r) => r.packId === p.id).length;
           return (
             <button key={p.id} role="checkbox" aria-checked={on} onClick={() => toggle(p.id)} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 60, padding: "8px 14px", border: 0, borderTop: i ? "1px solid var(--color-divider)" : 0, background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
-              <span style={{ flex: "none", width: 24, height: 24, boxSizing: "border-box", borderRadius: 7, border: `1.5px solid ${on ? "var(--color-accent)" : "var(--color-neutral-400)"}`, background: on ? "var(--color-accent)" : "transparent", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>{on && <MIcon name="check" size={15} w={2.4} />}</span>
+              <span style={{ flex: "none", width: 24, height: 24, boxSizing: "border-box", borderRadius: 7, border: `1.5px solid ${on ? "var(--color-accent)" : "var(--color-neutral-400)"}`, background: on ? "var(--color-accent)" : "transparent", color: "var(--color-surface)", display: "flex", alignItems: "center", justifyContent: "center" }}>{on && <MIcon name="check" size={15} w={2.4} />}</span>
               <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
                 <span style={{ fontSize: 15, fontWeight: 700 }}>{p.name}</span>
                 <span style={{ fontSize: 12, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n} 个素材{p.description ? ` · ${p.description}` : ""}</span>
