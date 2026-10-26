@@ -1,6 +1,8 @@
 "use client";
 import { useM } from "../shell";
+import { AdminSheet } from "./AdminSheet";
 import { AiImageSheet } from "./AiImageSheet";
+import { DefaultsSheet } from "./DefaultsSheet";
 import { FaceSwapSheet } from "./FaceSwapSheet";
 import { HistSheet } from "./HistSheet";
 import { NewPackSheet, PackMoreSheet, PreviewSheet, UploadSheet } from "./PackSheets";
@@ -46,6 +48,8 @@ export function SheetHost() {
         {sheet.k === "packMore" && <PackMoreSheet packId={sheet.packId} />}
         {sheet.k === "preview" && <PreviewSheet key={sheet.resId} resId={sheet.resId} back={sheet.back} />}
         {sheet.k === "quota" && <QuotaSheet />}
+        {sheet.k === "defaults" && <DefaultsSheet />}
+        {sheet.k === "admin" && <AdminSheet />}
       </div>
     </div>
   );

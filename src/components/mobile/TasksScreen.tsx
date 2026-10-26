@@ -1,4 +1,5 @@
 "use client";
+import { featureOn } from "@/lib/recipes";
 import { downloadUrl } from "@/lib/urls";
 import { api } from "../api";
 import { useGenerate } from "./generate";
@@ -10,12 +11,19 @@ import { DANGER, Empty, PageTitle } from "./ui";
 const group: React.CSSProperties = { fontSize: 13, fontWeight: 800, color: "var(--color-neutral-700)" };
 const ellipsis: React.CSSProperties = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" };
 
-/** 任务 (design isTasks): 进行中 in ComfyUI's order with 终止 (two taps), then 最近 with 重试 / 查看 / 下载. */
+/**
+ * 任务 (design isTasks): 进行中 in ComfyUI's order with 终止 / 取消 (two taps) and 全部终止 for my own jobs (round 3),
+ * then 最近 with 重试 / 查看 / 下载. The ComfyUI line shows when 连接状态 is on.
+ */
 export function TasksScreen() {
   const m = useM();
   const gen = useGenerate();
   const tasks = taskRows(m.state);
   const hist = historyRows(m.state);
+  const mine = m.state.jobs.filter((j) => j.ownerId === m.state.me?.id).length;
+  const armedAll = m.arm === "cxall";
+  const stopAll = () => m.armOr("cxall", () => void m.run(api.post("/api/queue/cancel", { all: true, mine: true }), `已终止全部 ${mine} 个任务 · 预占的额度已释放`));
+  const status = featureOn(m.state.config, "comfyStatus") ? `ComfyUI ${m.state.comfy.connected ? "已连接" : "未连接"} · ` : "";
   const cancel = (jobId: string) => m.armOr(`cx:${jobId}`, () => void m.run(api.post("/api/queue/cancel", { jobId }), "已终止 · 预占的额度已释放"));
   // 取消导出 (round 3): two taps, like 终止.
   const cancelExport = (id: string) => m.armOr(`cx:exp:${id}`, () => void m.run(api.post(`/api/exports/${id}/cancel`), "已取消导出"));
@@ -28,7 +36,10 @@ export function TasksScreen() {
   };
   return (
     <>
-      <PageTitle title="任务" sub="ComfyUI 按顺序执行 · 生成中的秒数会先占用额度" />
+      <PageTitle title="任务" sub={`${status}按顺序执行 · 生成中的秒数会先占用额度`}
+        right={mine >= 2 && featureOn(m.state.config, "queue") ? (
+          <button className="btn btn-secondary" onClick={stopAll} style={{ flex: "none", minHeight: 40, padding: "0 12px", fontSize: 13, gap: 5, color: armedAll ? DANGER : "var(--color-neutral-800)" }}><MIcon name="stop" size={13} />{armedAll ? "再点一次全部终止" : "全部终止"}</button>
+        ) : undefined} />
       <div className="m-scroll" style={{ padding: "4px 16px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
         <span style={group}>进行中 · {tasks.length}</span>
         {tasks.map((t) => {

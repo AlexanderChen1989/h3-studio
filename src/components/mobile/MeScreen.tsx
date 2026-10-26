@@ -61,6 +61,20 @@ export function MeScreen() {
           </div>
         </div>
         <div style={card}>
+          <button onClick={() => m.openSheet({ k: "defaults" })} style={{ ...rowBtn, borderTop: 0, minHeight: 60 }}>
+            <span style={{ color: "var(--color-neutral-700)" }}><MIcon name="sliders" size={20} /></span>
+            <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1 }}><span>默认设置</span><span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>画幅、清晰度、片段模式与时长、改写模型</span></span>
+            <MIcon name="fwd" size={18} />
+          </button>
+          {me.role === "admin" && (
+            <button onClick={() => m.openSheet({ k: "admin" })} style={{ ...rowBtn, minHeight: 60 }}>
+              <span style={{ color: "var(--color-neutral-700)" }}><MIcon name="shield" size={20} /></span>
+              <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1 }}><span>管理员配置</span><span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>模板与每位成员的工作流、功能开关、模型 Key</span></span>
+              <MIcon name="fwd" size={18} />
+            </button>
+          )}
+        </div>
+        <div style={card}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 56, padding: "0 12px 0 14px" }}>
             <span style={{ color: "var(--color-neutral-700)" }}><MIcon name="moon" size={20} /></span><span style={{ flex: 1, fontSize: 15 }}>深色模式</span>
             <Switch on={m.dark} onClick={() => m.setDark(!m.dark)} label="深色模式" />
@@ -69,7 +83,6 @@ export function MeScreen() {
           <button onClick={() => { window.location.href = "/password"; }} style={rowBtn}><span style={{ color: "var(--color-neutral-700)" }}><MIcon name="user" size={20} /></span><span style={{ flex: 1 }}>修改密码</span><MIcon name="fwd" size={18} /></button>
           <button onClick={() => void logout()} style={{ ...rowBtn, color: DANGER }}><MIcon name="logout" size={20} />退出登录</button>
         </div>
-        <span style={{ fontSize: 12, lineHeight: 1.6, color: "var(--color-neutral-600)", padding: "0 4px" }}>后处理超分、视频输出参数、工作流与工具（FaceSwap）请在电脑端使用。</span>
       </div>
     </>
   );
