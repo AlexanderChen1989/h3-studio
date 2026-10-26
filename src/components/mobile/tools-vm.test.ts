@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_FEATURES } from "@/lib/recipes";
+import { job } from "./fixtures";
+import { aiBody, aiIssue, aiModels, aiSize, aiSizeLabel, designKey, fsNext, imageLeft, newPackIssue, packSources, toggleAll, voiceIssue, type AiDraft } from "./tools-vm";
+
+const draft = (o: Partial<AiDraft> = {}): AiDraft => ({ wf: "t2i", model: "qwen", prompt: "雨夜霓虹", count: 1, ratio: "16:9", mp: 1, rand: true, seed: "", refs: [], packId: "p1", ...o });
+
+describe("AI 生成图片 (round 3)", () => {
+  it("what is left this month: my generating images are held", () => {
+    const jobs = [job({ kind: "image" }), job({ kind: "image", ownerId: "u2" }), job({ kind: "segment" })];
+    expect(imageLeft({ id: "u1", quotaImages: 200 }, 171, jobs)).toBe(28);
+    expect(imageLeft({ id: "u1", quotaImages: 10 }, 12, [])).toBe(0);
+  });
+  it("sizes: 跟随原图 follows the first reference; 0.5 MP is a custom pixel count", () => {
+    expect(aiSize(draft())).toMatchObject({ sm: "mp", ratio: "16:9", mp: 1 });
+    expect(aiSize(draft({ mp: 0.5, ratio: "9:16" }))).toMatchObject({ sm: "cmp", ratio: "9:16", cmp: 0.5 });
+    expect(aiSize(draft({ wf: "edit", ratio: "跟随原图", mp: 2 }))).toMatchObject({ sm: "mp", ratio: "src", mp: 2 });
+    expect(aiSizeLabel(draft({ wf: "edit", ratio: "跟随原图" }))).toBe("跟随第 1 张参考图");
+    expect(aiSizeLabel(draft())).toMatch(/^\d+×\d+$/);
+  });
+  it("why it cannot be submitted yet, in the design's order", () => {
+    expect(aiIssue(draft({ prompt: " " }), 5)).toBe("先写提示词");
+    expect(aiIssue(draft({ wf: "edit", prompt: "" }), 5)).toBe("先写编辑指令");
+    expect(aiIssue(draft({ wf: "edit" }), 5)).toBe("引用编辑需要至少 1 张参考图");
+    expect(aiIssue(draft({ count: 4 }), 3)).toBe("本月图片额度不足");
+    expect(aiIssue(draft(), 1)).toBeNull();
+  });
+  it("models follow the feature switches; 引用编辑 is Qwen only", () => {
+    const c = { features: { ...DEFAULT_FEATURES, krea: false, moss: true } };
+    expect(aiModels(c).map((m) => m.v)).toEqual(["qwen", "moss"]);
+    expect(aiModels({ features: { ...c.features, krea: true, moss: false } }).map((m) => m.v)).toEqual(["qwen", "krea"]);
+  });
+  it("the request body: edit forces Qwen and sends its references; a seed only when not random", () => {
+    expect(aiBody(draft({ wf: "edit", model: "krea", refs: ["r1", "r2"], ratio: "跟随原图" }))).toMatchObject({ workflow: "edit", model: "qwen", refIds: ["r1", "r2"], count: 1, packId: "p1", size: { ratio: "src" } });
+    expect(aiBody(draft())).not.toHaveProperty("seed");
+    expect(aiBody(draft({ rand: false, seed: "42" }))).toMatchObject({ seed: 42, refIds: [] });
+    expect(aiBody(draft({ rand: false, seed: "" }))).not.toHaveProperty("seed");
+  });
+});
+
+describe("音色 (round 3)", () => {
+  it("candidates go stale when the description, preview text or language change (闭环 08)", () => {
+    expect(designKey("低沉", "站住！", "中文普通话")).toBe(designKey(" 低沉 ", "站住！", "中文普通话"));
+    expect(designKey("低沉", "站住！", "粤语")).not.toBe(designKey("低沉", "站住！", "中文普通话"));
+  });
+  it("what is missing before saving, in the design's order", () => {
+    expect(voiceIssue({ kind: "design", desc: "", name: "x" })).toBe("音色描述不能为空");
+    expect(voiceIssue({ kind: "design", desc: "低沉", name: "x", cands: false })).toBe("先生成候选并试听");
+    expect(voiceIssue({ kind: "design", desc: "低沉", name: "x", cands: true, pick: null })).toBe("选择一个候选");
+    expect(voiceIssue({ kind: "design", desc: "低沉", name: " · ", cands: true, pick: "A" })).toBe("填写音色名称");
+    expect(voiceIssue({ kind: "design", desc: "低沉", name: "追兵 · ", cands: true, pick: "A" })).toBeNull();
+    expect(voiceIssue({ kind: "design", desc: "低沉", name: "追兵", cands: true, pick: "A" })).toBeNull();
+    expect(voiceIssue({ kind: "upload", desc: "", name: "", hasFile: false })).toBe("选择一段参考音频");
+    expect(voiceIssue({ kind: "upload", desc: "", name: "", hasFile: true })).toBe("填写音色名称");
+    expect(voiceIssue({ kind: "upload", desc: "", name: "老陈", hasFile: true })).toBe("音色描述不能为空");
+  });
+});
+
+describe("资源包 tools (round 3)", () => {
+  it("the sources a pack holds, in label order", () => {
+    expect(packSources([{ source: "camera" }, { source: "upload" }, { source: "comfy" }, { source: "upload" }])).toEqual(["upload", "comfy", "camera"]);
+  });
+  it("a new pack needs a name not used yet", () => {
+    expect(newPackIssue(" ", [])).toBe("填写名称后才能创建");
+    expect(newPackIssue("角色 · 阿离 ", [{ name: "角色 · 阿离" }])).toBe("已有同名资源包");
+    expect(newPackIssue("道具", [{ name: "角色 · 阿离" }])).toBeNull();
+  });
+  it("FaceSwap picks fill the slot in focus, then move to the empty one; picking the other slot's image swaps it out", () => {
+    let s = fsNext({ face: null, body: null, slot: "face" }, "a");
+    expect(s).toEqual({ face: "a", body: null, slot: "body" });
+    s = fsNext(s, "b");
+    expect(s).toEqual({ face: "a", body: "b", slot: "body" });
+    expect(fsNext(s, "a")).toEqual({ face: null, body: "a", slot: "body" });
+  });
+  it("全选 / 全不选 over a list", () => {
+    expect(toggleAll(["a", "b"], { a: true })).toEqual({ a: true, b: true });
+    expect(toggleAll(["a", "b"], { a: true, b: true, c: true })).toEqual({ a: false, b: false, c: true });
+  });
+});
