@@ -3,6 +3,7 @@ import { useM } from "../shell";
 import { HistSheet } from "./HistSheet";
 import { PreviewSheet, UploadSheet } from "./PackSheets";
 import { PickSheet } from "./PickSheet";
+import { PostSheet } from "./PostSheet";
 import { QuotaSheet } from "./QuotaSheet";
 import { RecordSheet } from "./RecordSheet";
 import { RwOptSheet } from "./RwOptSheet";
@@ -23,6 +24,7 @@ export function SheetHost() {
         {sheet.k === "link" && <LinkSheet videoId={sheet.videoId} />}
         {sheet.k === "export" && <ExportSheet videoId={sheet.videoId} />}
         {sheet.k === "spec" && <SpecSheet videoId={sheet.videoId} />}
+        {sheet.k === "post" && <PostSheet videoId={sheet.videoId} />}
         {sheet.k === "segMore" && <SegMoreSheet segId={sheet.segId} />}
         {sheet.k === "stale" && <StaleSheet segId={sheet.segId} />}
         {sheet.k === "hist" && <HistSheet segId={sheet.segId} />}
