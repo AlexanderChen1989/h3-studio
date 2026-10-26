@@ -27,10 +27,13 @@ export function rewriteInputs(seg: Pick<Segment, "mode" | "refs" | "firstRes" | 
   return JSON.stringify(k);
 }
 
-/** The pictures an AI 改写 describes — 引用's images in @N order, 首尾帧's frames — as `<id>:<description>`. */
+/**
+ * The pictures whose descriptions an AI 改写 writes from — 引用's images, in @N order — as `<id>:<description>`.
+ * 首尾帧 frames reach the LLM by name only (prepareRewrite), so their descriptions do not count.
+ */
 export function pictureDescs(seg: Pick<Segment, "mode" | "refs" | "firstRes" | "lastRes">, res: (id: string) => Pick<Resource, "type" | "description"> | undefined): string[] {
-  const ids = seg.mode === "ref" ? seg.refs : seg.mode === "frames" ? [seg.firstRes, seg.lastRes].filter((x): x is string => !!x) : [];
-  return ids.flatMap((id) => {
+  if (seg.mode !== "ref") return [];
+  return seg.refs.flatMap((id) => {
     const r = res(id);
     return r?.type === "image" ? [`${id}:${r.description.trim()}`] : [];
   });
@@ -51,6 +54,6 @@ export function rewriteChanges(seg: Pick<Segment, "mode" | "refs" | "firstRes" |
   return [
     differ(a.subjects, b.subjects) && "全局主体", differ(a.refs, b.refs) && "片段素材", differ(a.first, b.first) && "首帧", differ(a.last, b.last) && "尾帧",
     differ(a.cont, b.cont) && "衔接", differ(a.voices, b.voices) && "音色", a.prompt !== undefined && a.prompt !== b.prompt && "原文",
-    a.descs !== undefined && differ(a.descs, b.descs) && "图片描述",
+    a.mode === "ref" && a.descs !== undefined && differ(a.descs, b.descs) && "图片描述",
   ].filter((x): x is string => !!x);
 }

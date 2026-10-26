@@ -70,10 +70,15 @@ describe("rewriteChanges — 改写稿已过期", () => {
 describe("图片描述 (mobile round 3)", () => {
   const res = (d: string) => (id: string) =>
     (({ r1: { type: "image", description: d }, r2: { type: "audio", description: "x" }, f1: { type: "image", description: ` ${d} ` } }) as Record<string, { type: "image" | "audio"; description: string }>)[id];
-  it("lists the pictures the rewrite describes: 引用's images in order, 首尾帧's frames", () => {
+  it("lists the pictures the rewrite describes: 引用's images in order; 首尾帧 frames go to the LLM by name only", () => {
     expect(pictureDescs(seg(), res("短发"))).toEqual(["r1:短发"]);
-    expect(pictureDescs(seg({ mode: "frames", firstRes: "f1", lastRes: "gone" }), res("短发"))).toEqual(["f1:短发"]);
+    expect(pictureDescs(seg({ mode: "frames", firstRes: "f1", lastRes: "gone" }), res("短发"))).toEqual([]);
     expect(pictureDescs(seg({ mode: "text" }), res("短发"))).toEqual([]);
+  });
+  it("a 首尾帧 rewrite that recorded frame descriptions (round 3 before the review fix) does not go stale on them", () => {
+    const f = seg({ mode: "frames", firstRes: "f1", lastRes: null });
+    const was = JSON.stringify({ mode: "frames", first: "f1", last: null, prompt: "", descs: ["f1:短发"] });
+    expect(rewriteChanges({ ...f, rewrite: rw(was) }, [], false, [], pictureDescs(f, res("长发")))).toEqual([]);
   });
   it("a changed picture description makes the rewrite stale", () => {
     const at = rewriteInputs(seg(), [], false, [], pictureDescs(seg(), res("短发")));
