@@ -26,9 +26,13 @@ export function useGenerate() {
   const m = useM();
   const submit = (segId: string, orig = false): Promise<boolean> => alone(`submit:${segId}`, async () => {
     try {
-      await api.post(`/api/segments/${segId}/generate`, orig ? { prompt: "orig" } : {});
-      const seg = ((await m.refresh()) ?? m.latest()).segments.find((x) => x.id === segId);
-      m.toast(`已加入 ComfyUI 队列${seg ? ` · 预占 ${seg.durationSec} 秒` : ""}`);
+      const { job } = await api.post<{ job: { id: string } }>(`/api/segments/${segId}/generate`, orig ? { prompt: "orig" } : {});
+      const s = (await m.refresh()) ?? m.latest();
+      const seg = s.segments.find((x) => x.id === segId);
+      // Where it stands (design generateSeg): running now, or its place in ComfyUI's queue once the tracker knows it.
+      const pos = s.jobs.find((j) => j.id === job?.id)?.queuePos;
+      const hold = seg ? ` · 预占 ${seg.durationSec} 秒` : "";
+      m.toast(pos === 0 ? `开始生成${hold}` : `已加入 ComfyUI 队列${pos ? ` · 第 ${pos} 位` : ""}${hold}`);
       return true;
     } catch (e) {
       const msg = (e as Error).message;

@@ -8,25 +8,44 @@ import { api } from "../api";
 import { useAudio } from "../ui/useAudio";
 import { useAppState } from "../useAppState";
 import { MIcon, Spin } from "./MIcon";
-import { exportNotices, newNotices, targetHref, videoQuota, type Quota } from "./mvm";
+import { exportNotices, myBadge, newNotices, tabMemory, tabOf, targetHref, videoQuota, type Quota } from "./mvm";
 import { SheetHost } from "./sheets/SheetHost";
 
 /** A picture in a segment whose 音色 is being chosen: what 录制新音色 binds the new voice to. */
 export type Bind = { segId: string; resId: string; at: string; label: string };
-/** The bottom sheets (design sheet.k); `back` returns to the sheet that opened this one. */
+/**
+ * The bottom sheets (design sheet.k). `back`: the sheet that opened this one — closing (✕, backdrop, the back
+ * gesture) returns to it (design closeSheet, closure 05).
+ */
 export type Sheet =
   | { k: "videoMore"; videoId: string }
   | { k: "link"; videoId: string }
   | { k: "export"; videoId: string }
+  | { k: "spec"; videoId: string }
+  | { k: "post"; videoId: string }
   | { k: "segMore"; segId: string }
   | { k: "stale"; segId: string }
   | { k: "memory"; segId: string; risk: MemoryRisk; orig: boolean }
+  | { k: "hist"; segId: string }
+  | { k: "rwopt"; segId: string }
   | { k: "pick"; segId: string; slot: "ref" | "first" | "last" }
   | { k: "voice"; segId: string; resId: string }
   | { k: "record"; packId: string; bind?: Bind; back?: Sheet }
+  | { k: "vdesign"; packId: string; bind?: Bind; back?: Sheet }
+  | { k: "vupload"; packId: string; bind?: Bind; back?: Sheet }
   | { k: "upload"; packId: string }
+  | { k: "newPack" }
+  | { k: "packMore"; packId: string }
+  | { k: "ai"; packId?: string }
+  | { k: "faceswap" }
   | { k: "preview"; resId: string; back?: Sheet }
-  | { k: "quota" };
+  | { k: "quota" }
+  | { k: "defaults" }
+  | { k: "admin" };
+/** A 撤销-able delete: `ids` are hidden at once (default `[id]`); the request goes when the toast ends or the page goes. */
+export type Deferred = { id: string; ids?: string[]; url: string; method?: "DELETE" | "POST"; body?: unknown; text: string };
+/** A file being uploaded into a pack: shown as a 上传中 tile until it lands (design uploadTo). */
+export type Uploading = { id: string; packId: string; name: string };
 /** 选音色 → 资源包 (design returnTo): the banner on the pack page that leads back to the segment. */
 export type ReturnTo = Bind & { videoId: string; segLabel: string };
 type ToastAct = { label: string; fn: () => void };
@@ -49,7 +68,11 @@ export type M = {
   go: (href: string) => void;
   hidden: ReadonlySet<string>;
   /** 撤销 for deletes (closure 06): hidden at once, sent when the toast ends (4.5 s) or the page goes away. */
-  deferDelete: (o: { id: string; url: string; text: string }) => void;
+  deferDelete: (o: Deferred) => void;
+  uploads: Uploading[];
+  /** Shows 上传中 tiles for these files in the pack; returns their ids for doneUploads. */
+  addUploads: (packId: string, names: string[]) => string[];
+  doneUploads: (ids: string[]) => void;
   arm: string | null;
   /** Two taps to confirm (design armOr): the first arms `key` for 3 s, the second runs `fn`. */
   armOr: (key: string, fn: () => void) => void;
@@ -62,6 +85,9 @@ export type M = {
   /** The segment whose AI 改写 is running (one at a time, as in the design). */
   rwBusy: string | null;
   setRwBusy: (id: string | null) => void;
+  /** The 改写模型 picked in 改写选项 while the app is open (round 3); null: the config's default. */
+  rwModel: string | null;
+  setRwModel: (name: string | null) => void;
 };
 
 const Ctx = createContext<M | null>(null);
@@ -76,7 +102,6 @@ const TABS = [
   { href: "/mobile", label: "视频", icon: "film" }, { href: "/mobile/packs", label: "资源包", icon: "pkg" },
   { href: "/mobile/tasks", label: "任务", icon: "list" }, { href: "/mobile/me", label: "我的", icon: "user" },
 ] as const;
-const tabOf = (path: string): number => (path.startsWith("/mobile/packs") ? 1 : path.startsWith("/mobile/tasks") ? 2 : path.startsWith("/mobile/me") ? 3 : 0);
 /** The segment editor has its own bottom bar instead of the tabs. */
 export const isSegPath = (path: string): boolean => /^\/mobile\/v\/[^/]+\/s\/[^/]+/.test(path);
 
@@ -145,7 +170,9 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
 
   // Sheets: opening one pushes a history entry, so the back gesture pops it and closes the sheet. Closing from the UI
   // goes back too; anything opened or visited before that pop lands is held until it does.
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sheet, setSheetState] = useState<Sheet | null>(null);
+  const sheetRef = useRef<Sheet | null>(null);
+  const setSheet = useCallback((s: Sheet | null) => { sheetRef.current = s; setSheetState(s); }, []);
   const pushed = useRef(false);
   const popping = useRef(false);
   const queued = useRef<{ sheet?: Sheet; href?: string } | null>(null);
@@ -157,17 +184,19 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
       window.history.pushState(null, "", window.location.href);
       pushed.current = true;
     }
-  }, []);
+  }, [setSheet]);
   const closeSheet = useCallback(() => {
     if (guard.current?.()) return;
     guard.current = null;
+    const back = sheetRef.current && "back" in sheetRef.current ? sheetRef.current.back : undefined;
+    if (back) return openSheet(back);
     setSheet(null);
     if (pushed.current) {
       pushed.current = false;
       popping.current = true;
       window.history.back();
     }
-  }, []);
+  }, [openSheet, setSheet]);
   const go = useCallback((href: string) => {
     if (popping.current) return void (queued.current = { href });
     guard.current = null;
@@ -176,7 +205,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
       pushed.current = false;
       router.replace(href); // over the sheet's entry: back returns to this page
     } else router.push(href);
-  }, [router]);
+  }, [router, setSheet]);
   useEffect(() => {
     const onPop = () => {
       if (popping.current) {
@@ -192,40 +221,55 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
         window.history.pushState(null, "", window.location.href);
         return;
       }
-      pushed.current = false;
       guard.current = null;
+      const back = sheetRef.current && "back" in sheetRef.current ? sheetRef.current.back : undefined;
+      if (back) {
+        // The back gesture on a sheet opened from another returns to that one, as ✕ does.
+        window.history.pushState(null, "", window.location.href);
+        setSheet(back);
+        return;
+      }
+      pushed.current = false;
       setSheet(null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [openSheet, router]);
+  }, [openSheet, router, setSheet]);
   const setGuard = useCallback((g: (() => boolean) | null) => { guard.current = g; }, []);
 
   // 撤销 (closure 06): the item disappears now; the DELETE goes when the toast ends, or at once if the page goes away.
-  const pending = useRef(new Map<string, { url: string; timer: ReturnType<typeof setTimeout> }>());
+  const pending = useRef(new Map<string, { d: Deferred; timer: ReturnType<typeof setTimeout> }>());
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const hide = useCallback((id: string, on: boolean) => setHidden((h) => {
+  const hide = useCallback((ids: string[], on: boolean) => setHidden((h) => {
     const n = new Set(h);
-    if (on) n.add(id);
-    else n.delete(id);
+    for (const id of ids) {
+      if (on) n.add(id);
+      else n.delete(id);
+    }
     return n;
   }), []);
-  const deferDelete = useCallback(({ id, url, text }: { id: string; url: string; text: string }) => {
-    hide(id, true);
+  const send = (d: Deferred, keepalive = false) =>
+    fetch(d.url, { method: d.method ?? "DELETE", keepalive, ...(d.body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(d.body) } : {}) });
+  const deferDelete = useCallback((d: Deferred) => {
+    const ids = d.ids ?? [d.id];
+    hide(ids, true);
     const timer = setTimeout(async () => {
-      if (!pending.current.delete(id)) return;
-      try { await api.del(url); } catch (e) { toast((e as Error).message); }
+      if (!pending.current.delete(d.id)) return;
+      try {
+        if (d.method === "POST") await api.post(d.url, d.body);
+        else await api.del(d.url);
+      } catch (e) { toast((e as Error).message); }
       await refresh();
-      hide(id, false);
+      hide(ids, false);
     }, 4500);
-    pending.current.set(id, { url, timer });
-    toast(text, { label: "撤销", fn: () => { clearTimeout(timer); pending.current.delete(id); hide(id, false); } });
+    pending.current.set(d.id, { d, timer });
+    toast(d.text, { label: "撤销", fn: () => { clearTimeout(timer); pending.current.delete(d.id); hide(ids, false); } });
   }, [hide, refresh, toast]);
   useEffect(() => {
     const flush = () => {
       for (const [id, p] of pending.current) {
         clearTimeout(p.timer);
-        void fetch(p.url, { method: "DELETE", keepalive: true });
+        void send(p.d, true);
         pending.current.delete(id);
       }
     };
@@ -252,19 +296,34 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
     exportsSeen.current = new Map(state.exports.map((e) => [e.id, e.status]));
     for (const n of exportNotices(prev, state, state.me.id)) {
       const d = n.download;
-      toast(n.text, d ? { label: "下载", fn: () => { window.location.href = downloadUrl(d.file, d.name); } } : undefined);
+      // On 任务 the row is right there: 下载; elsewhere 查看 leads to it (design tick).
+      const onTasks = pathRef.current.startsWith("/mobile/tasks");
+      toast(n.text, d ? (onTasks ? { label: "下载", fn: () => { window.location.href = downloadUrl(d.file, d.name); } } : { label: "查看", fn: () => go("/mobile/tasks") }) : undefined);
     }
   }, [state, toast, go]);
 
+  const [uploads, setUploads] = useState<Uploading[]>([]);
+  const addUploads = useCallback((packId: string, names: string[]) => {
+    const added = names.map((name, i) => ({ id: `up_${Date.now()}_${i}`, packId, name }));
+    setUploads((u) => [...u, ...added]);
+    return added.map((x) => x.id);
+  }, []);
+  const doneUploads = useCallback((ids: string[]) => setUploads((u) => u.filter((x) => !ids.includes(x.id))), []);
+
+  // Each tab remembers the page it was left on (design: switching tabs keeps your place).
+  const [tabMem, setTabMem] = useState<(string | undefined)[]>([]);
+  useEffect(() => setTabMem((mem) => tabMemory(mem, path)), [path]);
+
   const [returnTo, setReturnTo] = useState<ReturnTo | null>(null);
   const [rwBusy, setRwBusy] = useState<string | null>(null);
+  const [rwModel, setRwModel] = useState<string | null>(null);
   const quota = useMemo(() => (state?.me ? videoQuota(state.me, state.usage.videoSec, state.jobs) : { quota: 0, used: 0, reserved: 0, remaining: 0 }), [state]);
   const m: M | null = state && {
     state, latest: () => stateRef.current ?? state, refresh, run, toast, sheet, openSheet, closeSheet, setGuard, go, hidden, deferDelete,
-    arm, armOr, dark, setDark, returnTo, setReturnTo, quota, player, rwBusy, setRwBusy,
+    uploads, addUploads, doneUploads, arm, armOr, dark, setDark, returnTo, setReturnTo, quota, player, rwBusy, setRwBusy, rwModel, setRwModel,
   };
   const seg = isSegPath(path);
-  const badge = state ? state.jobs.length + state.exports.filter((e) => e.status === "running").length : 0;
+  const badge = state?.me ? myBadge(state, state.me.id) : 0;
   return (
     <div data-mtheme={dark ? "dark" : "light"} className="m-root">
       <div style={{ flex: "none", height: "env(safe-area-inset-top)" }} />
@@ -278,7 +337,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
           {!seg && (
             <nav style={{ flex: "none", display: "flex", borderTop: "1px solid var(--color-divider)", background: "var(--color-surface)", paddingBottom: "max(env(safe-area-inset-bottom), 8px)" }}>
               {TABS.map((t, i) => (
-                <button key={t.href} onClick={() => go(t.href)} style={{ position: "relative", flex: 1, height: 54, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, border: 0, background: "none", font: "inherit", fontSize: 11, fontWeight: 700, color: tabOf(path) === i ? "var(--color-accent-700)" : "var(--color-neutral-600)", cursor: "pointer" }}>
+                <button key={t.href} onClick={() => go(tabOf(path) === i ? t.href : tabMem[i] ?? t.href)} style={{ position: "relative", flex: 1, height: 54, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, border: 0, background: "none", font: "inherit", fontSize: 11, fontWeight: 700, color: tabOf(path) === i ? "var(--color-accent-700)" : "var(--color-neutral-600)", cursor: "pointer" }}>
                   <MIcon name={t.icon} size={24} /><span>{t.label}</span>
                   {i === 2 && badge > 0 && (
                     <span style={{ position: "absolute", top: 4, left: "calc(50% + 6px)", minWidth: 18, height: 18, padding: "0 5px", boxSizing: "border-box", borderRadius: 9, background: "var(--color-accent)", color: "var(--color-surface)", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{badge}</span>

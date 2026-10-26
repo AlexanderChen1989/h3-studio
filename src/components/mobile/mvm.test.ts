@@ -5,8 +5,8 @@ import type { ActiveJob, ExportRun, HistoryJob, Pack, Resource, Segment, Video }
 import { DEF_MOTION, DEF_REFINE, segSig } from "@/lib/video-settings";
 import { outputLabel } from "../vm";
 import {
-  addRefBlock, danglingRef, exportNotices, exportRows, genNote, historyRows, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
-  staleText, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
+  addRefBlock, danglingRef, exportNotices, exportRows, genNote, historyRows, myBadge, newNotices, packOrder, resourceUses, segBlocker, segStale, segView,
+  staleText, tabMemory, targetHref, taskRows, videoCard, videoQuota, voiceBindRows, voiceFull, type SegView,
 } from "./mvm";
 
 const V: Video = { id: "v1", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: "u1", createdAt: 1, packIds: ["p1"], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -172,10 +172,28 @@ describe("mvm — 任务", () => {
       exports: [exp({ status: "running", progress: 30, file: null })],
     });
     expect(rows).toEqual([
-      { key: "j1", jobId: "j1", title: "01 回头特写", sub: "片段 · 雨夜追踪 · 8 秒 · 引用", icon: "film", head: true, progress: 41, wait: null, to: { k: "seg", videoId: "v1", segId: "s1" } },
-      { key: "j2", jobId: "j2", title: "阿离_雨中.png", sub: "AI 生成图片 · 角色 · 阿离", icon: "image", head: false, progress: 0, wait: "排队中 · 第 2 位", to: { k: "res", packId: "p1" } },
-      { key: "e1", jobId: null, title: "雨夜追踪 · 预告片.mp4", sub: "导出拼接", icon: "download", head: true, progress: 30, wait: null, to: { k: "video", videoId: "v1" } },
+      { key: "j1", jobId: "j1", exportId: null, title: "01 回头特写", sub: "片段 · 雨夜追踪 · 8 秒 · 引用", icon: "film", head: true, progress: 41, wait: null, to: { k: "seg", videoId: "v1", segId: "s1" } },
+      { key: "j2", jobId: "j2", exportId: null, title: "阿离_雨中.png", sub: "AI 生成图片 · 角色 · 阿离", icon: "image", head: false, progress: 0, wait: "排队中 · 第 2 位", to: { k: "res", packId: "p1" } },
+      { key: "e1", jobId: null, exportId: "e1", title: "雨夜追踪 · 预告片.mp4", sub: "导出拼接", icon: "download", head: true, progress: 30, wait: null, to: { k: "video", videoId: "v1" } },
     ]);
+  });
+
+  it("进行中 · round 3: an upscale says which, opens the segment's 历史版本; a FaceSwap says so", () => {
+    const s1 = seg({ id: "s1", position: 0, name: "回头特写" });
+    const rows = taskRows({
+      segments: [s1], videos: [V], exports: [], resources: [res("r9", "image", { name: "FaceSwap_阿离.png", status: "generating" })],
+      jobs: [job({ id: "j1", kind: "post", targetId: "s1", meta: { post: "SeedVR2 ×2", durationSec: 5 } }), job({ id: "j2", kind: "image", targetId: "r9", whereLabel: "角色 · 阿离" })],
+    });
+    expect(rows.map((r) => [r.sub, r.icon, r.to])).toEqual([
+      ["SeedVR2 ×2 · 雨夜追踪", "sparkle", { k: "seg", videoId: "v1", segId: "s1", sheet: "hist" }],
+      ["FaceSwap · 角色 · 阿离", "image", { k: "res", packId: "p1" }],
+    ]);
+  });
+
+  it("the 任务 badge counts my jobs and my running exports only", () => {
+    const videos = [V, { ...V, id: "v2", ownerId: "u2" }];
+    const exports = [exp({ status: "running" }), exp({ id: "e2", videoId: "v2", status: "running" }), exp({ id: "e3" })];
+    expect(myBadge({ jobs: [job(), job({ id: "j2", ownerId: "u2" })], exports, videos }, "u1")).toBe(2);
   });
 
   it("最近: ended jobs and exports of the last 3 days, latest first, with 重试 / 查看 / 下载", () => {
@@ -223,6 +241,11 @@ describe("mvm — 任务", () => {
       { text: "01 阿离登场 生成失败", to: { k: "seg", videoId: "v1", segId: "s3" } },
       { text: "「阿离_奔跑.png」已存入角色 · 阿离", to: { k: "res", packId: "p1", resId: "r9" } },
     ]);
+    const post = { ...s, history: [hj({ id: "p", kind: "post" }), hj({ id: "q", kind: "post", status: "error" })] };
+    expect(newNotices(new Set(), post, "u1")).toEqual([
+      { text: "01 阿离登场 后处理完成 · 新版本已用于拼接", to: { k: "seg", videoId: "v1", segId: "s3", sheet: "hist" } },
+      { text: "01 阿离登场 后处理失败", to: { k: "seg", videoId: "v1", segId: "s3", sheet: "hist" } },
+    ]);
   });
 });
 
@@ -252,6 +275,19 @@ describe("mvm — 导出与导航", () => {
     expect(targetHref({ k: "seg", videoId: "v1", segId: "s3" })).toBe("/mobile/v/v1/s/s3");
     expect(targetHref({ k: "res", packId: "p1", resId: "r9" })).toBe("/mobile/packs/p1?res=r9");
     expect(targetHref({ k: "video", videoId: "v1" })).toBe("/mobile/v/v1");
+    expect(targetHref({ k: "seg", videoId: "v1", segId: "s3", sheet: "hist" })).toBe("/mobile/v/v1/s/s3?sheet=hist");
     expect(packOrder([P, { ...P, id: "p2" }, { ...P, id: "p3" }], ["p3"]).map((p) => p.id)).toEqual(["p3", "p1", "p2"]);
+  });
+});
+
+describe("mvm — 标签页 (round 3)", () => {
+  it("each tab remembers the page it was left on", () => {
+    let mem = tabMemory([], "/mobile/v/v1/s/s3");
+    mem = tabMemory(mem, "/mobile/packs/p1");
+    expect(mem[0]).toBe("/mobile/v/v1/s/s3");
+    expect(mem[1]).toBe("/mobile/packs/p1");
+    mem = tabMemory(mem, "/mobile/v/v1");
+    expect(mem[0]).toBe("/mobile/v/v1");
+    expect(tabMemory(mem, "/mobile/me")[3]).toBe("/mobile/me");
   });
 });

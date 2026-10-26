@@ -184,9 +184,10 @@ export function resourceUses(resId: string, videos: Video[], segments: Segment[]
 /** 素材面板: the video's linked packs first. */
 export const packOrder = (packs: Pack[], linked: string[]): Pack[] => [...packs.filter((p) => linked.includes(p.id)), ...packs.filter((p) => !linked.includes(p.id))];
 
-export type Target = { k: "seg"; videoId: string; segId: string } | { k: "res"; packId: string; resId?: string } | { k: "video"; videoId: string };
+/** Where a toast or a task leads; `sheet: "hist"` opens the segment's 历史版本 (an upscale, round 3). */
+export type Target = { k: "seg"; videoId: string; segId: string; sheet?: "hist" } | { k: "res"; packId: string; resId?: string } | { k: "video"; videoId: string };
 export function targetHref(t: Target): string {
-  if (t.k === "seg") return `/mobile/v/${t.videoId}/s/${t.segId}`;
+  if (t.k === "seg") return `/mobile/v/${t.videoId}/s/${t.segId}${t.sheet ? `?sheet=${t.sheet}` : ""}`;
   if (t.k === "video") return `/mobile/v/${t.videoId}`;
   return `/mobile/packs/${t.packId}${t.resId ? `?res=${t.resId}` : ""}`;
 }
@@ -197,24 +198,28 @@ function segAt(s: Pick<AppState, "segments" | "videos">, segId: string): { seg: 
 }
 const KIND = { segment: "片段", image: "AI 生成图片", tts: "语音", post: "后处理", voice_design: "AI 设计音色" } as const;
 
-export type TaskRow = { key: string; jobId: string | null; title: string; sub: string; icon: string; head: boolean; progress: number; wait: string | null; to: Target | null };
+export type TaskRow = { key: string; jobId: string | null; exportId: string | null; title: string; sub: string; icon: string; head: boolean; progress: number; wait: string | null; to: Target | null };
 /** 任务 · 进行中 (design tasks): the queue in ComfyUI's order (as the desktop's queueTasks), then running exports. */
 export function taskRows(s: Pick<AppState, "jobs" | "segments" | "videos" | "resources" | "exports">): TaskRow[] {
   const rows: TaskRow[] = [...s.jobs].sort((a, b) => (a.queuePos ?? 1e9) - (b.queuePos ?? 1e9) || a.createdAt - b.createdAt).map((j) => {
     const head = j.status === "running" || j.queuePos === 0;
-    const base = { key: j.id, jobId: j.id, head, progress: head ? Math.round(j.progress) : 0, wait: head ? null : j.queuePos ? `排队中 · 第 ${j.queuePos} 位` : "排队中" };
+    const base = { key: j.id, jobId: j.id, exportId: null, head, progress: head ? Math.round(j.progress) : 0, wait: head ? null : j.queuePos ? `排队中 · 第 ${j.queuePos} 位` : "排队中" };
     const at = j.kind === "segment" || j.kind === "post" ? segAt(s, j.targetId) : null;
+    if (at && j.kind === "post") {
+      // 后处理 (round 3): which one, and its result lands in 历史版本.
+      return { ...base, title: `${segIndex(at.index)} ${at.seg.name}`, sub: `${j.meta.post ?? "后处理"} · ${videoShort(at.video.name)}`, icon: "sparkle", to: { k: "seg", videoId: at.video.id, segId: at.seg.id, sheet: "hist" } };
+    }
     if (at) {
-      const sub = j.kind === "post" ? `后处理 · ${videoShort(at.video.name)}` : `片段 · ${videoShort(at.video.name)} · ${j.meta.durationSec ?? at.seg.durationSec} 秒 · ${MODE_LABEL[j.meta.mode ?? at.seg.mode]}`;
+      const sub = `片段 · ${videoShort(at.video.name)} · ${j.meta.durationSec ?? at.seg.durationSec} 秒 · ${MODE_LABEL[j.meta.mode ?? at.seg.mode]}`;
       return { ...base, title: `${segIndex(at.index)} ${at.seg.name}`, sub, icon: "film", to: { k: "seg", videoId: at.video.id, segId: at.seg.id } };
     }
     const r = j.kind === "image" ? s.resources.find((x) => x.id === j.targetId) : undefined;
-    if (r) return { ...base, title: r.name, sub: `AI 生成图片 · ${j.whereLabel}`, icon: "image", to: { k: "res", packId: r.packId } };
+    if (r) return { ...base, title: r.name, sub: `${r.name.startsWith("FaceSwap_") ? "FaceSwap" : "AI 生成图片"} · ${j.whereLabel}`, icon: "image", to: { k: "res", packId: r.packId } };
     return { ...base, title: j.label, sub: `${KIND[j.kind]} · ${j.whereLabel}`, icon: j.kind === "image" ? "image" : j.kind === "segment" || j.kind === "post" ? "film" : "mic", to: null };
   });
   for (const e of s.exports.filter((x) => x.status === "running")) {
     const v = s.videos.find((x) => x.id === e.videoId);
-    rows.push({ key: e.id, jobId: null, title: `${v?.name ?? "视频"}.mp4`, sub: "导出拼接", icon: "download", head: true, progress: Math.round(e.progress), wait: null, to: v ? { k: "video", videoId: v.id } : null });
+    rows.push({ key: e.id, jobId: null, exportId: e.id, title: `${v?.name ?? "视频"}.mp4`, sub: "导出拼接", icon: "download", head: true, progress: Math.round(e.progress), wait: null, to: v ? { k: "video", videoId: v.id } : null });
   }
   return rows;
 }
@@ -270,9 +275,13 @@ export function newNotices(seen: ReadonlySet<string>, s: Pick<AppState, "history
   for (const h of s.history) {
     if (seen.has(h.id) || h.ownerId !== meId || h.status === "cancelled") continue;
     const ok = h.status === "success";
-    if (h.kind === "segment" || h.kind === "post") {
+    if (h.kind === "post") {
+      // Round 3: an upscale becomes the take used for export (unless another was picked meantime); 查看 opens 历史版本.
       const p = segAt(s, h.targetId);
-      out.push({ text: `${p ? `${segIndex(p.index)} ${p.seg.name}` : h.label} ${h.kind === "post" ? "后处理" : "生成"}${ok ? "完成" : "失败"}`, to: p ? { k: "seg", videoId: p.video.id, segId: p.seg.id } : null });
+      out.push({ text: `${p ? `${segIndex(p.index)} ${p.seg.name}` : h.label} 后处理${ok ? "完成 · 新版本已用于拼接" : "失败"}`, to: p ? { k: "seg", videoId: p.video.id, segId: p.seg.id, sheet: "hist" } : null });
+    } else if (h.kind === "segment") {
+      const p = segAt(s, h.targetId);
+      out.push({ text: `${p ? `${segIndex(p.index)} ${p.seg.name}` : h.label} 生成${ok ? "完成" : "失败"}`, to: p ? { k: "seg", videoId: p.video.id, segId: p.seg.id } : null });
     } else if (h.kind === "image") {
       const r = s.resources.find((x) => x.id === h.targetId);
       const pack = r && s.packs.find((x) => x.id === r.packId);
@@ -315,4 +324,19 @@ export function exportRows(video: Video, segs: Segment[]) {
   });
   const blocked = !chosen.length ? "还没有可导出的片段" : new Set(chosen.map((s) => s.genFps ?? 24)).size > 1 ? "片段帧率不一致（部分做过插帧），请在电脑端选择片段导出" : null;
   return { rows, chosen, totalSec: chosen.reduce((a, s) => a + s.durationSec, 0), blocked, skippedStale };
+}
+
+/** The 任务 tab's badge: my jobs and my running exports (an admin's 全部 shows others' in the list, not the count). */
+export function myBadge(s: Pick<AppState, "jobs" | "exports" | "videos">, meId: string): number {
+  const mine = new Set(s.videos.filter((v) => v.ownerId === meId).map((v) => v.id));
+  return s.jobs.filter((j) => j.ownerId === meId).length + s.exports.filter((e) => e.status === "running" && mine.has(e.videoId)).length;
+}
+
+/** The tab a page belongs to: 视频 0, 资源包 1, 任务 2, 我的 3. */
+export const tabOf = (path: string): number => (path.startsWith("/mobile/packs") ? 1 : path.startsWith("/mobile/tasks") ? 2 : path.startsWith("/mobile/me") ? 3 : 0);
+/** Each tab remembers the page it was left on (design: switching back returns there). */
+export function tabMemory(mem: readonly (string | undefined)[], path: string): (string | undefined)[] {
+  const next = [...mem];
+  next[tabOf(path)] = path;
+  return next;
 }
