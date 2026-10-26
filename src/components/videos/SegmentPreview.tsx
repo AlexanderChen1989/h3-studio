@@ -107,7 +107,7 @@ function LiveView({ seg, job, progress }: { seg: Segment; job?: ActiveJob; progr
  * Clips are fetched whole into blob URLs: the preview endpoint serves no byte ranges, so a streamed clip could
  * not seek, and the old clip keeps playing until the new one is ready.
  */
-function LiveClip({ src }: { src: string }) {
+export function LiveClip({ src }: { src: string }) {
   const last = useRef<{ t: number; at: number } | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {

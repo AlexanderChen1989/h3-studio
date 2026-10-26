@@ -11,6 +11,7 @@ import { MAX_REFS } from "@/lib/workflows/reference-inputs";
 import { api } from "../api";
 import { insertToken } from "../ui/insert-token";
 import { continuesTake } from "../videos/pick";
+import { LiveClip } from "../videos/SegmentPreview";
 import { outputLabel, segIndex, segmentJobs, segSubjects, segVoices, voiceShort } from "../vm";
 import { useGenerate } from "./generate";
 import { MIcon, Spin } from "./MIcon";
@@ -43,7 +44,8 @@ function Preview({ seg, view, job }: { seg: Segment; view: SegView; job: ActiveJ
     const p = job?.preview;
     return (
       <div style={box}>
-        {p && job ? <img src={`/api/jobs/${job.id}/preview?at=${p.at}`} alt="实时预览" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} /> : <><Spin size={22} /><span>等待 ComfyUI 预览…</span></>}
+        {/* Segments preview as an animated mp4 (KJ override), images as a jpeg: a clip needs a video element. */}
+        {p && job ? <div style={{ position: "absolute", inset: 0 }}>{p.mime.startsWith("video/") ? <LiveClip src={`/api/jobs/${job.id}/preview?at=${p.at}`} /> : <img src={`/api/jobs/${job.id}/preview?at=${p.at}`} alt="实时预览" style={{ width: "100%", height: "100%", objectFit: "contain" }} />}</div> : <><Spin size={22} /><span>等待 ComfyUI 预览…</span></>}
         <span style={{ position: "absolute", right: 10, top: 10, display: "flex", alignItems: "center", gap: 6, padding: "3px 8px", borderRadius: 6, background: "rgba(10,14,20,.72)", color: "#fff", fontSize: 11, fontWeight: 800, letterSpacing: ".06em" }}>
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#8fb3d6" }} />LIVE · {view.progress}%
         </span>
