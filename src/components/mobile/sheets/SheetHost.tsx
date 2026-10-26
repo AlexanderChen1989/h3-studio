@@ -1,5 +1,6 @@
 "use client";
 import { useM } from "../shell";
+import { AiImageSheet } from "./AiImageSheet";
 import { HistSheet } from "./HistSheet";
 import { NewPackSheet, PackMoreSheet, PreviewSheet, UploadSheet } from "./PackSheets";
 import { PickSheet } from "./PickSheet";
@@ -35,6 +36,7 @@ export function SheetHost() {
         {sheet.k === "record" && <RecordSheet key={`${sheet.packId}:${sheet.bind?.resId ?? ""}`} packId={sheet.packId} bind={sheet.bind} back={sheet.back} />}
         {sheet.k === "upload" && <UploadSheet packId={sheet.packId} />}
         {sheet.k === "newPack" && <NewPackSheet />}
+        {sheet.k === "ai" && <AiImageSheet packId={sheet.packId} />}
         {sheet.k === "packMore" && <PackMoreSheet packId={sheet.packId} />}
         {sheet.k === "preview" && <PreviewSheet key={sheet.resId} resId={sheet.resId} back={sheet.back} />}
         {sheet.k === "quota" && <QuotaSheet />}
