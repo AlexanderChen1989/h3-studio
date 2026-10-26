@@ -13,7 +13,7 @@ import { CANDIDATES, type CandidateKey } from "./workflows/voice-design";
 
 export type UploadRef = { uploadId: string; filename: string };
 
-export async function commitUploads(packId: string, uploads: UploadRef[]): Promise<Resource[]> {
+export async function commitUploads(packId: string, uploads: (UploadRef & { source?: "upload" | "camera" })[]): Promise<Resource[]> {
   if (!repo.getPack(packId)) throw new UserError("资源包不存在", 404);
   const out: Resource[] = [];
   for (const u of uploads) {
@@ -33,7 +33,7 @@ export async function commitUploads(packId: string, uploads: UploadRef[]): Promi
       await makeThumb(dataPath(rel), dataPath(thumb), kind).catch(() => { thumb = null; });
     }
     out.push(repo.createResource({
-      id, packId, type: kind, source: "upload", name: u.filename, status: "ready", file: rel, thumb,
+      id, packId, type: kind, source: u.source ?? "upload", name: u.filename, status: "ready", file: rel, thumb,
       width: info.width, height: info.height, durationSec: kind === "image" ? null : info.durationSec,
       meta: info.width && info.height ? { size: `${info.width}×${info.height}` } : {},
     }));
@@ -49,7 +49,7 @@ const VOICE_EXT = new Set([".wav", ".mp3", ".m4a", ".flac"]);
  * 2026-10-25) and, optionally, what the clip says. Any clip with sound and no picture will do (a phone records WebM /
  * Ogg / M4A, 2026-10-26); those not in VOICE_EXT are kept as WAV.
  */
-export async function createVoiceFromUpload(packId: string, input: UploadRef & { name: string; desc: string; text?: string; lang?: string }): Promise<Resource> {
+export async function createVoiceFromUpload(packId: string, input: UploadRef & { name: string; desc: string; text?: string; lang?: string; source?: "upload" | "record" }): Promise<Resource> {
   if (!input.desc.trim()) throw new UserError("请填写音色描述");
   if (!repo.getPack(packId)) throw new UserError("资源包不存在", 404);
   if (!mediaKind(input.filename)) throw new UserError("参考语音须为音频文件");
@@ -83,7 +83,7 @@ export async function createVoiceFromUpload(packId: string, input: UploadRef & {
   const text = input.text?.trim() ?? "";
   const lang = input.lang ?? (!text || /[㐀-鿿]/.test(text) ? "中文普通话" : "English");
   const voice = repo.createResource({
-    id, packId, type: "voice", source: "upload", name: input.name.trim(), status: "ready", file: rel, durationSec: d,
+    id, packId, type: "voice", source: input.source ?? "upload", name: input.name.trim(), status: "ready", file: rel, durationSec: d,
     meta: { ...(text ? { text } : {}), lang, peaks: await audioPeaks(dataPath(rel), 48) },
   });
   return repo.updateResource(voice.id, { description: input.desc.trim() })!;

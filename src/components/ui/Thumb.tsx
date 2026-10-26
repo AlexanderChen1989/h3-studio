@@ -15,7 +15,7 @@ export const TYPE_VISUAL = {
 /** The icon of a resource type (音色 use the microphone). */
 export const typeIcon = (t: ResourceType): IconName => (t === "voice" ? "mic" : t);
 /** The corner tag of a generated resource (design srcShort). */
-const SRC_SHORT = { upload: "", comfy: "AI", tts: "TTS", design: "AI" } as const;
+const SRC_SHORT = { upload: "", comfy: "AI", tts: "TTS", design: "AI", record: "录制", camera: "拍摄" } as const;
 
 export const resBadge = (r: Resource): string => (r.type !== "image" && r.durationSec ? clock(r.durationSec) : TYPE_LABEL[r.type]);
 

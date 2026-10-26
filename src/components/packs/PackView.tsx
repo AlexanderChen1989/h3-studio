@@ -13,10 +13,10 @@ import { Thumb } from "../ui/Thumb";
 import { batchDeleteNote, voiceUseLine, voiceUses } from "../vm";
 
 type TypeF = "all" | "image" | "video" | "audio" | "voice";
-type SrcF = "all" | "upload" | "comfy" | "design";
+type SrcF = "all" | "upload" | "comfy" | "design" | "record" | "camera";
 const TYPE_OPTS: [TypeF, string][] = [["all", "全部"], ["image", "图片"], ["video", "视频"], ["audio", "音频"], ["voice", "音色"]];
 /** 按来源过滤 (design 2026-10-24): what made the resource. */
-const SRC_OPTS: [SrcF, string][] = [["all", "全部来源"], ["upload", "上传"], ["design", "AI 设计音色"], ["comfy", "AI 生成图片"]];
+const SRC_OPTS: [SrcF, string][] = [["all", "全部来源"], ["upload", "上传"], ["design", "AI 设计音色"], ["comfy", "AI 生成图片"], ["record", "手机录制"], ["camera", "手机拍摄"]];
 
 export function PackView({ id, type }: { id: string; type?: "voice" }) {
   const { state, go, open, run } = useWb();

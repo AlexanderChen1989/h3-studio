@@ -94,7 +94,7 @@ export const resources = sqliteTable("resources", {
   id: text("id").primaryKey(),
   packId: text("pack_id").notNull().references(() => packs.id, { onDelete: "cascade" }),
   type: text("type", { enum: ["image", "video", "audio", "voice"] }).notNull(),
-  source: text("source", { enum: ["upload", "comfy", "tts", "design"] }).notNull(),
+  source: text("source", { enum: ["upload", "comfy", "tts", "design", "record", "camera"] }).notNull(),
   name: text("name").notNull(),
   file: text("file"),
   thumb: text("thumb"),

@@ -6,7 +6,8 @@ export type { SegmentMode, TakeModel, VideoModel };
 
 export type ResourceType = "image" | "video" | "audio" | "voice";
 /** design: AI 设计音色 (Drama 3). */
-export type ResourceSource = "upload" | "comfy" | "tts" | "design";
+/** `record` / `camera`: recorded or photographed on the phone (员工移动端 round 3); others are server-made. */
+export type ResourceSource = "upload" | "comfy" | "tts" | "design" | "record" | "camera";
 export type ResourceStatus = "ready" | "generating" | "failed";
 export type ResourceMeta = {
   workflow?: string; prompt?: string; seed?: number; size?: string; refIds?: string[];
