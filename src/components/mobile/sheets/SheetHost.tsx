@@ -11,7 +11,9 @@ import { RwOptSheet } from "./RwOptSheet";
 import { SpecSheet } from "./SpecSheet";
 import { MemorySheet, SegMoreSheet, StaleSheet } from "./SegSheets";
 import { ExportSheet, LinkSheet, VideoMoreSheet } from "./VideoSheets";
+import { VoiceDesignSheet } from "./VoiceDesignSheet";
 import { VoiceSheet } from "./VoiceSheet";
+import { VoiceUploadSheet } from "./VoiceUploadSheet";
 
 /** The bottom sheet frame (design sheetOn): dimmed backdrop, grabber, at most 90 % high; tapping outside closes it. */
 export function SheetHost() {
@@ -34,6 +36,8 @@ export function SheetHost() {
         {sheet.k === "pick" && <PickSheet segId={sheet.segId} slot={sheet.slot} />}
         {sheet.k === "voice" && <VoiceSheet segId={sheet.segId} resId={sheet.resId} />}
         {sheet.k === "record" && <RecordSheet key={`${sheet.packId}:${sheet.bind?.resId ?? ""}`} packId={sheet.packId} bind={sheet.bind} back={sheet.back} />}
+        {sheet.k === "vdesign" && <VoiceDesignSheet key={`${sheet.packId}:${sheet.bind?.resId ?? ""}`} packId={sheet.packId} bind={sheet.bind} />}
+        {sheet.k === "vupload" && <VoiceUploadSheet key={`${sheet.packId}:${sheet.bind?.resId ?? ""}`} packId={sheet.packId} bind={sheet.bind} />}
         {sheet.k === "upload" && <UploadSheet packId={sheet.packId} />}
         {sheet.k === "newPack" && <NewPackSheet />}
         {sheet.k === "ai" && <AiImageSheet packId={sheet.packId} />}

@@ -4,20 +4,12 @@ import { clock } from "@/lib/dims";
 import type { Resource } from "@/lib/types";
 import { api } from "../../api";
 import { segSubjects, segVoices } from "../../vm";
-import { toggleTag } from "../../voices/VoiceTags";
 import { MIcon } from "../MIcon";
 import { voiceFull } from "../mvm";
 import { useM, type Bind, type ReturnTo, type Sheet } from "../shell";
 import { DANGER } from "../ui";
+import { REC_TEXT, VoiceTagRows } from "../VoiceTagRows";
 
-/** The line to read (design REC_TEXT); saved as the 音色's transcript when recorded on this page. */
-const REC_TEXT = "夜色压低了整座城市，雨声把所有脚步都藏了起来。";
-const TAGS: [string, string[]][] = [
-  ["人物", ["少女", "青年女性", "青年男性", "中年男性", "中年女性", "老人", "儿童"]],
-  ["质感", ["清冷", "温暖", "沙哑", "低沉", "明亮", "气声"]],
-  ["语气", ["克制", "紧张", "慵懒", "坚定", "俏皮"]],
-  ["语速", ["语速偏慢", "语速适中", "语速偏快"]],
-];
 const MIN_MS = 3000;
 const BARS = 32;
 /** getUserMedia and MediaRecorder need a secure context: HTTPS or localhost, not http://100.64.0.16. */
@@ -158,7 +150,7 @@ export function RecordSheet({ packId, bind, back }: { packId: string; bind?: Bin
     setSaving(true);
     try {
       const up = await api.upload(new File([clip.blob], clip.filename, { type: clip.blob.type }));
-      const { resource } = await api.post<{ resource: Resource }>(`/api/packs/${packId}/voices`, { ...up, name: cleanName, desc: desc.trim(), ...(clip.recorded ? { text: REC_TEXT } : {}) });
+      const { resource } = await api.post<{ resource: Resource }>(`/api/packs/${packId}/voices`, { ...up, name: cleanName, desc: desc.trim(), ...(clip.recorded ? { text: REC_TEXT, source: "record" } : {}) });
       let bound = false;
       if (bind) {
         const s = (await m.refresh()) ?? m.latest();
@@ -170,7 +162,7 @@ export function RecordSheet({ packId, bind, back }: { packId: string; bind?: Bin
       }
       await m.refresh();
       setGuard(null);
-      m.closeSheet();
+      m.closeAll();
       const rt = m.returnTo;
       if (bind) m.toast(bound ? `已录制「${resource.name}」并用作 ${bind.at} ${bind.label} 的音色` : `已存入「${pack?.name ?? ""}」 · 音频位已满，未绑定`);
       else m.toast(`音色「${resource.name}」已存入「${pack?.name ?? ""}」`, rt ? { label: `用于 ${rt.at} ${rt.label}`, fn: () => void useFor(rt, resource) } : undefined);
@@ -245,12 +237,7 @@ export function RecordSheet({ packId, bind, back }: { packId: string; bind?: Bin
               <span style={label}>音色描述 · 必填 · 会写进 H3 提示词</span>
               <textarea className="m-field" aria-label="音色描述" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="写清性别、年龄、音高、质感和说话习惯"
                 style={{ minHeight: 84, padding: "10px 12px", lineHeight: 1.5, resize: "none", ...(desc.trim() ? {} : { borderColor: DANGER }) }} />
-              {TAGS.map(([g, tags]) => (
-                <div key={g} className="m-hscroll" style={{ alignItems: "center" }}>
-                  <span style={{ flex: "none", width: 30, fontSize: 11, color: "var(--color-neutral-600)" }}>{g}</span>
-                  {tags.map((t) => <button key={t} className="m-chip" aria-pressed={desc.includes(t)} onClick={() => setDesc(toggleTag(desc, t))} style={{ height: 34, padding: "0 12px", fontWeight: 600 }}>{t}</button>)}
-                </div>
-              ))}
+              <VoiceTagRows desc={desc} onChange={setDesc} />
             </div>
           </>
         )}

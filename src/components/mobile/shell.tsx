@@ -61,7 +61,10 @@ export type M = {
   sheet: Sheet | null;
   /** Opens a sheet, or replaces the open one; the phone's back gesture closes it. */
   openSheet: (s: Sheet) => void;
+  /** Closes the sheet — back to the one that opened it, if any (✕, backdrop, the back gesture). */
   closeSheet: () => void;
+  /** Closes every sheet at once (a sub-sheet that finished its job, e.g. a 音色 saved and bound). */
+  closeAll: () => void;
   /** While set and returning true, closing the sheet (✕, backdrop, back gesture) is held: the sheet asks first. */
   setGuard: (g: (() => boolean) | null) => void;
   /** Goes to another page, closing any sheet without leaving a history entry behind. */
@@ -188,18 +191,22 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
       pushed.current = true;
     }
   }, [setSheet]);
-  const closeSheet = useCallback(() => {
-    if (guard.current?.()) return;
+  const closeAll = useCallback(() => {
     guard.current = null;
-    const back = sheetRef.current && "back" in sheetRef.current ? sheetRef.current.back : undefined;
-    if (back) return openSheet(back);
     setSheet(null);
     if (pushed.current) {
       pushed.current = false;
       popping.current = true;
       window.history.back();
     }
-  }, [openSheet, setSheet]);
+  }, [setSheet]);
+  const closeSheet = useCallback(() => {
+    if (guard.current?.()) return;
+    guard.current = null;
+    const back = sheetRef.current && "back" in sheetRef.current ? sheetRef.current.back : undefined;
+    if (back) return openSheet(back);
+    closeAll();
+  }, [openSheet, closeAll]);
   const go = useCallback((href: string) => {
     if (popping.current) return void (queued.current = { href });
     guard.current = null;
@@ -324,7 +331,7 @@ export function MobileShell({ children }: { children: React.ReactNode }) {
   useEffect(() => setPackSelect(null), [path]);
   const quota = useMemo(() => (state?.me ? videoQuota(state.me, state.usage.videoSec, state.jobs) : { quota: 0, used: 0, reserved: 0, remaining: 0 }), [state]);
   const m: M | null = state && {
-    state, latest: () => stateRef.current ?? state, refresh, run, toast, sheet, openSheet, closeSheet, setGuard, go, hidden, deferDelete,
+    state, latest: () => stateRef.current ?? state, refresh, run, toast, sheet, openSheet, closeSheet, closeAll, setGuard, go, hidden, deferDelete,
     uploads, addUploads, doneUploads, arm, armOr, dark, setDark, returnTo, setReturnTo, quota, player, rwBusy, setRwBusy, rwModel, setRwModel, packSelect, setPackSelect,
   };
   const seg = isSegPath(path);
