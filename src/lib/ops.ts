@@ -4,7 +4,7 @@ import { copyFile, dataPath, extOf, mediaKind, moveFile, removeFiles, uploadRel 
 import { UserError } from "./http";
 import { newId } from "./ids";
 import { refKeys, renumberRefs } from "./prompt-tags";
-import { audioPeaks, makeThumb, probe } from "./media";
+import { audioPeaks, makeThumb, probe, toWav } from "./media";
 import * as repo from "./repo";
 import type { Resource, Segment, Video } from "./types";
 import { MOTION_DEFAULT } from "./video-settings";
@@ -41,18 +41,40 @@ export async function commitUploads(packId: string, uploads: UploadRef[]): Promi
   return out;
 }
 
+/** Formats a 音色 is kept in as uploaded; anything else is converted to WAV. */
+const VOICE_EXT = new Set([".wav", ".mp3", ".m4a", ".flac"]);
+
 /**
  * 上传音色: a reference clip as a 音色 resource of the pack, with its 音色描述 (written into H3 prompts, design
- * 2026-10-25) and, optionally, what the clip says.
+ * 2026-10-25) and, optionally, what the clip says. Any clip with sound and no picture will do (a phone records WebM /
+ * Ogg / M4A, 2026-10-26); those not in VOICE_EXT are kept as WAV.
  */
 export async function createVoiceFromUpload(packId: string, input: UploadRef & { name: string; desc: string; text?: string; lang?: string }): Promise<Resource> {
   if (!input.desc.trim()) throw new UserError("请填写音色描述");
   if (!repo.getPack(packId)) throw new UserError("资源包不存在", 404);
-  if (mediaKind(input.filename) !== "audio") throw new UserError("参考语音须为 WAV / MP3 / M4A / FLAC 音频");
+  if (!mediaKind(input.filename)) throw new UserError("参考语音须为音频文件");
   const id = newId("vo");
-  const rel = `files/uploads/${id}${extOf(input.uploadId)}`;
+  const ext = extOf(input.uploadId);
+  let rel = `files/uploads/${id}${ext}`;
   moveFile(uploadRel(input.uploadId), rel);
-  const info = await probe(dataPath(rel)).catch(() => null);
+  let info = await probe(dataPath(rel)).catch(() => null);
+  // An audio file's picture stream is its cover art; only a video file's is a picture.
+  if (info?.hasVideo && mediaKind(input.filename) === "video") {
+    removeFiles([rel]);
+    throw new UserError("参考语音须为纯音频（不能带画面）");
+  }
+  if (info?.hasAudio && !VOICE_EXT.has(ext)) {
+    const wav = `files/uploads/${id}.wav`;
+    try {
+      await toWav(dataPath(rel), dataPath(wav));
+    } catch {
+      removeFiles([rel, wav]);
+      throw new UserError("无法读取参考语音，请换一个音频文件");
+    }
+    removeFiles([rel]);
+    rel = wav;
+    info = await probe(dataPath(rel)).catch(() => null);
+  }
   const d = info?.durationSec ?? 0;
   if (!info?.hasAudio || !(d > 0)) {
     removeFiles([rel]);

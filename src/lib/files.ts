@@ -18,6 +18,8 @@ export const MEDIA_EXT: Record<string, "image" | "video" | "audio"> = {
   ".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image",
   ".mp4": "video", ".mov": "video", ".webm": "video",
   ".wav": "audio", ".mp3": "audio", ".m4a": "audio", ".flac": "audio",
+  // What phones record (员工移动端 2026-10-26): Android Chrome Ogg / WebM Opus, some recorders AAC.
+  ".ogg": "audio", ".opus": "audio", ".aac": "audio", ".weba": "audio",
 };
 export const extOf = (filename: string): string => path.extname(filename).toLowerCase();
 export const mediaKind = (filename: string) => MEDIA_EXT[extOf(filename)] ?? null;

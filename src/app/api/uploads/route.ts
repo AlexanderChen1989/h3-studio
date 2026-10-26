@@ -5,7 +5,7 @@ import { json, route, UserError } from "@/lib/http";
 export const POST = route(async (req: Request) => {
   const filename = new URL(req.url).searchParams.get("filename")?.trim() || "";
   const kind = mediaKind(filename);
-  if (!kind) throw new UserError("不支持的文件类型：仅支持图片 PNG/JPG/WEBP、视频 MP4/MOV/WEBM、音频 WAV/MP3/M4A/FLAC");
+  if (!kind) throw new UserError("不支持的文件类型：仅支持图片 PNG/JPG/WEBP、视频 MP4/MOV/WEBM、音频 WAV/MP3/M4A/FLAC/OGG/OPUS/AAC");
   if (!req.body) throw new UserError("文件为空");
   const uploadId = `up_${randomBytes(5).toString("hex")}${extOf(filename)}`;
   try {

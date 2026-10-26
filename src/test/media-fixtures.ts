@@ -17,9 +17,9 @@ export function makeImage(abs: string, size = "320x180"): string {
   ff(["-f", "lavfi", "-i", `testsrc=size=${size}:duration=1`, "-frames:v", "1", abs]);
   return abs;
 }
-/** A 330 Hz tone (RMS about -21 dBFS), `gainDb` louder or quieter. */
-export function makeAudio(abs: string, seconds = 6, gainDb = 0): string {
+/** A 330 Hz tone (RMS about -21 dBFS), `gainDb` louder or quieter; `codec` for containers ffmpeg has no default for (WebM, Ogg: libopus). */
+export function makeAudio(abs: string, seconds = 6, gainDb = 0, codec?: string): string {
   prep(abs);
-  ff(["-f", "lavfi", "-i", `sine=frequency=330:duration=${seconds}`, ...(gainDb ? ["-af", `volume=${gainDb}dB`] : []), abs]);
+  ff(["-f", "lavfi", "-i", `sine=frequency=330:duration=${seconds}`, ...(gainDb ? ["-af", `volume=${gainDb}dB`] : []), ...(codec ? ["-c:a", codec] : []), abs]);
   return abs;
 }

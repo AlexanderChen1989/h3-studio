@@ -46,6 +46,11 @@ export async function remuxFaststart(abs: string): Promise<void> {
   fs.renameSync(tmp, abs);
 }
 
+/** Any audio as 16-bit PCM WAV: 音色 recorded in a phone's browser arrive as WebM / Ogg Opus, which ComfyUI may not read. */
+export async function toWav(srcAbs: string, destAbs: string): Promise<void> {
+  await run(FFMPEG, ["-y", "-v", "error", "-i", srcAbs, "-vn", "-c:a", "pcm_s16le", destAbs]);
+}
+
 /** Mono 16-bit samples of `abs` at `rate` Hz. */
 async function pcm(abs: string, rate: number): Promise<Buffer> {
   const { stdout } = (await run(FFMPEG, ["-v", "error", "-i", abs, "-ac", "1", "-ar", String(rate), "-f", "s16le", "-"], { encoding: "buffer", maxBuffer: 256 * 1024 * 1024 })) as unknown as { stdout: Buffer };

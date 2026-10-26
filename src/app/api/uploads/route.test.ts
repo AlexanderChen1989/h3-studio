@@ -17,6 +17,13 @@ describe("POST /api/uploads", () => {
     expect(body.uploadId).toMatch(/^up_[0-9a-f]{10}\.png$/);
     expect(fs.readFileSync(dataPath(`tmp/${body.uploadId}`), "utf8")).toBe("img");
   });
+  it("accepts the audio a phone records (Ogg / Opus / AAC / WebM audio)", async () => {
+    for (const name of ["录音.ogg", "录音.opus", "录音.aac", "录音.weba"]) {
+      const res = await up(name, new Blob(["a"]));
+      expect(res.status, name).toBe(200);
+      expect((await res.json()).kind, name).toBe("audio");
+    }
+  });
   it("rejects unsupported types with a readable message", async () => {
     const res = await up("photo.heic", new Blob(["x"]));
     expect(res.status).toBe(400);

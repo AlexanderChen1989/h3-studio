@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -117,6 +118,33 @@ describe("API", () => {
     expect(v.meta.peaks).toHaveLength(48);
     const en = await uploadFixture(makeAudio(path.join(dir(), "e.wav"), 3), "e.wav");
     expect((await call(packVoices.POST, { params: { id: p.id }, body: { ...en, name: "Narrator", desc: "a calm male narrator", text: "Hello there.", lang: "English" } })).body.resource.meta.lang).toBe("English");
+  });
+  it("音色 recorded on a phone: WebM and Ogg Opus are kept as WAV; a clip with a picture is refused", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    for (const ext of ["webm", "ogg"]) {
+      const up = await uploadFixture(makeAudio(path.join(dir(), `r.${ext}`), 4, 0, "libopus"), `录音.${ext}`);
+      const r = await call(packVoices.POST, { params: { id: p.id }, body: { ...up, name: "录音", desc: "二十出头的女性，声音清亮", text: "夜色压低了整座城市。" } });
+      expect(r.status, ext).toBe(200);
+      expect(r.body.resource.file, ext).toMatch(/^files\/uploads\/vo_[^/]+\.wav$/);
+      expect(r.body.resource.durationSec, ext).toBeCloseTo(4, 0);
+      expect(r.body.resource.meta.peaks, ext).toHaveLength(48);
+      expect(fs.existsSync(dataPath(r.body.resource.file)), ext).toBe(true);
+      expect(fs.readdirSync(dataPath("files/uploads")).filter((f) => f.endsWith(`.${ext}`)), ext).toEqual([]); // the original is not kept
+    }
+    const clip = await uploadFixture(makeVideo(path.join(dir(), "c.mp4")), "c.mp4");
+    const bad = await call(packVoices.POST, { params: { id: p.id }, body: { ...clip, name: "x", desc: "男声" } });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error).toBe("参考语音须为纯音频（不能带画面）");
+  });
+  it("an MP3 with cover art is still a 音色 (the art is not a picture track)", async () => {
+    const p = (await call(packs.POST, { body: {} })).body.pack;
+    const tone = makeAudio(path.join(dir(), "t.wav"), 3), cover = makeImage(path.join(dir(), "cover.jpg"));
+    const mp3 = path.join(dir(), "art.mp3");
+    execFileSync("ffmpeg", ["-y", "-v", "error", "-i", tone, "-i", cover, "-map", "0", "-map", "1", "-c:a", "libmp3lame", "-c:v", "mjpeg", "-disposition:v", "attached_pic", mp3]);
+    const up = await uploadFixture(mp3, "封面.mp3");
+    const r = await call(packVoices.POST, { params: { id: p.id }, body: { ...up, name: "带封面", desc: "低沉男声" } });
+    expect(r.status).toBe(200);
+    expect(r.body.resource.durationSec).toBeCloseTo(3, 0);
   });
 });
 
