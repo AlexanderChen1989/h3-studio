@@ -241,6 +241,29 @@ export function turboIntoFast(db: Db): void {
   }
 }
 
+/**
+ * Fast as the model authors run it (2026-10-27): 文生 / 首尾帧 move from FastH3-Omni (distilled for 引用 only) to FastH3
+ * V2, and the workflows taken out (every 4-step one, ErosMax beta4, β6 Ref2VA-VSA, PRISM 10 步, Turbo 8 步 VSA) move to
+ * the nearest one left. Every other choice stays.
+ */
+export function fastAsAuthorsRun(db: Db): void {
+  const gone = ["fast-lora4", "fast-singularity", "fast-singularity-w6a8", "fast-erosmax", "fast-fused", "fast-erosmax6-r2vsa"];
+  const near: Record<string, string> = { "fast-prism-10": "fast-prism", "turbo-v11-vsa": "turbo-v11-kitchen" };
+  const move = (k: string, v: unknown): unknown => {
+    if (typeof v !== "string") return v;
+    if (near[v]) return near[v];
+    const ref = k === "vid_fast_ref";
+    if (gone.includes(v)) return ref ? "fast-omni" : "fast-v2";
+    return !ref && v === "fast-omni" ? "fast-v2" : v;
+  };
+  for (const r of db.select().from(userConfigs).all()) {
+    const value = r.value as { workflows?: Record<string, unknown> } & Record<string, unknown>;
+    if (!value.workflows) continue;
+    const workflows = Object.fromEntries(Object.entries(value.workflows).map(([k, v]) => [k, k.startsWith("vid_fast") ? move(k, v) : v]));
+    db.update(userConfigs).set({ value: { ...value, workflows } }).where(eq(userConfigs.owner, r.owner)).run();
+  }
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -255,6 +278,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:subjects-into-refs", run: subjectsIntoRefs },
   { key: "migration:voice-descriptions", run: voiceDescriptions },
   { key: "migration:turbo-into-fast", run: turboIntoFast },
+  { key: "migration:fast-as-authors-run", run: fastAsAuthorsRun },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

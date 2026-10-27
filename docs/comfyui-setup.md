@@ -67,7 +67,7 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 
 | 包 | 来源 | 平台用到的节点 | 什么时候用 | 额外依赖 |
 |---|---|---|---|---|
-| comfyui-kjnodes 1.5.0 | Manager / [kijai/ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) | `ModelPreviewOverrideKJ`、`ImageResizeKJv2`、`DiffusionModelLoaderKJ` | 每个片段的实时预览（**必需**）；FaceSwap 缩放；Fast · 融合配方 | pillow、color-matcher、matplotlib、mss、opencv-python-headless |
+| comfyui-kjnodes 1.5.0 | Manager / [kijai/ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) | `ModelPreviewOverrideKJ`、`ImageResizeKJv2` | 每个片段的实时预览（**必需**）；FaceSwap 缩放 | pillow、color-matcher、matplotlib、mss、opencv-python-headless |
 | ComfyUI-H3-Motion-Context-MultiRef | [seitanism/…](https://github.com/seitanism/ComfyUI-H3-Motion-Context-MultiRef)（`2ed4b27`） | `MiniMaxH3MotionContext`、`MiniMaxH3MotionContextTrim` | Motion 衔接 | — |
 | video_pipeline_context | **只在 video-pc 上**：`/data/ComfyUI/custom_nodes/video_pipeline_context/`（25 行，不在任何仓库） | `VideoPipelineShiftH3Guides` | 首尾帧 + Motion 衔接 | — |
 | Comfyui-MMH3-UltimateUpscale | [bbaudio-2025/…](https://github.com/bbaudio-2025/Comfyui-MMH3-UltimateUpscale)（`d91be5a`） | `MMH3LatentUpscaleWithModelParams`、`MMH3UltimateUpscale` | 精修放大（Refine） | — |
@@ -77,7 +77,7 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 | deno-custom-nodes 0.7.121 | Manager / [Deno2026/comfyui-deno-custom-nodes](https://github.com/Deno2026/comfyui-deno-custom-nodes) | `DenoRTXVFXEasyUpscale`、`DenoRTXVFXVideoFinisher` | 清晰增强；后处理 · RTX 快速放大 | nvidia-vfx（需要 RTX GPU）、openai-whisper、nvidia-ml-py、psutil |
 | ComfyUI-Drama3 | [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3)（`67a733a`，原样不改） | `Drama3Loader`、`Drama3CodecLoader`、`Drama3Generate`、`Drama3Decode` | AI 设计音色 | 无（只用 ComfyUI 自带的包）；锁页内存要靠 h3v_free_memory 释放 |
 | ComfyUI-MingTTS | [Nynxz/ComfyUI-MingTTS](https://github.com/Nynxz/ComfyUI-MingTTS)（`55cfe4f`），装到 `custom_nodes/ComfyUI-Ming` | `MingReferenceVoice`、`MingTTS` | 对白、TTS（克隆音色） | 无（纯 ComfyUI 实现） |
-| ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 只有可选配方「Fast · ErosMax beta6 · Ref2VA-VSA」用 | torch、safetensors |
+| ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 平台已不用（配方 2026-10-27 去掉），可以卸掉 | torch、safetensors |
 | vp_stateless_api | **只在 video-pc 上**：`/data/ComfyUI/custom_nodes/vp_stateless_api/`（41 行，不在任何仓库） | 没有节点，提供 `POST /vp/stateless/cleanup` | 任务结束后删除上传的输入和生成的输出。没装不会报错，但 input / output 目录会越积越多 | — |
 
 ComfyUI 内置、不用另装的节点：
@@ -96,13 +96,14 @@ video-pc 上还装了别的节点包（MiniMax-H3-Studio、H3 Extender、VDN-H3�
 
 路径都相对于 `ComfyUI/models/`；大小是 video-pc 上的实际文件。「出厂」是新配置默认用的配方，「可选」只在「配置管理 · 工作流」里选了对应配方时才需要。
 
-### 视频片段（出厂：标准 INT8、Fast · Omni）
+### 视频片段（出厂：标准 INT8；Fast 文生 / 首尾帧 FastH3 V2、引用 FastH3-Omni）
 
 | 文件 | 目录 | 大小 | 用途 |
 |---|---|---|---|
 | `minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | 文生、首尾帧底模（标准，以及 Fast 的 LoRA 工作流） |
 | `minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | 引用底模（标准，以及 Fast 的 LoRA 工作流） |
-| `minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors` | diffusion_models | 21 GB | Fast 默认（FastH3-Omni，HF `FastVideo/FastH3-Omni-Comfy`） |
+| `minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors` | diffusion_models | 21 GB | Fast 引用默认（FastH3-Omni，HF `FastVideo/FastH3-Omni-Comfy`） |
+| `minimaxh3/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors` | diffusion_models | 21 GB | Fast 文生 / 首尾帧默认（FastH3 V2，HF `FastVideo/FastVideo-FastH3-Comfy`） |
 | `minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` | text_encoders | 15 GB | H3 文本编码器 |
 | `minimaxh3/minimax_h3_video_vae_fp16.safetensors` | vae | 4.9 GB | 视频 VAE |
 | `minimaxh3/minimax_h3_audio_vae_fp32.safetensors` | vae | 578 MB | 音频 VAE |
@@ -161,14 +162,9 @@ video-pc 上从 hf-mirror 直连下载最快，不要走代理（代理流量有
 | `minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors`、`…ref2va_pruned_w6a8…` | diffusion_models | 各 15 GB | 标准 W6A8、Fast · Turbo 8 步 W6A8（省显存） |
 | `minimaxh3/minimax_h3_{fl2v,ref2v}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` | loras | 各 1.9 GB | Fast · Turbo 8 步（lightx2v，2026-10-20 版） |
 | `minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors` | diffusion_models | 19 GB | Fast · PRISM（OliviaRossi，Singularity v2 × 10Eros-Max beta6） |
-| `minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_…`、`…ref2v_turbo_4step_v1.0_768p_…` | loras | 各 1.9 GB | Fast · 4 步 LoRA、Fast · Singularity（lightx2v） |
-| `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors` | diffusion_models | 20 GB | Fast · Singularity（WarmBloodAban 的 v2，WAS 剪枝成 INT8） |
-| `minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors` | diffusion_models | 16 GB | Fast · Singularity W6A8（同一模型，省显存） |
-| `minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors` | diffusion_models | 20 GB | Fast · 融合（`DiffusionModelLoaderKJ` 加载） |
-| `minimaxh3/h3ErosMax_beta4.safetensors` | diffusion_models | 20 GB | Fast · ErosMax beta4 |
 | `minimaxh3/h3ErosMax_beta6.safetensors` | diffusion_models | 21 GB | Fast · ErosMax beta6 |
-| `minimaxh3/h3ErosMax_beta6_r2vsa.safetensors` | diffusion_models | （硬链接） | Ref2VA-VSA 配方；video-pc 上是 beta6 的硬链接，不占额外空间 |
-| `minimaxh3/fasth3_vsa_gate.safetensors` | loras | 3.6 GB | Ref2VA-VSA 配方（来自 barelymining/ComfyUI-MiniMax-H3-FastVideo） |
+
+2026-10-27 去掉了所有 4 步的 Fast 工作流（4 步 LoRA、Singularity、ErosMax beta4、融合模型）以及 β6 Ref2VA-VSA、PRISM 10 步、Turbo 8 步 VSA。新机器不需要 Singularity、融合模型、4 步 LoRA 这些文件；video-pc 上删掉了 ErosMax beta4 和 Ref2VA-VSA 的模型（`h3ErosMax_beta6_r2vsa` 硬链接和 `fasth3_vsa_gate`），其余文件还在。
 | `krea2/krea2_turbo_int8_convrot.safetensors`、`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8.safetensors` | diffusion_models | 各 13 GB | Krea 2 Turbo / Free（「Krea」开关默认关） |
 | `krea2/qwen3-vl-4b-heretic_mxfp8.safetensors` | text_encoders | 4.7 GB | Krea |
 | `krea2/qwen_image_vae.safetensors` | vae | 243 MB | Krea |
@@ -183,8 +179,6 @@ video-pc 上从 hf-mirror 直连下载最快，不要走代理（代理流量有
 ```bash
 rsync -avP --relative root@video-pc:/data/ComfyUI/models/./diffusion_models/minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors /path/to/ComfyUI/models/
 ```
-
-`h3ErosMax_beta6_r2vsa` 是硬链接：要保留硬链接得加 `-H`，并且和 beta6 在同一次 rsync 里传，否则会拷成两份。
 
 ## 5. 接入平台
 

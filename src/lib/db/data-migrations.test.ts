@@ -152,7 +152,7 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
   const legacy = {
     runMode: "prod", comfyUrl: "http://100.64.0.16:8188", defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "turbo",
     rwModel: "DeepSeek-V3", autoUseRw: false, models: [model],
-    workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" }, vid_fast_ref: { dev: "fast-erosmax6-r2vsa", prod: "fast-erosmax6" } },
+    workflows: { img_t2i_qwen: { dev: "qwen-12", prod: "qwen-25" }, vid_fast_ref: { dev: "fast-prism", prod: "fast-erosmax6" } },
     features: { tools: { dev: true, prod: false }, wfHint: { dev: false, prod: true } },
   };
   const stored = (owner: string) => getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as Record<string, unknown> | undefined;
@@ -165,7 +165,7 @@ describe("data migration — one config per user instead of Dev / Prod", () => {
     const shared = { defRatio: "9:16", defRes: "720P", defMode: "ref", defDur: 8, defVideoModel: "fast", rwModel: "DeepSeek-V3", autoUseRw: false, models: [model] };
     expect(repo.templateConfig()).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-25", vid_fast_ref: "fast-erosmax6", vid_text: "h3-int8" }, features: { tools: false, wfHint: true, krea: false } });
     // Dev rows that were never saved get the Dev column's factory value (the lighter variants, experimental modules on).
-    expect(repo.userConfig(admin.id)).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-12", vid_fast_ref: "fast-erosmax6-r2vsa", vid_text: "h3-w6a8" }, features: { tools: true, wfHint: false, krea: true } });
+    expect(repo.userConfig(admin.id)).toMatchObject({ ...shared, workflows: { img_t2i_qwen: "qwen-12", vid_fast_ref: "fast-prism", vid_text: "h3-w6a8" }, features: { tools: true, wfHint: false, krea: true } });
     expect(app()).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
     expect(getDb().select().from(settings).where(eq(settings.key, "legacy:app")).get()?.value).toEqual({ ...legacy, runMode: "dev" }); // kept as it was
   });
@@ -272,5 +272,32 @@ describe("data migration — Turbo becomes Fast options (2026-10-26)", () => {
     expect(stored("us_a")).toEqual({ comfyUrl: "http://100.64.0.16:8288", defVideoModel: "standard", workflows: { vid_fast_ref: "fast-lora4" } });
     expect(stored("bare")).toEqual({ comfyUrl: "http://100.64.0.16:8188" });
     expect(repo.templateConfig().defVideoModel).toBe("fast");
+  });
+});
+
+describe("data migration — Fast as the model authors run it (2026-10-27)", () => {
+  useTempDataDir();
+  const rerun = () => {
+    getDb().delete(settings).where(eq(settings.key, "migration:fast-as-authors-run")).run();
+    runDataMigrations(getDb());
+  };
+  const workflows = (owner: string) => (getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as { workflows?: Record<string, string> }).workflows;
+
+  it("文生 / 首尾帧 move from Omni to FastH3 V2, removed workflows to the nearest one left; other choices stay", () => {
+    getDb().insert(userConfigs).values([
+      { owner: "template", value: { comfyUrl: "c", workflows: { vid_fast: "fast-omni", vid_fast_frames: "fast-omni", vid_fast_ref: "fast-omni", vid_text: "h3-int8" } }, updatedAt: 0 },
+      { owner: "us_a", value: { comfyUrl: "c", workflows: { vid_fast: "fast-fused", vid_fast_frames: "turbo-v11-vsa", vid_fast_ref: "turbo-v11-vsa" } }, updatedAt: 0 },
+      { owner: "us_b", value: { comfyUrl: "c", workflows: { vid_fast: "fast-prism-10", vid_fast_frames: "fast-erosmax6", vid_fast_ref: "fast-erosmax6-r2vsa" } }, updatedAt: 0 },
+      { owner: "us_c", value: { comfyUrl: "c", workflows: { vid_fast: "fast-lora4", vid_fast_frames: "fast-singularity-w6a8", vid_fast_ref: "fast-erosmax" } }, updatedAt: 0 },
+      { owner: "us_d", value: { comfyUrl: "c", workflows: { vid_fast: "turbo-v11-w6a8", vid_fast_ref: "fast-singularity" } }, updatedAt: 0 },
+      { owner: "bare", value: { comfyUrl: "c" }, updatedAt: 0 },
+    ]).run();
+    rerun();
+    expect(workflows("template")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "fast-v2", vid_fast_ref: "fast-omni", vid_text: "h3-int8" });
+    expect(workflows("us_a")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "turbo-v11-kitchen", vid_fast_ref: "turbo-v11-kitchen" });
+    expect(workflows("us_b")).toEqual({ vid_fast: "fast-prism", vid_fast_frames: "fast-erosmax6", vid_fast_ref: "fast-omni" });
+    expect(workflows("us_c")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "fast-v2", vid_fast_ref: "fast-omni" });
+    expect(workflows("us_d")).toEqual({ vid_fast: "turbo-v11-w6a8", vid_fast_ref: "fast-omni" });
+    expect(workflows("bare")).toBeUndefined();
   });
 });

@@ -334,7 +334,7 @@ describe("tildeInLine (2026-10-25 A/B: 「来呀～快活呀～」 came out as �
 });
 
 describe("768p workflows in a video (design 2026-10-26)", () => {
-  const c = { workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: "turbo-v11-kitchen", vid_fast_frames: "fast-lora4" } };
+  const c = { workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: "turbo-v11-kitchen", vid_fast_frames: "turbo-v11-w6a8" } };
   it("the smallest size its segments allow, and which segments on which workflows ask for it", () => {
     const segs = [
       seg({ id: "a", name: "开场", mode: "ref", model: "fast" }),
@@ -342,7 +342,7 @@ describe("768p workflows in a video (design 2026-10-26)", () => {
       seg({ id: "c", name: "回眸", mode: "frames", model: "fast" }),
       seg({ id: "d", name: "落幕", mode: "ref", model: "standard" }),
     ];
-    expect(resFloor(segs, c)).toEqual({ mp: 0.6, line: "「开场」「回眸」用的「Turbo 8 步」「4 步 LoRA」是 768p 模型，分辨率需不低于 0.6MP（建议 720P）" });
+    expect(resFloor(segs, c)).toEqual({ mp: 0.6, line: "「开场」「回眸」用的「Turbo 8 步」「Turbo 8 步 W6A8」是 768p 模型，分辨率需不低于 0.6MP（建议 720P）" });
     expect(resFloor([segs[1], segs[3]], c)).toEqual({ mp: 0, line: "" });
   });
 });

@@ -6,31 +6,17 @@ export const H3 = {
   textEncoder: "minimaxh3/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
   videoVae: "minimaxh3/minimax_h3_video_vae_fp16.safetensors",
   audioVae: "minimaxh3/minimax_h3_audio_vae_fp32.safetensors",
-  /** lightx2v Minimax-h3-Turbo 768p LoRAs (2026-10): 8-step v1.1 and 4-step, sampled euler; the FL2V ones at video shift 6. */
+  /** lightx2v Minimax-h3-Turbo 8-step v1.1 768p LoRAs (2026-10-20), sampled euler; the FL2V one at video shift 6. */
   i2vTurboLora11: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
   r2vTurboLora11: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
-  i2vTurbo4Lora: "minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors",
-  r2vTurbo4Lora: "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
-  /** FastVideo FastH3-Omni: an 8-step REF2VA-based checkpoint with VSA gates that serves 文生 / 首尾帧 / 引用 alike. */
+  /** FastVideo FastH3-Omni (HF FastVideo/FastH3-Omni-Comfy): the 8-step REF2VA student (PDD heads, VSA gates), for 引用. */
   omni: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
-  /** Minimax-h3_Singularity v2 (WarmBloodAban; WAS's pruned int8): a REF2VA-based HDR fine-tune, run under a REF2V speed LoRA. */
-  singularity: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_int8_convrot.safetensors",
-  /** The same model in W6A8 (16 GB instead of 21): as fast on the RTX 5090 (2026-10-22), lighter on GPU and RAM. */
-  singularityW6a8: "minimaxh3/Minimax-h3_Singularity_ref2va_v2_pruned_w6a8.safetensors",
+  /** FastVideo FastH3 8-step V2 (HF FastVideo/FastVideo-FastH3-Comfy): distilled for 文生 and 首尾帧 only, with VSA gates. */
+  fastV2: "minimaxh3/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors",
   /** OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM (int8): Singularity v2 merged with 10Eros-Max beta6 (8-step turbo). */
   prism: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors",
-  fast: "minimaxh3/minimax_h3_fused_refdelta_r1024_turbo8_mystic07_int8_convrot.safetensors",
-  /** REF2VA-based few-step LoRA merge (same layout as the fused model); MiniMax_Extender.json runs it at 4 steps. */
-  erosMax: "minimaxh3/h3ErosMax_beta4.safetensors",
-  /** 8-step turbo ErosMax used by h3director.json (named 10Eros_Max_h3_8stepTURBO_beta6_int8 there); run with VSA sparse attention. */
+  /** TenStrip 10Eros-Max 8-step TURBO beta6 (named 10Eros_Max_h3_8stepTURBO_beta6_int8 there); run with VSA sparse attention. */
   erosMax6: "minimaxh3/h3ErosMax_beta6.safetensors",
-  /**
-   * The same beta6 file under a second name (a hard link on video-pc): Ref2VAVSAGatePatch attaches its gates to the model
-   * it patches, so Ref2VA-VSA loads its own copy and plain beta6 keeps running without them.
-   */
-  erosMax6R2V: "minimaxh3/h3ErosMax_beta6_r2vsa.safetensors",
-  /** loras/: the 50 FastH3 VSA coarse gates (to_gate_compress) from barelymining/ComfyUI-MiniMax-H3-FastVideo. */
-  fastH3VsaGate: "minimaxh3/fasth3_vsa_gate.safetensors",
   /** latent_upscale_models/: the learned H3 3D latent upscaler the Extender's Refine uses (loaded by MMH3 UltimateUpscale). */
   latentUpscaler: "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
 } as const;

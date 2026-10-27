@@ -172,8 +172,8 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
       mode: seg.mode, model: seg.model, prompt: seg.mode === "ref" ? withRefTags(prompt, [...subjRes.map((_, i) => `<Picture ${i + 1}>`), ...refTagList(seg.refs, voices, repo.getResource, subjRes.length)], subjRes.length) : prompt,
       ...gen, durationSec: seg.durationSec, seed, outputPrefix: `h3v/${jobId}`, first, last, refs,
       outputSize: final, weights: recipe.weights,
-      fastModel: recipe.unet ? { unet: recipe.unet, vsaGate: recipe.vsaGate, refPrefix: recipe.refPrefix, ...sampling } : undefined,
-      lora: recipe.lora && !recipe.unet ? { file: recipe.lora, base: recipe.base, ...sampling } : undefined,
+      fastModel: recipe.unet ? { unet: recipe.unet, refPrefix: recipe.refPrefix, ...sampling } : undefined,
+      lora: recipe.lora && !recipe.unet ? { file: recipe.lora, ...sampling } : undefined,
       motion, refine, preview: true, faceFix: seg.faceFix, sharpen: seg.sharpen,
     }));
     const promptId = await queue(client, up, graph);
