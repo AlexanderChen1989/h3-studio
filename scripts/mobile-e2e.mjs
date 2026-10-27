@@ -633,6 +633,17 @@ await tap("生成", true);
 await sleep(1500);
 const ai = lastReq("POST", /\/generate\/image$/)?.body;
 check("AI 生成图片 sends the count, the pack and the size", ai?.count === 2 && !!ai?.packId && ai?.workflow === "t2i" && ai?.size?.sm === "cmp" && ai?.size?.ratio === "21:9" && ai?.size?.cmp === 1.5);
+// Generating again needs no retyping: closed (ComfyUI is unreachable here, so 生成 leaves it open) and reopened, the
+// sheet has the last input (kept in this browser, as on desktop).
+await js("history.back()");
+await sleep(500);
+const closedFirst = !(await sheetOpen());
+await tap("AI 生成图片");
+check("…and reopens with the last prompt, count, 比例 and 尺寸", closedFirst
+  && (await js(`document.querySelector('[aria-label="提示词"]')?.value`)) === "雨夜霓虹街口，湿润路面反光"
+  && (await js(`!!document.querySelector('[role=dialog] button[aria-pressed="true"][aria-label="21:9"]')`))
+  && (await js(`[...document.querySelectorAll("[role=dialog] button[aria-pressed=true]")].some((b) => b.textContent.trim() === "2 张")`))
+  && (await has("输出尺寸 1856×800")));
 await js("history.back()");
 await sleep(500);
 await tap("AI 设计音色");

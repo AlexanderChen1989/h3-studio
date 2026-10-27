@@ -1,5 +1,6 @@
+import { z } from "zod";
 import { dimsLabel } from "@/lib/dims";
-import { IMAGE_MP_LEVELS, IMAGE_PRESET_RATIOS, imageSize, size, type ImageSizeSpec } from "@/lib/image-size";
+import { IMAGE_MAX_MP, IMAGE_MP_LEVELS, IMAGE_PRESET_RATIOS, imageSize, size, type ImageSizeSpec } from "@/lib/image-size";
 import { IMAGE_MODELS, SOURCE_LABEL, type ImageModel } from "@/lib/labels";
 import { featureOn, type Features } from "@/lib/recipes";
 import type { ActiveJob, Pack, Resource, ResourceSource, User } from "@/lib/types";
@@ -27,6 +28,29 @@ export type AiDraft = {
 };
 /** The desktop's preset 比例; `src` (跟随原图) only when editing references. */
 export const aiRatios = (wf: AiDraft["wf"]): readonly string[] => IMAGE_PRESET_RATIOS.filter((r) => wf === "edit" || r !== "src");
+
+/** What AI 生成图片 reopens with, as the desktop dialog does: the last input, kept in this browser only. */
+export const AI_DRAFT_KEY = "m-image-gen";
+export const DEFAULT_AI: AiDraft = { wf: "t2i", model: "qwen", prompt: "", count: 1, ratio: "16:9", px: "1", cmp: 2, cw: "1280", ch: "720", rand: true, seed: "", refs: [], packId: "" };
+const keep = <T>(schema: z.ZodType<T>, v: unknown, fallback: T): T => {
+  const r = schema.safeParse(v);
+  return r.success ? r.data : fallback;
+};
+/** A stored draft, field by field: anything missing, from an older version or invalid falls back to the default. */
+export function parseAiDraft(raw: unknown): AiDraft {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}, d = DEFAULT_AI;
+  const wf = keep(z.enum(["t2i", "edit"]), o.wf, d.wf);
+  const ratio = keep(z.enum(IMAGE_PRESET_RATIOS), o.ratio, d.ratio);
+  const side = z.string().regex(/^\d{0,5}$/);
+  return {
+    wf, model: keep(z.custom<ImageModel>((v) => IMAGE_MODELS.some((m) => m.v === v)), o.model, d.model),
+    prompt: keep(z.string().max(5000), o.prompt, d.prompt), count: keep(z.union([z.literal(1), z.literal(2), z.literal(4)]), o.count, d.count),
+    ratio: wf === "t2i" && ratio === "src" ? "16:9" : ratio, px: keep(z.custom<AiPx>((v) => AI_PX.some((x) => x.v === v)), o.px, d.px),
+    cmp: keep(z.number().min(0.5).max(IMAGE_MAX_MP), o.cmp, d.cmp), cw: keep(side, o.cw, d.cw), ch: keep(side, o.ch, d.ch),
+    rand: keep(z.boolean(), o.rand, d.rand), seed: keep(z.string().regex(/^\d{0,20}$/), o.seed, d.seed),
+    refs: keep(z.array(z.string()).max(3), o.refs, d.refs), packId: keep(z.string(), o.packId, d.packId),
+  };
+}
 
 /** 比例 and 尺寸 as the server's size spec: `src` follows reference @1 (unless 自定义宽 × 高); 0.5 / 1.5 MP are pixel counts. */
 export function aiSize(d: AiDraft): ImageSizeSpec {

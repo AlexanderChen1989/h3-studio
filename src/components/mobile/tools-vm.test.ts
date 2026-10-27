@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FEATURES } from "@/lib/recipes";
 import { job } from "./fixtures";
-import { aiBody, aiIssue, aiModels, aiRatios, aiSize, aiSizeLabel, AI_PX, designKey, fsNext, imageLeft, newPackIssue, packSources, toggleAll, voiceIssue, type AiDraft } from "./tools-vm";
+import { aiBody, aiIssue, aiModels, aiRatios, aiSize, aiSizeLabel, AI_PX, DEFAULT_AI, designKey, parseAiDraft, fsNext, imageLeft, newPackIssue, packSources, toggleAll, voiceIssue, type AiDraft } from "./tools-vm";
 
 const draft = (o: Partial<AiDraft> = {}): AiDraft => ({ wf: "t2i", model: "qwen", prompt: "雨夜霓虹", count: 1, ratio: "16:9", px: "1", cmp: 2, cw: "1280", ch: "720", rand: true, seed: "", refs: [], packId: "p1", ...o });
 
@@ -43,6 +43,17 @@ describe("AI 生成图片 (round 3)", () => {
     expect(aiIssue(draft({ wf: "edit" }), 5)).toBe("引用编辑需要至少 1 张参考图");
     expect(aiIssue(draft({ count: 4 }), 3)).toBe("本月图片额度不足");
     expect(aiIssue(draft(), 1)).toBeNull();
+  });
+  it("reopens with the last input (kept in this browser), so 生成 again needs no retyping", () => {
+    const saved = draft({ wf: "edit", model: "moss", prompt: "让 @1 撑伞", count: 4, ratio: "21:9", px: "wh", cmp: 1.3, cw: "1024", ch: "1536", rand: false, seed: "42", refs: ["r1", "r2"], packId: "p2" });
+    expect(parseAiDraft(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+  });
+  it("a stored draft falls back field by field when empty, from an older version or broken", () => {
+    expect(parseAiDraft(null)).toEqual(DEFAULT_AI);
+    expect(parseAiDraft("garbage")).toEqual(DEFAULT_AI);
+    expect(parseAiDraft({ prompt: "雨夜", count: 3, ratio: "5:4", px: "3", cmp: 9, cw: "12px", refs: ["a", "b", "c", "d"], wf: "video", rand: "no" })).toEqual({ ...DEFAULT_AI, prompt: "雨夜" });
+    expect(parseAiDraft({ wf: "t2i", ratio: "src" }).ratio).toBe("16:9");
+    expect(DEFAULT_AI).toMatchObject({ wf: "t2i", model: "qwen", prompt: "", count: 1, ratio: "16:9", px: "1", rand: true, refs: [] });
   });
   it("models follow the feature switches; 引用编辑 is Qwen only", () => {
     const c = { features: { ...DEFAULT_FEATURES, krea: false, moss: true } };

@@ -1,12 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { featureOn, recipeFor } from "@/lib/recipes";
 import type { Resource } from "@/lib/types";
 import { api } from "../../api";
+import { readPref, writePref } from "../../prefs";
 import { MIcon } from "../MIcon";
 import { AdvToggle, NumRow, Rows, Section, SelectRow, SheetFoot, SwitchRow, TextRow } from "../rows";
 import { useM } from "../shell";
-import { aiBody, aiIssue, aiModels, aiRatios, aiSizeError, aiSizeLabel, AI_PX, imageLeft, type AiDraft, type AiPx } from "../tools-vm";
+import { aiBody, aiIssue, aiModels, aiRatios, aiSizeError, aiSizeLabel, AI_DRAFT_KEY, AI_PX, imageLeft, parseAiDraft, type AiDraft, type AiPx } from "../tools-vm";
 import { DANGER, MSeg, ResThumb, SheetHead, useOnce } from "../ui";
 
 const baseName = (n: string) => n.replace(/\.[^.]+$/, "");
@@ -17,14 +18,19 @@ const area: React.CSSProperties = { width: "100%", boxSizing: "border-box", minH
  * AI 生成图片 (design 20, ai): 文生图 or 引用编辑 (up to 3 references, picked pack by pack), the prompt, how many and
  * the ratio (every desktop preset); where it is saved sits in the main area (closure 06); 尺寸 (MP levels, 自定义像素数,
  * 自定义宽 × 高) and seed (hidden while random, closure 07) under 高级设置. The cost and what is left this month are
- * under the button.
+ * under the button. It reopens with the last input (kept in this browser, as the desktop dialog), so generating again
+ * after 生成 needs no retyping; opened from a pack, it saves into that pack.
  */
 export function AiImageSheet({ packId }: { packId?: string }) {
   const m = useM();
   const { state } = m;
   const packs = state.packs.filter((p) => !m.hidden.has(p.id));
   const models = aiModels(state.config);
-  const [d, setD] = useState<AiDraft>(() => ({ wf: "t2i", model: "qwen", prompt: "", count: 1, ratio: "16:9", px: "1", cmp: 2, cw: "1280", ch: "720", rand: true, seed: "", refs: [], packId: packId ?? packs[0]?.id ?? "" }));
+  const [d, setD] = useState<AiDraft>(() => {
+    const last = parseAiDraft(readPref(AI_DRAFT_KEY, null));
+    return { ...last, packId: packId ?? (last.packId || packs[0]?.id) ?? "" };
+  });
+  useEffect(() => writePref(AI_DRAFT_KEY, d), [d]);
   const [picking, setPicking] = useState(false);
   const [poolPack, setPoolPack] = useState<string | null>(null);
   const [adv, setAdv] = useState(false);
