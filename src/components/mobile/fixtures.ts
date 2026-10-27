@@ -21,7 +21,7 @@ let tn = 0;
 export const take = (s: Segment, o: Partial<Take> = {}): Take => ({
   id: `tk${++tn}`, segmentId: s.id, jobId: null, file: `files/segments/${s.id}_${tn}.mp4`, thumb: null, prompt: s.prompt, mode: s.mode, model: s.model,
   durationSec: s.durationSec, genRatio: "16:9", genRes: "720P", genDims: s.genDims, genSig: s.genSig, seed: 1, createdAt: tn, post: null, sourceTakeId: null,
-  baseDims: null, fps: 24, sentPrompt: null, paramSig: null, ...o,
+  baseDims: null, fps: 24, sentPrompt: null, paramSig: null, workflowName: null, recipe: null, workflowGraph: null, ...o,
 });
 export const res = (id: string, type: Resource["type"], o: Partial<Resource> = {}): Resource => ({
   id, packId: "p1", type, source: "upload", name: type === "voice" ? `阿离 · ${id}` : `${id}.png`, file: `files/${id}`, thumb: null, width: null, height: null,

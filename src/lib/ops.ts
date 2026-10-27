@@ -154,6 +154,7 @@ export async function removeSegment(id: string): Promise<void> {
   const now = repo.getSegment(id);
   removeFiles([now?.outputFile, now?.thumb, ...repo.listTakesForSegment(id).flatMap((t) => [t.file, t.thumb])]);
   repo.deleteSegment(id);
+  repo.pruneWorkflowGraphs(); // its takes' graphs
 }
 
 export async function removeVideo(id: string): Promise<void> {

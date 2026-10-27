@@ -49,7 +49,7 @@ describe("mvm — 额度与片段状态", () => {
     expect(segView(d, V, 1, [])).toMatchObject({ k: "done", label: "已完成", modified: false });
     expect(segView({ ...d, motion: true }, V, 1, [])).toMatchObject({ k: "done", label: "已完成 · 已修改", modified: true });
     // Round 3: a take generated from other parameters (paramSig) is 已修改 too; without a signature it is not.
-    const t = { id: "tk1", segmentId: d.id, jobId: null, file: "f", thumb: null, prompt: "", mode: d.mode, model: d.model, durationSec: 5, genRatio: null, genRes: null, genDims: d.genDims, genSig: d.genSig, seed: 1, createdAt: 1, post: null, sourceTakeId: null, baseDims: null, fps: 24, sentPrompt: null, paramSig: paramSig(d, d.prompt) };
+    const t = { id: "tk1", segmentId: d.id, jobId: null, file: "f", thumb: null, prompt: "", mode: d.mode, model: d.model, durationSec: 5, genRatio: null, genRes: null, genDims: d.genDims, genSig: d.genSig, seed: 1, createdAt: 1, post: null, sourceTakeId: null, baseDims: null, fps: 24, sentPrompt: null, paramSig: paramSig(d, d.prompt), workflowName: null, recipe: null, workflowGraph: null };
     expect(segView(d, V, 1, [], { takes: [t], rewriteOn: true })).toMatchObject({ label: "已完成", modified: false });
     expect(segView({ ...d, prompt: "回头" }, V, 1, [], { takes: [t], rewriteOn: true })).toMatchObject({ label: "已完成 · 已修改", modified: true });
     expect(segView({ ...d, prompt: "回头" }, V, 1, [], { takes: [{ ...t, paramSig: null }], rewriteOn: true })).toMatchObject({ modified: false });

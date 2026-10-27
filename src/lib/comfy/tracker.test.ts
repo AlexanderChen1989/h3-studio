@@ -6,6 +6,7 @@ import { useTempDataDir } from "@/test/env";
 import { FakeComfy } from "@/test/fake-comfy";
 import { makeAudio, makeImage, makeVideo } from "@/test/media-fixtures";
 import { dataPath } from "../files";
+import { removeSegment } from "../ops";
 import * as repo from "../repo";
 import { setComfyClientFactory } from "./client";
 import { cancelJob, handleBinary, handleMessage, livePreview, queuePosition, reconcile, resetTrackerForTests, settle, trackerStatus } from "./tracker";
@@ -568,5 +569,37 @@ describe("tracker — two platforms on one data dir (2026-10-27: an orphaned dev
     expect(repo.listTakesForSegment(s.id)).toHaveLength(1);
     expect(fs.existsSync(dataPath(seg.outputFile!))).toBe(true);
     expect(fs.existsSync(dataPath(seg.thumb!))).toBe(true);
+  });
+});
+
+describe("tracker — the workflow a take is made with (2026-10-28)", () => {
+  it("the take keeps the job's workflow name, recipe and graph; a failed job's graph is dropped", async () => {
+    const { s, job } = segmentJob();
+    repo.saveWorkflowGraph(job.id, { sample: { class_type: "KSampler", inputs: { seed: 1 } } });
+    repo.updateJob(job.id, { meta: { ...job.meta, recipe: "Fast · FastH3 V2" } });
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    expect(repo.listTakesForSegment(s.id)[0]).toMatchObject({ workflowName: job.workflowName, recipe: "Fast · FastH3 V2", workflowGraph: job.id });
+    expect(repo.getWorkflowGraph(job.id)).toEqual({ sample: { class_type: "KSampler", inputs: { seed: 1 } } });
+    const { job: bad } = segmentJob("p2");
+    repo.saveWorkflowGraph(bad.id, {});
+    handleMessage({ type: "execution_error", data: { prompt_id: "p2", node_type: "VAEDecode", exception_message: "CUDA out of memory" } });
+    await vi.waitFor(() => expect(repo.getJob(bad.id)!.status).toBe("error"));
+    expect(repo.getWorkflowGraph(bad.id)).toBeUndefined();
+    expect(repo.getWorkflowGraph(job.id)).toBeDefined();
+  });
+  it("a job queued before graphs were kept makes a take with no graph link", async () => {
+    const { s, job } = segmentJob();
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    expect(repo.listTakesForSegment(s.id)[0]).toMatchObject({ workflowName: job.workflowName, workflowGraph: null });
+  });
+  it("deleting a segment drops the graphs only its takes used", async () => {
+    const { s, job } = segmentJob();
+    repo.saveWorkflowGraph(job.id, {});
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1280x720" }));
+    await settle(job.id);
+    await removeSegment(s.id);
+    expect(repo.getWorkflowGraph(job.id)).toBeUndefined();
   });
 });

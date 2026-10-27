@@ -2,6 +2,7 @@ import { dimsLabel, parseDims, type Dims } from "@/lib/dims";
 import type { Transition } from "@/lib/export";
 import { MODE_LABEL, MODEL_LABEL } from "@/lib/labels";
 import { paramSig } from "@/lib/param-sig";
+import { takeWorkflowUrl } from "@/lib/urls";
 import type { ActiveJob, Segment, Take, Video } from "@/lib/types";
 import { defaultPostScale, postSizeLevel, scaleDims, segSig } from "@/lib/video-settings";
 import { effectivePrompt } from "../videos/pick";
@@ -94,7 +95,11 @@ export function exportView(o: { video: Video; segs: Segment[]; takes: Take[]; or
   };
 }
 
-export type TakeRowM = { id: string; label: string; on: boolean; latest: boolean; bad: boolean; meta: string; sub: string; file: string; thumb: string | null };
+export type TakeRowM = {
+  id: string; label: string; on: boolean; latest: boolean; bad: boolean; meta: string; sub: string; file: string; thumb: string | null;
+  /** 工作流 (2026-10-28): the workflow it was made with, and its ComfyUI graph download when kept. */
+  workflow: string | null; graphUrl: string | null;
+};
 /** 历史版本 (design hs): newest first; 拼接使用, 最新, 与当前设置不一致; an upscale says what it was made from. */
 export function takeRows(seg: Segment, video: Video, index: number, takes: Take[], now = Date.now()): TakeRowM[] {
   const h = takeHistory(segTakes(takes, seg.id), seg);
@@ -105,6 +110,7 @@ export function takeRows(seg: Segment, video: Video, index: number, takes: Take[
     bad: (t.baseDims ?? t.genDims) !== outputLabel(video) || (t.genSig ?? segSig({}, seg, index)) !== want,
     meta: `${takeTime(t.createdAt, now)} · ${t.genDims ?? "—"} · ${t.durationSec} 秒`,
     sub: t.post ? `${t.post}${t.sourceTakeId && label.has(t.sourceTakeId) ? ` · 基于 ${label.get(t.sourceTakeId)}` : ""}` : `${MODE_LABEL[t.mode]} · ${MODEL_LABEL[t.model]} 生成`,
+    workflow: t.workflowName, graphUrl: takeWorkflowUrl(t),
   }));
 }
 

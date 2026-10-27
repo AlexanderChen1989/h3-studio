@@ -21,6 +21,7 @@ import * as segGenerate from "./segments/[id]/generate/route";
 import * as segDuplicate from "./segments/[id]/duplicate/route";
 import * as segMove from "./segments/[id]/move/route";
 import * as segment from "./segments/[id]/route";
+import * as takeWorkflow from "./takes/[id]/workflow/route";
 import * as state from "./state/route";
 import * as video from "./videos/[id]/route";
 import * as videoSegments from "./videos/[id]/segments/route";
@@ -87,6 +88,14 @@ describe("content ownership", () => {
     expect(repo.getPack(c.pack.id)).toMatchObject({ name: c.pack.name });
     expect(repo.getResource(c.img.id)).toBeDefined();
     expect(fake.queued).toHaveLength(0);
+  });
+
+  it("someone else's 工作流 JSON is 不存在 (404)", async () => {
+    const c = await suContent();
+    repo.saveWorkflowGraph("jb_1", {});
+    const t = repo.createTake({ segmentId: c.seg.id, jobId: "jb_1", file: "files/segments/a.mp4", thumb: null, prompt: "p", mode: "text", model: "fast", durationSec: 5, genRatio: null, genRes: null, genDims: null, genSig: null, seed: 1, createdAt: 1, workflowGraph: "jb_1" });
+    expect((await call(takeWorkflow.GET, { method: "GET", params: { id: t.id }, cookie: c.su.cookie })).status).toBe(200);
+    expect((await call(takeWorkflow.GET, { method: "GET", params: { id: t.id }, cookie: userCookie("chen@x.cn").cookie })).status).toBe(404);
   });
 
   it("an admin may open and change anyone's content", async () => {

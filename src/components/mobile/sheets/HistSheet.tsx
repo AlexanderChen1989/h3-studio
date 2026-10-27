@@ -51,6 +51,12 @@ export function HistSheet({ segId }: { segId: string }) {
               </div>
               <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>{h.meta}</span>
               <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{h.sub}</span>
+              {h.workflow && (
+                <span style={{ fontSize: 11, color: "var(--color-neutral-600)", overflowWrap: "anywhere" }}>
+                  工作流 · {h.workflow}
+                  {h.graphUrl && <a href={h.graphUrl} style={{ marginLeft: 6, fontWeight: 700, color: "var(--color-accent-700)" }}>JSON</a>}
+                </span>
+              )}
             </div>
             {!h.on && <button onClick={() => void pick(h.id, h.label)} style={{ flex: "none", height: 40, padding: "0 10px", borderRadius: 8, border: "1px solid var(--color-divider)", background: "var(--color-surface)", font: "inherit", fontSize: 13, fontWeight: 800, color: "var(--color-accent-700)", cursor: "pointer" }}>用于拼接</button>}
           </div>

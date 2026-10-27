@@ -16,3 +16,4 @@ export * from "./usage";
 export * from "./audit";
 export * from "./invites";
 export * from "./quota-requests";
+export * from "./workflow-graphs";

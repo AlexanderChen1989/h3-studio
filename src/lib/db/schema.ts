@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { JobMeta, ResourceMeta, SegmentRewrite } from "../types";
 import type { MotionCfg, RefineCfg } from "../video-settings";
 
@@ -230,6 +230,19 @@ export const segmentTakes = sqliteTable("segment_takes", {
   sentPrompt: text("sent_prompt"),
   /** paramSig() of the segment it was generated from (已修改, mobile round 3); null before it was recorded. */
   paramSig: text("param_sig"),
+  /** 工作流 (2026-10-28): the job's workflow name and recipe label; the workflow_graphs row (its job id) holding the graph. */
+  workflowName: text("workflow_name"),
+  recipe: text("recipe"),
+  workflowGraph: text("workflow_graph"),
+});
+/**
+ * The API graph a video job sent to ComfyUI, gzipped JSON (~1 KB; 2026-10-28), kept while a take uses it: a failed or
+ * cancelled job's, and a deleted take's, are pruned. Its own table so job and take reads never load it.
+ */
+export const workflowGraphs = sqliteTable("workflow_graphs", {
+  jobId: text("job_id").primaryKey(),
+  graph: blob("graph", { mode: "buffer" }).$type<Buffer>().notNull(),
+  createdAt: integer("created_at").notNull(),
 });
 export const jobs = sqliteTable("jobs", {
   id: text("id").primaryKey(),

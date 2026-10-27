@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { MODE_LABEL, MODEL_LABEL } from "@/lib/labels";
-import { fileUrl } from "@/lib/urls";
+import { fileUrl, takeWorkflowUrl } from "@/lib/urls";
 import { api } from "../api";
 import { useWb } from "../ctx";
 import { CopyButton } from "../ui/CopyButton";
@@ -64,6 +64,7 @@ function Row({ r, onView, onPick }: { r: TakeRow; onView: () => void; onPick: ()
         </div>
         <span title={t.prompt} style={{ fontSize: 12, color: "var(--color-neutral-800)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.prompt}</span>
         <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{takeMeta(t)}</span>
+        {t.workflowName && <span title={t.recipe ?? undefined} style={{ fontSize: 11, color: "var(--color-neutral-600)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>工作流 · {t.workflowName}</span>}
       </div>
       <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap", padding: "0 6px" }}>
         <input type="radio" checked={r.picked} onChange={onPick} style={{ width: 16, height: 16, accentColor: "var(--color-accent)" }} />用于拼接
@@ -75,6 +76,7 @@ function Row({ r, onView, onPick }: { r: TakeRow; onView: () => void; onPick: ()
 function TakeView({ segLabel, r, onBack, onPick }: { segLabel: string; r: TakeRow; onBack: () => void; onPick: () => void }) {
   const t = r.take;
   const sent = takeSentPrompt(t);
+  const graph = takeWorkflowUrl(t);
   return (
     <Dialog width={880} onClose={onBack} z={56} style={{ maxHeight: "92vh", overflow: "auto" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -90,6 +92,16 @@ function TakeView({ segLabel, r, onBack, onPick }: { segLabel: string; r: TakeRo
         <span style={{ maxHeight: 84, overflowY: "auto", overscrollBehavior: "contain", color: "var(--color-neutral-800)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{t.prompt}</span>
         <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>{[takeTime(t.createdAt), MODE_LABEL[t.mode], MODEL_LABEL[t.model], t.genDims].filter(Boolean).join(" · ")}</span>
       </div>
+      {t.workflowName && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2, fontSize: 12 }}>
+            <span style={{ color: "var(--color-neutral-600)" }}>工作流</span>
+            <span style={{ color: "var(--color-neutral-800)" }}>{t.workflowName}</span>
+            {t.recipe && <span style={{ color: "var(--color-neutral-600)" }}>{t.recipe}</span>}
+          </div>
+          {graph && <a className="btn btn-secondary" href={graph} title="ComfyUI API 格式，可直接拖进 ComfyUI"><Icon name="download" />工作流 JSON</a>}
+        </div>
+      )}
       {sent && (
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ fontSize: 12, color: "var(--color-neutral-600)" }}>实际发送给 ComfyUI 的提示词</span>

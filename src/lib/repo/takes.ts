@@ -16,9 +16,9 @@ export function getTake(id: string): Take | undefined {
   const r = getDb().select().from(segmentTakes).where(eq(segmentTakes.id, id)).get();
   return r && getSegment(r.segmentId) ? map(r) : undefined;
 }
-type Optional = "post" | "sourceTakeId" | "baseDims" | "sentPrompt" | "fps" | "paramSig";
+type Optional = "post" | "sourceTakeId" | "baseDims" | "sentPrompt" | "fps" | "paramSig" | "workflowName" | "recipe" | "workflowGraph";
 export function createTake(input: Omit<Take, "id" | Optional> & Partial<Pick<Take, Optional>>): Take {
-  const row: Take = { id: newId("tk"), post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, fps: 24, paramSig: null, ...input };
+  const row: Take = { id: newId("tk"), post: null, sourceTakeId: null, baseDims: null, sentPrompt: null, fps: 24, paramSig: null, workflowName: null, recipe: null, workflowGraph: null, ...input };
   getDb().insert(segmentTakes).values(row).run();
   return row;
 }

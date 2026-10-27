@@ -20,6 +20,7 @@ import * as segment from "./segments/[id]/route";
 import * as segDuplicate from "./segments/[id]/duplicate/route";
 import * as segMove from "./segments/[id]/move/route";
 import * as segTake from "./segments/[id]/take/route";
+import * as takeWorkflow from "./takes/[id]/workflow/route";
 import * as segRewrite from "./segments/[id]/rewrite/route";
 import * as resourceId from "./resources/[id]/route";
 import * as resourcesDelete from "./resources/delete/route";
@@ -506,5 +507,21 @@ describe("API — 图片超分 (design v25)", () => {
     expect(ok.status).toBe(200);
     expect(ok.body.resource).toMatchObject({ packId: p.id, name: "u_sv2x.png", status: "generating", meta: { upscaleOf: img.id, size: "1280×720" } });
     expect(fake.queued).toHaveLength(1);
+  });
+});
+
+describe("工作流 JSON (2026-10-28)", () => {
+  it("downloads the graph that made a take, named after its workflow; 404 for a take without one", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.saveWorkflowGraph("jb_1", { sample: { class_type: "KSampler", inputs: { seed: 7 } } });
+    const base = { segmentId: s.id, file: "files/segments/a.mp4", thumb: null, prompt: "p", mode: "text" as const, model: "fast" as const, durationSec: 5, genRatio: null, genRes: null, genDims: null, genSig: null, seed: 7, createdAt: 1 };
+    const t = repo.createTake({ ...base, jobId: "jb_1", workflowName: "H3 · 文生视频 · Fast · FastH3 V2", workflowGraph: "jb_1" });
+    const old = repo.createTake({ ...base, jobId: null });
+    const r = await call(takeWorkflow.GET, { method: "GET", params: { id: t.id } });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ sample: { class_type: "KSampler", inputs: { seed: 7 } } });
+    expect(r.headers.get("content-disposition")).toContain(`filename*=UTF-8''${encodeURIComponent(`H3 · 文生视频 · Fast · FastH3 V2 ${t.id}.json`)}`);
+    expect((await call(takeWorkflow.GET, { method: "GET", params: { id: old.id } })).status).toBe(404);
   });
 });

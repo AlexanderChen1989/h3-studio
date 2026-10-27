@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { setConfig, useDevConfig } from "@/test/config";
@@ -971,5 +972,27 @@ describe("submitSegment — Hybrid 45–49 + Orion4D (2026-10-27)", () => {
     }
     expect(fake.queued[0].workflow.sigmas.inputs.steps).toBe(20);
     expect(fake.queued[1].workflow.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors");
+  });
+});
+
+describe("submitSegment — the workflow a take is made with (2026-10-28)", () => {
+  it("keeps the graph it queued in the database (no file), with the recipe on the job", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
+    const j = await submitSegment(t.id);
+    expect(repo.getWorkflowGraph(j.id)).toEqual(fake.queued[0].workflow);
+    expect(j.meta.recipe).toBe("Fast · FastH3 V2 · VSA + comfy kitchen attention · 8 步 res_multistep");
+    expect(fs.existsSync(dataPath("files/workflows"))).toBe(false);
+  });
+  it("后处理 keeps its graph too", async () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    makeVideo(dataPath("files/segments/a.mp4"), { size: "1280x720" });
+    const tk = repo.createTake({ segmentId: s.id, jobId: null, file: "files/segments/a.mp4", thumb: null, prompt: "p", mode: "text", model: "fast", durationSec: 5, genRatio: "16:9", genRes: "720P", genDims: "1280×720", genSig: "m0|r0", seed: 1, createdAt: 1 });
+    repo.updateSegment(s.id, { status: "done" });
+    repo.pickTake(s.id, tk.id);
+    const [j] = await submitPost(v.id, [s.id], { method: "rtx", scale: 1.5, deblur: true });
+    expect(repo.getWorkflowGraph(j.id)).toEqual(fake.queued.at(-1)!.workflow);
   });
 });

@@ -303,3 +303,18 @@ describe("data migration — Fast as the model authors run it (2026-10-27)", () 
     expect(workflows("bare")).toBeUndefined();
   });
 });
+
+describe("data migration — takes name their workflow (2026-10-28)", () => {
+  useTempDataDir();
+  it("takes made before it was recorded get their job's workflow name; takes without a job stay empty", () => {
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    const job = repo.createJob({ kind: "segment", targetId: s.id, promptId: "p", status: "success", samplerNode: "sample", workflowName: "H3 · 参考生视频 · Fast · Omni", label: "x", whereLabel: "v", remoteInputs: [], meta: {} });
+    const base = { segmentId: s.id, thumb: null, prompt: "p", mode: "ref" as const, model: "fast" as const, durationSec: 5, genRatio: null, genRes: null, genDims: null, genSig: null, seed: 1, createdAt: 1 };
+    const a = repo.createTake({ ...base, jobId: job.id, file: "files/segments/a.mp4" });
+    const b = repo.createTake({ ...base, jobId: null, file: "files/segments/b.mp4" });
+    getDb().delete(settings).where(eq(settings.key, "migration:take-workflow-names")).run();
+    runDataMigrations(getDb());
+    expect(repo.listTakesForSegment(s.id).map((t) => [t.id, t.workflowName])).toEqual([[a.id, "H3 · 参考生视频 · Fast · Omni"], [b.id, null]]);
+  });
+});

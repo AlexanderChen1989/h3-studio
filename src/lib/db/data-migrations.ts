@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { dimsLabel, parseDims, videoDims, type Ratio, type Res } from "../dims";
 import { refKeys, renumberRefs, toUnifiedRefs } from "../prompt-tags";
 import { CAPS, FEATS, normalizeFeatures, normalizeWorkflows, type CapKey, type FeatKey } from "../recipes";
@@ -263,6 +263,12 @@ export function fastAsAuthorsRun(db: Db): void {
   }
 }
 
+/** 工作流 (2026-10-28): takes made before it name the workflow of the job that made them (their graph was not kept). */
+export function takeWorkflowNames(db: Db): void {
+  db.run(sql`UPDATE segment_takes SET workflow_name = (SELECT workflow_name FROM jobs WHERE jobs.id = segment_takes.job_id)
+    WHERE workflow_name IS NULL AND job_id IS NOT NULL`);
+}
+
 const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:unified-refs", run: unifyRefPrompts },
   { key: "migration:fast-erosmax6", run: switchFastToErosMax6 },
@@ -278,6 +284,7 @@ const MIGRATIONS: { key: string; run: (db: Db) => unknown }[] = [
   { key: "migration:voice-descriptions", run: voiceDescriptions },
   { key: "migration:turbo-into-fast", run: turboIntoFast },
   { key: "migration:fast-as-authors-run", run: fastAsAuthorsRun },
+  { key: "migration:take-workflow-names", run: takeWorkflowNames },
 ];
 /** Data changes that SQL migrations cannot express, each run once per database. */
 export function runDataMigrations(db: Db): void {

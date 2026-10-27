@@ -124,3 +124,14 @@ describe("后处理 · SeedVR2 (round 3)", () => {
     expect(postDefaultScale(v.rows)).toBe(1.5);
   });
 });
+
+describe("历史版本 · 工作流 (2026-10-28)", () => {
+  it("each take says which workflow made it, with the link to its graph when kept", () => {
+    const s = done(0);
+    const t1 = take(s, { workflowName: "H3 · 文生视频 · Fast · FastH3 V2", recipe: "Fast · FastH3 V2 · VSA", workflowGraph: "jb_1" });
+    const t2 = take(s);
+    const rows = takeRows({ ...s, takeId: t1.id }, V, 0, [t1, t2], 3);
+    expect(rows.find((r) => r.id === t1.id)).toMatchObject({ workflow: "H3 · 文生视频 · Fast · FastH3 V2", graphUrl: `/api/takes/${t1.id}/workflow` });
+    expect(rows.find((r) => r.id === t2.id)).toMatchObject({ workflow: null, graphUrl: null });
+  });
+});

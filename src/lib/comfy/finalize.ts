@@ -84,6 +84,7 @@ async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClien
           genRatio: m.genRatio ?? null, genRes: m.genRes ?? null,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : m.genDims ?? null, genSig: m.genSig ?? null,
           seed: m.seed ?? now.seed, createdAt: Date.now(), paramSig: m.paramSig ?? null,
+          workflowName: job.workflowName, recipe: m.recipe ?? null, workflowGraph: repo.workflowGraphFor(job.id),
         });
         repo.pickTake(now.id, take.id);
         repo.updateSegment(now.id, { status: othersRunning(job) ? "running" : "done", stopped: false, error: null });
@@ -120,7 +121,7 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
           prompt: source.prompt, sentPrompt: source.sentPrompt, mode: source.mode, model: source.model, durationSec: source.durationSec, genRatio: source.genRatio, genRes: source.genRes,
           genDims: info.width && info.height ? `${info.width}×${info.height}` : job.meta.genDims ?? null, genSig: source.genSig, seed: source.seed,
           createdAt: Date.now(), post: job.meta.post ?? null, sourceTakeId: source.id, baseDims: source.baseDims ?? source.genDims, fps: job.meta.fps ?? source.fps,
-          paramSig: source.paramSig,
+          paramSig: source.paramSig, workflowName: job.workflowName, workflowGraph: repo.workflowGraphFor(job.id),
         });
         if (now.takeId === source.id) repo.pickTake(now.id, take.id);
         return true;
@@ -199,6 +200,7 @@ export async function finalizeJob(job: Job, entry: HistoryEntry, client: ComfyCl
     return true;
   });
   if (!won) return void removeFiles(prepared?.files ?? []);
+  repo.pruneWorkflowGraphs(); // a job that kept nothing
   await cleanupRemote(job, outs, client);
 }
 
@@ -212,6 +214,7 @@ export async function failJob(job: Job, message: string, client: ComfyClient): P
     const res = repo.getResource(job.targetId);
     if (res?.jobId === job.id) repo.updateResource(res.id, { status: "failed", meta: { ...res.meta, error: message } });
   }
+  repo.pruneWorkflowGraphs();
   await cleanupRemote(job, [], client);
 }
 
@@ -227,5 +230,6 @@ export async function cancelTargets(job: Job, client: ComfyClient): Promise<void
       repo.deleteResource(res.id);
     }
   }
+  repo.pruneWorkflowGraphs();
   await cleanupRemote(job, [], client);
 }

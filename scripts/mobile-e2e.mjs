@@ -5,12 +5,13 @@
  * through the API (plus a running job and some history written straight into SQLite), then drives headless Chrome as
  * a 390×844 iPhone: walks the phone flows, checks the results through the API, and screenshots the pages in light and
  * dark. Round 3 (2026-10-27) adds 输出设置, 导出 (order, transition, cancel), 历史版本, 后处理, the 资源包 tools, multi-select,
- * 默认设置 and 管理员配置.   pnpm build && node scripts/mobile-e2e.mjs <screenshot dir>
+ * 默认设置 and 管理员配置; 2026-10-28 a take's 工作流 in 历史版本.   pnpm build && node scripts/mobile-e2e.mjs <screenshot dir>
  */
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import Database from "better-sqlite3";
 
 const OUT = path.resolve(process.argv[2] ?? "mobile-e2e-shots");
@@ -114,6 +115,10 @@ take.run("tk_e2e_v1", t1.id, null, "files/e2e/long.mp4", "files/e2e/take.jpg", "
 take.run("tk_e2e_v2", t1.id, null, "files/e2e/long.mp4", "files/e2e/take.jpg", "清晨空旷街道，薄雾", "text", "fast", 5, "16:9", "720P", "1280×720", "m0|r0", 2, now - 3_600_000, null, null, null, 24, null, "[\"an older prompt\"]");
 take.run("tk_e2e_c1", t2.id, null, "files/e2e/take.mp4", "files/e2e/take.jpg", "白天车流延时", "text", "fast", 5, "16:9", "720P", "1280×720", "m0|r0", 3, now - 3_600_000, null, null, null, 24, null, null);
 const pick = db.prepare("UPDATE segments SET status='done', take_id=?, output_file=?, thumb='files/e2e/take.jpg', gen_dims='1280×720', gen_sig='m0|r0', gen_fps=24 WHERE id=?");
+// 工作流 (2026-10-28): v2 names its workflow and keeps the graph that made it; v1 predates both.
+const GRAPH = { sample: { class_type: "KSampler", inputs: { seed: 2, steps: 8 } } };
+db.prepare("UPDATE segment_takes SET workflow_name='H3 · 文生视频 · Fast · FastH3 V2', recipe='Fast · FastH3 V2 · VSA + comfy kitchen attention · 8 步 res_multistep', workflow_graph='jb_e2e_v2' WHERE id='tk_e2e_v2'").run();
+db.prepare("INSERT INTO workflow_graphs (job_id, graph, created_at) VALUES (?,?,?)").run("jb_e2e_v2", zlib.gzipSync(JSON.stringify(GRAPH)), now);
 pick.run("tk_e2e_v2", "files/e2e/long.mp4", t1.id);
 pick.run("tk_e2e_c1", "files/e2e/take.mp4", t2.id);
 // A second job of 苏晴's, so 全部终止 shows (it needs two); an image, so it holds no video seconds.
@@ -418,6 +423,17 @@ check("批准 sets the quota to current + 60 s", (await api("GET", "/api/admin/u
 await open(`${BASE}/`);
 await shot("desktop-workbench");
 check("a computer stays on the desktop workbench", (await js("location.pathname")) === "/");
+// 工作流 (2026-10-28) on the desktop: 历史片段 names v2's workflow; its take view offers the graph.
+await signIn(U);
+await open(`${BASE}/?v=video&id=${video2.id}&seg=${t1.id}`);
+await tap("历史 2");
+await until(`document.body.innerText.includes("历史片段 ·")`);
+const histWf = await has("工作流 · H3 · 文生视频 · Fast · FastH3 V2");
+await js(`document.querySelector('button[title="查看 v2"]').click()`);
+await until(`document.body.innerText.includes("工作流 JSON")`);
+await shot("desktop-hist-workflow");
+check("desktop 历史片段: v2 names its workflow and recipe; 工作流 JSON downloads it", histWf && (await has("Fast · FastH3 V2 · VSA + comfy kitchen attention · 8 步 res_multistep"))
+  && (await js(`[...document.querySelectorAll("a")].find((a) => a.textContent.includes("工作流 JSON"))?.getAttribute("href")`)) === "/api/takes/tk_e2e_v2/workflow");
 await phone();
 await signIn(U);
 await open(`${BASE}/mobile/me`);
@@ -517,6 +533,11 @@ await open(`${BASE}/mobile/v/${video2.id}/s/${t1.id}`);
 check("the segment shows 历史版本 with the take in use and 已修改", (await has("历史版本 · 2 个")) && (await has("拼接用 v2")) && (await has("已修改 · 未重新生成")));
 await tap("历史版本 · 2 个");
 await shot("light-32-hist");
+const graphHref = await js(`[...document.querySelectorAll("a")].find((a) => a.textContent === "JSON")?.getAttribute("href") ?? null`);
+const dl = graphHref && await fetch(BASE + graphHref, { headers: { cookie: U } });
+check("历史版本: v2 names its workflow and downloads its graph; v1 has none", (await has("工作流 · H3 · 文生视频 · Fast · FastH3 V2"))
+  && (await js(`document.body.innerText.split("工作流 · ").length`)) === 2 && graphHref === "/api/takes/tk_e2e_v2/workflow"
+  && dl?.status === 200 && JSON.stringify(await dl.json()) === JSON.stringify(GRAPH) && /attachment/.test(dl.headers.get("content-disposition") ?? ""));
 await tap("用于拼接");
 await sleep(1200);
 check("用于拼接 picks v1", (await seg(t1.id)).takeId === "tk_e2e_v1" && lastReq("POST", /\/take$/)?.body?.takeId === "tk_e2e_v1");

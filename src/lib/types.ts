@@ -74,6 +74,8 @@ export type Take = {
   sentPrompt: string | null;
   /** paramSig() of what it was generated from (已修改, mobile round 3); null for takes made before it was recorded. */
   paramSig: string | null;
+  /** 工作流 (2026-10-28): the job's workflow name and recipe label, and the id of its kept ComfyUI graph; null before. */
+  workflowName: string | null; recipe: string | null; workflowGraph: string | null;
 };
 /** voice_design: AI 设计音色, whose candidates wait on the job until one is saved as a 音色. */
 export type JobKind = "segment" | "image" | "tts" | "post" | "voice_design";
@@ -87,6 +89,8 @@ export type JobMeta = {
   sentPrompt?: string; mode?: SegmentMode; model?: TakeModel; durationSec?: number;
   /** Segment jobs: paramSig() of what was generated (已修改, mobile round 3); the take keeps it. */
   paramSig?: string;
+  /** Segment jobs: the label of the recipe they ran (工作流, 2026-10-28); the take keeps it. */
+  recipe?: string;
   /** 后处理 jobs: the take being upscaled and the tag its result carries. */
   sourceTakeId?: string; post?: string;
   /** 后处理 jobs: the frame rate of the take they make (48 after 插帧). */

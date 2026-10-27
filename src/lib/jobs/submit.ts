@@ -185,9 +185,10 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
       meta: {
         genRatio: video.ratio, genRes: video.res, genDims: dimsLabel(final), genSig: segSig(video, seg, index), ...(motionSrc ? { motionFrom: motionSrc.id } : {}),
         prompt, sentPrompt: String(graph.workflow.condition.inputs.prompt), seed, mode: seg.mode, model: seg.model, durationSec: seg.durationSec,
-        paramSig: paramSig(seg, prompt),
+        paramSig: paramSig(seg, prompt), recipe: recipe.label,
       },
     });
+    repo.saveWorkflowGraph(jobId, graph.workflow);
     repo.updateSegment(seg.id, { status: "running", stopped: false, error: null, jobId, seed });
     ensureTracker(client.base);
     return job;
@@ -451,6 +452,7 @@ export async function submitPost(videoId: string, segmentIds: string[], cfg: Pos
         label: `${String(p.index + 1).padStart(2, "0")} ${p.seg.name} · ${tag}`, whereLabel: video.name, remoteInputs: up.names,
         meta: { sourceTakeId: p.take.id, post: tag, genDims: dimsLabel(p.out), durationSec: p.take.durationSec, fps: interp ? p.take.fps * 2 : p.take.fps },
       }));
+      repo.saveWorkflowGraph(jobId, graph.workflow);
     }
     ensureTracker(client.base);
     return jobs;
