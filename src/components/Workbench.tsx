@@ -9,7 +9,7 @@ import { Views } from "./Views";
 import { Modals } from "./Modals";
 
 export function Workbench() {
-  const { state, error, refresh } = useAppState();
+  const { state, error, refresh, optimistic } = useAppState();
   const [view, setView] = useState<View>({ v: "videos" });
   const [modal, setModal] = useState<Modal | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -52,10 +52,10 @@ export function Workbench() {
   }, [run, toast]);
 
   const ctx: Wb | null = useMemo(() => state && ({
-    state, refresh, view, go, modal, open: setModal, close: () => setModal(null), toast, run,
+    state, refresh, optimistic, view, go, modal, open: setModal, close: () => setModal(null), toast, run,
     lastPackId: lastPackId && state.packs.some((p) => p.id === lastPackId) ? lastPackId : state.packs[0]?.id ?? null,
     pickResource, setPickResource, describing, describeRes,
-  }), [state, refresh, view, go, modal, toast, run, lastPackId, pickResource, setPickResource, describing, describeRes]);
+  }), [state, refresh, optimistic, view, go, modal, toast, run, lastPackId, pickResource, setPickResource, describing, describeRes]);
 
   if (!ctx) {
     return (

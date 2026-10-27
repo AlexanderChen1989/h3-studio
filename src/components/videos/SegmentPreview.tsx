@@ -6,7 +6,7 @@ import { fileUrl } from "@/lib/urls";
 import { Corners } from "../ui/Dialog";
 import { Icon, Spinner } from "../ui/Icon";
 import { LIVE } from "../ui/live";
-import { liveLabels, outputLabel, previewResumeAt, segStatus, staleReason, TONE_VISUAL } from "../vm";
+import { latestOnly, liveLabels, outputLabel, previewResumeAt, segStatus, staleReason, TONE_VISUAL } from "../vm";
 
 /** `job`: the segment's generation executing (or first in line); `queued`: how many more of its generations wait behind it. */
 export function SegmentPreview({ seg, video, index, job, queued = 0, submitting, onCancel, onCancelQueued, onRetry }: { seg: Segment; video: Video; index: number; job?: ActiveJob; queued?: number; submitting?: boolean; onCancel: () => void; onCancelQueued?: () => void; onRetry: () => void }) {
@@ -105,16 +105,19 @@ function LiveView({ seg, job, progress }: { seg: Segment; job?: ActiveJob; progr
 /**
  * Each step sends the whole take; the newer clip resumes where the last one was playing instead of from 0:00.
  * Clips are fetched whole into blob URLs: the preview endpoint serves no byte ranges, so a streamed clip could
- * not seek, and the old clip keeps playing until the new one is ready.
+ * not seek, and the old clip keeps playing until the new one is ready. One download at a time (latestOnly): on a
+ * slow link a step's clip can take longer than the step.
  */
 export function LiveClip({ src }: { src: string }) {
   const last = useRef<{ t: number; at: number } | null>(null);
   const [url, setUrl] = useState<string | null>(null);
+  const queue = useRef<ReturnType<typeof latestOnly<Blob>> | null>(null);
   useEffect(() => {
-    let live = true;
-    void fetch(src).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (live && b) setUrl(URL.createObjectURL(b)); }).catch(() => undefined);
-    return () => { live = false; };
-  }, [src]);
+    const q = latestOnly((s: string) => fetch(s).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))), (b) => setUrl(URL.createObjectURL(b)));
+    queue.current = q;
+    return () => { q.stop(); queue.current = null; };
+  }, []);
+  useEffect(() => { queue.current?.want(src); }, [src]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   if (!url) return null;
   return (

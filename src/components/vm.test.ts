@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActiveJob, Segment, Video } from "@/lib/types";
 import { DEF_MOTION, DEF_REFINE } from "@/lib/video-settings";
 import { DEFAULT_WORKFLOWS } from "@/lib/recipes";
-import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, liveLabels, outputLabel, previewResumeAt, resFloor, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
+import { DEFAULT_LAYOUT, editorLayout, exportCheck, fsPick, isStale, latestOnly, liveLabels, outputLabel, previewResumeAt, resFloor, staleReason, nameWidth, queueTasks, resourceUsage, segmentJobs, segStatus, syncDraft, videoSummary } from "./vm";
 
 const seg = (p: Partial<Segment>): Segment => ({ id: "s", videoId: "v", position: 1, name: "片段 1", mode: "text", model: "standard", durationSec: 5, prompt: "", rewrite: null, firstRes: null, lastRes: null, refs: [], status: "draft", stopped: false, outputFile: null, thumb: null, faceFix: false, sharpen: false, motion: true, genRatio: null, genRes: null, genDims: null, genSig: null, error: null, jobId: null, seed: null, takeId: null, subj: [], genPost: null, genBaseDims: null, genFps: null, refVoice: {}, swDismiss: false, ...p });
 const video: Video = { id: "v", name: "雨夜追踪 · 预告片", ratio: "16:9", res: "720P", ownerId: null, createdAt: 0, packIds: [], motion: DEF_MOTION, refine: DEF_REFINE };
@@ -344,5 +344,33 @@ describe("768p workflows in a video (design 2026-10-26)", () => {
     ];
     expect(resFloor(segs, c)).toEqual({ mp: 0.6, line: "「开场」「回眸」用的「Turbo 8 步」「4 步 LoRA」是 768p 模型，分辨率需不低于 0.6MP（建议 720P）" });
     expect(resFloor([segs[1], segs[3]], c)).toEqual({ mp: 0, line: "" });
+  });
+});
+
+describe("live preview downloads (a slow link must not pile up one clip per step)", () => {
+  it("fetches one at a time and then only the newest step", async () => {
+    const started: string[] = [], done: string[] = [];
+    const gates = new Map<string, () => void>();
+    const q = latestOnly((src: string) => { started.push(src); return new Promise<string>((r) => gates.set(src, () => r(src))); }, (v) => done.push(v));
+    q.want("s1");
+    q.want("s2");
+    q.want("s3");
+    expect(started).toEqual(["s1"]);
+    gates.get("s1")!();
+    await Promise.resolve(); await Promise.resolve();
+    expect(done).toEqual(["s1"]);
+    expect(started).toEqual(["s1", "s3"]);
+    q.stop();
+    gates.get("s3")!();
+    await Promise.resolve(); await Promise.resolve();
+    expect(done).toEqual(["s1"]);
+  });
+  it("a failed download does not stop the next one", async () => {
+    const started: string[] = [];
+    const q = latestOnly((src: string) => { started.push(src); return src === "bad" ? Promise.reject(new Error("x")) : Promise.resolve(src); }, () => undefined);
+    q.want("bad");
+    q.want("ok");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(started).toEqual(["bad", "ok"]);
   });
 });

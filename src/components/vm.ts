@@ -244,6 +244,25 @@ export function previewResumeAt(saved: { t: number; at: number } | null, now: nu
   return (saved.t + (now - saved.at) / 1000) % duration;
 }
 
+/**
+ * Live preview clips, one download at a time: each sampler step sends the whole take again (a few hundred KB), and on a
+ * slow link fetching every step piles the downloads up. While one is in flight a newer step only replaces the waiting
+ * one, fetched when it is done; `stop` drops whatever is still to come.
+ */
+export function latestOnly<T>(get: (src: string) => Promise<T>, done: (v: T) => void): { want: (src: string) => void; stop: () => void } {
+  let busy = false, next: string | null = null, stopped = false;
+  const run = (src: string) => {
+    busy = true;
+    void get(src).then((v) => { if (!stopped) done(v); }, () => undefined).finally(() => {
+      busy = false;
+      const n = next;
+      next = null;
+      if (n !== null && !stopped) run(n);
+    });
+  };
+  return { want: (src) => { if (stopped) return; if (busy) next = src; else run(src); }, stop: () => { stopped = true; next = null; } };
+}
+
 /** `post`: 后处理 tag with the version it was made from, e.g. "SeedVR2 ×2 · 源 v1" (design v24). */
 export type TakeRow = { take: Take; label: string; latest: boolean; picked: boolean; post: string | null };
 /**

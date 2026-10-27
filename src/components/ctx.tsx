@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext } from "react";
 import type { Res } from "@/lib/dims";
-import type { AppState } from "@/lib/types";
+import type { AppState, Segment } from "@/lib/types";
 
 export type View =
   | { v: "packs" }
@@ -27,6 +27,8 @@ export type Modal =
 export type Wb = {
   state: AppState;
   refresh: () => Promise<void>;
+  /** Shows a segment change at once (the 时长 tap on a slow link); call the result once the save is refreshed. */
+  optimistic: (segId: string, patch: Partial<Segment>) => () => void;
   view: View;
   go: (v: View) => void;
   modal: Modal | null;

@@ -2,6 +2,7 @@ import { ensureTracker, livePreview, queuePosition, trackerStatus } from "./comf
 import { maybeUser } from "./auth/context";
 import { monthUsage } from "./quota";
 import * as repo from "./repo";
+import { slimJob } from "./state-body";
 import type { AppState } from "./types";
 
 const HISTORY_DAYS = 3, HISTORY_MAX = 30;
@@ -28,7 +29,7 @@ export function getAppState(): AppState {
     videos, segments, takes: repo.listTakes().filter((t) => segmentIds.has(t.segmentId)), subjects: repo.listSubjects().filter((s) => videoIds.has(s.videoId)),
     jobs: repo.listActiveJobs().filter((j) => repo.inScope(j.ownerId)).map((j) => {
       const p = livePreview(j.id);
-      return { ...j, queuePos: queuePosition(j.id), preview: p && { mime: p.mime, w: p.w, h: p.h, step: p.step, total: p.total, at: p.at } };
+      return { ...slimJob(j), queuePos: queuePosition(j.id), preview: p && { mime: p.mime, w: p.w, h: p.h, step: p.step, total: p.total, at: p.at } };
     }),
     // Enough rows that a 查看范围 holding only some of them still fills the list.
     history: repo.listFinishedJobs(Date.now() - HISTORY_DAYS * 86_400_000, 500).filter((j) => repo.inScope(j.ownerId)).slice(0, HISTORY_MAX)

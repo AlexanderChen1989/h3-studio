@@ -37,7 +37,7 @@ const hasQuote = (t: string) => /[“「"][^”」"]+[”」"]/.test(t);
 type Props = { video: Video; seg: Segment; index: number; slot: "first" | "last" | null; setSlot: (s: "first" | "last" | null) => void; onDeleted: () => void; onSelect: (id: string) => void; vertical?: boolean };
 
 export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onSelect, vertical }: Props) {
-  const { state, run, toast, open } = useWb();
+  const { state, run, toast, open, optimistic } = useWb();
   const player = useAudio();
   const [vpick, setVpick] = useState<string | null>(null);
   const models = state.config.models.map((m) => m.name);
@@ -67,7 +67,15 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
   const prevSeg = siblings[index - 1];
   // 首尾帧 + Motion: the previous take's tail opens the clip in place of the first frame (submit skips it).
   const opensOnPrev = continuesTake(seg, index, prevSeg);
-  const patch = (p: Partial<Segment> & RewriteEdit) => api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve()));
+  // A change shows at once and stays until the refresh after its save (a slow link took seconds to show a 时长 tap).
+  const shown = (p: Partial<Segment> & RewriteEdit) => {
+    const { rewriteText: _t, rewriteUse: _u, rewriteCurrent: _c, ...fields } = p;
+    return optimistic(seg.id, fields);
+  };
+  const patch = (p: Partial<Segment> & RewriteEdit) => {
+    const done = shown(p);
+    return api.patch(`/api/segments/${seg.id}`, p).then(() => run(Promise.resolve())).finally(done);
+  };
   // 改写 / 复制改写指令 read the saved prompt, and their click blurs the prompt box first: wait for that save.
   const promptSave = useRef<Promise<unknown>>(Promise.resolve());
   const commitPrompt = (prompt: string) => {
@@ -75,7 +83,10 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
     promptSave.current = p.catch(() => undefined);
     return p;
   };
-  const patchRun = (p: Partial<Segment> & RewriteEdit) => run(api.patch(`/api/segments/${seg.id}`, p));
+  const patchRun = (p: Partial<Segment> & RewriteEdit) => {
+    const done = shown(p);
+    return run(api.patch(`/api/segments/${seg.id}`, p)).finally(done);
+  };
   const rewriteOn = featureOn(state.config, "rewrite");
   const rw = rewriteOn ? seg.rewrite : null;
   const useRw = rw?.use === "rw";
