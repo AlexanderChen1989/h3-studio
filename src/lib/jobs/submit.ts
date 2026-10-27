@@ -174,7 +174,7 @@ export async function submitSegment(segmentId: string, client: ComfyClient = com
       outputSize: final, weights: recipe.weights,
       fastModel: recipe.unet ? { unet: recipe.unet, refPrefix: recipe.refPrefix, ...sampling } : undefined,
       lora: recipe.lora && !recipe.unet ? { file: recipe.lora, ...sampling } : undefined,
-      motion, refine, preview: true, faceFix: seg.faceFix, sharpen: seg.sharpen,
+      motion, refine, preview: true, faceFix: seg.faceFix, sharpen: seg.sharpen, hybrid: recipe.hybrid, finish: recipe.finish,
     }));
     const promptId = await queue(client, up, graph);
     const idx = index + 1;

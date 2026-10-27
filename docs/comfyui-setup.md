@@ -77,7 +77,9 @@ video-pc 重启后要手动在 tmux 里起：平台、8188、8288。往 tmux 窗
 | deno-custom-nodes 0.7.121 | Manager / [Deno2026/comfyui-deno-custom-nodes](https://github.com/Deno2026/comfyui-deno-custom-nodes) | `DenoRTXVFXEasyUpscale`、`DenoRTXVFXVideoFinisher` | 清晰增强；后处理 · RTX 快速放大 | nvidia-vfx（需要 RTX GPU）、openai-whisper、nvidia-ml-py、psutil |
 | ComfyUI-Drama3 | [PedroMarinhoDev/ComfyUI-Drama3](https://github.com/PedroMarinhoDev/ComfyUI-Drama3)（`67a733a`，原样不改） | `Drama3Loader`、`Drama3CodecLoader`、`Drama3Generate`、`Drama3Decode` | AI 设计音色 | 无（只用 ComfyUI 自带的包）；锁页内存要靠 h3v_free_memory 释放 |
 | ComfyUI-MingTTS | [Nynxz/ComfyUI-MingTTS](https://github.com/Nynxz/ComfyUI-MingTTS)（`55cfe4f`），装到 `custom_nodes/ComfyUI-Ming` | `MingReferenceVoice`、`MingTTS` | 对白、TTS（克隆音色） | 无（纯 ComfyUI 实现） |
-| ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 平台已不用（配方 2026-10-27 去掉），可以卸掉 | torch、safetensors |
+| ComfyUI-Ref2VA-VSA | [Kablex/ComfyUI-Ref2VA-VSA](https://github.com/Kablex/ComfyUI-Ref2VA-VSA)（`323a0a5`） | `Ref2VAVSAGatePatch` | 平台已不用（配方 2026-10-27 去掉）；video-pc 上已移到 `custom_nodes_disabled/` |
+| ComfyUI_MinimaxH3HybridLoader | [scottmudge/ComfyUI_MinimaxH3HybridLoader](https://github.com/scottmudge/ComfyUI_MinimaxH3HybridLoader)（`a44c69b`） | `MiniMaxH3HybridLoader` | 引用的「Hybrid 45–49」配方（标准和 Fast）：FL2VA 权重 + REF2VA 第 45–49 块的 AdaLN | 无（只用 safetensors） |
+| Orion4D_FXMax | [orion4d/Orion4D_FXMax](https://github.com/orion4d/Orion4D_FXMax)（`7048e84`） | `Orion4D_FXMax_Clarity`、`Orion4D_FXMax_DCTLToneMapper` | 「Hybrid 45–49」配方的柔肤调色（逐帧）；节点会在 ComfyUI 上注册预设的读写接口，文件名有清洗、只写在它自己的 presets 目录 | Pillow | torch、safetensors |
 | vp_stateless_api | **只在 video-pc 上**：`/data/ComfyUI/custom_nodes/vp_stateless_api/`（41 行，不在任何仓库） | 没有节点，提供 `POST /vp/stateless/cleanup` | 任务结束后删除上传的输入和生成的输出。没装不会报错，但 input / output 目录会越积越多 | — |
 
 ComfyUI 内置、不用另装的节点：
@@ -161,6 +163,7 @@ video-pc 上从 hf-mirror 直连下载最快，不要走代理（代理流量有
 |---|---|---|---|
 | `minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors`、`…ref2va_pruned_w6a8…` | diffusion_models | 各 15 GB | 标准 W6A8、Fast · Turbo 8 步 W6A8（省显存） |
 | `minimaxh3/minimax_h3_{fl2v,ref2v}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` | loras | 各 1.9 GB | Fast · Turbo 8 步（lightx2v，2026-10-20 版） |
+| `minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors` | loras | 1.9 GB | Fast · 引用 · Turbo 8 步 v1.0（lightx2v） |
 | `minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors` | diffusion_models | 19 GB | Fast · PRISM（OliviaRossi，Singularity v2 × 10Eros-Max beta6） |
 | `minimaxh3/h3ErosMax_beta6.safetensors` | diffusion_models | 21 GB | Fast · ErosMax beta6 |
 

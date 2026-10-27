@@ -9,6 +9,8 @@ export const H3 = {
   /** lightx2v Minimax-h3-Turbo 8-step v1.1 768p LoRAs (2026-10-20), sampled euler; the FL2V one at video shift 6. */
   i2vTurboLora11: "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
   r2vTurboLora11: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+  /** lightx2v REF2V 8-step v1.0 768p (2026-09): users found it sharper than v1.1 in 引用. */
+  r2vTurboLora10: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
   /** FastVideo FastH3-Omni (HF FastVideo/FastH3-Omni-Comfy): the 8-step REF2VA student (PDD heads, VSA gates), for 引用. */
   omni: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
   /** FastVideo FastH3 8-step V2 (HF FastVideo/FastVideo-FastH3-Comfy): distilled for 文生 and 首尾帧 only, with VSA gates. */

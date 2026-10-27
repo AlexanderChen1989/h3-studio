@@ -771,5 +771,24 @@ for (const [who, cookie, pages] of [
   }
 }
 
+// 导出 · 背景音乐 (2026-10-27): an audio in a pack linked to the video is offered; the export carries it and has sound.
+await phone();
+await signIn(U);
+const musicPack = (await api("POST", "/api/packs", { name: "配乐" }, U)).body.pack;
+const musicUp = await upload(path.join(media, "v.wav"), "钢琴配乐.wav", U);
+const [bgm] = (await api("POST", `/api/packs/${musicPack.id}/resources`, { uploads: [musicUp] }, U)).body.resources;
+await api("PATCH", `/api/videos/${video.id}`, { packIds: [pack.id, musicPack.id] }, U);
+await open(`${BASE}/mobile/v/${video.id}`);
+await tap("导出");
+check("导出 offers the video's pack audio as 背景音乐", bgm?.type === "audio" && (await js(`[...document.querySelectorAll('select[aria-label="背景音乐"] option')].map((o) => o.textContent).join("|")`)) === "不加|钢琴配乐.wav");
+await choose("背景音乐", bgm.id);
+await tap("明显", true);
+const doneBefore = (await state()).exports.filter((e) => e.status === "done").length;
+await tap("开始导出");
+const exMusic = lastReq("POST", /\/export$/)?.body;
+for (let i = 0; i < 60 && (await state()).exports.filter((e) => e.status === "done").length <= doneBefore; i++) await sleep(500);
+const musicRun = (await state()).exports.filter((e) => e.videoId === video.id && e.status === "done").at(-1);
+check("…the export sends the music and its level, and finishes", exMusic?.music?.resId === bgm.id && exMusic?.music?.volume === 0.6 && !!musicRun);
+
 console.log(`\n${failures.length ? `${failures.length} failed: ${failures.join("；")}` : "all checks passed"} · screenshots in ${OUT}`);
 process.exit(failures.length ? 1 : 0);

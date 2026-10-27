@@ -361,7 +361,7 @@ describe("buildSegmentGraph — Fast · FastH3-Omni (Comfy-Org's video_fasth3_om
     expect(wf.sampler.inputs.sampler_name).toBe("euler");
     expect(wf.sigmas.inputs).toMatchObject({ model: ["preview", 0], steps: 8, scheduler: "simple" });
   });
-  it("引用 conditions through the reference node with the tag prefix; 文生 / 首尾帧 (an experiment) through the FL2VA node", () => {
+  it("引用 conditions through the reference node with the tag prefix (the builder itself takes any mode)", () => {
     expect(buildSegmentGraph({ ...base, model: "fast", fastModel: omni }).workflow.condition.class_type).toBe("MiniMaxH3ImageToVideo");
     expect(buildSegmentGraph({ ...base, mode: "frames", first: "f.png", model: "fast", fastModel: omni }).workflow.condition.inputs.first_frame).toEqual(["first_fit", 0]);
     const ref = buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["a.png"], videos: [], audios: [] }, model: "fast", fastModel: omni }).workflow;
@@ -375,7 +375,7 @@ describe("buildSegmentGraph — Fast · FastH3-Omni (Comfy-Org's video_fasth3_om
 });
 
 describe("buildSegmentGraph — Fast · PRISM (the user's Director workflow)", () => {
-  const prism = RECIPES.vid_fast.find((r) => r.id === "fast-prism") as FastModel;
+  const prism = RECIPES.vid_fast_ref.find((r) => r.id === "fast-prism") as FastModel;
   it("UNET → sigma shift 10/3 → comfy kitchen attention → sol-attn sparse attention (tau 1.3 from 20%), then 8 steps euler / simple", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", refs: { images: ["a.png"], videos: [], audios: [] }, model: "fast", fastModel: prism, preview: true });
     expect(wf.model).toEqual({ class_type: "UNETLoader", inputs: { unet_name: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors", weight_dtype: "default" } });
@@ -406,5 +406,35 @@ describe("buildSegmentGraph — 清晰增强", () => {
     const { workflow: wf } = buildSegmentGraph(base);
     expect(wf.sharpen).toBeUndefined();
     expect(wf.video.inputs.images).toEqual(["decode", 0]);
+  });
+});
+
+describe("buildSegmentGraph — Hybrid 45–49 + Orion4D finish (the user's Ref2VA look-fix workflow, 2026-10-27)", () => {
+  const refs = { images: ["a.png"], videos: [], audios: [] };
+  const hybrid = { start: 45, end: 49 };
+  it("引用 loads FL2VA with REF2VA's AdaLN in blocks 45–49 (MiniMaxH3HybridLoader) instead of the REF2VA base", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", refs, hybrid });
+    expect(wf.unet).toEqual({
+      class_type: "MiniMaxH3HybridLoader",
+      inputs: { base_model: H3.fl2va, overlay_model: H3.ref2va, overlay_preset: "block_range_adaln", block_range_start: 45, block_range_end: 49, final_adaln_from_overlay: false, custom_overlays: "", custom_base: "", weight_dtype: "default" },
+    });
+    expect(wf.sigmas.inputs).toMatchObject({ model: ["unet", 0], steps: 20 });
+    // Under a LoRA the LoRA patches the hybrid.
+    const lora = buildSegmentGraph({ ...base, mode: "ref", refs, model: "fast", hybrid, lora: { file: "l.safetensors", attention: "comfy kitchen attention" } }).workflow;
+    expect(lora.unet.class_type).toBe("MiniMaxH3HybridLoader");
+    expect(lora.lora.inputs.model).toEqual(["unet", 0]);
+    // Only 引用 has a REF2VA side: 文生 keeps its FL2VA loader.
+    expect(buildSegmentGraph({ ...base, hybrid }).workflow.unet.class_type).toBe("UNETLoader");
+  });
+  it("the Orion4D finish (soft-portrait clarity, then a gentle Cineon-ish tone map) runs on the delivered frames, after the face pass and before the crop", () => {
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", refs, width: 1280, height: 736, outputSize: { width: 1280, height: 720 }, faceFix: true, finish: "orion-soft" });
+    expect(wf.finishClarity.class_type).toBe("Orion4D_FXMax_Clarity");
+    expect(wf.finishClarity.inputs).toMatchObject({ image: ["faceFix", 0], preset: "Soft Portrait Clarity" });
+    expect(JSON.parse(String(wf.finishClarity.inputs.raw_settings)).settings).toMatchObject({ clarity_strength: -0.2, clarity_radius: 24, midtone_softness: 0.35 });
+    expect(wf.finishTone.class_type).toBe("Orion4D_FXMax_DCTLToneMapper");
+    expect(wf.finishTone.inputs).toMatchObject({ image: ["finishClarity", 0], preset: "Neutral Filmic" });
+    expect(JSON.parse(String(wf.finishTone.inputs.raw_settings)).settings).toMatchObject({ mode: "Cineon-ish", strength: 0.25, saturation: 0.9 });
+    expect(wf.outFit.inputs.image).toEqual(["finishTone", 0]);
+    expect(buildSegmentGraph({ ...base, mode: "ref", refs }).workflow.finishTone).toBeUndefined();
   });
 });

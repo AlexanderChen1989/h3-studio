@@ -59,19 +59,24 @@ describe("recipes", () => {
     expect(videoCap("text", "fast")).toBe("vid_fast");
     expect(videoCap("ref", "fast")).toBe("vid_fast_ref");
     // 标准 picks weights; Fast rows have their own lists per mode (the LoRAs differ between FL2V and REF2V).
-    for (const k of ["vid_frames", "vid_ref"] as const) expect(RECIPES[k]).toBe(RECIPES.vid_text);
+    expect(RECIPES.vid_frames).toBe(RECIPES.vid_text);
+    // 引用 adds the hybrid (FL2VA with REF2VA's AdaLN in blocks 45–49) with the Orion4D finish.
+    expect(RECIPES.vid_ref).toEqual([...RECIPES.vid_text, {
+      id: "h3-hybrid-orion", label: "H3 · INT8 · Hybrid 45–49（FL2VA + REF2VA AdaLN）+ Orion4D 柔肤调色", short: "Hybrid 45–49",
+      weights: "int8", hybrid: { start: 45, end: 49 }, finish: "orion-soft",
+    }]);
     for (const k of ["vid_fast", "vid_fast_frames"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("fast-v2");
     expect(DEFAULT_WORKFLOWS.vid_fast_ref).toBe("fast-omni");
     for (const k of ["vid_text", "vid_frames", "vid_ref"] as const) expect(DEFAULT_WORKFLOWS[k]).toBe("h3-int8");
-    const wf = { ...DEFAULT_WORKFLOWS, vid_text: "h3-w6a8", vid_fast: "fast-erosmax6", vid_fast_frames: "fast-prism", vid_fast_ref: "turbo-v11-kitchen" };
+    const wf = { ...DEFAULT_WORKFLOWS, vid_text: "h3-w6a8", vid_fast: "fast-erosmax6", vid_fast_frames: "turbo-v11-w6a8", vid_fast_ref: "turbo-v11-kitchen" };
     const s = { workflows: wf };
     expect(segmentWorkflowName(s, "text", "standard")).toBe("H3 · 文生视频 · 标准 · W6A8");
     expect(segmentWorkflowName(s, "text", "fast")).toBe("H3 · 文生视频 · Fast · ErosMax β6");
-    expect(segmentWorkflowName(s, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · PRISM");
+    expect(segmentWorkflowName(s, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · Turbo 8 步 W6A8");
     expect(segmentWorkflowName(s, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · Turbo 8 步");
   });
   const id = (k: "vid_fast" | "vid_fast_frames" | "vid_fast_ref", rid: string) => RECIPES[k].find((r) => r.id === rid)!;
-  it("H3 Fast as the model authors run them (2026-10-27): FastH3 V2 for 文生 / 首尾帧, FastH3-Omni for 引用, then Turbo 8 步, PRISM, ErosMax β6", () => {
+  it("H3 Fast as the model authors run them (2026-10-27): 文生 / 首尾帧 only FL2VA-trained models and ErosMax β6, 引用 the REF2VA ones", () => {
     // Comfy-Org's video_fasth3_ominiref_r2v template and FastVideo's contract: VSA from the first step, 8 steps euler, 12/3.
     const omni = { unet: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors", sparse: { keepPercent: 10, start: 0, end: 1 }, attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true, short: "Omni" };
     // Comfy-Org's video_fastvideo_fasth3_t2v / i2v templates: VSA 10 % from 20 %, 8 steps res_multistep, 10/3.
@@ -80,14 +85,17 @@ describe("recipes", () => {
       unet: "minimaxh3/fastvideo_fasth3_8step_v2_pruned_int8_convrot.safetensors", sparse: { keepPercent: 10, start: 0.2, end: 1 }, attention: "comfy kitchen attention",
       steps: 8, sampler: "res_multistep", shift: { video: 10, audio: 3 },
     };
-    const rest = ["turbo-v11-kitchen", "turbo-v11-w6a8", "fast-prism", "fast-erosmax6"];
+    // Omni (a REF2VA student) and PRISM (a merge of two Ref2VA fine-tunes) are 引用-only; ErosMax β6 stays everywhere.
     for (const k of ["vid_fast", "vid_fast_frames"] as const) {
-      expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-v2", "fast-omni", ...rest]);
+      expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-v2", "turbo-v11-kitchen", "turbo-v11-w6a8", "fast-erosmax6"]);
       expect(RECIPES[k][0]).toEqual(v2);
-      // Omni is distilled for 引用 only (its contract says model_type ref2va): 文生 / 首尾帧 keep it as an experiment that says so.
-      expect(id(k, "fast-omni")).toMatchObject({ ...omni, label: "Fast · FastH3-Omni · VSA + comfy kitchen attention · 8 步 euler（实验：只为引用训练）" });
     }
-    expect(RECIPES.vid_fast_ref.map((r) => r.id)).toEqual(["fast-omni", ...rest]);
+    expect(RECIPES.vid_fast_ref.map((r) => r.id)).toEqual(["fast-omni", "turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v10", "turbo-hybrid-orion", "fast-prism", "fast-erosmax6"]);
+    // The hybrid under the REF2V 8-step v1.1 LoRA, with the Orion4D finish (the user's Ref2VA look-fix workflow, 8 steps).
+    expect(id("vid_fast_ref", "turbo-hybrid-orion")).toEqual({
+      ...id("vid_fast_ref", "turbo-v11-kitchen"), id: "turbo-hybrid-orion", short: "Hybrid 45–49", hybrid: { start: 45, end: 49 }, finish: "orion-soft",
+      label: "Fast · Turbo · Hybrid 45–49 + REF2V 8 步 LoRA v1.1 768p + Orion4D 柔肤调色 · euler",
+    });
     expect(RECIPES.vid_fast_ref[0]).toMatchObject({ ...omni, label: "Fast · FastH3-Omni · VSA + comfy kitchen attention · 8 步 euler" });
     // ErosMax beta6 as its author runs it: 10/3, VSA 10 % from 20 %, 8–12 steps.
     expect(id("vid_fast_ref", "fast-erosmax6")).toMatchObject({
@@ -115,21 +123,23 @@ describe("recipes", () => {
         label: `Fast · Turbo · W6A8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler（省显存）`,
       });
     }
+    // 引用 also offers REF2V 8-step v1.0 768p (users found the 2026-10-20 REF2V v1.1 blurrier): 8 steps euler at 12/3, ≤ 768p.
+    expect(id("vid_fast_ref", "turbo-v10")).toEqual({
+      ...id("vid_fast_ref", "turbo-v11-kitchen"), id: "turbo-v10", lora: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+      short: "Turbo 8 步 v1.0", label: "Fast · Turbo · INT8 + REF2V 8 步 LoRA v1.0 768p · comfy kitchen attention · euler",
+    });
     expect(segmentWorkflowName({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast: "turbo-v11-kitchen" } }, "text", "fast")).toBe("H3 · 文生视频 · Fast · Turbo 8 步");
   });
-  it("H3 Fast · PRISM: Singularity × 10Eros-Max, loaded as its Director workflow does (sol-attn + kitchen, 8 steps euler, shift 10/3)", () => {
-    for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
-      // Like Singularity it lost the reference's red raincoat in 引用 (2026-10-26, 8288, the 2026-10-22 benchmark inputs).
-      const note = k === "vid_fast_ref" ? "（实验：可能丢参考图服装）" : "（实验）";
-      expect(id(k, "fast-prism")).toEqual({
-        id: "fast-prism", label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler${note}`, short: "PRISM",
-        unet: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors", sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 },
-        attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
-      });
-    }
+  it("H3 Fast · PRISM (引用 only): Singularity × 10Eros-Max, loaded as its Director workflow does (sol-attn + kitchen, 8 steps euler, shift 10/3)", () => {
+    // Like Singularity it lost the reference's red raincoat in 引用 (2026-10-26, 8288, the 2026-10-22 benchmark inputs).
+    expect(id("vid_fast_ref", "fast-prism")).toEqual({
+      id: "fast-prism", label: "Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler（实验：可能丢参考图服装）", short: "PRISM",
+      unet: "minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors", sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 },
+      attention: "comfy kitchen attention", steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
+    });
   });
   it("768p models (lightx2v's 768p LoRAs) need at least 0.6 MP; the rest take any size", () => {
-    const at768 = ["turbo-v11-kitchen", "turbo-v11-w6a8"];
+    const at768 = ["turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v10", "turbo-hybrid-orion"];
     for (const k of ["vid_fast", "vid_fast_frames", "vid_fast_ref"] as const) {
       for (const r of RECIPES[k]) expect([r.id, r.minMp]).toEqual([r.id, at768.includes(r.id) ? 0.6 : undefined]);
     }

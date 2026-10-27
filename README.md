@@ -247,7 +247,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器，或 DMD2 + heretic） | 同左 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
-| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | 文生 / 首尾帧 FastH3 V2，引用 FastH3-Omni（可换 Turbo 8 步 LoRA v1.1 768p（INT8 / W6A8）、PRISM（实验）、ErosMax beta6；文生 / 首尾帧也可选 Omni（实验）） | 同左 |
+| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | 文生 / 首尾帧 FastH3 V2（可换 Turbo 8 步 LoRA v1.1 768p INT8 / W6A8、ErosMax beta6）；引用 FastH3-Omni（可换 Turbo 8 步 v1.1 INT8 / W6A8、Turbo 8 步 v1.0、PRISM（实验）、ErosMax beta6） | 同左 |
 | TTS | Ming-3.0-tts · 0.5B（克隆音色） | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 功能开关 | 任务队列、AI 改写、MOSS 选项开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
@@ -287,19 +287,37 @@ Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 509
   采样器和 `BasicScheduler`（simple）接在最后。稀疏注意力在加上时按当时的 shift 把起止百分比换成 sigma，所以必须放在 shift 之后。
 - 文生 / 首尾帧默认 [FastH3 V2](https://huggingface.co/FastVideo/FastVideo-FastH3-Comfy)（`minimaxh3/fastvideo_fasth3_8step_v2_pruned_int8_convrot`，
   FastVideo 只为文生和首尾帧蒸馏），照 `video_fastvideo_fasth3_t2v` / `i2v` 模板：shift 10 / 3、kitchen、VSA 保留 10% 从 20% 开始、8 步 `res_multistep`。
+- 只为引用训练的 REF2VA 模型（Omni、PRISM）只放在引用那一行；文生 / 首尾帧只给 FL2VA 训练的模型（FastH3 V2、Turbo 8 步）和 ErosMax beta6。
 - 引用默认 [FastH3-Omni](https://huggingface.co/FastVideo/FastH3-Omni-Comfy)（`minimaxh3/fasth3_omniref_8step_pruned_int8_convrot`，
   REF2VA 学生模型，带 32 个 PDD 输出头和 VSA 门控），照 `video_fasth3_ominiref_r2v` 模板和 FastVideo 的推理约定：shift 12 / 3、kitchen、
-  VSA 保留 10% 从第一步开始（训练时每一步都是稀疏的，没有稠密预热）、8 步 euler，提示词带引用前缀。文生 / 首尾帧也能选 Omni，标成「实验：只为引用训练」。
+  VSA 保留 10% 从第一步开始（训练时每一步都是稀疏的，没有稠密预热）、8 步 euler，提示词带引用前缀。
+  2026-10-27 在 8188 上用人物参考图、中远景、两个种子对比 VSA 从 0 开始 / 从 20% 开始 / 全稠密：人脸都稳定、没有变形，三者看不出差别，全稠密每条多约 10 秒。
   作者注明：原生 ComfyUI 的 VSA 用 (4,4,4) 视频块（训练用 128 token 的块）、参考素材不做稀疏，int8 版没有端到端验证过出片。
 - Turbo 8 步（INT8 / W6A8）：lightx2v 的 LoRA 不配稀疏注意力（基础模型没有训练过的 VSA 门控），去掉了原来的「Turbo 8 步 VSA」。
+  引用另有「Turbo 8 步 v1.0」（REF2V 8 步 v1.0 768p，作者推荐 8 步 euler、12 / 3、不超过 768p）：有用户反馈 2026-10-20 的 REF2V v1.1 比 v1.0 糊。
 - PRISM（实验）照用户 Director 工作流：sol-attn（tau 1.3，0.2–1.0）、kitchen、shift 10 / 3、8 步 euler。
   OliviaRossi 的 [Minimax-h3_Singularity-x-10Eros-Max_PRISM](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM)
-  没给推荐参数。2026-10-26 实测采样和 Omni 相当，引用丢了参考图的红雨衣，所以引用那一行标成「实验：可能丢参考图服装」。
+  没给推荐参数。2026-10-26 实测采样和 Omni 相当，引用丢了参考图的红雨衣，所以标成「实验：可能丢参考图服装」。
+  2026-10-27 同条件下把 sol-attn 换成 VSA（10% 从 20% 开始），两个种子画面和人脸看不出差别，所以保留 sol-attn。
 - ErosMax beta6 照作者（TenStrip 10Eros-Max）的用法：VSA 保留 10% 从 20% 开始、kitchen、shift 10 / 3、10 步 `lcm`。
 - 去掉的工作流：所有 4 步的（4 步 LoRA 极速、Singularity / Singularity W6A8、ErosMax beta4、融合模型 refdelta turbo8），
   ErosMax beta6 · Ref2VA-VSA，PRISM 10 步。ErosMax beta4 的作者自己说 beta3 / beta4 是「损坏的测试版」。
   配置里选着这些的行迁移到最接近的：文生 / 首尾帧去 FastH3 V2，引用去 Omni，PRISM 10 步去 PRISM，Turbo 8 步 VSA 去 Turbo 8 步；
-  文生 / 首尾帧原来选 Omni 的也改成 FastH3 V2。
+  文生 / 首尾帧原来选 Omni 或 PRISM 的也改成 FastH3 V2。
+
+**引用 · Hybrid 45–49 + Orion4D（2026-10-27，用户的 Ref2VA look fix 工作流）。** 标准和 Fast 的引用各多一个「Hybrid 45–49」：
+用 [scottmudge/ComfyUI_MinimaxH3HybridLoader](https://github.com/scottmudge/ComfyUI_MinimaxH3HybridLoader) 的 `MiniMaxH3HybridLoader`，
+以 FL2VA INT8 为底，只把第 45–49 块的 `adaln_proj`（负责区分文字 / 参考 / 音视频的 AdaLN 投影）换成 REF2VA 的
+（节点作者：REF2VA 原始出片质量较差，两个模型 97% 以上权重相同，差别集中在 AdaLN；45–49 是用户工作流的取值，作者自己推荐 25–49）；
+解码后（人脸修复之后、裁剪之前）逐帧过 [Orion4D_FXMax](https://github.com/orion4d/Orion4D_FXMax) 的 Clarity（Soft Portrait，强度 −0.20、半径 24，柔化皮肤纹理）
+和 DCTL Tone Mapper（Cineon-ish，强度 0.25，饱和度 0.9，轻微提亮暗部）。标准版 20 步 `res_multistep`；Fast 版加 REF2V 8 步 LoRA v1.1、kitchen、8 步 euler
+（用户的工作流用 4 步 v0.1，4 步工作流已经去掉）。只放在引用：文生 / 首尾帧本来就是 FL2VA。
+
+**导出 · 背景音乐（2026-10-27）。** 让 H3 在用了音色的片段里同时生成背景音乐，配音会带一层底噪（同事的 41 条视频按 DNSMOS 背景分 3.2；
+同一提示词去掉音乐后 3 个种子都从 3.6–3.8 升到 4.2，停顿处从 −46 dB 降到 −74 dB），所以音乐改在导出时加：从视频关联资源包里的音频选一段，
+音量「轻 / 适中 / 明显」（增益 0.2 / 0.35 / 0.6），循环铺满成片、结尾 2 秒淡出，用 `sidechaincompress` 在片段原声（人声）出现时自动压低，再 `amix` 混进去。
+编辑器里，引用片段用了音色、提示词又写了背景音乐时提示改到导出时加；台词按每秒 3.5 字估算超过片段可用时长（开了衔接再减约 0.9 秒）时，
+提示结尾可能说不完或被截掉（同事的视频里超过这个密度时常丢最后几个字）。
 关掉的模块等同停用：关掉 Krea 或 MOSS 后选不到它（请求会落回 Qwen），关掉「AI 改写」后生成改用原始提示词，关掉「功能」分页后 FaceSwap 请求会被拒绝。
 
 ## 任务队列

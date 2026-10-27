@@ -5,7 +5,7 @@ import type { Transition } from "@/lib/export";
 import { featureOn } from "@/lib/recipes";
 import type { ExportRun } from "@/lib/types";
 import { api } from "../../api";
-import { outputLabel } from "../../vm";
+import { exportMusicOptions, MUSIC_DEFAULT, MUSIC_LEVELS, outputLabel } from "../../vm";
 import { MIcon } from "../MIcon";
 import { useGenerate } from "../generate";
 import { segStale, segView, videoSegs } from "../mvm";
@@ -109,10 +109,14 @@ export function ExportSheet({ videoId }: { videoId: string }) {
   const [order, setOrder] = useState<string[]>(() => segs.map((s) => s.id));
   const [transition, setTransitionState] = useState<Transition>(() => lastTransition);
   const setTransition = (t: Transition) => { lastTransition = t; setTransitionState(t); };
+  const [musicId, setMusicId] = useState("");
+  const [volume, setVolume] = useState<number>(MUSIC_DEFAULT);
   const starting = useOnce();
   if (!video) return null;
   const x = exportView({ video, segs, takes: state.takes, order, sel, transition, rewriteOn: featureOn(state.config, "rewrite"), rwStale: (s) => segStale(s, state).length > 0 });
   const running = state.exports.some((e) => e.videoId === videoId && e.status === "running");
+  const music = exportMusicOptions(state.resources, video);
+  const musicOn = music.some((r) => r.id === musicId);
   const move = (id: string, by: -1 | 1) => {
     const o = [...x.order];
     const i = o.indexOf(id), j = i + by;
@@ -121,7 +125,7 @@ export function ExportSheet({ videoId }: { videoId: string }) {
     setOrder(o);
   };
   const start = async () => {
-    const out = await m.run(api.post<{ export: ExportRun }>(`/api/videos/${videoId}/export`, { segmentIds: x.chosen, transition }));
+    const out = await m.run(api.post<{ export: ExportRun }>(`/api/videos/${videoId}/export`, { segmentIds: x.chosen, transition, ...(musicOn ? { music: { resId: musicId, volume } } : {}) }));
     if (!out) return;
     m.closeSheet();
     m.toast(`导出已开始 · ${x.chosen.length} 个片段`, { label: "查看", fn: () => m.go("/mobile/tasks") });
@@ -161,6 +165,16 @@ export function ExportSheet({ videoId }: { videoId: string }) {
           <span style={{ flex: "none", fontSize: 13, fontWeight: 700, color: "var(--color-neutral-700)" }}>片段转场</span>
           <MSeg value={transition} onChange={setTransition} options={TRANSITIONS} style={{ flex: 1 }} />
         </div>
+        {music.length > 0 && (
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ flex: "none", fontSize: 13, fontWeight: 700, color: "var(--color-neutral-700)" }}>背景音乐</span>
+            <select className="m-field" aria-label="背景音乐" value={musicOn ? musicId : ""} onChange={(e) => setMusicId(e.target.value)} style={{ flex: 1, minWidth: 0, minHeight: 40, padding: "0 8px", fontSize: 14 }}>
+              <option value="">不加</option>
+              {music.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+            {musicOn && <MSeg small value={volume} onChange={setVolume} options={MUSIC_LEVELS.map((l) => ({ value: l.v, label: l.l }))} />}
+          </div>
+        )}
         {x.badIds.length > 0 && (
           <>
             <Note tone="danger">{x.badIds.length} 个勾选的片段与视频当前设置不一致，无法拼接。取消勾选，或按当前设置重新生成。</Note>

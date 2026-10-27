@@ -11,7 +11,7 @@ import { api } from "../api";
 import { insertToken } from "../ui/insert-token";
 import { continuesTake } from "../videos/pick";
 import { LiveClip } from "../videos/SegmentPreview";
-import { outputLabel, segIndex, segmentJobs, segSubjects, segVoices, voiceShort } from "../vm";
+import { lineHints, outputLabel, segIndex, segmentJobs, segSubjects, segVoices, voiceShort } from "../vm";
 import { useGenerate } from "./generate";
 import { MIcon, Spin } from "./MIcon";
 import { genNote, rwModelName, segBlocker, segStale, segView, staleText, videoSegs, videoShort, voiceBindRows, voiceFull, type SegView } from "./mvm";
@@ -373,6 +373,11 @@ export function SegmentScreen({ videoId, segId }: { videoId: string; segId: stri
                 </div>
               </div>
             )}
+            {lineHints({ prompt: prompt.value, sent: useRw && rw?.text.trim() ? rw.text : prompt.value, voiced: seg.mode === "ref" && rv.audios.some((a) => a.kind !== "audio"), durationSec: seg.durationSec, motion: index > 0 && seg.motion }).map((h) => (
+              <div key={h.slice(0, 8)} style={{ display: "flex", gap: 6, padding: "10px 12px", borderRadius: 10, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12, lineHeight: 1.5 }}>
+                <span style={{ flex: "none", marginTop: 2, display: "flex" }}><MIcon name="info" size={14} /></span><span>{h}</span>
+              </div>
+            ))}
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", borderRadius: 12, background: "var(--color-surface)", boxShadow: "var(--shadow-sm)" }}>

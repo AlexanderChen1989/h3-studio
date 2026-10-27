@@ -19,7 +19,7 @@ import { Seg } from "../ui/Seg";
 import { AudioChip } from "../ui/AudioChip";
 import { Thumb } from "../ui/Thumb";
 import { useAudio } from "../ui/useAudio";
-import { picOrder, segIndex, segmentJobs, segStatus, segSubjects, segVoices, takeHistory, tildeInLine, voiceShort } from "../vm";
+import { lineHints, picOrder, segIndex, segmentJobs, segStatus, segSubjects, segVoices, takeHistory, tildeInLine, voiceShort } from "../vm";
 import { MemoryRiskDialog } from "./MemoryRiskDialog";
 import { cantGenerate, continuesTake } from "./pick";
 import { RewriteBusy, RewriteDialog, RewriteNotes, StaleNote, StaleRewriteDialog, type RewriteEdit } from "./RewriteDialog";
@@ -348,6 +348,12 @@ export function SegmentEditor({ video, seg, index, slot, setSlot, onDeleted, onS
               <span style={{ flex: 1, lineHeight: 1.5 }}>台词里有「～」。用音色时 H3 可能把字音拖长、唱走样（实测「呀」会变成「压」，声音也更不像音色），建议改用「。。。」或普通标点。</span>
             </div>
           )}
+          {lineHints({ prompt: seg.prompt, sent: useRw && rw?.text.trim() ? rw.text : seg.prompt, voiced: seg.mode === "ref" && rv.audios.some((a) => a.kind !== "audio"), durationSec: seg.durationSec, motion: connects(seg, index) }).map((h) => (
+            <div key={h.slice(0, 8)} style={{ display: "flex", alignItems: "center", gap: 8, margin: "-6px 0 0", padding: "6px 10px", borderRadius: 7, background: "var(--color-accent-100)", color: "var(--color-accent-800)", fontSize: 12 }}>
+              <Icon name="info" size={14} />
+              <span style={{ flex: 1, lineHeight: 1.5 }}>{h}</span>
+            </div>
+          ))}
           {vpick && <VoicePickDialog seg={seg} resId={vpick} onClose={() => setVpick(null)} />}
           {memAsk && <MemoryRiskDialog risk={memAsk.risk} onGo={() => { setMemAsk(null); void submit(memAsk.orig); }} onClose={() => setMemAsk(null)} />}
           {staleAsk && (

@@ -374,3 +374,57 @@ describe("live preview downloads (a slow link must not pile up one clip per step
     expect(started).toEqual(["bad", "ok"]);
   });
 });
+
+import { exportMusicOptions, MUSIC_LEVELS } from "./vm";
+import { res as resource } from "./mobile/fixtures";
+describe("导出 · 背景音乐 (2026-10-27)", () => {
+  it("offers the ready audio of the video's own packs, by name", () => {
+    const rs = [
+      resource("a2", "audio", { name: "钢琴.mp3" }), resource("a1", "audio", { name: "弦乐.mp3" }),
+      resource("other", "audio", { packId: "p2" }), resource("v1", "voice"), resource("i1", "image"), resource("busy", "audio", { status: "generating" }),
+    ];
+    // 钢琴 (gāng) sorts before 弦乐 (xián).
+    expect(exportMusicOptions(rs, { packIds: ["p1"] }).map((r) => r.id)).toEqual(["a2", "a1"]);
+    expect(exportMusicOptions(rs, { packIds: [] })).toEqual([]);
+  });
+  it("three volume levels, a middle default", () => {
+    expect(MUSIC_LEVELS.map((l) => l.v)).toEqual([0.2, 0.35, 0.6]);
+  });
+});
+
+import { asksForMusic, linesTooLong, spokenText } from "./vm";
+describe("prompt hints after the 2026-10-27 review of a colleague's takes", () => {
+  it("背景音乐 asked for in the prompt (with a 音色, H3 makes the voices noisy), not when it is ruled out", () => {
+    expect(asksForMusic("采用@2声音进行旁白：南方终年无雪\n背景音乐：浪漫柔情风格")).toBe(true);
+    expect(asksForMusic("配乐：钢琴")).toBe(true);
+    expect(asksForMusic("BGM 轻快")).toBe(true);
+    expect(asksForMusic("无背景音乐，只有人声")).toBe(false);
+    expect(asksForMusic("不要配乐")).toBe(false);
+    expect(asksForMusic("音乐家在街头弹琴")).toBe(false);
+  });
+  it("the spoken lines: a rewrite's <d> lines, else quoted lines and narration after 旁白 …：", () => {
+    expect(spokenText("x (S1)<d>[Chinese] 常温替代冷链，</d> y (S1)<d>[Chinese]科技锁住浪漫！</d>")).toBe("常温替代冷链，科技锁住浪漫！");
+    expect(spokenText("采用@2声音进行旁白（女声声音清晰，有呼吸感，无杂音无回音）：南方终年无雪，北方冬雪漫天\n背景音乐：浪漫柔情风格")).toBe("南方终年无雪，北方冬雪漫天");
+    expect(spokenText("@1 回头说：“别回头。”然后「走吧」")).toBe("别回头。走吧");
+  });
+  it("lines too long for the clip: over 3.5 字 per second left after Motion's pinned head", () => {
+    const line = (n: number) => `旁白：${"雪".repeat(n)}`;
+    expect(linesTooLong(line(56), 15, true)).toEqual({ chars: 56, seconds: 14.1 });
+    expect(linesTooLong(line(39), 15, true)).toBeNull();
+    expect(linesTooLong(line(29), 6, true)).toEqual({ chars: 29, seconds: 5.1 });
+    expect(linesTooLong(line(35), 10, false)).toBeNull();
+    expect(linesTooLong("雨夜街口，没有台词", 5, false)).toBeNull();
+  });
+});
+
+import { lineHints } from "./vm";
+describe("the hints under a segment's prompt (desktop and phone)", () => {
+  it("背景音乐 only with a 音色; long lines with what they need and what the clip leaves", () => {
+    const prompt = "旁白：南方终年无雪\n背景音乐：浪漫柔情风格";
+    expect(lineHints({ prompt, sent: prompt, voiced: false, durationSec: 5, motion: false })).toEqual([]);
+    expect(lineHints({ prompt, sent: prompt, voiced: true, durationSec: 5, motion: false })).toEqual(["提示词里写了背景音乐。H3 会把音乐和配音一起生成，配音容易带底噪、听着像有回声；建议这里不写，导出时在「背景音乐」里加。"]);
+    const long = `旁白：${"雪".repeat(56)}`;
+    expect(lineHints({ prompt: long, sent: long, voiced: false, durationSec: 15, motion: true })).toEqual(["台词约 56 字，按每秒 3.5 字要约 16 秒，片段除去衔接只剩 14.1 秒，结尾可能说不完或被截掉；可以删减台词或加长片段。"]);
+    expect(lineHints({ prompt: long, sent: long, voiced: false, durationSec: 15, motion: false })[0]).toContain("片段只有 15 秒");
+  });
+});

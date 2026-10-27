@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { useTempDataDir } from "@/test/env";
-import { makeVideo } from "@/test/media-fixtures";
+import { makeAudio, makeVideo } from "@/test/media-fixtures";
 import { cancelExport, exportPlan, startExport } from "./export";
 import { dataPath } from "./files";
 import { probe } from "./media";
@@ -60,6 +60,55 @@ describe("startExport", () => {
     const info = await probe(dataPath(run.file!));
     expect(info).toMatchObject({ width: 1280, height: 720, hasAudio: true });
     expect(info.durationSec!).toBeCloseTo(1.5, 0);
+  });
+});
+
+describe("export — 背景音乐 (2026-10-27: music H3 generates together with the voices comes out noisy; it is added here instead)", () => {
+  it("loops the music under the cut, fades it out, ducks it under the voices and mixes it in", () => {
+    const a = { file: "a.mp4", durationSec: 5, hasAudio: true }, b = { file: "b.mp4", durationSec: 5, hasAudio: true };
+    const { args, totalSec } = exportPlan([a, b], "fade", dims, "o.mp4", 24, { file: "bgm.mp3", volume: 0.3 });
+    expect(totalSec).toBe(9.5);
+    const at = args.indexOf("bgm.mp3");
+    expect(args.slice(at - 3, at + 1)).toEqual(["-stream_loop", "-1", "-i", "bgm.mp3"]);
+    const fg = args[args.indexOf("-filter_complex") + 1];
+    expect(fg).toContain("[ax1]asplit=2[am][ak]");
+    expect(fg).toContain("[2:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=0.30,atrim=0:9.500,asetpts=PTS-STARTPTS,afade=t=out:st=7.500:d=2.000[bg]");
+    expect(fg).toMatch(/\[bg\]\[ak\]sidechaincompress=[^;]+\[duck\]/);
+    expect(fg).toContain("[am][duck]amix=inputs=2:duration=first:normalize=0[amix]");
+    expect(args.filter((x, i) => args[i - 1] === "-map")).toEqual(["[vx1]", "[amix]"]);
+    // Without music nothing changes.
+    expect(exportPlan([a, b], "fade", dims, "o.mp4").args.join(" ")).not.toContain("amix");
+  });
+  it("runs in ffmpeg: a silent cut keeps its length and gets the (looped) music under it", () => {
+    const silent = makeVideo(path.join(dir(), "m1.mp4"), { seconds: 2, audio: false });
+    const music = makeAudio(path.join(dir(), "bgm.wav"), 1);
+    const loudness = (withMusic: boolean) => {
+      const out = path.join(dir(), `bgm-${withMusic}.mp4`);
+      const { args } = exportPlan([{ file: silent, durationSec: 2, hasAudio: false }], "none", dims, out, 24, withMusic ? { file: music, volume: 0.5 } : undefined);
+      execFileSync("ffmpeg", args.filter((x) => !["-progress", "pipe:1"].includes(x)));
+      expect(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).toString())).toBeCloseTo(2, 0);
+      // The last second too: the 1 s music loops.
+      const r = spawnSync("ffmpeg", ["-v", "info", "-ss", "1.1", "-i", out, "-t", "0.6", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" }).stderr;
+      return Number(/mean_volume: (-?[\d.]+) dB/.exec(r)?.[1] ?? -999);
+    };
+    expect(loudness(false)).toBeLessThan(-80);
+    expect(loudness(true)).toBeGreaterThan(-40);
+  });
+  it("startExport takes a ready audio resource as the music; anything else is refused", async () => {
+    const v = repo.createVideo({ name: "配乐", ratio: "16:9", res: "720P" });
+    const s = repo.createSegment({ videoId: v.id, mode: "text", model: "standard", durationSec: 5 });
+    const rel = `files/segments/${s.id}.mp4`;
+    makeVideo(dataPath(rel), { seconds: 1, size: "1280x720" });
+    repo.updateSegment(s.id, { status: "done", outputFile: rel, genDims: "1280×720" });
+    const p = repo.createPack();
+    makeAudio(dataPath("files/uploads/bgm.wav"), 3);
+    const bgm = repo.createResource({ packId: p.id, type: "audio", source: "upload", name: "bgm.wav", status: "ready", file: "files/uploads/bgm.wav", durationSec: 3 });
+    const pic = repo.createResource({ packId: p.id, type: "image", source: "upload", name: "a.png", status: "ready", file: "files/uploads/a.png" });
+    await expect(startExport(v.id, [s.id], "none", { resId: pic.id, volume: 0.3 })).rejects.toThrow("背景音乐");
+    await expect(startExport(v.id, [s.id], "none", { resId: "rs_none", volume: 0.3 })).rejects.toThrow("背景音乐");
+    const run = await startExport(v.id, [s.id], "none", { resId: bgm.id, volume: 0.3 });
+    await vi.waitFor(() => expect(repo.getExport(run.id)!.status).toBe("done"), { timeout: 20_000, interval: 200 });
+    expect((await probe(dataPath(run.file!))).hasAudio).toBe(true);
   });
 });
 

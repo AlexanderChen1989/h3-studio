@@ -244,6 +244,14 @@ export function previewResumeAt(saved: { t: number; at: number } | null, now: nu
   return (saved.t + (now - saved.at) / 1000) % duration;
 }
 
+/** 导出 · 背景音乐 (2026-10-27): the ready 音频 of the video's own packs, by name. */
+export function exportMusicOptions(resources: Resource[], video: { packIds: string[] }): Resource[] {
+  return resources.filter((r) => r.type === "audio" && r.status === "ready" && video.packIds.includes(r.packId)).sort((a, b) => a.name.localeCompare(b.name, "zh"));
+}
+/** The music's gain under the cut; it is also ducked while the takes' own sound plays. */
+export const MUSIC_LEVELS = [{ v: 0.2, l: "轻" }, { v: 0.35, l: "适中" }, { v: 0.6, l: "明显" }] as const;
+export const MUSIC_DEFAULT = 0.35;
+
 /**
  * Live preview clips, one download at a time: each sampler step sends the whole take again (a few hundred KB), and on a
  * slow link fetching every step piles the downloads up. While one is in flight a newer step only replaces the waiting
@@ -355,6 +363,46 @@ export function voiceDescThin(desc: string): string | null {
  * further from the voice than 「来呀。。。快活呀。。。」).
  */
 export const tildeInLine = (prompt: string): boolean => /“[^”]*[～〜~][^”]*”|「[^」]*[～〜~][^」]*」|"[^"]*[～〜~][^"]*"|<d>(?:(?!<\/d>).)*[～〜~]/s.test(prompt);
+
+/**
+ * 背景音乐 asked for in a prompt (2026-10-27 A/B on a colleague's takes: with a 音色, H3 generates the music together
+ * with the voices and the voices come out with a noise bed; without it the background score rose from 3.6 to 4.2).
+ * Not when ruled out (无 / 不要 / 没有 … 背景音乐).
+ */
+export function asksForMusic(prompt: string): boolean {
+  return [...prompt.matchAll(/背景音乐|背景乐|配乐|BGM/gi)].some((m) => !/(无|不要|没有|不加|去掉|不需要)\s*$/.test(prompt.slice(Math.max(0, m.index - 4), m.index)));
+}
+/** The spoken lines of a prompt: a rewrite's <d> lines, else quoted lines and narration after 旁白 / 独白 / 画外音 …：. */
+export function spokenText(text: string): string {
+  const d = [...text.matchAll(/<d>(?:\s*\[[^\]]*\])?\s*((?:(?!<\/d>)[\s\S])*)<\/d>/g)].map((m) => m[1].trim());
+  if (d.length) return d.join("");
+  const quoted = [...text.matchAll(/“([^”]*)”|「([^」]*)」/g)].map((m) => m[1] ?? m[2]);
+  const narration = [...text.matchAll(/(?:旁白|独白|画外音)[^：:\n“「]{0,40}[：:]\s*([^\n“「]+)/g)].map((m) => m[1].trim());
+  return [...quoted, ...narration].join("");
+}
+/** 字 per second a line can take: above it the colleague's takes (2026-10-27) often lost the last words. */
+export const LINE_CHARS_PER_SEC = 3.5;
+/** Lines too long for the clip: 字 against the seconds left after Motion's pinned head (~0.9 s), or null when they fit. */
+export function linesTooLong(text: string, durationSec: number, motion: boolean): { chars: number; seconds: number } | null {
+  const chars = spokenText(text).replace(/[^\p{L}\p{N}]/gu, "").length;
+  const seconds = Math.round((durationSec - (motion ? 0.9 : 0)) * 10) / 10;
+  return chars > seconds * LINE_CHARS_PER_SEC ? { chars, seconds } : null;
+}
+
+/**
+ * The hints under a segment's prompt (2026-10-27): 背景音乐 asked for while a 音色 speaks (`prompt`: the user's own text),
+ * and lines too long for the clip (`sent`: the text generation sends, the rewrite when it is used).
+ */
+export function lineHints(o: { prompt: string; sent: string; voiced: boolean; durationSec: number; motion: boolean }): string[] {
+  const out: string[] = [];
+  if (o.voiced && asksForMusic(o.prompt)) out.push("提示词里写了背景音乐。H3 会把音乐和配音一起生成，配音容易带底噪、听着像有回声；建议这里不写，导出时在「背景音乐」里加。");
+  const long = linesTooLong(o.sent, o.durationSec, o.motion);
+  if (long) {
+    const need = Math.ceil(long.chars / LINE_CHARS_PER_SEC);
+    out.push(`台词约 ${long.chars} 字，按每秒 ${LINE_CHARS_PER_SEC} 字要约 ${need} 秒，片段${o.motion ? "除去衔接只剩" : "只有"} ${long.seconds} 秒，结尾可能说不完或被截掉；可以删减台词或加长片段。`);
+  }
+  return out;
+}
 
 /** 图片音色 (design 2026-10-25) of a segment, from the resources the page has. */
 export const segVoices = (seg: Segment, resources: Resource[]): RefVoices =>

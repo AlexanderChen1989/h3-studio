@@ -283,21 +283,23 @@ describe("data migration — Fast as the model authors run it (2026-10-27)", () 
   };
   const workflows = (owner: string) => (getDb().select().from(userConfigs).all().find((r) => r.owner === owner)?.value as { workflows?: Record<string, string> }).workflows;
 
-  it("文生 / 首尾帧 move from Omni to FastH3 V2, removed workflows to the nearest one left; other choices stay", () => {
+  it("文生 / 首尾帧 move from the 引用-only models (Omni, PRISM) to FastH3 V2, removed workflows to the nearest one left; other choices stay", () => {
     getDb().insert(userConfigs).values([
       { owner: "template", value: { comfyUrl: "c", workflows: { vid_fast: "fast-omni", vid_fast_frames: "fast-omni", vid_fast_ref: "fast-omni", vid_text: "h3-int8" } }, updatedAt: 0 },
       { owner: "us_a", value: { comfyUrl: "c", workflows: { vid_fast: "fast-fused", vid_fast_frames: "turbo-v11-vsa", vid_fast_ref: "turbo-v11-vsa" } }, updatedAt: 0 },
       { owner: "us_b", value: { comfyUrl: "c", workflows: { vid_fast: "fast-prism-10", vid_fast_frames: "fast-erosmax6", vid_fast_ref: "fast-erosmax6-r2vsa" } }, updatedAt: 0 },
       { owner: "us_c", value: { comfyUrl: "c", workflows: { vid_fast: "fast-lora4", vid_fast_frames: "fast-singularity-w6a8", vid_fast_ref: "fast-erosmax" } }, updatedAt: 0 },
-      { owner: "us_d", value: { comfyUrl: "c", workflows: { vid_fast: "turbo-v11-w6a8", vid_fast_ref: "fast-singularity" } }, updatedAt: 0 },
+      { owner: "us_d", value: { comfyUrl: "c", workflows: { vid_fast: "turbo-v11-w6a8", vid_fast_frames: "fast-prism", vid_fast_ref: "fast-singularity" } }, updatedAt: 0 },
+      { owner: "us_e", value: { comfyUrl: "c", workflows: { vid_fast_ref: "fast-prism-10" } }, updatedAt: 0 },
       { owner: "bare", value: { comfyUrl: "c" }, updatedAt: 0 },
     ]).run();
     rerun();
     expect(workflows("template")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "fast-v2", vid_fast_ref: "fast-omni", vid_text: "h3-int8" });
     expect(workflows("us_a")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "turbo-v11-kitchen", vid_fast_ref: "turbo-v11-kitchen" });
-    expect(workflows("us_b")).toEqual({ vid_fast: "fast-prism", vid_fast_frames: "fast-erosmax6", vid_fast_ref: "fast-omni" });
+    expect(workflows("us_b")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "fast-erosmax6", vid_fast_ref: "fast-omni" });
     expect(workflows("us_c")).toEqual({ vid_fast: "fast-v2", vid_fast_frames: "fast-v2", vid_fast_ref: "fast-omni" });
-    expect(workflows("us_d")).toEqual({ vid_fast: "turbo-v11-w6a8", vid_fast_ref: "fast-omni" });
+    expect(workflows("us_d")).toEqual({ vid_fast: "turbo-v11-w6a8", vid_fast_frames: "fast-v2", vid_fast_ref: "fast-omni" });
+    expect(workflows("us_e")).toEqual({ vid_fast_ref: "fast-prism" });
     expect(workflows("bare")).toBeUndefined();
   });
 });

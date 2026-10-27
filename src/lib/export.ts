@@ -15,9 +15,15 @@ import type { ExportRun } from "./types";
 export type Transition = "none" | "fade" | "fadewhite";
 export const TRANSITION_SEC = 0.5;
 export type ExportInput = { file: string; durationSec: number; hasAudio: boolean };
+/**
+ * 背景音乐 (2026-10-27): music that H3 generates together with the voices comes out noisy, so it is mixed in here: looped
+ * to the cut, faded out at the end and ducked under the takes' own sound. `volume`: the music's gain, 0.05–1.
+ */
+export type ExportMusic = { file: string; volume: number };
+const MUSIC_FADE_SEC = 2;
 
 /** `fps`: the takes' frame rate (they share one; 48 after 插帧). */
-export function exportPlan(inputs: ExportInput[], transition: Transition, dims: Dims, outAbs: string, fps = 24): { args: string[]; totalSec: number } {
+export function exportPlan(inputs: ExportInput[], transition: Transition, dims: Dims, outAbs: string, fps = 24, music?: ExportMusic): { args: string[]; totalSec: number } {
   const T = transition === "none" || inputs.length < 2 ? 0 : TRANSITION_SEC;
   const f: string[] = [];
   inputs.forEach((x, i) => {
@@ -46,8 +52,19 @@ export function exportPlan(inputs: ExportInput[], transition: Transition, dims: 
       total += inputs[i].durationSec - T;
     }
   }
+  const files = inputs.flatMap((x) => ["-i", x.file]);
+  if (music) {
+    const fade = Math.min(MUSIC_FADE_SEC, total / 2);
+    files.push("-stream_loop", "-1", "-i", music.file);
+    f.push(`[${a}]asplit=2[am][ak]`);
+    f.push(`[${inputs.length}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${music.volume.toFixed(2)},atrim=0:${total.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=out:st=${(total - fade).toFixed(3)}:d=${fade.toFixed(3)}[bg]`);
+    // The takes' sound keys the compressor: the music dips while someone speaks.
+    f.push("[bg][ak]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=400[duck]");
+    f.push("[am][duck]amix=inputs=2:duration=first:normalize=0[amix]");
+    a = "amix";
+  }
   const args = [
-    "-y", "-v", "error", ...inputs.flatMap((x) => ["-i", x.file]), "-filter_complex", f.join(";"),
+    "-y", "-v", "error", ...files, "-filter_complex", f.join(";"),
     "-map", `[${v}]`, "-map", `[${a}]`, "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(fps),
     "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", outAbs,
   ];
@@ -60,7 +77,8 @@ const stamp = (d = new Date()) => {
 };
 const safeName = (s: string) => s.replace(/[\s/\\:*?"<>|]+/g, "").slice(0, 40) || "video";
 
-export async function startExport(videoId: string, segmentIds: string[], transition: Transition): Promise<ExportRun> {
+/** `music`: a ready 音频 resource in a pack the user can see, mixed under the cut at `volume`. */
+export async function startExport(videoId: string, segmentIds: string[], transition: Transition, music?: { resId: string; volume: number }): Promise<ExportRun> {
   const video = repo.getVideo(videoId);
   if (!video) throw new UserError("视频不存在", 404);
   if (!segmentIds.length) throw new UserError("请至少勾选一个已完成片段");
@@ -77,6 +95,8 @@ export async function startExport(videoId: string, segmentIds: string[], transit
     if ((s.genSig ?? segSig({}, s, index)) !== segSig(video, s, index)) throw new UserError(`片段「${s.name}」的 Motion / Refine 设置与视频不一致，请重新生成`);
     return s;
   });
+  const bgm = music && repo.getResource(music.resId);
+  if (music && (bgm?.type !== "audio" || bgm.status !== "ready" || !bgm.file)) throw new UserError("背景音乐须是资源包里已就绪的音频");
   // 插帧: takes at different frame rates are not stitched (24 fps ones would only repeat frames in a 48 fps cut).
   const rates = segs.map((s) => s.genFps ?? 24);
   if (new Set(rates).size > 1) {
@@ -89,7 +109,7 @@ export async function startExport(videoId: string, segmentIds: string[], transit
   // The random part keeps the path unguessable (/api/files only asks for a session) and apart from a same-second export.
   const rel = `exports/${safeName(video.name)}_${stamp()}_${randomBytes(8).toString("hex")}.mp4`;
   fs.mkdirSync(path.dirname(dataPath(rel)), { recursive: true });
-  const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel), rates[0]);
+  const { args, totalSec } = exportPlan(inputs, transition, dims, dataPath(rel), rates[0], bgm?.file && music ? { file: dataPath(bgm.file), volume: Math.min(1, Math.max(0.05, music.volume)) } : undefined);
   const run = repo.createExport({ id: newId("ex"), videoId, status: "running", progress: 0, file: rel });
   // ffmpeg's callbacks are background work: they must not act as the requesting user (whose access may change meanwhile).
   outsideAuth(() => follow(run.id, rel, totalSec, spawn(FFMPEG, args)));

@@ -45,6 +45,13 @@ export type SegmentGraphArgs = {
   faceFix?: boolean;
   /** 清晰增强: NVIDIA RTX Deblur on the delivered frames (Deno Custom Nodes + nvidia-vfx on the ComfyUI). */
   sharpen?: boolean;
+  /**
+   * 引用 on a hybrid (scottmudge/ComfyUI_MinimaxH3HybridLoader): FL2VA's weights with REF2VA's per-block AdaLN projections
+   * in blocks start–end, the part that routes the references; REF2VA's own output is known to be weaker.
+   */
+  hybrid?: { start: number; end: number };
+  /** Orion4D_FXMax finish on the delivered frames: soft-portrait clarity, then a gentle Cineon-ish tone map. */
+  finish?: "orion-soft";
 };
 export type MotionArgs = { video: string; ctx: number; actx: number };
 export type RefineArgs = { width: number; height: number; steps: number; denoise: number };
@@ -180,7 +187,15 @@ function buildBase(a: SegmentGraphArgs): Built {
   const ref = a.mode === "ref";
   const lora = a.lora;
   const wf: Workflow = {
-    unet: { class_type: "UNETLoader", inputs: { unet_name: a.weights === "w6a8" ? (ref ? H3.ref2vaW6a8 : H3.fl2vaW6a8) : ref ? H3.ref2va : H3.fl2va, weight_dtype: "default" } },
+    unet: ref && a.hybrid
+      ? {
+        class_type: "MiniMaxH3HybridLoader",
+        inputs: {
+          base_model: H3.fl2va, overlay_model: H3.ref2va, overlay_preset: "block_range_adaln", block_range_start: a.hybrid.start, block_range_end: a.hybrid.end,
+          final_adaln_from_overlay: false, custom_overlays: "", custom_base: "", weight_dtype: "default",
+        },
+      }
+      : { class_type: "UNETLoader", inputs: { unet_name: a.weights === "w6a8" ? (ref ? H3.ref2vaW6a8 : H3.fl2vaW6a8) : ref ? H3.ref2va : H3.fl2va, weight_dtype: "default" } },
   };
   let model: Link = ["unet", 0];
   if (lora) {
@@ -205,6 +220,21 @@ function buildMergedFast(m: FastModel): Built {
   wf.sampler = { class_type: "KSamplerSelect", inputs: { sampler_name: m.sampler ?? "euler" } };
   wf.sigmas = { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: m.steps ?? 8, denoise: 1 } };
   return { wf, model, withRefPrefix: m.refPrefix ?? false };
+}
+
+/**
+ * The Orion4D finish of the user's Ref2VA look-fix workflow (2026-10-27): Clarity -0.20 at radius 24 softens skin texture,
+ * then the DCTL tone mapper (Cineon-ish, strength 0.25, saturation 0.9) lifts low shadows a little; per frame, pixels only.
+ */
+const ORION_CLARITY = { version: 6, node_type: "clarity", preset: "Soft Portrait Clarity", settings: { mode_color: "Luma", clarity_strength: -0.2, clarity_radius: 24, midtone_softness: 0.35, mask_blur: 0, mask_opacity: 1, invert_mask: "No" } };
+const ORION_TONE = {
+  version: 6, node_type: "color_fx_dctl_tone_mapper", preset: "Neutral Filmic",
+  settings: { mode: "Cineon-ish", exposure: 0, contrast: 1, pivot: 0.18, highlight_rolloff: 1, shadow_lift: 0, black_floor: 0, saturation: 0.9, preserve_luminosity: true, strength: 0.25, clamp_output: true, mask_blur: 0, mask_opacity: 1, invert_mask: "No" },
+};
+function addOrionFinish(wf: Workflow, images: Link): Link {
+  wf.finishClarity = { class_type: "Orion4D_FXMax_Clarity", inputs: { image: images, preset: ORION_CLARITY.preset, raw_settings: JSON.stringify(ORION_CLARITY) } };
+  wf.finishTone = { class_type: "Orion4D_FXMax_DCTLToneMapper", inputs: { image: ["finishClarity", 0], preset: ORION_TONE.preset, raw_settings: JSON.stringify(ORION_TONE) } };
+  return ["finishTone", 0];
 }
 
 /** Frames faded back to the unrefined clip after the Motion seam (MiniMax H3 Director FACE_REFINE_SEAM_FADE_FRAMES). */
@@ -267,6 +297,7 @@ export function buildSegmentGraph(a: SegmentGraphArgs): Graph {
     wf.video.inputs.audio = ["trim", 1];
   }
   if (a.faceFix) images = addFaceFix(wf, a, images, baseModel);
+  if (a.finish === "orion-soft") images = addOrionFinish(wf, images);
   const canvas = a.refine ?? a;
   const out = a.outputSize;
   if (out && (out.width !== canvas.width || out.height !== canvas.height)) {

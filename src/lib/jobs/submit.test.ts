@@ -553,11 +553,11 @@ describe("submitSegment — H3 Fast base model", () => {
     const js = await submitSegment(s.id);
     expect(js.workflowName).toBe("H3 · 文生视频 · 标准 · W6A8");
     expect(fake.queued[2].workflow.attention).toBeUndefined();
-    setConfig({ workflows: { vid_fast: "fast-prism" } });
+    setConfig({ workflows: { vid_fast: "turbo-v11-kitchen" } });
     const f = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(f.id, { prompt: "x", motion: false });
-    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 文生视频 · Fast · PRISM");
-    expect(fake.queued[3].workflow.model.inputs.unet_name).toMatch(/PRISM/);
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 文生视频 · Fast · Turbo 8 步");
+    expect(fake.queued[3].workflow.lora.inputs.lora_name).toMatch(/fl2v_turbo_8step_v1\.1/);
   });
 });
 
@@ -903,7 +903,7 @@ describe("submitSegment — 768p models need at least 0.6 MP (design 2026-10-26)
     expect(repo.getSegment(t.id)?.status).toBe("draft");
   });
   it("takes 0.6 MP and up; other workflows and 标准 take any size", async () => {
-    setConfig({ workflows: { vid_fast: "turbo-v11-kitchen", vid_fast_frames: "fast-prism" } });
+    setConfig({ workflows: { vid_fast: "turbo-v11-kitchen", vid_fast_frames: "fast-erosmax6" } });
     const p = repo.createPack();
     const a = image(p.id);
     const ok = repo.createVideo({ name: "ok", ratio: "16:9", res: "0.60MP" });
@@ -913,7 +913,7 @@ describe("submitSegment — 768p models need at least 0.6 MP (design 2026-10-26)
     const low = repo.createVideo({ name: "low", ratio: "16:9", res: "360P" });
     const f = repo.createSegment({ videoId: low.id, mode: "frames", model: "fast", durationSec: 5 });
     repo.updateSegment(f.id, { firstRes: a.id, prompt: "推近", motion: false });
-    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · PRISM");
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · ErosMax β6");
     const std = repo.createSegment({ videoId: low.id, mode: "text", model: "standard", durationSec: 5 });
     repo.updateSegment(std.id, { prompt: "雨夜街口", motion: false });
     await submitSegment(std.id);
@@ -934,7 +934,7 @@ describe("submitSegment — a workflow row per mode and tier", () => {
     expect(fake.queued[1].workflow.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors");
   });
   it("each mode uses its own Fast row", async () => {
-    setConfig({ workflows: { vid_fast_ref: "fast-erosmax6", vid_fast_frames: "fast-prism" } });
+    setConfig({ workflows: { vid_fast_ref: "fast-prism", vid_fast_frames: "fast-erosmax6" } });
     const p = repo.createPack();
     const a = image(p.id);
     const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
@@ -942,13 +942,34 @@ describe("submitSegment — a workflow row per mode and tier", () => {
     repo.updateSegment(r.id, { refs: [a.id], prompt: "@1 挥手", motion: false });
     const t = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
     repo.updateSegment(t.id, { prompt: "雨夜街口", motion: false });
-    expect((await submitSegment(r.id)).workflowName).toBe("H3 · 参考生视频 · Fast · ErosMax β6");
-    expect(fake.queued[0].workflow.sampler.inputs.sampler_name).toBe("lcm");
+    expect((await submitSegment(r.id)).workflowName).toBe("H3 · 参考生视频 · Fast · PRISM");
+    expect(fake.queued[0].workflow.sparse.inputs.selection).toBe("sol-attn");
     expect((await submitSegment(t.id)).workflowName).toBe("H3 · 文生视频 · Fast · FastH3 V2");
     expect(fake.queued[1].workflow.sampler.inputs.sampler_name).toBe("res_multistep");
     const f = repo.createSegment({ videoId: v.id, mode: "frames", model: "fast", durationSec: 5 });
     repo.updateSegment(f.id, { firstRes: a.id, prompt: "推近" });
-    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · PRISM");
-    expect(fake.queued[2].workflow.sparse.inputs.selection).toBe("sol-attn");
+    expect((await submitSegment(f.id)).workflowName).toBe("H3 · 首尾帧生视频 · Fast · ErosMax β6");
+    expect(fake.queued[2].workflow.sampler.inputs.sampler_name).toBe("lcm");
+  });
+});
+
+describe("submitSegment — Hybrid 45–49 + Orion4D (2026-10-27)", () => {
+  it("标准 and Fast 引用 run the hybrid loader and the Orion4D finish when chosen", async () => {
+    setConfig({ workflows: { vid_ref: "h3-hybrid-orion", vid_fast_ref: "turbo-hybrid-orion" } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const std = repo.createSegment({ videoId: v.id, mode: "ref", model: "standard", durationSec: 5 });
+    const fast = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    for (const s of [std, fast]) repo.updateSegment(s.id, { refs: [a.id], prompt: "@1 回头", motion: false });
+    expect((await submitSegment(std.id)).workflowName).toBe("H3 · 参考生视频 · 标准 · Hybrid 45–49");
+    expect((await submitSegment(fast.id)).workflowName).toBe("H3 · 参考生视频 · Fast · Hybrid 45–49");
+    for (const { workflow: wf } of fake.queued) {
+      expect(wf.unet.class_type).toBe("MiniMaxH3HybridLoader");
+      expect(wf.unet.inputs).toMatchObject({ block_range_start: 45, block_range_end: 49 });
+      expect(wf.finishTone.class_type).toBe("Orion4D_FXMax_DCTLToneMapper");
+    }
+    expect(fake.queued[0].workflow.sigmas.inputs.steps).toBe(20);
+    expect(fake.queued[1].workflow.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors");
   });
 });

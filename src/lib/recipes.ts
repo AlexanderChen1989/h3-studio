@@ -16,6 +16,9 @@ export type Recipe = {
   cfg?: number; clip?: string;
   /** 768p models (lightx2v's 768p LoRAs): the smallest pixel budget they generate at (design 2026-10-26). */
   minMp?: number;
+  /** 引用 on FL2VA with REF2VA's AdaLN in these blocks (MiniMaxH3HybridLoader), and the Orion4D finish (2026-10-27). */
+  hybrid?: { start: number; end: number };
+  finish?: "orion-soft";
 };
 /** A config's recipe per capability and switch per workbench module (one set per user, design v29). */
 export type Workflows = Record<CapKey, string>;
@@ -41,6 +44,12 @@ const h3Weights: Recipe[] = [
   { id: "h3-int8", label: "H3 · INT8 权重", short: "INT8", weights: "int8" },
   { id: "h3-w6a8", label: "H3 · W6A8 权重（省显存）", short: "W6A8", weights: "w6a8" },
 ];
+/**
+ * The user's Ref2VA look-fix workflow (2026-10-27): FL2VA's weights with REF2VA's AdaLN projections in blocks 45–49
+ * (scottmudge/ComfyUI_MinimaxH3HybridLoader: REF2VA's raw output is weaker, the AdaLN carries the reference routing),
+ * finished with Orion4D's soft-portrait clarity and a gentle tone map.
+ */
+const HYBRID = { hybrid: { start: 45, end: 49 }, finish: "orion-soft" as const };
 const kitchen: AttentionBackend = "comfy kitchen attention";
 const vsa: SparseAttention = { keepPercent: 10, start: 0.2, end: 1 };
 /** lightx2v's 768p FL2V LoRAs were distilled at video shift 6; the REF2V ones keep the model's own 12/3. */
@@ -61,17 +70,24 @@ const turboRecipes = (ref: boolean): Recipe[] => {
   return [
     { id: "turbo-v11-kitchen", label: `Fast · Turbo · INT8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler`, short: "Turbo 8 步", ...v11 },
     { id: "turbo-v11-w6a8", label: `Fast · Turbo · W6A8 + ${tag} 8 步 LoRA v1.1 768p · comfy kitchen attention · euler（省显存）`, short: "Turbo 8 步 W6A8", ...v11, weights: "w6a8" },
+    // 引用 also keeps REF2V 8-step v1.0 768p: users found the 2026-10-20 REF2V v1.1 blurrier (lightx2v thread #57); its
+    // authors run it 8 steps euler at the model's 12/3, up to 768p (thread #51).
+    ...(ref ? [
+      { ...v11, id: "turbo-v10", label: "Fast · Turbo · INT8 + REF2V 8 步 LoRA v1.0 768p · comfy kitchen attention · euler", short: "Turbo 8 步 v1.0", lora: H3.r2vTurboLora10 },
+      { ...v11, id: "turbo-hybrid-orion", label: "Fast · Turbo · Hybrid 45–49 + REF2V 8 步 LoRA v1.1 768p + Orion4D 柔肤调色 · euler", short: "Hybrid 45–49", ...HYBRID },
+    ] : []),
   ];
 };
 /**
  * Fast per mode, each run as its authors document it (reviewed 2026-10-27): FastH3 V2 for 文生 / 首尾帧 (FastVideo
  * distilled it for those two only) and FastH3-Omni for 引用 (a REF2VA student), as Comfy-Org's templates load them;
- * then the former Turbo, PRISM and ErosMax beta6. Omni stays on offer for 文生 / 首尾帧 as an experiment that says so.
+ * then the former Turbo and ErosMax beta6, and in 引用 PRISM (a merge of two Ref2VA fine-tunes): the REF2VA models
+ * are offered for 引用 only.
  */
 const fastRecipesFor = (ref: boolean): Recipe[] => {
   // video_fasth3_ominiref_r2v / FastVideo's contract: VSA on every step (no dense warm-up), 8 steps euler, 12/3.
   const omni: Recipe = {
-    id: "fast-omni", label: `Fast · FastH3-Omni · VSA + comfy kitchen attention · 8 步 euler${ref ? "" : "（实验：只为引用训练）"}`, short: "Omni", unet: H3.omni,
+    id: "fast-omni", label: "Fast · FastH3-Omni · VSA + comfy kitchen attention · 8 步 euler", short: "Omni", unet: H3.omni,
     sparse: { keepPercent: 10, start: 0, end: 1 }, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 12, audio: 3 }, refPrefix: true,
   };
   // video_fastvideo_fasth3_t2v / i2v: VSA 10 % from 20 %, 8 steps res_multistep, 10/3.
@@ -80,16 +96,17 @@ const fastRecipesFor = (ref: boolean): Recipe[] => {
     unet: H3.fastV2, sparse: vsa, attention: kitchen, steps: 8, sampler: "res_multistep", shift: { video: 10, audio: 3 },
   };
   return [
-    ...(ref ? [omni] : [v2, omni]),
+    ref ? omni : v2,
     ...turboRecipes(ref),
     // OliviaRossi's merge of Singularity v2 and 10Eros-Max beta6 (8-step turbo, ~55% of it), loaded and sampled as the
     // user's MiniMax H3 Director workflow runs it (2026-10-26): sol-attn sparse attention (tau 1.3 from 20%) + comfy
     // kitchen attention, 8 steps euler / simple at shift 10/3. ~50 s sampling at 720P 5 s on video-pc; in 引用 it lost the
-    // reference's clothes on 3 of 3 seeds as Singularity does (2026-10-26).
-    {
-      id: "fast-prism", label: `Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler${ref ? "（实验：可能丢参考图服装）" : "（实验）"}`, short: "PRISM",
-      unet: H3.prism, sparse: { method: "sol-attn", tau: 1.3, start: 0.2, end: 1 }, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
-    },
+    // reference's clothes on 3 of 3 seeds as Singularity does (2026-10-26). VSA instead of sol-attn looked the same
+    // on 2 seeds (2026-10-27, 8188).
+    ...(ref ? [{
+      id: "fast-prism", label: "Fast · Singularity × 10Eros-Max PRISM · INT8 · sol-attn + comfy kitchen attention · 8 步 euler（实验：可能丢参考图服装）", short: "PRISM",
+      unet: H3.prism, sparse: { method: "sol-attn" as const, tau: 1.3, start: 0.2, end: 1 }, attention: kitchen, steps: 8, sampler: "euler", shift: { video: 10, audio: 3 },
+    }] : []),
     // As its author runs it: VSA sparse attention, 10 steps lcm / simple, shift 10 / 3 (8–12 steps).
     {
       id: "fast-erosmax6", label: "Fast · ErosMax beta6 · VSA · 10 步 lcm", short: "ErosMax β6", unet: H3.erosMax6, attention: kitchen,
@@ -124,7 +141,7 @@ export const RECIPES: Record<CapKey, Recipe[]> = {
   voice_design: [{ id: "drama3-fp8", label: "Fish Audio Drama 3 · FP8（按描述生成音色）", short: "Drama 3" }],
   vid_text: h3Weights,
   vid_frames: h3Weights,
-  vid_ref: h3Weights,
+  vid_ref: [...h3Weights, { id: "h3-hybrid-orion", label: "H3 · INT8 · Hybrid 45–49（FL2VA + REF2VA AdaLN）+ Orion4D 柔肤调色", short: "Hybrid 45–49", weights: "int8", ...HYBRID }],
   vid_fast: fastFl,
   vid_fast_frames: fastFl,
   vid_fast_ref: fastRecipesFor(true),
