@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { atomically } from "../db";
@@ -19,6 +20,12 @@ const AUDIO_RE = /\.(flac|wav|mp3|ogg|m4a)$/i;
  * the result: only a kept result is charged.
  */
 type Prepared = { files: string[]; commit: () => boolean; usage?: { kind: "video" | "image"; amount: number } } | null;
+/**
+ * Each finalize downloads to names of its own: a second one of the same job (two platforms on one data dir, as an
+ * orphaned dev server did on 2026-10-27) then only drops its own copies when it loses, never the take the winner kept.
+ */
+const attempt = (): string => randomBytes(3).toString("hex");
+
 /** A commit that finds its target gone drops the downloaded files and reports that nothing was kept. */
 const discard = (files: string[]): false => (removeFiles(files), false);
 
@@ -55,8 +62,9 @@ const othersRunning = (job: Job): boolean => repo.listActiveJobs().some((j) => j
 async function prepareSegment(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
   if (!repo.getSegment(job.targetId)) return null; // deleted meanwhile
   const ref = pick(outs, VIDEO_RE, "视频");
-  const rel = `files/segments/${job.targetId}_${job.id}.mp4`;
-  const thumbRel = `thumbs/${job.targetId}_${job.id}.jpg`;
+  const a = attempt();
+  const rel = `files/segments/${job.targetId}_${job.id}_${a}.mp4`;
+  const thumbRel = `thumbs/${job.targetId}_${job.id}_${a}.jpg`;
   await fetchTo(client, ref, rel);
   try {
     await remuxFaststart(dataPath(rel));
@@ -93,8 +101,9 @@ async function preparePost(job: Job, outs: ComfyFileRef[], client: ComfyClient):
   const source = job.meta.sourceTakeId ? repo.getTake(job.meta.sourceTakeId) : undefined;
   if (!source || !repo.getSegment(source.segmentId)) return null;
   const ref = pick(outs, VIDEO_RE, "视频");
-  const rel = `files/segments/${source.segmentId}_${job.id}.mp4`;
-  const thumbRel = `thumbs/${source.segmentId}_${job.id}.jpg`;
+  const a = attempt();
+  const rel = `files/segments/${source.segmentId}_${job.id}_${a}.mp4`;
+  const thumbRel = `thumbs/${source.segmentId}_${job.id}_${a}.jpg`;
   await fetchTo(client, ref, rel);
   try {
     await remuxFaststart(dataPath(rel));
@@ -127,8 +136,9 @@ async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient)
   const res = repo.getResource(job.targetId);
   if (!res || res.jobId !== job.id) return null;
   const ref = pick(outs, IMAGE_RE, "图片");
-  const rel = `files/gen/${res.id}${path.extname(ref.filename).toLowerCase()}`;
-  const thumbRel = `thumbs/${res.id}.jpg`;
+  const a = attempt();
+  const rel = `files/gen/${res.id}_${a}${path.extname(ref.filename).toLowerCase()}`;
+  const thumbRel = `thumbs/${res.id}_${a}.jpg`;
   await fetchTo(client, ref, rel);
   try {
     const info = await probe(dataPath(rel));
@@ -156,11 +166,12 @@ async function prepareImage(job: Job, outs: ComfyFileRef[], client: ComfyClient)
 async function prepareVoiceDesign(job: Job, outs: ComfyFileRef[], client: ComfyClient): Promise<Prepared> {
   const files: string[] = [];
   const candidates: VoiceCandidate[] = [];
+  const a = attempt();
   try {
     for (const { k, note } of CANDIDATES) {
       const ref = outs.find((o) => AUDIO_RE.test(o.filename) && o.filename.includes(`${job.id}_${k}_`));
       if (!ref) continue;
-      const rel = `${VOICE_DESIGN_DIR}/${job.id}/${k}${path.extname(ref.filename).toLowerCase()}`;
+      const rel = `${VOICE_DESIGN_DIR}/${job.id}/${k}_${a}${path.extname(ref.filename).toLowerCase()}`;
       await fetchTo(client, ref, rel);
       files.push(rel);
       const info = await probe(dataPath(rel));

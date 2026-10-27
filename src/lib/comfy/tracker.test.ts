@@ -429,7 +429,8 @@ describe("tracker — review fixes", () => {
     expect(repo.getJob(job.id)!.status).toBe("queued");
     expect(repo.getSegment(s.id)!.status).toBe("running");
     expect(fake.calls.some((c) => c.method === "deleteHistory")).toBe(false);
-    expect(fs.existsSync(dataPath(`files/segments/${s.id}_${job.id}.mp4`))).toBe(false);
+    const segs = fs.existsSync(dataPath("files/segments")) ? fs.readdirSync(dataPath("files/segments")) : [];
+    expect(segs.filter((f) => f.startsWith(`${s.id}_${job.id}`))).toEqual([]);
     fake.failDownloads = false;
     await settle(job.id);
     expect(repo.getSegment(s.id)!.status).toBe("done");
@@ -552,5 +553,20 @@ describe("tracker debug log (H3V_DEBUG=1)", () => {
       `job     ${job.id} outputs: big.mp4`,
       `job     ${job.id} download failed (try 1/5, will retry): ComfyUI 未连接：download reset`,
     ]);
+  });
+});
+
+describe("tracker — two platforms on one data dir (2026-10-27: an orphaned dev server kept tracking)", () => {
+  it("a second finalize of the same job never deletes the take the first one kept", async () => {
+    const { finalizeJob } = await import("./finalize");
+    const { s, job } = segmentJob();
+    fake.finish("p1", "jb_00001_.mp4", makeVideo(path.join(dir(), "fx.mp4"), { size: "1280x720" }));
+    const client = fake.asClient();
+    const entry = (await client.history("p1"))!;
+    await Promise.all([finalizeJob(job, entry, client), finalizeJob(job, entry, client)]);
+    const seg = repo.getSegment(s.id)!;
+    expect(repo.listTakesForSegment(s.id)).toHaveLength(1);
+    expect(fs.existsSync(dataPath(seg.outputFile!))).toBe(true);
+    expect(fs.existsSync(dataPath(seg.thumb!))).toBe(true);
   });
 });
