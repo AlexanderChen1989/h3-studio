@@ -428,13 +428,17 @@ describe("buildSegmentGraph — Hybrid 45–49 + Orion4D finish (the user's Ref2
   });
   it("the Orion4D finish (soft-portrait clarity, then a gentle Cineon-ish tone map) runs on the delivered frames, after the face pass and before the crop", () => {
     const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", refs, width: 1280, height: 736, outputSize: { width: 1280, height: 720 }, faceFix: true, finish: "orion-soft" });
-    expect(wf.finishClarity.class_type).toBe("Orion4D_FXMax_Clarity");
-    expect(wf.finishClarity.inputs).toMatchObject({ image: ["faceFix", 0], preset: "Soft Portrait Clarity" });
-    expect(JSON.parse(String(wf.finishClarity.inputs.raw_settings)).settings).toMatchObject({ clarity_strength: -0.2, clarity_radius: 24, midtone_softness: 0.35 });
-    expect(wf.finishTone.class_type).toBe("Orion4D_FXMax_DCTLToneMapper");
-    expect(wf.finishTone.inputs).toMatchObject({ image: ["finishClarity", 0], preset: "Neutral Filmic" });
-    expect(JSON.parse(String(wf.finishTone.inputs.raw_settings)).settings).toMatchObject({ mode: "Cineon-ish", strength: 0.25, saturation: 0.9 });
-    expect(wf.outFit.inputs.image).toEqual(["finishTone", 0]);
-    expect(buildSegmentGraph({ ...base, mode: "ref", refs }).workflow.finishTone).toBeUndefined();
+    // 16 frames at a time (comfy-nodes/h3v_orion_finish): Orion4D's own nodes take the whole batch, ~51 GB for 15 s.
+    expect(wf.finish.class_type).toBe("H3VOrionFinish");
+    expect(wf.finish.inputs).toMatchObject({ images: ["faceFix", 0], chunk: 16 });
+    const clarity = JSON.parse(String(wf.finish.inputs.clarity));
+    expect(clarity).toMatchObject({ node_type: "clarity", preset: "Soft Portrait Clarity" });
+    expect(clarity.settings).toMatchObject({ clarity_strength: -0.2, clarity_radius: 24, midtone_softness: 0.35 });
+    const tone = JSON.parse(String(wf.finish.inputs.tone));
+    expect(tone).toMatchObject({ node_type: "color_fx_dctl_tone_mapper", preset: "Neutral Filmic" });
+    expect(tone.settings).toMatchObject({ mode: "Cineon-ish", strength: 0.25, saturation: 0.9 });
+    expect(Object.values(wf).some((n) => n.class_type.startsWith("Orion4D_FXMax"))).toBe(false);
+    expect(wf.outFit.inputs.image).toEqual(["finish", 0]);
+    expect(buildSegmentGraph({ ...base, mode: "ref", refs }).workflow.finish).toBeUndefined();
   });
 });

@@ -315,7 +315,8 @@ Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 509
 以 FL2VA INT8 为底，只把第 45–49 块的 `adaln_proj`（负责区分文字 / 参考 / 音视频的 AdaLN 投影）换成 REF2VA 的
 （节点作者：REF2VA 原始出片质量较差，两个模型 97% 以上权重相同，差别集中在 AdaLN；45–49 是用户工作流的取值，作者自己推荐 25–49）；
 解码后（人脸修复之后、裁剪之前）逐帧过 [Orion4D_FXMax](https://github.com/orion4d/Orion4D_FXMax) 的 Clarity（Soft Portrait，强度 −0.20、半径 24，柔化皮肤纹理）
-和 DCTL Tone Mapper（Cineon-ish，强度 0.25，饱和度 0.9，轻微提亮暗部）。标准版 20 步 `res_multistep`；Fast 版加 REF2V 8 步 LoRA v1.1、kitchen、8 步 euler
+和 DCTL Tone Mapper（Cineon-ish，强度 0.25，饱和度 0.9，轻微提亮暗部）。两步由本仓库的 `H3VOrionFinish`（`comfy-nodes/h3v_orion_finish/`）每次处理 16 帧：
+Orion4D 自己的节点一次处理整批帧，15 秒 720P 峰值约 51 GB，加上任务中常驻内存的约 40 GB 模型，2026-10-28 让 8188 被系统 OOM 杀了 10 次；分块后峰值约 6 GB，画面一致。标准版 20 步 `res_multistep`；Fast 版加 REF2V 8 步 LoRA v1.1、kitchen、8 步 euler
 （用户的工作流用 4 步 v0.1，4 步工作流已经去掉）。只放在引用：文生 / 首尾帧本来就是 FL2VA。
 
 **导出 · 背景音乐（2026-10-27）。** 让 H3 在用了音色的片段里同时生成背景音乐，配音会带一层底噪（同事的 41 条视频按 DNSMOS 背景分 3.2；

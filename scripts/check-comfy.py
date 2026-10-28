@@ -25,6 +25,7 @@ NODES = {
     "Comfyui-MMH3-UltimateUpscale": ["MMH3LatentUpscaleWithModelParams", "MMH3UltimateUpscale"],
     "h3v_face_refine (+ ComfyUI_MiniMaxH3_Director)": ["H3VFaceRefine"],
     "h3v_free_memory": ["H3VFreeMemory"],
+    "h3v_orion_finish (+ Orion4D_FXMax 7048e84)": ["H3VOrionFinish", "Orion4D_FXMax_Clarity", "Orion4D_FXMax_DCTLToneMapper"],
     "deno-custom-nodes": ["DenoRTXVFXEasyUpscale", "DenoRTXVFXVideoFinisher"],
     "ComfyUI_Nvidia_VFX_Nodes ≥ 0.2.1 (nvidia-vfx ≥ 0.2)": ["RTXVideoFrameGeneration"],
     "ComfyUI-Drama3 (67a733a)": ["Drama3Loader", "Drama3CodecLoader", "Drama3Generate", "Drama3Decode"],

@@ -968,7 +968,7 @@ describe("submitSegment — Hybrid 45–49 + Orion4D (2026-10-27)", () => {
     for (const { workflow: wf } of fake.queued) {
       expect(wf.unet.class_type).toBe("MiniMaxH3HybridLoader");
       expect(wf.unet.inputs).toMatchObject({ block_range_start: 45, block_range_end: 49 });
-      expect(wf.finishTone.class_type).toBe("Orion4D_FXMax_DCTLToneMapper");
+      expect(wf.finish.class_type).toBe("H3VOrionFinish");
     }
     expect(fake.queued[0].workflow.sigmas.inputs.steps).toBe(20);
     expect(fake.queued[1].workflow.lora.inputs.lora_name).toBe("minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors");

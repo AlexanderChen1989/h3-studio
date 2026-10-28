@@ -231,10 +231,14 @@ const ORION_TONE = {
   version: 6, node_type: "color_fx_dctl_tone_mapper", preset: "Neutral Filmic",
   settings: { mode: "Cineon-ish", exposure: 0, contrast: 1, pivot: 0.18, highlight_rolloff: 1, shadow_lift: 0, black_floor: 0, saturation: 0.9, preserve_luminosity: true, strength: 0.25, clamp_output: true, mask_blur: 0, mask_opacity: 1, invert_mask: "No" },
 };
+/**
+ * Both run through H3VOrionFinish (comfy-nodes/h3v_orion_finish), 16 frames at a time: Orion4D's own nodes take the whole
+ * batch at ~13 copies of the frames, ~51 GB for a 15 s 720P clip, and the kernel killed ComfyUI for it (2026-10-28).
+ */
+const ORION_CHUNK = 16;
 function addOrionFinish(wf: Workflow, images: Link): Link {
-  wf.finishClarity = { class_type: "Orion4D_FXMax_Clarity", inputs: { image: images, preset: ORION_CLARITY.preset, raw_settings: JSON.stringify(ORION_CLARITY) } };
-  wf.finishTone = { class_type: "Orion4D_FXMax_DCTLToneMapper", inputs: { image: ["finishClarity", 0], preset: ORION_TONE.preset, raw_settings: JSON.stringify(ORION_TONE) } };
-  return ["finishTone", 0];
+  wf.finish = { class_type: "H3VOrionFinish", inputs: { images, clarity: JSON.stringify(ORION_CLARITY), tone: JSON.stringify(ORION_TONE), chunk: ORION_CHUNK } };
+  return ["finish", 0];
 }
 
 /** Frames faded back to the unrefined clip after the Motion seam (MiniMax H3 Director FACE_REFINE_SEAM_FADE_FRAMES). */
