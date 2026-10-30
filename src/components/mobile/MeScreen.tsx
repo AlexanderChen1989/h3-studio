@@ -1,5 +1,6 @@
 "use client";
 import { switchUi } from "@/lib/ui-mode";
+import { PaletteChoices } from "../PaletteChoices";
 import { MIcon } from "./MIcon";
 import { useM } from "./shell";
 import { DANGER, PageTitle, Switch } from "./ui";
@@ -78,6 +79,10 @@ export function MeScreen() {
           <div style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 56, padding: "0 12px 0 14px" }}>
             <span style={{ color: "var(--color-neutral-700)" }}><MIcon name="moon" size={20} /></span><span style={{ flex: 1, fontSize: 15 }}>深色模式</span>
             <Switch on={m.dark} onClick={() => m.setDark(!m.dark)} label="深色模式" />
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px 14px", borderTop: "1px solid var(--color-divider)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}><span style={{ color: "var(--color-neutral-700)" }}><MIcon name="sparkle" size={20} /></span><span style={{ fontSize: 15 }}>主题配色</span></div>
+            <PaletteChoices large />
           </div>
           <button onClick={() => switchUi("desktop")} style={rowBtn}><span style={{ color: "var(--color-neutral-700)" }}><MIcon name="film" size={20} /></span><span style={{ flex: 1 }}>电脑版</span><MIcon name="fwd" size={18} /></button>
           <button onClick={() => { window.location.href = "/password"; }} style={rowBtn}><span style={{ color: "var(--color-neutral-700)" }}><MIcon name="user" size={20} /></span><span style={{ flex: 1 }}>修改密码</span><MIcon name="fwd" size={18} /></button>

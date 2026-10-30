@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
+import { themeBoot } from "@/lib/palette";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "H3 视频工坊" };
-
-const themeBoot = `try{var t=localStorage.getItem('h3studio-theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

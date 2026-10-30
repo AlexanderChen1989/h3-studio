@@ -2,6 +2,7 @@
 import { useState } from "react";
 import type { User } from "@/lib/types";
 import { switchUi } from "@/lib/ui-mode";
+import { PaletteChoices } from "./PaletteChoices";
 import { Icon } from "./ui/Icon";
 
 const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
@@ -21,8 +22,8 @@ export function QuotaBar({ label, used, quota, unit, height = 4 }: { label?: str
 }
 
 /**
- * 当前身份 (design v29): avatar and name; the menu shows the account and this month's quota bars, admins' 我的配置 /
- * 后台管理, and signs out.
+ * 当前身份 (design v29): avatar and name; the menu shows the account and this month's quota bars, 主题配色 (2026-10-31),
+ * admins' 我的配置 / 后台管理, and signs out.
  */
 export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; images: number } | null }) {
   const [open, setOpen] = useState(false);
@@ -56,6 +57,10 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
                   <QuotaBar label="本月图片" used={usage.images} quota={me.quotaImages} unit="张" />
                 </>
               )}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 14px", borderBottom: "1px solid var(--color-divider)" }}>
+              <span style={{ fontSize: 11, color: "var(--color-neutral-700)" }}>外观 · 主题配色</span>
+              <PaletteChoices />
             </div>
             {me.role === "admin" && (
               <>
