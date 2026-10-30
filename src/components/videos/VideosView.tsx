@@ -5,7 +5,7 @@ import { useWb } from "../ctx";
 import { Corners } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
-import { segStatus, TONE_VISUAL, videoSummary } from "../vm";
+import { segStatus, stripSlot, videoSummary } from "../vm";
 import type { Segment, Video } from "@/lib/types";
 
 export function VideosView() {
@@ -37,8 +37,9 @@ export function VideosView() {
               <div key={v.id} className="card blueprint hov-tint" onClick={() => go({ v: "video", id: v.id, seg: segs[0]?.id })} style={{ cursor: "pointer", gap: "var(--space-3)" }}>
                 <Corners />
                 <div style={{ display: "flex", gap: 3, height: 64 }}>
-                  {segs.map((s) => { const t = TONE_VISUAL[segStatus(s).tone]; return <div key={s.id} style={{ flex: 1, background: t.bg, border: `1px ${t.bs} var(--color-divider)` }} />; })}
-                  {!segs.length && <div style={{ flex: 1, border: "1px dashed var(--color-divider)" }} />}
+                  {(segs.length ? segs.map((s) => ({ id: s.id, ...stripSlot(segStatus(s).tone) })) : [{ id: "empty", ...stripSlot("draft") }]).map((x) => (
+                    <div key={x.id} style={{ flex: 1, ...x.box }}>{x.hatch && <span style={x.hatch} />}</div>
+                  ))}
                 </div>
                 <div>
                   <div className="card-title" style={{ display: "flex", alignItems: "center", gap: 6 }}>{v.name}<OwnerTag ownerId={v.ownerId} /></div>

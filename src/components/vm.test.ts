@@ -428,3 +428,17 @@ describe("the hints under a segment's prompt (desktop and phone)", () => {
     expect(lineHints({ prompt: long, sent: long, voiced: false, durationSec: 15, motion: false })[0]).toContain("片段只有 15 秒");
   });
 });
+
+import { stripSlot } from "./vm";
+
+describe("stripSlot — the video card's segment strip", () => {
+  it("fills a slot not generated yet with dashed diagonals inside a dashed frame; generated slots stay solid", () => {
+    const draft = stripSlot("draft");
+    expect(draft.box).toMatchObject({ border: "1px dashed var(--color-neutral-400)", position: "relative" });
+    // The hatch is its own layer, so the mask that cuts its diagonals into dashes leaves the frame whole.
+    expect(draft.hatch).toMatchObject({ position: "absolute", inset: 0 });
+    expect(draft.hatch!.backgroundImage).toMatch(/^repeating-linear-gradient\(-45deg, var\(--color-neutral-400\)/);
+    expect(draft.hatch!.maskImage).toMatch(/^repeating-linear-gradient\(45deg/);
+    expect(stripSlot("done")).toEqual({ box: { background: "var(--color-accent-800)", border: "1px solid var(--color-divider)" } });
+  });
+});

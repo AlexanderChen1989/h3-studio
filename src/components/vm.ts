@@ -4,6 +4,7 @@ import { MODE_LABEL, MODEL_LABEL, SOURCE_LABEL, TYPE_LABEL } from "@/lib/labels"
 import { recipeFor, SUGGESTED_RES_768, videoCap, type Workflows } from "@/lib/recipes";
 import type { ImageSizeSpec } from "@/lib/image-size";
 import { refVoices, type RefVoices } from "@/lib/ref-voices";
+import type { CSSProperties } from "react";
 import type { ActiveJob, Resource, Segment, Subject, Take, Video } from "@/lib/types";
 
 /** What an editable field shows: the user's draft while focused, the in-flight value until the server catches up. */
@@ -27,6 +28,22 @@ export const TONE_VISUAL: Record<SegTone, { bg: string; fg: string; bs: string }
   draft: { bg: "transparent", fg: "var(--color-neutral-600)", bs: "dashed" },
   failed: { bg: "var(--color-neutral-200)", fg: "var(--color-neutral-700)", bs: "solid" },
 };
+/**
+ * A slot of the video card's segment strip. One not generated yet (2026-10-31, the user's ask) is a dashed frame filled
+ * with dashed diagonals: a hatch layer of its own, so the mask cutting the diagonals into dashes leaves the frame whole.
+ */
+export function stripSlot(tone: SegTone): { box: CSSProperties; hatch?: CSSProperties } {
+  const t = TONE_VISUAL[tone];
+  if (tone !== "draft") return { box: { background: t.bg, border: `1px ${t.bs} var(--color-divider)` } };
+  return {
+    box: { position: "relative", border: "1px dashed var(--color-neutral-400)" },
+    hatch: {
+      position: "absolute", inset: 0,
+      backgroundImage: "repeating-linear-gradient(-45deg, var(--color-neutral-400) 0 1px, transparent 1px 7px)",
+      maskImage: "repeating-linear-gradient(45deg, #000 0 4px, transparent 4px 7px)",
+    },
+  };
+}
 export const segIndex = (i: number): string => String(i + 1).padStart(2, "0");
 export const videoSummary = (segs: Segment[]): string =>
   `${segs.length} 个片段 · 已完成 ${segs.filter((s) => s.status === "done").length} · ${clock(segs.reduce((a, s) => a + s.durationSec, 0))}`;
