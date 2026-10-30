@@ -29,14 +29,16 @@ export const TONE_VISUAL: Record<SegTone, { bg: string; fg: string; bs: string }
   failed: { bg: "var(--color-neutral-200)", fg: "var(--color-neutral-700)", bs: "solid" },
 };
 /**
- * A slot of the video card's segment strip. One not generated yet (2026-10-31, the user's ask) is a dashed frame filled
- * with dashed diagonals: a hatch layer of its own, so the mask cutting the diagonals into dashes leaves the frame whole.
+ * A slot of the video card's segment strip, rounded like the card around it (design 2026-10-31). One not generated yet is a
+ * dashed frame filled with dashed diagonals: a hatch layer of its own, so the mask cutting the diagonals into dashes
+ * leaves the frame whole, clipped to the rounded corners.
  */
+const STRIP_RADIUS = 6;
 export function stripSlot(tone: SegTone): { box: CSSProperties; hatch?: CSSProperties } {
   const t = TONE_VISUAL[tone];
-  if (tone !== "draft") return { box: { background: t.bg, border: `1px ${t.bs} var(--color-divider)` } };
+  if (tone !== "draft") return { box: { background: t.bg, border: `1px ${t.bs} var(--color-divider)`, borderRadius: STRIP_RADIUS } };
   return {
-    box: { position: "relative", border: "1px dashed var(--color-neutral-400)" },
+    box: { position: "relative", border: "1px dashed var(--color-neutral-400)", borderRadius: STRIP_RADIUS, overflow: "hidden" },
     hatch: {
       position: "absolute", inset: 0,
       backgroundImage: "repeating-linear-gradient(-45deg, var(--color-neutral-400) 0 1px, transparent 1px 7px)",

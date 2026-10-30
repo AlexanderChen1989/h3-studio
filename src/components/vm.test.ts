@@ -434,11 +434,13 @@ import { stripSlot } from "./vm";
 describe("stripSlot — the video card's segment strip", () => {
   it("fills a slot not generated yet with dashed diagonals inside a dashed frame; generated slots stay solid", () => {
     const draft = stripSlot("draft");
-    expect(draft.box).toMatchObject({ border: "1px dashed var(--color-neutral-400)", position: "relative" });
+    expect(draft.box).toMatchObject({ border: "1px dashed var(--color-neutral-400)", position: "relative", borderRadius: 6, overflow: "hidden" });
     // The hatch is its own layer, so the mask that cuts its diagonals into dashes leaves the frame whole.
     expect(draft.hatch).toMatchObject({ position: "absolute", inset: 0 });
     expect(draft.hatch!.backgroundImage).toMatch(/^repeating-linear-gradient\(-45deg, var\(--color-neutral-400\)/);
     expect(draft.hatch!.maskImage).toMatch(/^repeating-linear-gradient\(45deg/);
-    expect(stripSlot("done")).toEqual({ box: { background: "var(--color-accent-800)", border: "1px solid var(--color-divider)" } });
+    // Every slot is rounded like the card around it (design 2026-10-31).
+    expect(stripSlot("done")).toEqual({ box: { background: "var(--color-accent-800)", border: "1px solid var(--color-divider)", borderRadius: 6 } });
+    expect(stripSlot("failed").box.borderRadius).toBe(6);
   });
 });
