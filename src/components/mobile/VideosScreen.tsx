@@ -29,7 +29,7 @@ export function VideosScreen() {
               {c.total ? (
                 <div style={{ display: "flex", gap: 3, height: 40 }}>
                   {c.strip.map((x, i) => (
-                    <span key={i} style={{ flex: 1, borderRadius: 4, background: SEG_VIS[x.k].strip, position: "relative", overflow: "hidden" }}>
+                    <span key={i} style={{ flex: 1, borderRadius: 6, background: SEG_VIS[x.k].strip, position: "relative", overflow: "hidden" }}>
                       <span style={{ position: "absolute", left: 0, bottom: 0, height: 3, width: `${x.progress}%`, background: "var(--color-accent)" }} />
                     </span>
                   ))}
