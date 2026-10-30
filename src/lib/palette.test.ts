@@ -11,6 +11,19 @@ function tokens(text: string, selector: string): Set<string> {
   const body = text.slice(text.indexOf("{", at) + 1, text.indexOf("}", at));
   return new Set([...body.matchAll(/(--color-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
 }
+/** A rule block's colour values by token name (the last block with that exact selector at the start of a line). */
+function values(text: string, selector: string): Record<string, string> {
+  const hits = [...text.matchAll(new RegExp(`(?:^|\\n)${selector.replace(/[[\]()".*+?^$|\\]/g, "\\$&")}\\s*\\{`, "g"))];
+  const at = hits.length ? hits[hits.length - 1].index! : -1;
+  if (at < 0) return {};
+  const body = text.slice(text.indexOf("{", at) + 1, text.indexOf("}", at));
+  return Object.fromEntries([...body.matchAll(/(--color-[a-z0-9-]+)\s*:\s*([^;]+)/g)].map((m) => [m[1], m[2].trim()]));
+}
+/** HSL lightness of a #rrggbb colour, 0–1. */
+const lightness = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return (Math.max(r, g, b) + Math.min(r, g, b)) / 2;
+};
 /** Runs the boot script against a stored theme / palette; returns the <html> attributes it set. */
 function boot(stored: Record<string, string>, throws = false): Record<string, string> {
   const attrs: Record<string, string> = {};
@@ -49,5 +62,15 @@ describe("主题配色 (2026-10-31)", () => {
     for (const sel of others.flatMap((id) => [`html[data-palette="${id}"] [data-mtheme]`, `html[data-palette="${id}"] [data-mtheme="dark"]`])) {
       expect([...mBase].filter((t) => !tokens(m, sel).has(t)), sel).toEqual([]);
     }
+  });
+  it("no palette is dark and heavy (2026-10-31): finished-segment blocks stay mid-tone in light mode, dark mode is lifted off black", () => {
+    const g = css("globals.css");
+    const m = css("mobile/mobile.css");
+    const others = PALETTES.filter((p) => p.id !== "blue").map((p) => p.id);
+    const light = [values(g, ":root"), values(m, "[data-mtheme]"), ...others.flatMap((id) => [values(g, `html[data-palette="${id}"]`), values(m, `html[data-palette="${id}"] [data-mtheme]`)])];
+    const dark = [values(g, 'html[data-theme="dark"]'), values(m, '[data-mtheme="dark"]'), ...others.flatMap((id) => [values(g, `html[data-palette="${id}"][data-theme="dark"]`), values(m, `html[data-palette="${id}"] [data-mtheme="dark"]`)])];
+    expect(light).toHaveLength(12);
+    for (const t of light) expect(lightness(t["--color-accent-800"]), t["--color-accent-800"]).toBeGreaterThanOrEqual(0.33);
+    for (const t of dark) expect(lightness(t["--color-bg"]), t["--color-bg"]).toBeGreaterThanOrEqual(0.08);
   });
 });

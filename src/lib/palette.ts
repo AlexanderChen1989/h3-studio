@@ -5,12 +5,12 @@
  */
 export type PaletteId = "blue" | "organic" | "lime" | "lavender" | "sakura" | "graphite";
 export const PALETTES: { id: PaletteId; name: string; desc: string; swatches: [string, string, string] }[] = [
-  { id: "blue", name: "清透蓝", desc: "默认", swatches: ["#f2f6fa", "#3d86ca", "#235480"] },
-  { id: "organic", name: "自然有机", desc: "亚麻米白、鼠尾草绿、陶土", swatches: ["#f3efe6", "#5b7b4d", "#b56d4a"] },
-  { id: "lime", name: "柠檬绿", desc: "清爽柠檬绿、薄荷白、明黄", swatches: ["#f4f6ef", "#6e981b", "#ecc813"] },
-  { id: "lavender", name: "薰衣草", desc: "雾紫、灰丁香、玫瑰", swatches: ["#f1eff5", "#7352ad", "#b24d80"] },
-  { id: "sakura", name: "樱花粉", desc: "樱粉、奶白、珊瑚", swatches: ["#f5eff1", "#bd4261", "#c66339"] },
-  { id: "graphite", name: "石墨", desc: "炭灰、纸白、铜色", swatches: ["#f0f2f5", "#4e565f", "#b57c4a"] },
+  { id: "blue", name: "清透蓝", desc: "默认", swatches: ["#f2f5f8", "#5493c9", "#5493c9"] },
+  { id: "organic", name: "自然有机", desc: "亚麻米白、鼠尾草绿、陶土", swatches: ["#f8f6f2", "#759e61", "#b96c46"] },
+  { id: "lime", name: "柠檬绿", desc: "清爽柠檬绿、薄荷白、明黄", swatches: ["#f6f7f2", "#86b12f", "#caac16"] },
+  { id: "lavender", name: "薰衣草", desc: "雾紫、灰丁香、玫瑰", swatches: ["#f4f2f7", "#8b74b4", "#b86f94"] },
+  { id: "sakura", name: "樱花粉", desc: "樱粉、奶白、珊瑚", swatches: ["#f7f2f4", "#c1677d", "#c77f60"] },
+  { id: "graphite", name: "石墨", desc: "炭灰、纸白、铜色", swatches: ["#f3f5f7", "#6b7580", "#a0724b"] },
 ];
 export const PALETTE_KEY = "h3studio-palette";
 export const normalizePalette = (v: unknown): PaletteId => PALETTES.find((p) => p.id === v)?.id ?? "blue";

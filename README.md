@@ -44,7 +44,8 @@ mise exec -- pnpm build && mise exec -- pnpm start
   顶栏原来的月亮按钮和齿轮（后台管理）去掉了，编辑器工具栏也不再有 A / B / C；后台同样只在头像菜单里设置（布局一行注明「视频编辑器」）。
   手机版在「我的」里有深色模式和主题配色。
   主题配色 6 套，各有浅色 / 深色：清透蓝（默认）、自然有机（亚麻米白、鼠尾草绿、陶土）、柠檬绿（薄荷白、柠檬绿、明黄）、
-  薰衣草、樱花粉、石墨。色值与设计稿（`/Users/chenminghua/ws/design/H3视频生成平台设计`）一致，在 `globals.css` 和
+  薰衣草、樱花粉、石墨（同日调淡：浅色下已完成片段的色块不深于 33% 亮度、强调色饱和度降约两成，深色背景不低于 8% 亮度，
+  有测试守着）。色值与设计稿（`/Users/chenminghua/ws/design/H3视频生成平台设计`）一致，在 `globals.css` 和
   `mobile/mobile.css` 末尾。三项都按浏览器记住（localStorage `h3studio-theme` / `h3studio-palette` / `h3studio-layout`），
   明暗和配色在页面加载前由 `<html data-theme / data-palette>` 生效，电脑版、手机版、后台、登录页一起变；布局在弹窗里改了，
   打开着的编辑器立刻跟着变。新增配色时测试会检查它是否覆盖了默认配色的所有颜色变量。LIVE 画面的固定深色不随配色变。
