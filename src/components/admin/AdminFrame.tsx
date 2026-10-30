@@ -5,7 +5,6 @@ import type { User } from "@/lib/types";
 import { authRedirect } from "../api";
 import { Icon, Spinner, type IconName } from "../ui/Icon";
 import { UserMenu } from "../UserMenu";
-import { useTheme } from "../useTheme";
 
 /** 后台 pages (design v29 Admin.dc.html TABS): left nav grouped 成员 / 平台, with each page's title and description. */
 export const ADMIN_PAGES: { href: string; group: "成员" | "平台"; label: string; icon: IconName; desc: string }[] = [
@@ -30,7 +29,6 @@ export function useAdmin(): Admin {
 /** The 后台 shell: header, admin check (仅管理员可访问后台), side nav and the page heading. */
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const [theme, toggleTheme] = useTheme();
   const [me, setMe] = useState<User | null | undefined>(undefined);
   const [usage, setUsage] = useState<{ videoSec: number; images: number } | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -68,8 +66,8 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
         <span className="tag tag-neutral" style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12 }}><Icon name="shield" size={13} />后台管理</span>
         <span style={{ flex: 1 }} />
         <a className="btn btn-ghost" href="/" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, textDecoration: "none", padding: "6px 10px" }}><Icon name="back" size={15} />返回工作台</a>
-        <button className="btn btn-secondary btn-icon" onClick={toggleTheme} title={theme === "dark" ? "切换到白天模式" : "切换到夜间模式"} style={{ width: 30, height: 30 }}><Icon name={theme === "dark" ? "sun" : "moon"} size={15} /></button>
-        {me && <UserMenu me={me} usage={usage} />}
+        {/* 明暗, 布局 and 主题配色 are in the avatar menu's 外观, as on the workbench (design 2026-10-31). */}
+        {me && <UserMenu me={me} usage={usage} admin />}
       </header>
 
       {me === undefined && <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}><Spinner size={20} /></div>}

@@ -29,7 +29,7 @@ export function QuotaBar({ label, used, quota, unit, height = 4 }: { label?: str
  * 当前身份 (design v29): avatar and name; the menu shows the account and this month's quota bars, 外观 (2026-10-31:
  * 明暗, 编辑器布局, 主题配色 — the top bar's theme and 后台管理 buttons moved here), admins' 我的配置 / 后台管理, and signs out.
  */
-export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; images: number } | null }) {
+export function UserMenu({ me, usage, admin = false }: { me: User; usage?: { videoSec: number; images: number } | null; admin?: boolean }) {
   const [open, setOpen] = useState(false);
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -62,7 +62,7 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
                 </>
               )}
             </div>
-            <Appearance />
+            <Appearance admin={admin} />
             {me.role === "admin" && (
               <>
                 <a href={`/admin/configs?owner=${me.id}`} className="hov-tint" style={{ ...item, borderBottom: "1px solid var(--color-divider)" }}><Icon name="slider" size={15} />我的配置</a>
@@ -79,9 +79,12 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
   );
 }
 
-/** 外观 in the avatar menu (design 2026-10-31): 明暗, 编辑器布局 (with what the chosen one looks like) and 主题配色. */
-function Appearance() {
-  const [theme, , setTheme] = useTheme();
+/**
+ * 外观 in the avatar menu (design 2026-10-31): 明暗, 编辑器布局 (with what the chosen one looks like) and 主题配色. In 后台,
+ * which has no editor, the layout line says it is the video editor's.
+ */
+function Appearance({ admin }: { admin: boolean }) {
+  const [theme, setTheme] = useTheme();
   const layout = useSyncExternalStore(subscribeLayout, getLayout, () => DEFAULT_LAYOUT);
   const label: React.CSSProperties = { width: 34, flex: "none", fontSize: 12, color: "var(--color-neutral-700)" };
   return (
@@ -97,7 +100,7 @@ function Appearance() {
         <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
           <Seg small value={layout} onChange={setLayout} optStyle={{ flex: 1, justifyContent: "center" }}
             options={LAYOUT_KEYS.map((k) => ({ value: k, label: layoutMeta(k).label, title: layoutMeta(k).title }))} />
-          <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{layoutMeta(layout).title}</span>
+          <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{layoutMeta(layout).title}{admin ? "（视频编辑器）" : ""}</span>
         </div>
       </div>
       <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>主题配色</span>
