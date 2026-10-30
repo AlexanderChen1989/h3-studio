@@ -73,6 +73,7 @@ OPTIONAL = {
     ("VAELoader", "vae_name"): ["krea2/qwen_image_vae.safetensors"],
     ("LoraLoaderModelOnly", "lora_name"): [
         "minimaxh3/minimax_h3_fl2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
+        "minimaxh3/pika_h3_flex_fl2va_comfy_bf16.safetensors", "minimaxh3/pika_h3_flex_ref2va_comfy_bf16.safetensors",
         "minimaxh3/minimax_h3_fl2v_turbo_4step_v1.3_768p_comfyui_bf16.safetensors", "minimaxh3/minimax_h3_ref2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors",
         "minimaxh3/fasth3_vsa_gate.safetensors", "qwenimg21/p_qwen_image_2.1_8step_v0.1.safetensors",
         "qwenimg21/bfs_head_v1.1_qwen_2.1.safetensors", "krea2/realism_engine_krea2_v3.1.safetensors",

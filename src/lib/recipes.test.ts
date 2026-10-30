@@ -87,10 +87,10 @@ describe("recipes", () => {
     };
     // Omni (a REF2VA student) and PRISM (a merge of two Ref2VA fine-tunes) are 引用-only; ErosMax β6 stays everywhere.
     for (const k of ["vid_fast", "vid_fast_frames"] as const) {
-      expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-v2", "turbo-v11-kitchen", "turbo-v11-w6a8", "fast-erosmax6"]);
+      expect(RECIPES[k].map((r) => r.id)).toEqual(["fast-v2", "turbo-v11-kitchen", "turbo-v11-w6a8", "pika-flex", "fast-erosmax6"]);
       expect(RECIPES[k][0]).toEqual(v2);
     }
-    expect(RECIPES.vid_fast_ref.map((r) => r.id)).toEqual(["fast-omni", "turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v10", "turbo-hybrid-orion", "fast-prism", "fast-erosmax6"]);
+    expect(RECIPES.vid_fast_ref.map((r) => r.id)).toEqual(["fast-omni", "turbo-v11-kitchen", "turbo-v11-w6a8", "turbo-v10", "turbo-hybrid-orion", "pika-flex", "fast-prism", "fast-erosmax6"]);
     // The hybrid under the REF2V 8-step v1.1 LoRA, with the Orion4D finish (the user's Ref2VA look-fix workflow, 8 steps).
     expect(id("vid_fast_ref", "turbo-hybrid-orion")).toEqual({
       ...id("vid_fast_ref", "turbo-v11-kitchen"), id: "turbo-hybrid-orion", short: "Hybrid 45–49", hybrid: { start: 45, end: 49 }, finish: "orion-soft",
@@ -105,6 +105,23 @@ describe("recipes", () => {
     expect(segmentWorkflowName({ workflows: DEFAULT_WORKFLOWS }, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · Omni");
     expect(segmentWorkflowName({ workflows: DEFAULT_WORKFLOWS }, "text", "fast")).toBe("H3 · 文生视频 · Fast · FastH3 V2");
     expect(segmentWorkflowName({ workflows: DEFAULT_WORKFLOWS }, "frames", "fast")).toBe("H3 · 首尾帧生视频 · Fast · FastH3 V2");
+  });
+  it("Fast · Pika H3 Flex (2026-10-31): Pika's FL2VA / Ref2VA LoRA on the INT8 base, 6 steps lcm on the release's fixed sigmas, as Comfy-Org's templates run it", () => {
+    // Knots 1000/750/500/250/100/40/0 at video shift 12 (pika-flex-*-v1 manifests), as the templates' ManualSigmas.
+    const sigmas = [1, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0];
+    for (const k of ["vid_fast", "vid_fast_frames"] as const) {
+      expect(id(k, "pika-flex")).toEqual({
+        id: "pika-flex", label: "Fast · Pika H3 Flex · INT8 + FL2VA LoRA · 6 步 lcm（官方 sigmas）", short: "Pika Flex",
+        weights: "int8", lora: "minimaxh3/pika_h3_flex_fl2va_comfy_bf16.safetensors", steps: 6, sampler: "lcm", sigmas,
+      });
+    }
+    expect(id("vid_fast_ref", "pika-flex")).toEqual({
+      id: "pika-flex", label: "Fast · Pika H3 Flex · INT8 + Ref2VA LoRA · 6 步 lcm（官方 sigmas）", short: "Pika Flex",
+      weights: "int8", lora: "minimaxh3/pika_h3_flex_ref2va_comfy_bf16.safetensors", steps: 6, sampler: "lcm", sigmas,
+    });
+    // Native 480p and 768p: no pixel floor, unlike lightx2v's 768p LoRAs.
+    expect(minMpFor({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast: "pika-flex" } }, "text", "fast")).toBe(0);
+    expect(segmentWorkflowName({ workflows: { ...DEFAULT_WORKFLOWS, vid_fast_ref: "pika-flex" } }, "ref", "fast")).toBe("H3 · 参考生视频 · Fast · Pika Flex");
   });
   it("H3 Fast · Turbo (the former Turbo tier, 2026-10-26): lightx2v's latest 8-step LoRA v1.1 768p, euler as its authors sample it", () => {
     const v11 = { vid_fast: "fl2v", vid_fast_frames: "fl2v", vid_fast_ref: "ref2v" } as const;

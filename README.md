@@ -252,7 +252,7 @@ H3V_EMAIL=… H3V_PASSWORD=… mise exec -- pnpm smoke   # 实机冒烟：需应
 | MOSS Image | SFT · 50 步 · CFG 3（官方参数；可换 DMD2 8 步 LoRA、heretic 文本编码器，或 DMD2 + heretic） | 同左 |
 | Krea 2 Turbo | Realism LoRA（可换 TextFusion，或 Krea 2 Turbo Free：`krea2/moodyKrea2MixUncensoredV8SEGoes_v80_int8` + 唯一 LoRA `krea2_better_p_poses_v4.2.1`，强度 0.6，10 步 `euler`） | 同左 |
 | H3 · 标准 · 文生视频 / 首尾帧 / 引用（3 行） | INT8（21 GB） | W6A8（16 GB，省显存） |
-| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | 文生 / 首尾帧 FastH3 V2（可换 Turbo 8 步 LoRA v1.1 768p INT8 / W6A8、ErosMax beta6）；引用 FastH3-Omni（可换 Turbo 8 步 v1.1 INT8 / W6A8、Turbo 8 步 v1.0、PRISM（实验）、ErosMax beta6） | 同左 |
+| H3 · Fast · 文生视频 / 首尾帧 / 引用（3 行） | 文生 / 首尾帧 FastH3 V2（可换 Turbo 8 步 LoRA v1.1 768p INT8 / W6A8、Pika Flex、ErosMax beta6）；引用 FastH3-Omni（可换 Turbo 8 步 v1.1 INT8 / W6A8、Turbo 8 步 v1.0、Hybrid 45–49、Pika Flex、PRISM（实验）、ErosMax beta6） | 同左 |
 | TTS | Ming-3.0-tts · 0.5B（克隆音色） | 同左 |
 | FaceSwap | HeadSwap · Qwen 2.1 BF16（可换 INT8 省显存） | 同左 |
 | 功能开关 | 任务队列、AI 改写、MOSS 选项开；「功能」分页、Krea 选项、工作流名称提示、ComfyUI 状态关 | 全部开 |
@@ -300,6 +300,11 @@ Turbo 和 Fast 的默认选项来自 2026-10 在 video-pc 上的对比（RTX 509
   作者注明：原生 ComfyUI 的 VSA 用 (4,4,4) 视频块（训练用 128 token 的块）、参考素材不做稀疏，int8 版没有端到端验证过出片。
 - Turbo 8 步（INT8 / W6A8）：lightx2v 的 LoRA 不配稀疏注意力（基础模型没有训练过的 VSA 门控），去掉了原来的「Turbo 8 步 VSA」。
   引用另有「Turbo 8 步 v1.0」（REF2V 8 步 v1.0 768p，作者推荐 8 步 euler、12 / 3、不超过 768p）：有用户反馈 2026-10-20 的 REF2V v1.1 比 v1.0 糊。
+- Pika Flex（2026-10-31）：[Pika-Labs/Pika-H3-Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex) 是 Pika 在 H3 上后训练的 6 步模型，
+  按底模各发一个 LoRA（FL2VA 给文生 / 首尾帧，Ref2VA 给引用）。照 Comfy-Org 的 `video_pika_h3_flex_{t2v,fl2va,ref2va}` 模板跑：
+  INT8 底模 + LoRA 强度 1.0，`lcm`（官方的「renoise」，每步重新加噪），`ManualSigmas` `1, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0`
+  （官方 knots 1000/750/500/250/100/40/0 在 video shift 12 下的值；作者说通用的 6 步 euler 不等价），不加 kitchen / 稀疏注意力。
+  原生支持 480p 和 768p，没有像素下限。作者注明 ComfyUI 版只校验了张量换算，没做端到端出片验证。
 - PRISM（实验）照用户 Director 工作流：sol-attn（tau 1.3，0.2–1.0）、kitchen、shift 10 / 3、8 步 euler。
   OliviaRossi 的 [Minimax-h3_Singularity-x-10Eros-Max_PRISM](https://huggingface.co/OliviaRossi/Minimax-h3_Singularity-x-10Eros-Max_PRISM)
   没给推荐参数。2026-10-26 实测采样和 Omni 相当，引用丢了参考图的红雨衣，所以标成「实验：可能丢参考图服装」。

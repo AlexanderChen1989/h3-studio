@@ -165,6 +165,7 @@ video-pc 上从 hf-mirror 直连下载最快，不要走代理（代理流量有
 | `minimaxh3/minimax_h3_fl2va_pruned_w6a8.safetensors`、`…ref2va_pruned_w6a8…` | diffusion_models | 各 15 GB | 标准 W6A8、Fast · Turbo 8 步 W6A8（省显存） |
 | `minimaxh3/minimax_h3_{fl2v,ref2v}_turbo_8step_v1.1_768p_comfyui_bf16.safetensors` | loras | 各 1.9 GB | Fast · Turbo 8 步（lightx2v，2026-10-20 版） |
 | `minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors` | loras | 1.9 GB | Fast · 引用 · Turbo 8 步 v1.0（lightx2v） |
+| `minimaxh3/pika_h3_flex_{fl2va,ref2va}_comfy_bf16.safetensors` | loras | 各 1.8 GB | Fast · Pika Flex（[Pika-Labs/Pika-H3-Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex) 的 `comfy/loras/`，原名下载；sha256 见仓库 `comfy/SHA256SUMS`） |
 | `minimaxh3/Minimax-h3_Singularity_x_10Eros-Max_PRISM_int8.safetensors` | diffusion_models | 19 GB | Fast · PRISM（OliviaRossi，Singularity v2 × 10Eros-Max beta6） |
 | `minimaxh3/h3ErosMax_beta6.safetensors` | diffusion_models | 21 GB | Fast · ErosMax beta6 |
 

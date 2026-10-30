@@ -348,6 +348,18 @@ describe("buildSegmentGraph — a chosen LoRA on the FL2VA / REF2VA base model",
     const { workflow: wf } = buildSegmentGraph({ ...base, lora: { file: lora, steps: 8, sampler: "euler", attention: kitchen }, refine: { width: 1920, height: 1088, steps: 3, denoise: 0.3 } });
     expect(wf.refineSample.inputs.model).toEqual(["attention", 0]);
   });
+  it("a LoRA released with fixed sigmas (Pika H3 Flex) samples on exactly those, as ManualSigmas, under the live preview too", () => {
+    const sigmas = [1, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0];
+    const { workflow: wf } = buildSegmentGraph({ ...base, mode: "ref", model: "fast", refs: { images: ["a.png"], videos: [], audios: [] }, faceFix: true, preview: true, lora: { file: lora, steps: 6, sampler: "lcm", sigmas } });
+    expect(wf.lora.inputs).toMatchObject({ model: ["unet", 0], strength_model: 1 });
+    expect(wf.sigmas).toEqual({ class_type: "ManualSigmas", inputs: { sigmas: "1, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0" } });
+    expect(wf.sampler.inputs.sampler_name).toBe("lcm");
+    expect(wf.sample.inputs.sigmas).toEqual(["sigmas", 0]);
+    expect(wf.guider.inputs.model).toEqual(["preview", 0]);
+    expect(wf.shift).toBeUndefined();
+    expect(wf.attention).toBeUndefined();
+    expect(wf.faceFix.inputs).toMatchObject({ steps: 6, model: ["lora", 0] });
+  });
 });
 
 describe("buildSegmentGraph — Fast · FastH3-Omni (Comfy-Org's video_fasth3_ominiref_r2v template)", () => {

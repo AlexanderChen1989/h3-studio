@@ -11,6 +11,9 @@ export const H3 = {
   r2vTurboLora11: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.1_768p_comfyui_bf16.safetensors",
   /** lightx2v REF2V 8-step v1.0 768p (2026-09): users found it sharper than v1.1 in 引用. */
   r2vTurboLora10: "minimaxh3/minimax_h3_ref2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
+  /** Pika-Labs/Pika-H3-Flex comfy/loras (2026-10): the 6-step post-trained H3, a LoRA per base (FL2VA, Ref2VA). */
+  pikaFl2va: "minimaxh3/pika_h3_flex_fl2va_comfy_bf16.safetensors",
+  pikaRef2va: "minimaxh3/pika_h3_flex_ref2va_comfy_bf16.safetensors",
   /** FastVideo FastH3-Omni (HF FastVideo/FastH3-Omni-Comfy): the 8-step REF2VA student (PDD heads, VSA gates), for 引用. */
   omni: "minimaxh3/fasth3_omniref_8step_pruned_int8_convrot.safetensors",
   /** FastVideo FastH3 8-step V2 (HF FastVideo/FastVideo-FastH3-Comfy): distilled for 文生 and 首尾帧 only, with VSA gates. */

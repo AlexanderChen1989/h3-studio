@@ -954,6 +954,30 @@ describe("submitSegment — a workflow row per mode and tier", () => {
   });
 });
 
+describe("submitSegment — Fast · Pika H3 Flex (2026-10-31)", () => {
+  it("文生 runs Pika's FL2VA LoRA and 引用 its Ref2VA LoRA on the INT8 base, 6 steps lcm on the fixed sigmas", async () => {
+    setConfig({ workflows: { vid_fast: "pika-flex", vid_fast_ref: "pika-flex" } });
+    const p = repo.createPack();
+    const a = image(p.id);
+    const v = repo.createVideo({ name: "v", ratio: "16:9", res: "720P" });
+    const text = repo.createSegment({ videoId: v.id, mode: "text", model: "fast", durationSec: 5 });
+    const ref = repo.createSegment({ videoId: v.id, mode: "ref", model: "fast", durationSec: 5 });
+    repo.updateSegment(text.id, { prompt: "雨夜街头", motion: false });
+    repo.updateSegment(ref.id, { refs: [a.id], prompt: "@1 回头", motion: false });
+    expect((await submitSegment(text.id)).workflowName).toBe("H3 · 文生视频 · Fast · Pika Flex");
+    expect((await submitSegment(ref.id)).workflowName).toBe("H3 · 参考生视频 · Fast · Pika Flex");
+    const [t, r] = fake.queued.map((q) => q.workflow);
+    expect(t.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_fl2va_pruned_int8_convrot.safetensors");
+    expect(t.lora.inputs.lora_name).toBe("minimaxh3/pika_h3_flex_fl2va_comfy_bf16.safetensors");
+    expect(r.unet.inputs.unet_name).toBe("minimaxh3/minimax_h3_ref2va_pruned_int8_convrot.safetensors");
+    expect(r.lora.inputs.lora_name).toBe("minimaxh3/pika_h3_flex_ref2va_comfy_bf16.safetensors");
+    for (const wf of [t, r]) {
+      expect(wf.sigmas).toEqual({ class_type: "ManualSigmas", inputs: { sigmas: "1, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0" } });
+      expect(wf.sampler.inputs.sampler_name).toBe("lcm");
+    }
+  });
+});
+
 describe("submitSegment — Hybrid 45–49 + Orion4D (2026-10-27)", () => {
   it("标准 and Fast 引用 run the hybrid loader and the Orion4D finish when chosen", async () => {
     setConfig({ workflows: { vid_ref: "h3-hybrid-orion", vid_fast_ref: "turbo-hybrid-orion" } });

@@ -20,8 +20,11 @@ type ModelPatches = { sparse?: SparseAttention; attention?: AttentionBackend; sh
  * model's own 12/3. refPrefix: 引用 prompts start with the reference tags, as for the REF2VA base model.
  */
 export type FastModel = ModelPatches & { unet: string; steps?: number; sampler?: string; refPrefix?: boolean };
-/** A distillation LoRA on the FL2VA / REF2VA base model; 8 steps euler unless given. */
-export type TurboLora = ModelPatches & { file: string; steps?: number; sampler?: string };
+/**
+ * A distillation LoRA on the FL2VA / REF2VA base model; 8 steps euler unless given. sigmas: a schedule released with
+ * the LoRA (Pika H3 Flex), sampled as given instead of the simple scheduler's.
+ */
+export type TurboLora = ModelPatches & { file: string; steps?: number; sampler?: string; sigmas?: number[] };
 
 export type SegmentGraphArgs = {
   mode: SegmentMode; model: VideoModel; prompt: string;
@@ -204,7 +207,9 @@ function buildBase(a: SegmentGraphArgs): Built {
   }
   wf.guider = { class_type: "BasicGuider", inputs: { model, conditioning: ["condition", 0] } };
   wf.sampler = { class_type: "KSamplerSelect", inputs: { sampler_name: lora ? (lora.sampler ?? "euler") : "res_multistep" } };
-  wf.sigmas = { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: lora ? (lora.steps ?? 8) : 20, denoise: 1 } };
+  wf.sigmas = lora?.sigmas
+    ? { class_type: "ManualSigmas", inputs: { sigmas: lora.sigmas.join(", ") } }
+    : { class_type: "BasicScheduler", inputs: { model, scheduler: "simple", steps: lora ? (lora.steps ?? 8) : 20, denoise: 1 } };
   return { wf, model, withRefPrefix: true };
 }
 

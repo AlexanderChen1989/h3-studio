@@ -12,6 +12,8 @@ export type Recipe = {
   id: string; label: string; short: string; steps?: number; sampler?: string; unet?: string; lora?: string; loraStrength?: number;
   weights?: "int8" | "w6a8"; attention?: AttentionBackend; sparse?: SparseAttention; shift?: { video: number; audio: number };
   refPrefix?: boolean;
+  /** A LoRA's own fixed schedule (ManualSigmas) instead of the simple scheduler's `steps`. */
+  sigmas?: number[];
   /** Image recipes: the sampler's CFG and the text encoder, where they are not the workflow's own. */
   cfg?: number; clip?: string;
   /** 768p models (lightx2v's 768p LoRAs): the smallest pixel budget they generate at (design 2026-10-26). */
@@ -84,6 +86,17 @@ const turboRecipes = (ref: boolean): Recipe[] => {
  * then the former Turbo and ErosMax beta6, and in 引用 PRISM (a merge of two Ref2VA fine-tunes): the REF2VA models
  * are offered for 引用 only.
  */
+/**
+ * Pika H3 Flex (Pika-Labs/Pika-H3-Flex, 2026-10): a 6-step post-trained H3, shipped as one LoRA per base model, run as
+ * Comfy-Org's video_pika_h3_flex_{t2v,fl2va,ref2va} templates do: the INT8 base + the LoRA at 1.0, lcm (the release's
+ * "renoise": fresh noise each step) on its knots 1000/750/500/250/100/40/0 at video shift 12, no attention patches.
+ * Native 480p and 768p, so no pixel floor.
+ */
+const PIKA_SIGMAS = [1, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0];
+const pikaRecipe = (ref: boolean): Recipe => ({
+  id: "pika-flex", label: `Fast · Pika H3 Flex · INT8 + ${ref ? "Ref2VA" : "FL2VA"} LoRA · 6 步 lcm（官方 sigmas）`, short: "Pika Flex",
+  weights: "int8", lora: ref ? H3.pikaRef2va : H3.pikaFl2va, steps: 6, sampler: "lcm", sigmas: PIKA_SIGMAS,
+});
 const fastRecipesFor = (ref: boolean): Recipe[] => {
   // video_fasth3_ominiref_r2v / FastVideo's contract: VSA on every step (no dense warm-up), 8 steps euler, 12/3.
   const omni: Recipe = {
@@ -98,6 +111,7 @@ const fastRecipesFor = (ref: boolean): Recipe[] => {
   return [
     ref ? omni : v2,
     ...turboRecipes(ref),
+    pikaRecipe(ref),
     // OliviaRossi's merge of Singularity v2 and 10Eros-Max beta6 (8-step turbo, ~55% of it), loaded and sampled as the
     // user's MiniMax H3 Director workflow runs it (2026-10-26): sol-attn sparse attention (tau 1.3 from 20%) + comfy
     // kitchen attention, 8 steps euler / simple at shift 10/3. ~50 s sampling at 720P 5 s on video-pc; in 引用 it lost the
