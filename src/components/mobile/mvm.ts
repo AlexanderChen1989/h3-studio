@@ -28,6 +28,14 @@ export function videoQuota(me: Pick<User, "id" | "quotaVideoSec">, usedSec: numb
 export type Quota = ReturnType<typeof videoQuota>;
 
 export type SegKind = "draft" | "queued" | "running" | "done" | "failed";
+/**
+ * A video card's segment blocks per state, on the phone and the desktop alike (design 2026-10-31): solid and rounded,
+ * none lighter than neutral-300 / accent-300, so they stay visible on a hovered card.
+ */
+export const STRIP_BG: Record<SegKind, string> = {
+  done: "var(--color-accent-600)", running: "var(--color-accent-300)", queued: "var(--color-neutral-400)",
+  draft: "var(--color-neutral-300)", failed: "color-mix(in srgb,var(--color-danger,#b4443c) 30%,transparent)",
+};
 export type SegView = { k: SegKind; label: string; progress: number; queuePos: number | null; modified: boolean; jobId: string | null };
 /**
  * A segment's state (design stView): 草稿 / 排队 · 第 n 位 / 生成中 n% / 已完成 (· 已修改) / 失败. 已修改: the take no

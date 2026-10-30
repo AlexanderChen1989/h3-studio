@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Resource } from "@/lib/types";
 import { fileUrl } from "@/lib/urls";
 import { MIcon } from "./MIcon";
-import type { SegKind } from "./mvm";
+import { STRIP_BG, type SegKind } from "./mvm";
 
 export const DANGER = "var(--color-danger,#b4443c)";
 /** Tile colours per material type (design TYPES). */
@@ -15,11 +15,11 @@ export const TYPE_VIS = {
 } as const;
 /** Chip, thumbnail and strip colours per segment state (design stView, stripBg). */
 export const SEG_VIS: Record<SegKind, { chipBg: string; chipFg: string; thBg: string; thFg: string; icon: string; strip: string }> = {
-  done: { chipBg: "var(--color-accent-100)", chipFg: "var(--color-accent-800)", thBg: "var(--color-accent-800)", thFg: "var(--color-accent-200)", icon: "play", strip: "var(--color-accent-600)" },
-  running: { chipBg: "var(--color-accent)", chipFg: "var(--color-surface)", thBg: "#1c2b3a", thFg: "#b9cde0", icon: "film", strip: "var(--color-accent-200)" },
-  queued: { chipBg: "var(--color-neutral-200)", chipFg: "var(--color-neutral-800)", thBg: "#1c2b3a", thFg: "#b9cde0", icon: "loader", strip: "var(--color-neutral-300)" },
-  draft: { chipBg: "var(--color-neutral-200)", chipFg: "var(--color-neutral-700)", thBg: "repeating-linear-gradient(135deg,var(--color-neutral-200) 0 6px,var(--color-neutral-100) 6px 12px)", thFg: "var(--color-neutral-500)", icon: "film", strip: "var(--color-neutral-200)" },
-  failed: { chipBg: `color-mix(in srgb,${DANGER} 13%,transparent)`, chipFg: DANGER, thBg: "var(--color-neutral-200)", thFg: DANGER, icon: "x", strip: `color-mix(in srgb,${DANGER} 30%,transparent)` },
+  done: { chipBg: "var(--color-accent-100)", chipFg: "var(--color-accent-800)", thBg: "var(--color-accent-800)", thFg: "var(--color-accent-200)", icon: "play", strip: STRIP_BG.done },
+  running: { chipBg: "var(--color-accent)", chipFg: "var(--color-surface)", thBg: "#1c2b3a", thFg: "#b9cde0", icon: "film", strip: STRIP_BG.running },
+  queued: { chipBg: "var(--color-neutral-200)", chipFg: "var(--color-neutral-800)", thBg: "#1c2b3a", thFg: "#b9cde0", icon: "loader", strip: STRIP_BG.queued },
+  draft: { chipBg: "var(--color-neutral-200)", chipFg: "var(--color-neutral-700)", thBg: "repeating-linear-gradient(135deg,var(--color-neutral-200) 0 6px,var(--color-neutral-100) 6px 12px)", thFg: "var(--color-neutral-500)", icon: "film", strip: STRIP_BG.draft },
+  failed: { chipBg: `color-mix(in srgb,${DANGER} 13%,transparent)`, chipFg: DANGER, thBg: "var(--color-neutral-200)", thFg: DANGER, icon: "x", strip: STRIP_BG.failed },
 };
 export const chipStyle = (bg: string, fg: string): React.CSSProperties => ({ alignSelf: "flex-start", fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 5, background: bg, color: fg, whiteSpace: "nowrap" });
 

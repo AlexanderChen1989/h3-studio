@@ -5,7 +5,8 @@ import { useWb } from "../ctx";
 import { Corners } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
-import { segStatus, stripSlot, videoSummary } from "../vm";
+import { STRIP_BG, videoCard } from "../mobile/mvm";
+import { videoSummary } from "../vm";
 import type { Segment, Video } from "@/lib/types";
 
 export function VideosView() {
@@ -37,8 +38,11 @@ export function VideosView() {
               <div key={v.id} className="card blueprint hov-tint" onClick={() => go({ v: "video", id: v.id, seg: segs[0]?.id })} style={{ cursor: "pointer", gap: "var(--space-3)" }}>
                 <Corners />
                 <div style={{ display: "flex", gap: 3, height: 64 }}>
-                  {(segs.length ? segs.map((s) => ({ id: s.id, ...stripSlot(segStatus(s).tone) })) : [{ id: "empty", ...stripSlot("draft") }]).map((x) => (
-                    <div key={x.id} style={{ flex: 1, ...x.box }}>{x.hatch && <span style={x.hatch} />}</div>
+                  {/* As on the phone (design 2026-10-31): solid rounded blocks; the generating one carries its progress. */}
+                  {(segs.length ? videoCard(v, state.segments, state.jobs, state.packs).strip : [{ k: "draft" as const, progress: 0 }]).map((x, i) => (
+                    <div key={i} style={{ flex: 1, position: "relative", overflow: "hidden", borderRadius: 6, background: STRIP_BG[x.k] }}>
+                      <span style={{ position: "absolute", left: 0, bottom: 0, height: 3, width: `${x.progress}%`, background: "var(--color-accent)" }} />
+                    </div>
                   ))}
                 </div>
                 <div>

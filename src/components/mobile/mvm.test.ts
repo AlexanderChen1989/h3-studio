@@ -329,3 +329,16 @@ describe("mvm — 前端路由 (2026-10-27)", () => {
     expect(parseRoute("/mobile/v/vd_1/x")).toEqual({ k: "missing" });
   });
 });
+
+import { STRIP_BG } from "./mvm";
+
+describe("STRIP_BG — a video card's segment blocks, phone and desktop alike (2026-10-31)", () => {
+  it("solid blocks per state; none so light it vanishes on a hovered card", () => {
+    expect(STRIP_BG).toEqual({
+      done: "var(--color-accent-600)", running: "var(--color-accent-300)", queued: "var(--color-neutral-400)",
+      draft: "var(--color-neutral-300)", failed: "color-mix(in srgb,var(--color-danger,#b4443c) 30%,transparent)",
+    });
+    // The hovered card tints to about neutral-200 / accent-100: a block that light disappears into it.
+    expect(Object.values(STRIP_BG).filter((c) => /(neutral|accent)-(100|200)\)/.test(c))).toEqual([]);
+  });
+});
