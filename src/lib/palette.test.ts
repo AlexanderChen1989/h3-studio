@@ -22,28 +22,31 @@ function boot(stored: Record<string, string>, throws = false): Record<string, st
 
 describe("主题配色 (2026-10-31)", () => {
   it("offers the current blue and a natural, organic palette; anything else stored reads as the default", () => {
-    expect(PALETTES.map((p) => [p.id, p.name])).toEqual([["blue", "清透蓝"], ["organic", "自然有机"]]);
+    expect(PALETTES.map((p) => [p.id, p.name])).toEqual([["blue", "清透蓝"], ["organic", "自然有机"], ["lime", "柠檬绿"], ["lavender", "薰衣草"], ["sakura", "樱花粉"], ["graphite", "石墨"]]);
     expect(normalizePalette("organic")).toBe("organic");
+    expect(normalizePalette("graphite")).toBe("graphite");
     expect(normalizePalette("neon")).toBe("blue");
     expect(normalizePalette(null)).toBe("blue");
   });
   it("the page applies the remembered theme and palette before it paints; the default palette sets nothing", () => {
     expect(boot({ "h3studio-theme": "dark", "h3studio-palette": "organic" })).toEqual({ "data-theme": "dark", "data-palette": "organic" });
+    expect(boot({ "h3studio-palette": "lime" })).toEqual({ "data-palette": "lime" });
     expect(boot({ "h3studio-palette": "blue" })).toEqual({});
     expect(boot({ "h3studio-palette": "x\" onload=\"alert(1)" })).toEqual({});
     expect(boot({}, true)).toEqual({});
   });
-  it("自然有机 sets every colour the default palette sets, light and dark, on the desktop and the phone", () => {
+  it("every other palette sets every colour the default palette sets, light and dark, on the desktop and the phone", () => {
     const g = css("globals.css");
     const base = tokens(g, ":root");
     expect(base.size).toBeGreaterThan(30);
-    for (const sel of ['html[data-palette="organic"]', 'html[data-palette="organic"][data-theme="dark"]']) {
+    const others = PALETTES.filter((p) => p.id !== "blue").map((p) => p.id);
+    for (const sel of others.flatMap((id) => [`html[data-palette="${id}"]`, `html[data-palette="${id}"][data-theme="dark"]`])) {
       expect([...base].filter((t) => !tokens(g, sel).has(t)), sel).toEqual([]);
     }
     const m = css("mobile/mobile.css");
     const mBase = tokens(m, "[data-mtheme]");
     expect(mBase.size).toBeGreaterThan(30);
-    for (const sel of ['html[data-palette="organic"] [data-mtheme]', 'html[data-palette="organic"] [data-mtheme="dark"]']) {
+    for (const sel of others.flatMap((id) => [`html[data-palette="${id}"] [data-mtheme]`, `html[data-palette="${id}"] [data-mtheme="dark"]`])) {
       expect([...mBase].filter((t) => !tokens(m, sel).has(t)), sel).toEqual([]);
     }
   });

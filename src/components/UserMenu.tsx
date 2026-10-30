@@ -1,8 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { User } from "@/lib/types";
 import { switchUi } from "@/lib/ui-mode";
+import { getLayout, setLayout, subscribeLayout } from "./layoutPref";
 import { PaletteChoices } from "./PaletteChoices";
+import { Seg } from "./ui/Seg";
+import { useTheme } from "./useTheme";
+import { DEFAULT_LAYOUT, LAYOUT_KEYS, layoutMeta } from "./vm";
 import { Icon } from "./ui/Icon";
 
 const ROLE_LABEL = { admin: "管理员", user: "普通用户" } as const;
@@ -22,8 +26,8 @@ export function QuotaBar({ label, used, quota, unit, height = 4 }: { label?: str
 }
 
 /**
- * 当前身份 (design v29): avatar and name; the menu shows the account and this month's quota bars, 主题配色 (2026-10-31),
- * admins' 我的配置 / 后台管理, and signs out.
+ * 当前身份 (design v29): avatar and name; the menu shows the account and this month's quota bars, 外观 (2026-10-31:
+ * 明暗, 编辑器布局, 主题配色 — the top bar's theme and 后台管理 buttons moved here), admins' 我的配置 / 后台管理, and signs out.
  */
 export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; images: number } | null }) {
   const [open, setOpen] = useState(false);
@@ -44,7 +48,7 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
       {open && (
         <>
           <div onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
-          <div style={{ position: "absolute", right: 0, top: 38, zIndex: 41, width: 270, display: "flex", flexDirection: "column", background: "var(--color-surface)", borderRadius: 10, boxShadow: "var(--shadow-lg)", border: "1px solid var(--color-divider)", overflow: "hidden", whiteSpace: "normal" }}>
+          <div style={{ position: "absolute", right: 0, top: 38, zIndex: 41, width: 316, display: "flex", flexDirection: "column", background: "var(--color-surface)", borderRadius: 10, boxShadow: "var(--shadow-lg)", border: "1px solid var(--color-divider)", overflow: "hidden", whiteSpace: "normal" }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "12px 14px", borderBottom: "1px solid var(--color-divider)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ fontWeight: 700, fontSize: 14, flex: 1 }}>{me.name}</span>
@@ -58,10 +62,7 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
                 </>
               )}
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "10px 14px", borderBottom: "1px solid var(--color-divider)" }}>
-              <span style={{ fontSize: 11, color: "var(--color-neutral-700)" }}>外观 · 主题配色</span>
-              <PaletteChoices />
-            </div>
+            <Appearance />
             {me.role === "admin" && (
               <>
                 <a href={`/admin/configs?owner=${me.id}`} className="hov-tint" style={{ ...item, borderBottom: "1px solid var(--color-divider)" }}><Icon name="slider" size={15} />我的配置</a>
@@ -74,6 +75,33 @@ export function UserMenu({ me, usage }: { me: User; usage?: { videoSec: number; 
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** 外观 in the avatar menu (design 2026-10-31): 明暗, 编辑器布局 (with what the chosen one looks like) and 主题配色. */
+function Appearance() {
+  const [theme, , setTheme] = useTheme();
+  const layout = useSyncExternalStore(subscribeLayout, getLayout, () => DEFAULT_LAYOUT);
+  const label: React.CSSProperties = { width: 34, flex: "none", fontSize: 12, color: "var(--color-neutral-700)" };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, padding: "12px 14px", borderBottom: "1px solid var(--color-divider)" }}>
+      <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: ".04em", color: "var(--color-neutral-700)" }}>外观</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={label}>明暗</span>
+        <Seg<"light" | "dark"> small value={theme === "dark" ? "dark" : "light"} onChange={setTheme} style={{ flex: 1 }} optStyle={{ flex: 1, justifyContent: "center", gap: 5 }}
+          options={[{ value: "light", label: <><Icon name="sun" size={13} />浅色</> }, { value: "dark", label: <><Icon name="moon" size={13} />深色</> }]} />
+      </div>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <span style={{ ...label, paddingTop: 5 }} title="编辑器布局">布局</span>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+          <Seg small value={layout} onChange={setLayout} optStyle={{ flex: 1, justifyContent: "center" }}
+            options={LAYOUT_KEYS.map((k) => ({ value: k, label: layoutMeta(k).label, title: layoutMeta(k).title }))} />
+          <span style={{ fontSize: 11, color: "var(--color-neutral-600)" }}>{layoutMeta(layout).title}</span>
+        </div>
+      </div>
+      <span style={{ fontSize: 12, color: "var(--color-neutral-700)" }}>主题配色</span>
+      <PaletteChoices />
     </div>
   );
 }

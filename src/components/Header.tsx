@@ -7,11 +7,9 @@ import { QueuePopover } from "./QueuePopover";
 import { UserMenu } from "./UserMenu";
 import { TOOLS } from "./tools/tools";
 import { Icon, Spinner, type IconName } from "./ui/Icon";
-import { useTheme } from "./useTheme";
 
 export function Header() {
   const { state, view, go } = useWb();
-  const [theme, toggleTheme] = useTheme();
   const [queueOpen, setQueueOpen] = useState(false);
   const nav: { label: string; icon: IconName; count: number; target: View; active: boolean }[] = [
     { label: "资源包", icon: "pkg", count: state.packs.length, target: { v: "packs" }, active: view.v === "packs" || view.v === "pack" },
@@ -38,8 +36,6 @@ export function Header() {
       </nav>
       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)", fontSize: 12, whiteSpace: "nowrap", flex: "none" }}>
         {state.me?.role === "admin" && <ScopeSelect />}
-        {state.me?.role === "admin" && <a className="btn btn-secondary btn-icon" href="/admin" title="后台管理" style={{ width: 30, height: 30 }}><Icon name="gear" size={15} /></a>}
-        <button className="btn btn-secondary btn-icon" onClick={toggleTheme} title={theme === "dark" ? "切换到白天模式" : "切换到夜间模式"} style={{ width: 30, height: 30 }}><Icon name={theme === "dark" ? "sun" : "moon"} size={15} /></button>
         {showStatus && (
           <>
             <span title={state.comfy.url + (state.comfy.error ? ` · ${state.comfy.error}` : "")} style={{ display: "flex", alignItems: "center", gap: 6 }}>

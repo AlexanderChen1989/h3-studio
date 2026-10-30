@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Resource, Segment } from "@/lib/types";
 import { api } from "../api";
 import { useWb } from "../ctx";
@@ -7,8 +7,8 @@ import { readPref, writePref } from "../prefs";
 import { EditableText } from "../ui/EditableText";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton } from "../ui/PrimaryButton";
-import { Seg } from "../ui/Seg";
-import { DEFAULT_LAYOUT, editorLayout, LAYOUT_KEYS, segSubjects, layoutMeta, nameWidth, outputLabel, videoSummary, type LayoutKey } from "../vm";
+import { getLayout, subscribeLayout } from "../layoutPref";
+import { DEFAULT_LAYOUT, editorLayout, segSubjects, nameWidth, outputLabel, videoSummary } from "../vm";
 import { continuesTake, pickPatch } from "./pick";
 import { ResourcePanel } from "./ResourcePanel";
 import { SegmentEditor } from "./SegmentEditor";
@@ -16,7 +16,8 @@ import { SegmentTimeline } from "./SegmentTimeline";
 
 export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
   const { state, go, open, run, toast, setPickResource } = useWb();
-  const [layout, setLayout] = useState<LayoutKey>(() => readPref<LayoutKey>("layout", DEFAULT_LAYOUT));
+  // 编辑器布局 is chosen in the avatar menu (外观); the editor follows it at once.
+  const layout = useSyncExternalStore(subscribeLayout, getLayout, () => DEFAULT_LAYOUT);
   const [resCollapsed, setResCollapsed] = useState(() => readPref("resCollapsed", false));
   const [tlCollapsed, setTlCollapsed] = useState(() => readPref("tlCollapsed", false));
   const [slot, setSlot] = useState<"first" | "last" | null>(null);
@@ -81,8 +82,6 @@ export function VideoEditor({ id, segId }: { id: string; segId?: string }) {
           {video.refine.on && <span className="tag tag-accent" style={{ fontSize: 10, padding: "0 5px" }}>REFINE</span>}
           <Icon name="edit" size={13} />
         </button>
-        <Seg<LayoutKey> small title="编辑器布局" value={layout} onChange={(k) => { setLayout(k); writePref("layout", k); }} style={{ flex: "none" }}
-          options={LAYOUT_KEYS.map((k) => ({ value: k, label: layoutMeta(k).label, title: layoutMeta(k).title }))} />
         <button className="btn btn-secondary" onClick={() => open({ kind: "post", videoId: id })} title="后处理：对已完成片段做 SeedVR2 超分放大，结果作为片段新版本" style={{ flex: "none", whiteSpace: "nowrap", gap: 6, fontWeight: 500, fontSize: 13, padding: "6px 10px" }}>
           <Icon name="sparkle" size={13} /><span>后处理</span>
         </button>
